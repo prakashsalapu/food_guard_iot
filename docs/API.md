@@ -1,0 +1,54 @@
+# HTTP and real-time contracts
+
+All paths below use /api/v1 except /health/live and /health/ready. JSON, camelCase, UUID IDs, RFC 3339 timestamps with offsets, decimal quantity strings and WGS84 points {lat,lng}. Reject unknown input fields, nonfinite numbers, invalid bounds and unsupported units. Responses use {data:object} or {data:array,nextCursor:string|null}; DELETE or empty actions may return 204. Lists default 25, maximum 100; opaque cursor encodes last sort time and ID, newest first. Filters and owner scope apply to every page. Clients must fetch authoritative state after a 409.
+
+Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refresh cookie, Secure, HttpOnly. Deploy same-site custom origins by preference; for cross-site cookies require SameSite=None; Secure and test browser restrictions. Cookie-bearing commands require approved Origin and session-bound CSRF token via X-CSRF-Token (provided at login/refresh; session bootstrap via GET /auth/csrf with credentialed allowlisted origin). Pin signing algorithm, issuer and audience. Check active session, verification and approval on operational calls and socket joins. Hash passwords with bcrypt, reject inputs exceeding 72 UTF-8 bytes, minimum 12 characters. Verify and reset tokens are random, expiring and single-use. Rate-limit auth and email challenges by account and source. Allowlist origins explicitly.
+
+| Routes | Caller, input → successful result |
+|---|---|
+| POST /auth/register | Public {email,password,role,displayName}; public roles only → 202 generic verification notice. |
+| POST /auth/verify-email, /auth/forgot-password, /auth/reset-password | Public {token}, {email}, {token,newPassword}; respectively verify (204), generic 202, reset and revoke sessions (204). |
+| POST /auth/login, /auth/refresh, /auth/logout | {email,password}, cookie, cookie; login/refresh → {accessToken,csrfToken,user:{id,role,approval,verified}} and cookie; logout revokes session and clears cookie. |
+| GET/PATCH /me/profile | Self; patch adult contact, displayName, address, servicePoint; orphanage capacities [{unit,maximum}], volunteer available. Cannot reduce capacity below reserved. Returns own profile. |
+| POST /photos | Approved donor, multipart image (JPEG/PNG, ≤5 MiB) → 201 {id}; invalid media 415, oversize 413. |
+| POST /donations | Donor {category,description,quantity,unit,preparedAt,useBy,allergens,storageHistory,pickupPoint,pickupAddress,photoId?} → 201 donation. Require preparedAt ≤ now < useBy, nonempty description/history/allergens. |
+| GET /donations, GET/PATCH /donations/:id | Role-scoped discovery/history; filters status,category. PATCH donor own AVAILABLE lot with expectedVersion and editable creation fields; increment version and rematch. |
+| POST /donations/:id/requests | Eligible orphanage {} → 201 {requestId,deliveryId,status:"ACCEPTED"}. Atomically check current availability, distance and capacity. No separate accept needed. |
+| POST /requests/:id/accept | Compatibility command, owning recipient only. Existing accepted request returns its reservation (200); cancelled request returns 409. Cannot create or transfer reservation. |
+| POST /donations/:id/cancel | Owning donor {reason} → updated donation. |
+| GET /deliveries, GET /deliveries/:id | Admin or related participant; eligible volunteers also see redacted AWAITING_CLAIM summaries; list filters status. Detail includes state, version, risk, monitoring timestamps and permitted actions. |
+| POST /deliveries/:id/claim, /release, /cancel | Eligible volunteer {}, assigned volunteer/admin {reason}, assigned recipient/admin {reason}, respectively. Apply SRS transitions → updated delivery. |
+| POST /deliveries/:id/device-assignment | Assigned volunteer while ASSIGNED {code} → 201 {assignmentId,deviceId}; enabled, same environment, unpaired. |
+| POST /deliveries/:id/pickup | Assigned volunteer {checklist:{identityChecked:true,packagingInspected:true},packagingCondition:"INTACT"}; fail closed on missing inspection or device → updated IN_TRANSIT delivery. Damaged package: record concern via pre-pickup cancellation/escalation to admin. |
+| POST /deliveries/:id/location | Assigned volunteer in transit/hold {consent:true,lat,lng,accuracyM,capturedAt}; lat ±90, lng ±180; reject future or pre-pickup timestamps; 201 {id,capturedAt}. GET same path returns latest authorized point or null. |
+| POST /deliveries/:id/hold, /resume | Assigned participant or admin {reason} to hold; admin only {inspection,disposition} to resume; reject active blocking causes → updated delivery. |
+| POST /deliveries/:id/receipt-code | Assigned recipient in transit {} → 202; email 6-digit code to verified account only. Resend ≥60 s apart, invalidate prior code. |
+| POST /deliveries/:id/receipt | Assigned recipient {otp,inspection,quantity,unit}; verify in transaction, consume code, record outcome → updated delivery. Commit failed attempt counters even when returning error; lock out after five. |
+| POST /deliveries/:id/reject | Assigned recipient in transit/hold or admin on HOLD {inspection,reason,quantity,unit,disposalOutcome}; full lot only → updated delivery. |
+| GET /deliveries/:id/readings, /alerts | Related donor, assigned recipient/volunteer or admin. Readings accept from inclusive, to exclusive, cursor; return capture and receipt times, quality, sensor fields and mode. Alerts include cause, severity, status, rule version. |
+| POST /alerts/:id/acknowledge, /resolve | Assigned parties/admin may acknowledge {}; admin resolves {inspection,disposition}. Return alert. Resolution alone does not resume delivery. |
+| GET /notifications, PATCH /notifications/:id | Owner only; {read:true} → notification. POST/DELETE /me/push-tokens register {token} / revoke {tokenId} for caller. |
+| GET /reports | Approved roles, from/to UTC and optional unit. Scope by own donated/received/delivered lots or all for admin. Return [{unit,distributed,rejected,completedLots,rejectedLots}] from terminal dispositions by completedAt. |
+| GET /admin/users, PATCH /admin/users/:id | Admin; patch {approval,reason}. Audit, revoke suspended sessions, invalidate sockets. |
+| GET/POST /admin/devices, PATCH /admin/devices/:id | Admin; create {code,mode,credentialRef,adcMax}, patch {enabled,reason}. Return metadata excluding credentials; disable during transit raises hold. |
+| GET /health/live, /health/ready | Minimal public status, 200 or 503; no secrets or provider details. |
+
+## Response policy
+
+Donation DTO includes id, category, quantities, declared times, allergens, storage history, status and version. Before assignment expose only approximate distance, never raw points, address, contact, or GPS. Eligible orphanages may see food details; eligible volunteers see coarse pickup/job summary. Donor sees own details; assigned recipient and assigned volunteer get necessary pickup/drop-off details. Admin reads operational data. Former volunteers lose access on release. Terminal history hides precise location by default. No public operational reads.
+
+Require Idempotency-Key on reservation, claim, pickup, receipt and reject. Replay same actor/route/key and body returns original successful result subject to current access; conflicting body returns 409. Code failures count even on retry; clients never auto-retry invalid codes. Conditional edits carry expectedVersion; mismatch → 409 VERSION_CONFLICT.
+
+Error shape: {"code":"STATE_CONFLICT","message":"Delivery is on hold.","requestId":"opaque-id"}. 400 VALIDATION_ERROR or INVALID_OTP, 401 UNAUTHENTICATED, 403 FORBIDDEN for known inaccessible objects, 404 NOT_FOUND for missing IDs, 409 STATE_CONFLICT/EXPIRED/CAPACITY_CONFLICT, 429 RATE_LIMITED plus Retry-After, 503 TEMPORARILY_UNAVAILABLE. No stack traces, credentials or sensitive fields.
+
+## Socket.IO
+
+Handshake auth {accessToken}; verify approval and expiry; disconnect on expiry/revocation. Server joins user:{userId} itself. Client sends join-delivery {deliveryId}; successful ack {ok:true}, failure {ok:false,status:403,code:"FORBIDDEN"}. Recheck at emission or evict on assignment change before broadcasting. Envelope {eventId,occurredAt,deliveryId?,data}; sensor-reading carries latest reading ID and measurement DTO, device-status carries connectivity/quality, alert-created carries alert ID/severity, delivery-updated carries status/version, location-updated carries permitted current point. notification-created uses the owner's room and inbox ID. Use participant-specific projections when fields differ. Clients deduplicate eventId and refetch detail, alerts, inbox and latest readings on reconnect.
+
+Before application coding publish the machine-readable OpenAPI contract derived from this catalog with examples, schemas, errors and authorization tests. This document is the human-review contract.
+
+## Worked reservation and receipt
+
+An approved orphanage sends POST /donations/{id}/requests with body {} and a fresh Idempotency-Key. A 201 result includes data.requestId and data.deliveryId. The client opens GET /deliveries/{deliveryId}; a volunteer can now claim that job. A different recipient racing the same lot receives 409 and refreshes discovery. Releasing the volunteer returns the job to AWAITING_CLAIM without issuing another reservation.
+
+At receipt the assigned orphanage submits {"otp":"064215","inspection":"Packaging inspected on arrival","quantity":"12","unit":"SERVING"} with a new Idempotency-Key. The service locks the delivery, checks the latest complete capture is fresh, checks for unresolved critical causes and verifies the code and deadline. No reading yet, including during startup grace, blocks receipt. A successful result includes status DELIVERED and completedAt. The same transaction writes distributed quantity 12 and rejected quantity 0. Neither an OTP nor an acknowledgement overrides a hold.
