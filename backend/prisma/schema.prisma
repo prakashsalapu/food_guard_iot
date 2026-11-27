@@ -1,0 +1,484 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  DONOR
+  ORPHANAGE
+  VOLUNTEER
+}
+
+enum Approval {
+  PENDING
+  APPROVED
+  SUSPENDED
+}
+
+enum Unit {
+  SERVING
+  KG
+}
+
+enum TokenPurpose {
+  VERIFY
+  RESET
+}
+
+enum Category {
+  COOKED
+  BAKERY
+  PRODUCE
+  OTHER
+}
+
+enum DonationStatus {
+  AVAILABLE
+  RESERVED
+  IN_DELIVERY
+  DISTRIBUTED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum RequestStatus {
+  ACCEPTED
+  CANCELLED
+}
+
+enum DeliveryStatus {
+  AWAITING_CLAIM
+  ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  HOLD
+  DELIVERED
+  REJECTED
+  CANCELLED
+}
+
+enum DeviceMode {
+  SIMULATED
+  PHYSICAL
+}
+
+enum ReadingQuality {
+  COMPLETE
+  DEGRADED
+}
+
+enum Severity {
+  WARNING
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+model User {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String             @unique
+  password_hash    String
+  role             Role
+  approval         Approval           @default(PENDING)
+  verified_at      DateTime?          @db.Timestamptz(6)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @updatedAt @db.Timestamptz(6)
+  profile          Profile?
+  sessions         Session[]
+  auth_tokens      AuthToken[]
+  photos           Photo[]
+  donations        Donation[]
+  requests         FoodRequest[]
+  received         Delivery[]         @relation("Recipient")
+  volunteered      Delivery[]         @relation("Volunteer")
+  acknowledged     Alert[]            @relation("AcknowledgedBy")
+  resolved         Alert[]            @relation("ResolvedBy")
+  challenges       ReceiptChallenge[]
+  locations        LocationHistory[]
+  notifications    Notification[]
+  push_tokens      PushToken[]
+  audit_logs       AuditLog[]
+  idempotency_keys IdempotencyKey[]
+
+  @@map("users")
+}
+
+model Profile {
+  user_id       String                                @id @db.Uuid
+  display_name  String
+  adult_contact String
+  address       String?
+  service_point Unsupported("geography(Point,4326)")
+  available     Boolean                               @default(false)
+  user          User                                  @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  capacities    Capacity[]
+
+  @@map("profiles")
+  @@index([service_point], type: Gist, map: "profiles_service_point_gist")
+}
+
+model Capacity {
+  orphanage_id String  @db.Uuid
+  unit         Unit
+  maximum      Decimal @db.Decimal(12, 3)
+  reserved     Decimal @default(0) @db.Decimal(12, 3)
+  profile      Profile @relation(fields: [orphanage_id], references: [user_id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([orphanage_id, unit])
+  @@map("capacities")
+}
+
+model Session {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id        String    @db.Uuid
+  family_id      String    @db.Uuid
+  refresh_digest String    @unique
+  expires_at     DateTime  @db.Timestamptz(6)
+  consumed_at    DateTime? @db.Timestamptz(6)
+  revoked_at     DateTime? @db.Timestamptz(6)
+  user           User      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([user_id])
+  @@index([family_id])
+  @@index([expires_at])
+  @@map("sessions")
+}
+
+model AuthToken {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id     String       @db.Uuid
+  purpose     TokenPurpose
+  digest      String       @unique
+  expires_at  DateTime     @db.Timestamptz(6)
+  consumed_at DateTime?    @db.Timestamptz(6)
+  user        User         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([user_id])
+  @@index([expires_at])
+  @@map("auth_tokens")
+}
+
+model Photo {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  donor_id          String     @db.Uuid
+  private_asset_key String     @unique
+  verified_type     String
+  size_bytes        Int
+  created_at        DateTime   @default(now()) @db.Timestamptz(6)
+  donor             User       @relation(fields: [donor_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  donations         Donation[]
+
+  @@unique([id, donor_id])
+  @@index([donor_id])
+  @@map("photos")
+}
+
+model Donation {
+  id              String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  donor_id        String                               @db.Uuid
+  category        Category
+  description     String
+  quantity        Decimal                              @db.Decimal(12, 3)
+  unit            Unit
+  allergens       String[]
+  storage_history String
+  prepared_at     DateTime                             @db.Timestamptz(6)
+  use_by          DateTime                             @db.Timestamptz(6)
+  pickup_point    Unsupported("geography(Point,4326)")
+  pickup_address  String
+  photo_id        String?                              @db.Uuid
+  status          DonationStatus                       @default(AVAILABLE)
+  version         Int                                  @default(1)
+  created_at      DateTime                             @default(now()) @db.Timestamptz(6)
+  donor           User                                 @relation(fields: [donor_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  photo           Photo?                               @relation(fields: [photo_id, donor_id], references: [id, donor_id], onDelete: Restrict, onUpdate: Restrict)
+  requests        FoodRequest[]
+  deliveries      Delivery[]
+
+  @@index([status, use_by])
+  @@index([donor_id])
+  @@index([photo_id, donor_id])
+  @@map("donations")
+  @@index([pickup_point], type: Gist, map: "donations_pickup_point_gist")
+}
+
+model FoodRequest {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  donation_id  String        @db.Uuid
+  orphanage_id String        @db.Uuid
+  status       RequestStatus @default(ACCEPTED)
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  donation     Donation      @relation(fields: [donation_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orphanage    User          @relation(fields: [orphanage_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  delivery     Delivery?
+
+  @@unique([id, donation_id, orphanage_id])
+  @@index([orphanage_id])
+  @@index([donation_id])
+  @@map("food_requests")
+}
+
+model Delivery {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_id   String             @unique @db.Uuid
+  donation_id  String             @db.Uuid
+  orphanage_id String             @db.Uuid
+  volunteer_id String?            @db.Uuid
+  status       DeliveryStatus     @default(AWAITING_CLAIM)
+  version      Int                @default(1)
+  pickup_at    DateTime?          @db.Timestamptz(6)
+  completed_at DateTime?          @db.Timestamptz(6)
+  checklist    Json?
+  packaging    String?
+  rule_id      String?            @db.Uuid
+  request      FoodRequest        @relation(fields: [request_id, donation_id, orphanage_id], references: [id, donation_id, orphanage_id], onDelete: Restrict, onUpdate: Restrict)
+  donation     Donation           @relation(fields: [donation_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orphanage    User               @relation("Recipient", fields: [orphanage_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  volunteer    User?              @relation("Volunteer", fields: [volunteer_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  rule         RiskRule?          @relation(fields: [rule_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignments  DeviceAssignment[]
+  alerts       Alert[]
+  challenges   ReceiptChallenge[]
+  waste_record WasteRecord?
+  locations    LocationHistory[]
+
+  @@unique([id, orphanage_id])
+  @@unique([request_id, donation_id, orphanage_id])
+  @@index([orphanage_id, status])
+  @@index([volunteer_id, status])
+  @@index([donation_id])
+  @@index([rule_id])
+  @@map("deliveries")
+}
+
+model IotDevice {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code           String             @unique
+  mode           DeviceMode
+  credential_ref String
+  enabled        Boolean            @default(true)
+  adc_max        Int
+  last_seen_at   DateTime?          @db.Timestamptz(6)
+  assignments    DeviceAssignment[]
+
+  @@map("iot_devices")
+}
+
+model DeviceAssignment {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  device_id   String          @db.Uuid
+  delivery_id String          @db.Uuid
+  start_at    DateTime        @db.Timestamptz(6)
+  end_at      DateTime?       @db.Timestamptz(6)
+  device      IotDevice       @relation(fields: [device_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  delivery    Delivery        @relation(fields: [delivery_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  readings    SensorReading[]
+
+  @@unique([id, device_id])
+  @@index([delivery_id, start_at])
+  @@map("device_assignments")
+}
+
+model SensorReading {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignment_id      String           @db.Uuid
+  device_id          String           @db.Uuid
+  boot_id            String           @db.Uuid
+  sequence           BigInt
+  captured_at        DateTime         @db.Timestamptz(6)
+  received_at        DateTime         @default(now()) @db.Timestamptz(6)
+  temperature_c      Float?           @db.DoublePrecision
+  humidity_pct       Float?           @db.DoublePrecision
+  gas_resistance_ohm Float?           @db.DoublePrecision
+  pressure_hpa       Float?           @db.DoublePrecision
+  mq2_raw            Int?
+  buzzer             Boolean
+  quality            ReadingQuality
+  assignment         DeviceAssignment @relation(fields: [assignment_id, device_id], references: [id, device_id], onDelete: Restrict, onUpdate: Restrict)
+  alerts             Alert[]
+
+  @@unique([device_id, boot_id, sequence])
+  @@index([assignment_id, captured_at, id])
+  @@index([device_id, captured_at])
+  @@index([captured_at])
+  @@map("sensor_readings")
+}
+
+model RiskRule {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category     Category
+  version      String
+  parameters   Json
+  demo         Boolean
+  effective_at DateTime   @db.Timestamptz(6)
+  deliveries   Delivery[]
+  alerts       Alert[]
+
+  @@unique([category, version])
+  @@map("risk_rules")
+}
+
+model Alert {
+  id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  delivery_id         String         @db.Uuid
+  reading_id          String?        @db.Uuid
+  rule_id             String         @db.Uuid
+  cause               String
+  severity            Severity
+  status              AlertStatus    @default(OPEN)
+  created_at          DateTime       @default(now()) @db.Timestamptz(6)
+  ack_actor_id        String?        @db.Uuid
+  ack_at              DateTime?      @db.Timestamptz(6)
+  resolution_actor_id String?        @db.Uuid
+  resolution_at       DateTime?      @db.Timestamptz(6)
+  inspection          String?
+  disposition         String?
+  delivery            Delivery       @relation(fields: [delivery_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reading             SensorReading? @relation(fields: [reading_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  rule                RiskRule       @relation(fields: [rule_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ack_actor           User?          @relation("AcknowledgedBy", fields: [ack_actor_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  resolution_actor    User?          @relation("ResolvedBy", fields: [resolution_actor_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([delivery_id, created_at])
+  @@index([reading_id])
+  @@index([rule_id])
+  @@map("alerts")
+}
+
+model ReceiptChallenge {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  delivery_id    String    @db.Uuid
+  orphanage_id   String    @db.Uuid
+  code_digest    String
+  expires_at     DateTime  @db.Timestamptz(6)
+  attempts       Int       @default(0)
+  invalidated_at DateTime? @db.Timestamptz(6)
+  used_at        DateTime? @db.Timestamptz(6)
+  delivery       Delivery  @relation(fields: [delivery_id, orphanage_id], references: [id, orphanage_id], onDelete: Restrict, onUpdate: Restrict)
+  orphanage      User      @relation(fields: [orphanage_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([expires_at])
+  @@index([orphanage_id])
+  @@map("receipt_challenges")
+}
+
+model WasteRecord {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  delivery_id       String   @unique @db.Uuid
+  accepted_quantity Decimal  @db.Decimal(12, 3)
+  rejected_quantity Decimal  @db.Decimal(12, 3)
+  unit              Unit
+  reason            String?
+  disposal_outcome  String?
+  delivery          Delivery @relation(fields: [delivery_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("waste_records")
+}
+
+model LocationHistory {
+  id           String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  delivery_id  String                               @db.Uuid
+  volunteer_id String                               @db.Uuid
+  captured_at  DateTime                             @db.Timestamptz(6)
+  received_at  DateTime                             @default(now()) @db.Timestamptz(6)
+  point        Unsupported("geography(Point,4326)")
+  accuracy_m   Float                                @db.DoublePrecision
+  delivery     Delivery                             @relation(fields: [delivery_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  volunteer    User                                 @relation(fields: [volunteer_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([delivery_id, volunteer_id, captured_at])
+  @@index([captured_at])
+  @@index([volunteer_id])
+  @@map("location_history")
+  @@index([point], type: Gist, map: "location_history_point_gist")
+}
+
+model Notification {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id    String    @db.Uuid
+  event_id    String    @db.Uuid
+  kind        String
+  resource_id String    @db.Uuid
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  read_at     DateTime? @db.Timestamptz(6)
+  owner       User      @relation(fields: [owner_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  event       AuditLog  @relation(fields: [event_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([owner_id, event_id])
+  @@index([owner_id, created_at, id])
+  @@map("notifications")
+}
+
+model PushToken {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id        String   @db.Uuid
+  protected_token String
+  token_digest    String   @unique
+  updated_at      DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  owner           User     @relation(fields: [owner_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([owner_id])
+  @@map("push_tokens")
+}
+
+model AuditLog {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id      String?        @db.Uuid
+  entity_type   String
+  entity_id     String         @db.Uuid
+  from_state    String?
+  to_state      String?
+  reason        String
+  request_id    String
+  timestamp     DateTime       @default(now()) @db.Timestamptz(6)
+  actor         User?          @relation(fields: [actor_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notifications Notification[]
+  outbox        Outbox[]
+
+  @@index([entity_type, entity_id, timestamp])
+  @@index([actor_id])
+  @@index([timestamp])
+  @@map("audit_logs")
+}
+
+model Outbox {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  event_id        String    @db.Uuid
+  channel         String
+  destination     String
+  payload         Json
+  attempts        Int       @default(0)
+  lease_until     DateTime? @db.Timestamptz(6)
+  next_attempt_at DateTime  @default(now()) @db.Timestamptz(6)
+  sent_at         DateTime? @db.Timestamptz(6)
+  last_error      String?
+  event           AuditLog  @relation(fields: [event_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([event_id, channel, destination])
+  @@map("outbox")
+}
+
+model IdempotencyKey {
+  actor_id         String   @db.Uuid
+  route            String
+  key              String
+  request_digest   String
+  result_reference String   @db.Uuid
+  result_status    Int
+  expires_at       DateTime @db.Timestamptz(6)
+  actor            User     @relation(fields: [actor_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([actor_id, route, key])
+  @@index([expires_at])
+  @@map("idempotency_keys")
+}

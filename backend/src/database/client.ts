@@ -1,0 +1,36 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../generated/prisma/client.js';
+import { env } from '../config/env.js';
+
+let client: PrismaClient | undefined;
+
+export function getPrisma(): PrismaClient {
+  if (!env.DATABASE_URL) throw new Error('DATABASE_URL is not configured.');
+  const schema = new URL(env.DATABASE_URL).searchParams.get('schema') ?? 'public';
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(schema)) throw new Error('Invalid database schema name.');
+  client ??= new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString: env.DATABASE_URL,
+      max: env.DATABASE_POOL_MAX,
+      connectionTimeoutMillis: env.DATABASE_CONNECT_TIMEOUT_MS,
+      idleTimeoutMillis: 30000,
+      statement_timeout: 10000,
+      options: `-c timezone=UTC -c search_path=${schema},public,extensions`,
+    }, { schema }),
+    log: [],
+  });
+  return client;
+}
+
+export async function databaseReady(): Promise<boolean> {
+  if (!env.DATABASE_URL) return false;
+  try {
+    await getPrisma().$queryRaw`SELECT 1`;
+    return true;
+  } catch { return false; }
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  if (client) await client.$disconnect();
+  client = undefined;
+}

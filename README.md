@@ -2,6 +2,8 @@
 
 Phase 2 initializes the web client, API and isolated simulator. Use Node.js 22 LTS (tested with 22.17.0) and npm. Each directory has its own lockfile.
 
+Phase 3 adds Prisma/PostgreSQL architecture. See the [database implementation guide](docs/DATABASE_IMPLEMENTATION.md) for configuration, migrations and pending live verification. No database has been migrated yet. Run `npm run prisma:generate` after backend installation before development; builds and type checking generate the client automatically. `/health/ready` separately reports database connectivity, returning 503 when unavailable.
+
 In separate terminals:
 
 ```powershell
