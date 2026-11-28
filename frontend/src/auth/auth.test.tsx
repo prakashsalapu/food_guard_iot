@@ -1,0 +1,431 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { AxiosError, AxiosHeaders } from 'axios';
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
+import {
+  accountClient,
+  authApi,
+  authTransport,
+  initializeSession,
+  refreshSession,
+} from './api';
+import { acceptSession, clearSession, useAuth } from './store';
+import { homePath, registrationSchema } from './contracts';
+import type { Role, SessionResult, User } from './contracts';
+import { RequireAuth, RequireRole } from './routes';
+import { LoginPage } from './public-pages';
+import { queryClient } from '../lib/query-client';
+
+const user: User = {
+  id: 'a0000000-0000-4000-8000-000000000001',
+  role: 'DONOR',
+  approval: 'APPROVED',
+  verified: true,
+};
+const session: SessionResult = {
+  user,
+  accessToken: 'unit-access',
+  csrfToken: 'unit-csrf',
+};
+function response(
+  config: InternalAxiosRequestConfig,
+  data: unknown,
+  status = 200,
+) {
+  return { config, data, status, statusText: '', headers: new AxiosHeaders() };
+}
+function denied(config: InternalAxiosRequestConfig, status = 401) {
+  return new AxiosError(
+    'Denied',
+    undefined,
+    config,
+    undefined,
+    response(
+      config,
+      { code: 'UNAUTHENTICATED', message: 'Invalid credentials or session.' },
+      status,
+    ),
+  );
+}
+const originalAuthAdapter = authTransport.defaults.adapter;
+const originalAccountAdapter = accountClient.defaults.adapter;
+beforeEach(() => {
+  // jsdom has no cross-tab Web Locks; real browser tests cover serialization.
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: async (_name: string, action: () => Promise<unknown>) =>
+        action(),
+    },
+  });
+  clearSession();
+  useAuth.setState({ initialized: false });
+  queryClient.clear();
+});
+afterEach(() => {
+  cleanup();
+  authTransport.defaults.adapter = originalAuthAdapter;
+  accountClient.defaults.adapter = originalAccountAdapter;
+  vi.restoreAllMocks();
+});
+
+describe('session transport', () => {
+  it('fails closed when cross-tab cookie locking is unavailable', async () => {
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: undefined,
+    });
+    const adapter = vi.fn();
+    authTransport.defaults.adapter = adapter;
+    await initializeSession();
+    expect(adapter).not.toHaveBeenCalled();
+    expect(useAuth.getState().initialized).toBe(false);
+    expect(useAuth.getState().error).toContain('HTTPS or localhost');
+  });
+  it('clears the previous account cache when a refresh changes identity', async () => {
+    acceptSession(session);
+    queryClient.setQueryData(['private', 'profile'], 'previous-account-data');
+    const next = {
+      ...session,
+      user: { ...user, id: 'b0000000-0000-4000-8000-000000000002' },
+    };
+    authTransport.defaults.adapter = async (config) =>
+      response(config, {
+        data: config.url === '/auth/csrf' ? { csrfToken: 'csrf' } : next,
+      });
+    await refreshSession();
+    expect(useAuth.getState().user?.id).toBe(next.user.id);
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+  it('never replays a previous account request under a replacement identity', async () => {
+    acceptSession(session);
+    let requests = 0;
+    const next = {
+      ...session,
+      user: { ...user, id: 'b0000000-0000-4000-8000-000000000002' },
+    };
+    authTransport.defaults.adapter = async (config) =>
+      response(config, {
+        data: config.url === '/auth/csrf' ? { csrfToken: 'csrf' } : next,
+      });
+    accountClient.defaults.adapter = async (config) => {
+      requests += 1;
+      throw denied(config);
+    };
+    await expect(
+      accountClient.patch('/me/profile', {
+        displayName: 'Previous account input',
+      }),
+    ).rejects.toBeInstanceOf(AxiosError);
+    expect(requests).toBe(1);
+    expect(useAuth.getState().user?.id).toBe(next.user.id);
+  });
+  it('bootstraps CSRF and restores a session once for concurrent initialization', async () => {
+    const calls: string[] = [];
+    authTransport.defaults.adapter = async (config) => {
+      calls.push(config.url!);
+      expect(config.withCredentials).toBe(true);
+      if (config.url === '/auth/csrf')
+        return response(config, { data: { csrfToken: 'bootstrap' } });
+      expect(config.headers.get('X-CSRF-Token')).toBe('bootstrap');
+      return response(config, { data: session });
+    };
+    await Promise.all([initializeSession(), initializeSession()]);
+    expect(calls).toEqual(['/auth/csrf', '/auth/refresh']);
+    expect(useAuth.getState()).toMatchObject({
+      initialized: true,
+      user,
+      accessToken: 'unit-access',
+    });
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+  it('shares one refresh across concurrent 401s and retries with the rotated bearer token', async () => {
+    acceptSession(session);
+    let rotations = 0;
+    authTransport.defaults.adapter = async (config) => {
+      if (config.url === '/auth/csrf')
+        return response(config, { data: { csrfToken: 'fresh-csrf' } });
+      rotations += 1;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return response(config, { data: { ...session, accessToken: 'rotated' } });
+    };
+    const received: unknown[] = [];
+    accountClient.defaults.adapter = async (config) => {
+      received.push(config.headers.get('Authorization'));
+      if (config.headers.get('Authorization') === 'Bearer unit-access')
+        throw denied(config);
+      return response(config, { data: {} });
+    };
+    await Promise.all([
+      accountClient.get('/me'),
+      accountClient.get('/me/profile'),
+      accountClient.get('/me/sessions'),
+    ]);
+    expect(rotations).toBe(1);
+    expect(received.filter((value) => value === 'Bearer rotated')).toHaveLength(
+      3,
+    );
+  });
+  it('does not rotate again for a late old-token response', async () => {
+    acceptSession(session);
+    let rotations = 0;
+    authTransport.defaults.adapter = async (config) => {
+      if (config.url === '/auth/csrf')
+        return response(config, { data: { csrfToken: 'fresh' } });
+      rotations += 1;
+      return response(config, { data: { ...session, accessToken: 'rotated' } });
+    };
+    accountClient.defaults.adapter = async (config) => {
+      if (config.headers.get('Authorization') === 'Bearer unit-access') {
+        if (config.url === '/me/profile')
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        throw denied(config);
+      }
+      return response(config, { data: {} });
+    };
+    await Promise.all([
+      accountClient.get('/me'),
+      accountClient.get('/me/profile'),
+    ]);
+    expect(rotations).toBe(1);
+  });
+  it('clears private state on expiration and never loops on a retried 401', async () => {
+    acceptSession(session);
+    queryClient.setQueryData(['private', 'profile'], { contact: 'test' });
+    let rotations = 0;
+    authTransport.defaults.adapter = async (config) => {
+      if (config.url === '/auth/csrf')
+        return response(config, { data: { csrfToken: 'csrf' } });
+      rotations += 1;
+      return response(config, { data: { ...session, accessToken: 'rotated' } });
+    };
+    accountClient.defaults.adapter = async (config) => {
+      throw denied(config);
+    };
+    await expect(accountClient.get('/me')).rejects.toBeInstanceOf(AxiosError);
+    expect(rotations).toBe(1);
+    expect(useAuth.getState().user).toBeNull();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+  it('distinguishes an unavailable service from an anonymous session during bootstrap', async () => {
+    authTransport.defaults.adapter = async () => {
+      throw new AxiosError('offline');
+    };
+    await initializeSession();
+    expect(useAuth.getState().initialized).toBe(false);
+    expect(useAuth.getState().error).toContain('Unable to reach');
+    authTransport.defaults.adapter = async (config) => {
+      throw denied(config);
+    };
+    await initializeSession();
+    expect(useAuth.getState().initialized).toBe(true);
+    expect(useAuth.getState().user).toBeNull();
+  });
+  it('does not install a refresh result that completes after logout', async () => {
+    acceptSession(session);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let entered!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    authTransport.defaults.adapter = async (config) => {
+      if (config.url === '/auth/csrf')
+        return response(config, { data: { csrfToken: 'csrf' } });
+      if (config.url === '/auth/logout') return response(config, null, 204);
+      entered();
+      await gate;
+      return response(config, { data: session });
+    };
+    const refresh = refreshSession();
+    await ready;
+    await authApi.logout();
+    release();
+    await refresh;
+    expect(useAuth.getState().accessToken).toBeNull();
+  });
+  it('uses fresh CSRF for logout and clears the query cache', async () => {
+    acceptSession(session);
+    queryClient.setQueryData(['private'], 'private');
+    authTransport.defaults.adapter = async (config) => {
+      if (config.url === '/auth/csrf')
+        return response(config, { data: { csrfToken: 'latest' } });
+      expect(config.url).toBe('/auth/logout');
+      expect(config.headers.get('X-CSRF-Token')).toBe('latest');
+      return response(config, null, 204);
+    };
+    await authApi.logout();
+    expect(useAuth.getState().user).toBeNull();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+  it('keeps a failed network logout retryable', async () => {
+    acceptSession(session);
+    authTransport.defaults.adapter = async () => {
+      throw new AxiosError('offline');
+    };
+    await expect(authApi.logout()).rejects.toBeInstanceOf(AxiosError);
+    expect(useAuth.getState().user).toEqual(user);
+  });
+  it('discards a private response that arrives after sign-out', async () => {
+    acceptSession(session);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let entered!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    accountClient.defaults.adapter = async (config) => {
+      entered();
+      await gate;
+      return response(config, { data: user });
+    };
+    authTransport.defaults.adapter = async (config) =>
+      response(
+        config,
+        config.url === '/auth/csrf' ? { data: { csrfToken: 'csrf' } } : null,
+      );
+    const request = authApi.currentUser();
+    await ready;
+    await authApi.logout();
+    release();
+    await expect(request).rejects.toBeInstanceOf(AxiosError);
+    expect(useAuth.getState().user).toBeNull();
+  });
+  it('does not auto-repeat an incorrect current-password command', async () => {
+    acceptSession(session);
+    let commands = 0;
+    authTransport.defaults.adapter = (async (config) =>
+      response(config, {
+        data: config.url === '/auth/csrf' ? { csrfToken: 'csrf' } : session,
+      })) as AxiosAdapter;
+    accountClient.defaults.adapter = async (config) => {
+      commands += 1;
+      throw denied(config);
+    };
+    await expect(
+      authApi.changePassword({
+        currentPassword: 'wrong',
+        newPassword: 'new-test-password',
+      }),
+    ).rejects.toBeInstanceOf(AxiosError);
+    expect(commands).toBe(1);
+    expect(useAuth.getState().user).toEqual(user);
+  });
+});
+
+describe('routing and validation', () => {
+  it('exposes labelled login controls and an accessible password visibility toggle', async () => {
+    clearSession();
+    const keyboard = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    const password = screen.getByLabelText('Password', { exact: true });
+    expect(password.getAttribute('type')).toBe('password');
+    await keyboard.click(
+      screen.getByRole('button', { name: /^Show password$/ }),
+    );
+    expect(password.getAttribute('type')).toBe('text');
+    expect(
+      screen
+        .getByRole('button', { name: /^Hide password$/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      screen
+        .getByLabelText('Email address', { exact: true })
+        .getAttribute('autocomplete'),
+    ).toBe('username');
+  });
+  function guards(path: string, role: Role = 'DONOR') {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/login" element={<p>Login page</p>} />
+          <Route path="/unauthorized" element={<p>Unauthorized page</p>} />
+          <Route path="/account/status" element={<p>Pending account</p>} />
+          <Route element={<RequireAuth />}>
+            <Route element={<RequireRole role={role} />}>
+              <Route path="/protected" element={<p>Protected dashboard</p>} />
+            </Route>
+            <Route path="/profile" element={<Outlet />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+  it('waits for initialization before redirecting', () => {
+    guards('/protected');
+    expect(screen.getByRole('status').textContent).toContain('Restoring');
+  });
+  it('redirects anonymous users', () => {
+    clearSession();
+    guards('/protected');
+    expect(screen.getByText('Login page')).toBeTruthy();
+  });
+  it.each(['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)(
+    'permits only the %s role dashboard',
+    (role) => {
+      acceptSession({ ...session, user: { ...user, role } });
+      guards('/protected', role);
+      expect(screen.getByText('Protected dashboard')).toBeTruthy();
+    },
+  );
+  it('blocks cross-role access', () => {
+    acceptSession(session);
+    guards('/protected', 'ADMIN');
+    expect(screen.getByText('Unauthorized page')).toBeTruthy();
+  });
+  it.each([
+    { verified: false },
+    { approval: 'PENDING' as const },
+    { approval: 'SUSPENDED' as const },
+  ])('blocks an ineligible account: %j', (patch) => {
+    acceptSession({ ...session, user: { ...user, ...patch } });
+    guards('/protected');
+    expect(screen.getByText('Pending account')).toBeTruthy();
+  });
+  it('maps all roles to their own dashboard and ineligible accounts to status', () => {
+    for (const role of ['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)
+      expect(homePath({ ...user, role })).toBe(
+        `/${role.toLowerCase()}/dashboard`,
+      );
+    expect(homePath({ ...user, verified: false })).toBe('/account/status');
+  });
+  it('rejects admin registration, blank coordinates, missing contact and excessive UTF-8 password bytes', () => {
+    const valid = {
+      email: 'adult@example.invalid',
+      password: 'test-password-long',
+      role: 'DONOR',
+      displayName: 'Test',
+      adultContact: 'Adult contact',
+      servicePoint: { lat: 12, lng: 77 },
+    };
+    expect(registrationSchema.safeParse(valid).success).toBe(true);
+    expect(
+      registrationSchema.safeParse({ ...valid, role: 'ADMIN' }).success,
+    ).toBe(false);
+    expect(
+      registrationSchema.safeParse({ ...valid, adultContact: '' }).success,
+    ).toBe(false);
+    expect(
+      registrationSchema.safeParse({
+        ...valid,
+        servicePoint: { lat: NaN, lng: 77 },
+      }).success,
+    ).toBe(false);
+    expect(
+      registrationSchema.safeParse({ ...valid, password: 'é'.repeat(37) })
+        .success,
+    ).toBe(false);
+  });
+});

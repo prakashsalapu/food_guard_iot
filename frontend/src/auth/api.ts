@@ -1,0 +1,291 @@
+import axios, { AxiosError, AxiosHeaders } from 'axios';
+import { z } from 'zod';
+import { api } from '../lib/api';
+import { queryClient } from '../lib/query-client';
+import { acceptSession, clearSession, useAuth } from './store';
+import {
+  loginSchema,
+  passwordChangeSchema,
+  profileSchema,
+  profileUpdateSchema,
+  registrationSchema,
+  sessionResultSchema,
+  sessionsSchema,
+  userSchema,
+} from './contracts';
+import type {
+  LoginInput,
+  PasswordInput,
+  ProfileInput,
+  RegistrationInput,
+} from './contracts';
+
+// VITE_API_URL is the existing API root (/api); accept an explicitly versioned root too.
+const root = String(api.defaults.baseURL)
+  .replace(/\/+$/, '')
+  .replace(/\/v1$/, '');
+export const authTransport = axios.create({
+  baseURL: `${root}/v1`,
+  timeout: 10000,
+  withCredentials: true,
+});
+export const accountClient = axios.create({
+  baseURL: `${root}/v1`,
+  timeout: 10000,
+  withCredentials: true,
+});
+const errorSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  details: z
+    .array(z.object({ field: z.string(), message: z.string() }))
+    .optional(),
+});
+class UnsupportedSessionContext extends Error {}
+export function apiError(error: unknown) {
+  if (error instanceof UnsupportedSessionContext)
+    return {
+      code: 'BROWSER_UNSUPPORTED',
+      message: error.message,
+      details: undefined,
+    };
+  if (error instanceof z.ZodError)
+    return {
+      code: 'INVALID_RESPONSE',
+      message: 'The service returned an unexpected response. Please try again.',
+      details: undefined,
+    };
+  const body = errorSchema.safeParse(
+    axios.isAxiosError(error) ? error.response?.data : undefined,
+  );
+  if (body.success) return body.data;
+  return {
+    code: 'UNAVAILABLE',
+    message:
+      'Unable to reach the service. Check your connection and try again.',
+    details: undefined,
+  };
+}
+function isExpired(error: unknown) {
+  return axios.isAxiosError(error) && error.response?.status === 401;
+}
+let epoch = 0;
+let refreshing: Promise<void> | null = null;
+let initializing: Promise<void> | null = null;
+// Web Locks also serialize rotating-cookie commands across tabs. No token is persisted or broadcast.
+async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks)
+    return navigator.locks.request('foodguard-auth-cookie', action);
+  // Do not silently drop cross-tab serialization on insecure or unsupported browsers.
+  throw new UnsupportedSessionContext(
+    'Use an up-to-date browser on HTTPS or localhost to access secure sessions.',
+  );
+}
+const channel =
+  typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('foodguard-session')
+    : null;
+function forget(message: string | null = null, broadcast = false) {
+  epoch += 1;
+  clearSession(message);
+  void queryClient.cancelQueries();
+  queryClient.clear();
+  if (broadcast) channel?.postMessage('signed-out');
+}
+if (channel)
+  channel.onmessage = (event: MessageEvent<unknown>) => {
+    if (event.data === 'signed-out')
+      forget('You have signed out in another tab.');
+  };
+
+if (import.meta.hot)
+  import.meta.hot.dispose(() => {
+    epoch += 1;
+    channel?.close();
+  });
+
+export function refreshSession(): Promise<void> {
+  if (refreshing) return refreshing;
+  const started = epoch;
+  const hadSession = !!useAuth.getState().user;
+  refreshing = cookieLock(async () => {
+    if (epoch !== started) return;
+    // Always bootstrap inside the lock: another tab may have rotated the shared cookie.
+    const csrf = z
+      .object({ csrfToken: z.string().min(1) })
+      .parse((await authTransport.get('/auth/csrf')).data.data);
+    const result = sessionResultSchema.parse(
+      (
+        await authTransport.post(
+          '/auth/refresh',
+          {},
+          { headers: { 'X-CSRF-Token': csrf.csrfToken } },
+        )
+      ).data.data,
+    );
+    if (epoch === started) {
+      const previous = useAuth.getState().user;
+      if (previous && previous.id !== result.user.id) forget();
+      acceptSession(result);
+    }
+  })
+    .catch((error: unknown) => {
+      if (epoch === started && isExpired(error))
+        forget(
+          hadSession ? 'Your session has expired. Please sign in again.' : null,
+        );
+      throw error;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+export function initializeSession(): Promise<void> {
+  if (initializing) return initializing;
+  if (useAuth.getState().initialized) return Promise.resolve();
+  useAuth.setState({ loading: true, error: null });
+  initializing = refreshSession()
+    .catch((error: unknown) => {
+      if (!isExpired(error))
+        useAuth.setState({ error: apiError(error).message });
+    })
+    .finally(() => {
+      useAuth.setState({ loading: false });
+      initializing = null;
+    });
+  return initializing;
+}
+type RetryConfig = NonNullable<AxiosError['config']> & {
+  authRetried?: boolean;
+  authEpoch?: number;
+};
+accountClient.interceptors.request.use((config) => {
+  (config as RetryConfig).authEpoch = epoch;
+  const token = useAuth.getState().accessToken;
+  if (token) config.headers.set('Authorization', `Bearer ${token}`);
+  return config;
+});
+accountClient.interceptors.response.use(
+  (response) => {
+    if ((response.config as RetryConfig).authEpoch !== epoch)
+      throw new AxiosError(
+        'Account changed while the request was in progress.',
+      );
+    return response;
+  },
+  async (error: unknown) => {
+    if (
+      !axios.isAxiosError(error) ||
+      !error.config ||
+      error.response?.status !== 401
+    )
+      throw error;
+    const config = error.config as RetryConfig;
+    if (config.authEpoch !== epoch) throw error;
+    // A wrong current password is a command failure, not an expired access token.
+    if (config.url === '/me/change-password') throw error;
+    if (config.authRetried) {
+      if (
+        config.headers.get('Authorization') ===
+        `Bearer ${useAuth.getState().accessToken}`
+      )
+        forget('Your session has expired. Please sign in again.');
+      throw error;
+    }
+    config.authRetried = true;
+    const attempted = AxiosHeaders.from(config.headers).get('Authorization');
+    const current = useAuth.getState().accessToken;
+    // A late 401 from an old session must use the already rotated token, not rotate again.
+    if (!current || attempted === `Bearer ${current}`) await refreshSession();
+    // Do not replay a previous account's form submission under a replacement identity.
+    if (config.authEpoch !== epoch) throw error;
+    if (!useAuth.getState().accessToken) throw error;
+    // These account endpoints authenticate before invoking the handler; 401 cannot commit a mutation.
+    return accountClient.request(config);
+  },
+);
+export const authApi = {
+  register: async (input: RegistrationInput) =>
+    z
+      .object({ message: z.string() })
+      .parse(
+        (
+          await authTransport.post(
+            '/auth/register',
+            registrationSchema.parse(input),
+          )
+        ).data.data,
+      ),
+  login: async (input: LoginInput) => {
+    useAuth.setState({ loading: true, error: null });
+    try {
+      await cookieLock(async () => {
+        const result = sessionResultSchema.parse(
+          (await authTransport.post('/auth/login', loginSchema.parse(input)))
+            .data.data,
+        );
+        forget(null, true);
+        acceptSession(result);
+      });
+    } catch (error) {
+      useAuth.setState({ error: apiError(error).message });
+      throw error;
+    } finally {
+      useAuth.setState({ loading: false });
+    }
+  },
+  currentUser: async () => {
+    const user = userSchema.parse((await accountClient.get('/me')).data.data);
+    useAuth.setState({ user });
+    return user;
+  },
+  profile: async () =>
+    profileSchema.parse((await accountClient.get('/me/profile')).data.data),
+  updateProfile: async (input: ProfileInput) =>
+    profileSchema.parse(
+      (
+        await accountClient.patch(
+          '/me/profile',
+          profileUpdateSchema.parse(input),
+        )
+      ).data.data,
+    ),
+  sessions: async () =>
+    sessionsSchema.parse((await accountClient.get('/me/sessions')).data.data),
+  revokeSession: async (id: string) => {
+    await accountClient.delete(`/me/sessions/${z.uuid().parse(id)}`);
+    // The API deliberately does not identify the current session: recheck after any revocation.
+    await authApi.currentUser();
+  },
+  changePassword: async (input: PasswordInput) => {
+    // Refresh first, so the command's 401 can unambiguously describe a wrong current password.
+    await refreshSession();
+    await accountClient.post(
+      '/me/change-password',
+      passwordChangeSchema.parse(input),
+    );
+    forget(null, true);
+  },
+  logout: async () => {
+    useAuth.setState({ loading: true });
+    try {
+      await cookieLock(async () => {
+        const csrf = z
+          .object({ csrfToken: z.string() })
+          .parse((await authTransport.get('/auth/csrf')).data.data);
+        await authTransport.post(
+          '/auth/logout',
+          {},
+          { headers: { 'X-CSRF-Token': csrf.csrfToken } },
+        );
+      });
+      forget(null, true);
+    } catch (error) {
+      if (isExpired(error)) forget(null, true);
+      else throw error; // Keep the account visible so a network failure can be retried honestly.
+    } finally {
+      useAuth.setState({ loading: false });
+    }
+  },
+};

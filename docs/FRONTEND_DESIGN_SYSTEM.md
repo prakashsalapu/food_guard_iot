@@ -1,0 +1,7 @@
+﻿# Phase 5 frontend foundation
+
+The authenticated application shell in `frontend/src/dashboard/Shell.tsx` uses one role-specific navigation configuration in `navigation.ts`. Routes are generated under the existing authentication and role/operational guards. The native mobile dialog provides focus containment and Escape handling; the profile menu exposes the existing secure logout action. Pending accounts receive only account navigation. Volunteer availability is read from the existing profile endpoint. Admin user management reads `/api/v1/admin/users` with its cursor and remains read-only.
+
+`frontend/src/components/ui/foundation.tsx` supplies cards, buttons, status badges, page headers, tables, pagination, empty/error/loading states, chart containers, metrics and sensor cards. `feedback.tsx` provides native dialog and toast building blocks. Existing React Hook Form input controls remain shared by authentication/profile pages. The shell uses Lucide icons and semantic CSS tokens in `index.css`, with self-hosted Inter. Future sections are explicit unavailable states; no values are presented as real measurements. Backend authorization remains authoritative.
+
+The dashboard is a foundation and does not implement donation, delivery, monitoring or notification services. Native dialog/details are used for the drawer and account menu; no additional shadcn/Radix component package was installed. No dark theme was specified in the UI guidelines. Accessibility beyond the documented checks, including screen-reader and 200% zoom review, remains to be verified.

@@ -1,4 +1,6 @@
-# Phase 4 backend authentication implementation
+# Phase 4A backend authentication implementation
+
+Phase 4B is the separate browser authentication client described in [FRONTEND_AUTH.md](FRONTEND_AUTH.md). Backend endpoint behavior below remains unchanged.
 
 The authentication module is in `backend/src/auth/`. It uses bcrypt cost 12, HS256 access JWTs with a 15-minute expiry and pinned issuer/audience, and 7-day opaque refresh tokens stored only as SHA-256 digests in `sessions`. Rotation consumes the old row, creates a new row in one transaction, and revokes the family when a consumed token is reused. Every bearer request rechecks its session and current database role, approval and verification state. Password changes and admin approval changes revoke sessions. Refresh cookies are HttpOnly and Secure in HTTPS/production; cookie commands require the configured origin and a session-bound CSRF header. The app accepts only the configured frontend CORS origin.
 
