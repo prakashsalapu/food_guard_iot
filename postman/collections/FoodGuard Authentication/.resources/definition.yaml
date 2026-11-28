@@ -1,0 +1,28 @@
+$kind: collection
+description: Import the local environment and set synthetic credentials in local values. Postman cookie jar is required; log in again when switching roles. Requests mutate the configured database; use a suitable development target. Pending or unverified accounts cannot access operational admin endpoints. Run destructive account actions intentionally.
+variables:
+  - key: baseUrl
+    value: http://localhost:5000
+    disabled: false
+    secret: false
+  - key: origin
+    value: http://localhost:5173
+    disabled: false
+    secret: false
+  - key: accessToken
+    value: ""
+    disabled: false
+    secret: false
+  - key: csrfToken
+    value: ""
+    disabled: false
+    secret: false
+  - key: bearer_token_18qx
+    secret: true
+    disabled: false
+auth:
+  - id: ef7e3739-9255-4f0e-95c3-e582e482ec37
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{accessToken}}"

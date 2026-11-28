@@ -1,0 +1,13 @@
+# Use this workspace to collaborate
+workspace:
+  id: 6cb6a1e7-959f-477a-8a25-589dc8eb9065
+
+localResources:
+  collections:
+    - ../docs/postman/FoodGuard_Authentication.postman_collection.json
+  environments:
+    - ../docs/postman/FoodGuard_Local.postman_environment.json
+
+cloudResources:
+  collections:
+    ../postman/collections/FoodGuard Authentication: ebf0283b-53e4-445a-bb98-b16d14cd963b

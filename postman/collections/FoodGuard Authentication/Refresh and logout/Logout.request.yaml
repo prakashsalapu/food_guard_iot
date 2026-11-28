@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/auth/logout"
+method: POST
+headers:
+  Origin: "{{origin}}"
+  X-CSRF-Token: "{{csrfToken}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 204", () => pm.response.to.have.status(204));
+      if (pm.response.code === 204) { pm.environment.unset("accessToken"); pm.environment.unset("csrfToken"); }
+    language: text/javascript
+order: 3000

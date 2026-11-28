@@ -1,0 +1,29 @@
+import type { RequestHandler } from 'express';
+import { db } from './repository.js';
+import { AuthError } from './service.js';
+import { verifyAccess } from './security.js';
+
+export type Principal = { id: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
+declare module 'express-serve-static-core' { interface Locals { principal?: Principal; requestId?: string } }
+export const authenticate: RequestHandler = async (req, res, next) => {
+  try {
+    const header = req.get('Authorization');
+    if (!header?.startsWith('Bearer ') || header.slice(7).includes(' ')) throw new Error('Missing bearer token');
+    const { userId, sessionId } = verifyAccess(header.slice(7));
+    const session = await db().session.findUnique({ where: { id: sessionId }, include: { user: true } });
+    if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED') throw new Error('Inactive session');
+    res.locals.principal = { id: session.user.id, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
+    next();
+  } catch { next(new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.')); }
+};
+export const requireOperational: RequestHandler = (_req, res, next) => {
+  const user = res.locals.principal;
+  if (!user || user.approval !== 'APPROVED' || !user.verified) return next(new AuthError(403, 'FORBIDDEN', 'Account is not eligible.'));
+  next();
+};
+export function requireRole(...roles: Principal['role'][]): RequestHandler {
+  return (_req, res, next) => roles.includes(res.locals.principal?.role as Principal['role']) ? next() : next(new AuthError(403, 'FORBIDDEN', 'Access denied.'));
+}
+export function requireOwner(principal: Principal, ownerId: string): void {
+  if (principal.role !== 'ADMIN' && principal.id !== ownerId) throw new AuthError(403, 'FORBIDDEN', 'Access denied.');
+}

@@ -1,0 +1,28 @@
+$kind: http-request
+description: Requires configured synthetic account variables. Duplicate accounts return 202.
+url: "{{baseUrl}}/api/v1/auth/register"
+method: POST
+headers:
+  Origin: "{{origin}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{donorEmail}}",
+      "password": "{{password}}",
+      "role": "DONOR",
+      "displayName": "Test DONOR",
+      "adultContact": "Synthetic adult contact",
+      "servicePoint": {
+        "lat": 12.9716,
+        "lng": 77.5946
+      }
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: pm.test("Status 202", () => pm.response.to.have.status(202));
+    language: text/javascript
+order: 1000

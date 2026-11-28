@@ -1,0 +1,23 @@
+$kind: http-request
+description: Set credentials locally. Postman cookie jar stores the HttpOnly refresh cookie; each login replaces the active session cookie.
+url: "{{baseUrl}}/api/v1/auth/login"
+method: POST
+headers:
+  Origin: "{{origin}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{adminEmail}}",
+      "password": "{{password}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) { const data = pm.response.json().data; pm.environment.set("accessToken", data.accessToken); pm.environment.set("csrfToken", data.csrfToken); pm.environment.set("userId", data.user.id); }
+    language: text/javascript
+order: 1000

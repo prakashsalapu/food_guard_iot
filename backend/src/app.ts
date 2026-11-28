@@ -4,17 +4,27 @@ import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
 import type { ErrorRequestHandler } from 'express';
 import pino from 'pino';
+import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { databaseReady } from './database/client.js';
+import { authRouter, meRouter, adminRouter, authError } from './auth/routes.js';
 export const logger = pino();
 export const app = express();
 app.use(helmet());
-app.use(cors({ origin: env.FRONTEND_ORIGIN }));
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === env.FRONTEND_ORIGIN), credentials: true }));
 app.use((req, res, next) => {
   const requestId = randomUUID(); res.locals.requestId = requestId; res.setHeader('X-Request-Id', requestId);
-  const start = Date.now(); res.on('finish', () => logger.info({ requestId, method: req.method, path: req.path, status: res.statusCode, durationMs: Date.now() - start }, 'request')); next();
+  const start = Date.now(); res.on('finish', () => logger.info({ requestId, method: req.method,
+    route: req.route ? `${req.baseUrl}${String(req.route.path)}` : 'unmatched', status: res.statusCode,
+    durationMs: Date.now() - start }, 'request')); next();
 });
 app.use(express.json());
+app.use(cookieParser());
+// Preserve methods and bodies for clients using the pre-versioned auth prefix.
+app.use('/api/auth', (req, res) => { res.redirect(307, `/api/v1/auth${req.url}`); });
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/me', meRouter);
+app.use('/api/v1/admin', adminRouter);
 const health = (_req: express.Request, res: express.Response) => { res.json({ data: { status: 'ok' } }); };
 app.get('/api/health', health);
 app.get('/health/live', health);
@@ -24,6 +34,11 @@ app.get('/health/ready', async (_req, res) => {
 });
 app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND', message: 'Route not found.', requestId: res.locals.requestId }); });
 const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  const known = authError(error, res.locals.requestId);
+  if (known) {
+    if (known.status === 401 || known.status === 403 || known.status === 429) logger.warn({ requestId: res.locals.requestId, code: known.body.code, status: known.status }, 'security decision');
+    res.status(known.status).json(known.body); return;
+  }
   const malformed = error instanceof SyntaxError && 'status' in error && error.status === 400;
   logger.error({ requestId: res.locals.requestId }, 'request failed');
   res.status(malformed ? 400 : 500).json({ code: malformed ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR', message: malformed ? 'Invalid JSON.' : 'An unexpected error occurred.', requestId: res.locals.requestId });

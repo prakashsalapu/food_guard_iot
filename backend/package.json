@@ -16,6 +16,8 @@
     "prisma:status": "prisma migrate status",
     "prisma:seed": "tsx prisma/seed.ts",
     "db:check": "tsx scripts/check-database.ts",
+    "admin:provision": "tsx scripts/provision-admin.ts",
+    "test:auth:isolated": "tsx scripts/verify-auth-isolated.ts",
     "test": "tsx --test tests/*.test.ts",
     "prebuild": "prisma generate",
     "pretypecheck": "prisma generate"
@@ -25,10 +27,13 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bcrypt": "6.0.0",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
     "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.3",
     "pg": "8.23.1",
     "pino": "^9.14.0",
     "zod": "^4.1.12"
@@ -36,8 +41,10 @@
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@types/bcrypt": "6.0.0",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.5",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.19.0",
     "@types/pg": "8.23.1",
     "eslint": "^9.39.0",

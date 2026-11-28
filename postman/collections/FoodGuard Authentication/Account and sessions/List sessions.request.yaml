@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/me/sessions"
+method: GET
+headers:
+  Origin: "{{origin}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) { const sessions = pm.response.json().data; if (sessions.length) pm.environment.set("sessionId", sessions[0].id); }
+    language: text/javascript
+order: 4000

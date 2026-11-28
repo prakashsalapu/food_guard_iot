@@ -1,0 +1,143 @@
+import { Router, type Request, type Response, type NextFunction } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { ZodError, z } from 'zod';
+import { authenticate, requireOperational, requireRole } from './middleware.js';
+import { registerSchema, loginSchema, profileSchema, passwordChangeSchema } from './schemas.js';
+import { AuthError, changePassword, getProfile, login, logout, refresh, register, updateProfile } from './service.js';
+import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie } from './security.js';
+import { db } from './repository.js';
+
+export const authRouter = Router();
+export const meRouter = Router();
+export const adminRouter = Router();
+const wrap = (handler: (req: Request, res: Response) => Promise<void>) =>
+  (req: Request, res: Response, next: NextFunction) => { void handler(req, res).catch(next); };
+const limiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts.', requestId: res.locals.requestId }) });
+const accountLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: (req) => digest(typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : `source:${ipKeyGenerator(req.ip ?? 'unknown')}`),
+  handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts.', requestId: res.locals.requestId }) });
+const requireOrigin = (req: Request) => { if (!approvedOrigin(req)) throw new AuthError(403, 'FORBIDDEN', 'Origin is not allowed.'); };
+async function cookieSession(req: Request, allowConsumed = false) {
+  const token = req.cookies?.[REFRESH_COOKIE] as string | undefined;
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
+  const session = await db().session.findUnique({ where: { refresh_digest: digest(token) } });
+  if (!session || session.revoked_at || (!allowConsumed && session.consumed_at) || session.expires_at <= new Date()) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
+  return { token, session };
+}
+authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
+  const input = registerSchema.parse(req.body);
+  await register(input);
+  res.status(202).json({ data: { message: 'If eligible, account registration has been received.' } });
+}));
+authRouter.post('/login', limiter, accountLimiter, wrap(async (req, res) => {
+  requireOrigin(req);
+  const input = loginSchema.parse(req.body);
+  const result = await login(input.email, input.password);
+  setRefreshCookie(res, result.token);
+  res.json({ data: result.data });
+}));
+authRouter.get('/csrf', wrap(async (req, res) => {
+  requireOrigin(req);
+  const { session } = await cookieSession(req);
+  res.json({ data: { csrfToken: csrfFor(session.id, session.refresh_digest) } });
+}));
+authRouter.post('/refresh', limiter, wrap(async (req, res) => {
+  requireOrigin(req);
+  const { token, session } = await cookieSession(req, true);
+  if (!csrfValid(req, session.id, session.refresh_digest)) throw new AuthError(403, 'FORBIDDEN', 'CSRF validation failed.');
+  const result = await refresh(token);
+  setRefreshCookie(res, result.token);
+  res.json({ data: result.data });
+}));
+authRouter.post('/logout', wrap(async (req, res) => {
+  requireOrigin(req);
+  const { token, session } = await cookieSession(req);
+  if (!csrfValid(req, session.id, session.refresh_digest)) throw new AuthError(403, 'FORBIDDEN', 'CSRF validation failed.');
+  await logout(token);
+  clearRefreshCookie(res);
+  res.status(204).end();
+}));
+meRouter.use(authenticate);
+meRouter.get('/', wrap(async (_req, res) => {
+  const principal = res.locals.principal!;
+  res.json({ data: { id: principal.id, role: principal.role, approval: principal.approval, verified: principal.verified } });
+}));
+meRouter.get('/profile', wrap(async (_req, res) => { res.json({ data: await getProfile(res.locals.principal!.id) }); }));
+meRouter.patch('/profile', wrap(async (req, res) => {
+  const input = profileSchema.parse(req.body);
+  res.json({ data: await updateProfile(res.locals.principal!.id, res.locals.principal!.role, input) });
+}));
+meRouter.post('/change-password', limiter, wrap(async (req, res) => {
+  const input = passwordChangeSchema.parse(req.body);
+  await changePassword(res.locals.principal!.id, input.currentPassword, input.newPassword);
+  clearRefreshCookie(res);
+  res.status(204).end();
+}));
+meRouter.get('/sessions', wrap(async (_req, res) => {
+  const sessions = await db().session.findMany({ where: { user_id: res.locals.principal!.id, consumed_at: null, revoked_at: null, expires_at: { gt: new Date() } },
+    select: { id: true, expires_at: true } });
+  res.json({ data: sessions.map((s) => ({ id: s.id, expiresAt: s.expires_at.toISOString() })), nextCursor: null });
+}));
+meRouter.delete('/sessions/:id', wrap(async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  const result = await db().session.updateMany({ where: { id, user_id: res.locals.principal!.id, revoked_at: null }, data: { revoked_at: new Date() } });
+  if (!result.count) throw new AuthError(404, 'NOT_FOUND', 'Session not found.');
+  res.status(204).end();
+}));
+adminRouter.use(authenticate, requireOperational, requireRole('ADMIN'));
+adminRouter.get('/users', wrap(async (req, res) => {
+  const query = z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: z.string().optional() }).parse(req.query);
+  let cursor: { createdAt: Date; id: string } | undefined;
+  if (query.cursor) {
+    try {
+      const parsed = z.strictObject({ createdAt: z.iso.datetime(), id: z.uuid() }).parse(JSON.parse(Buffer.from(query.cursor, 'base64url').toString('utf8')));
+      cursor = { createdAt: new Date(parsed.createdAt), id: parsed.id };
+    } catch { throw new AuthError(400, 'VALIDATION_ERROR', 'Invalid cursor.'); }
+  }
+  const users = await db().user.findMany({ orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: query.limit + 1,
+    ...(cursor ? { where: { OR: [{ created_at: { lt: cursor.createdAt } }, { created_at: cursor.createdAt, id: { lt: cursor.id } }] } } : {}),
+    select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true } });
+  const page = users.slice(0, query.limit);
+  const last = page.at(-1);
+  const nextCursor = users.length > query.limit && last ? Buffer.from(JSON.stringify({ createdAt: last.created_at.toISOString(), id: last.id })).toString('base64url') : null;
+  res.json({ data: page.map((u) => ({ id: u.id, email: u.email, role: u.role, approval: u.approval, verified: !!u.verified_at, createdAt: u.created_at.toISOString() })), nextCursor });
+}));
+adminRouter.patch('/users/:id', wrap(async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  const input = z.strictObject({ approval: z.enum(['PENDING', 'APPROVED', 'SUSPENDED']), reason: z.string().trim().min(1).max(500) }).parse(req.body);
+  if (id === res.locals.principal!.id) throw new AuthError(403, 'FORBIDDEN', 'Cannot change own approval.');
+  const user = await db().$transaction(async (tx) => {
+    const before = await tx.user.findUnique({ where: { id } });
+    if (!before) throw new AuthError(404, 'NOT_FOUND', 'User not found.');
+    const updated = await tx.user.update({ where: { id }, data: { approval: input.approval } });
+    if (before.approval !== input.approval) {
+      await tx.session.updateMany({ where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date() } });
+      await tx.auditLog.create({ data: { actor_id: res.locals.principal!.id, entity_type: 'USER_APPROVAL', entity_id: id,
+        from_state: before.approval, to_state: input.approval, reason: input.reason, request_id: res.locals.requestId! } });
+    }
+    return updated;
+  });
+  res.json({ data: { id: user.id, role: user.role, approval: user.approval, verified: !!user.verified_at } });
+}));
+export function authError(error: unknown, requestId: string | undefined) {
+  if (error instanceof ZodError) {
+    const details = error.issues.flatMap((issue) => {
+      const field = issue.path.length ? issue.path.join('.') : 'body';
+      if (issue.code === 'unrecognized_keys') return issue.keys.map((key) => ({
+        field: /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key) ? key : 'body', message: 'Unknown field.',
+      }));
+      const message = issue.code === 'invalid_type' ?
+        (issue.message.includes('undefined') ? 'Required.' : `Expected ${issue.expected}.`) :
+        issue.code === 'invalid_format' && 'format' in issue && issue.format === 'email' ? 'Invalid email address.' :
+        issue.code === 'too_small' ? `Must be at least ${issue.minimum}.` :
+        issue.code === 'too_big' ? `Must be at most ${issue.maximum}.` :
+        issue.code === 'invalid_value' && field === 'role' ? 'Must be DONOR, ORPHANAGE, or VOLUNTEER.' :
+        issue.code === 'custom' ? issue.message : 'Invalid value.';
+      return [{ field, message }];
+    });
+    return { status: 400, body: { code: 'VALIDATION_ERROR', message: 'Invalid input.', requestId, details } };
+  }
+  if (error instanceof AuthError) return { status: error.status, body: { code: error.code, message: error.message, requestId } };
+  return null;
+}

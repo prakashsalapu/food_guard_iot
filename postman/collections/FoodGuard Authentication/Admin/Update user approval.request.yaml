@@ -1,0 +1,19 @@
+$kind: http-request
+description: Changes approval and revokes target sessions. Set targetUserId to an appropriate synthetic account.
+url: "{{baseUrl}}/api/v1/admin/users/{{targetUserId}}"
+method: PATCH
+headers:
+  Origin: "{{origin}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "approval": "APPROVED",
+      "reason": "Synthetic development account review"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Status 200", () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 2000

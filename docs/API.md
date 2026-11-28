@@ -2,13 +2,18 @@
 
 All paths below use /api/v1 except /health/live and /health/ready. JSON, camelCase, UUID IDs, RFC 3339 timestamps with offsets, decimal quantity strings and WGS84 points {lat,lng}. Reject unknown input fields, nonfinite numbers, invalid bounds and unsupported units. Responses use {data:object} or {data:array,nextCursor:string|null}; DELETE or empty actions may return 204. Lists default 25, maximum 100; opaque cursor encodes last sort time and ID, newest first. Filters and owner scope apply to every page. Clients must fetch authoritative state after a 409.
 
+Legacy `/api/auth/*` requests receive a 307 redirect to `/api/v1/auth/*`, preserving the HTTP method and request body. New clients should use `/api/v1/auth/*` directly.
+
 Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refresh cookie, Secure, HttpOnly. Deploy same-site custom origins by preference; for cross-site cookies require SameSite=None; Secure and test browser restrictions. Cookie-bearing commands require approved Origin and session-bound CSRF token via X-CSRF-Token (provided at login/refresh; session bootstrap via GET /auth/csrf with credentialed allowlisted origin). Pin signing algorithm, issuer and audience. Check active session, verification and approval on operational calls and socket joins. Hash passwords with bcrypt, reject inputs exceeding 72 UTF-8 bytes, minimum 12 characters. Verify and reset tokens are random, expiring and single-use. Rate-limit auth and email challenges by account and source. Allowlist origins explicitly.
 
 | Routes | Caller, input → successful result |
 |---|---|
-| POST /auth/register | Public {email,password,role,displayName}; public roles only → 202 generic verification notice. |
+| POST /auth/register | Public {email,password,role,displayName,adultContact,servicePoint:{lat,lng}}; public roles only → 202 generic notice, including existing accounts. Adult contact and service point are required to create the profile atomically. |
 | POST /auth/verify-email, /auth/forgot-password, /auth/reset-password | Public {token}, {email}, {token,newPassword}; respectively verify (204), generic 202, reset and revoke sessions (204). |
 | POST /auth/login, /auth/refresh, /auth/logout | {email,password}, cookie, cookie; login/refresh → {accessToken,csrfToken,user:{id,role,approval,verified}} and cookie; logout revokes session and clears cookie. |
+| GET /auth/csrf | Credentialed allowed origin and active refresh cookie → {csrfToken}. |
+| GET /me, POST /me/change-password | Self → current user summary; {currentPassword,newPassword} → 204 and revoke all sessions. |
+| GET /me/sessions, DELETE /me/sessions/:id | Self → active session IDs and expiry; revoke an owned session → 204. |
 | GET/PATCH /me/profile | Self; patch adult contact, displayName, address, servicePoint; orphanage capacities [{unit,maximum}], volunteer available. Cannot reduce capacity below reserved. Returns own profile. |
 | POST /photos | Approved donor, multipart image (JPEG/PNG, ≤5 MiB) → 201 {id}; invalid media 415, oversize 413. |
 | POST /donations | Donor {category,description,quantity,unit,preparedAt,useBy,allergens,storageHistory,pickupPoint,pickupAddress,photoId?} → 201 donation. Require preparedAt ≤ now < useBy, nonempty description/history/allergens. |
@@ -40,6 +45,8 @@ Donation DTO includes id, category, quantities, declared times, allergens, stora
 Require Idempotency-Key on reservation, claim, pickup, receipt and reject. Replay same actor/route/key and body returns original successful result subject to current access; conflicting body returns 409. Code failures count even on retry; clients never auto-retry invalid codes. Conditional edits carry expectedVersion; mismatch → 409 VERSION_CONFLICT.
 
 Error shape: {"code":"STATE_CONFLICT","message":"Delivery is on hold.","requestId":"opaque-id"}. 400 VALIDATION_ERROR or INVALID_OTP, 401 UNAUTHENTICATED, 403 FORBIDDEN for known inaccessible objects, 404 NOT_FOUND for missing IDs, 409 STATE_CONFLICT/EXPIRED/CAPACITY_CONFLICT, 429 RATE_LIMITED plus Retry-After, 503 TEMPORARILY_UNAVAILABLE. No stack traces, credentials or sensitive fields.
+
+Zod validation failures include `details:[{field,message}]` in the 400 response. `field` uses camelCase request paths such as `servicePoint.lat`; unknown fields are identified without echoing their values. Passwords and submitted values are never returned. Registration requires `email` (valid email, at most 320 characters; normalized to lowercase), `password` (at least 12 characters and at most 72 UTF-8 bytes), `role` (DONOR, ORPHANAGE or VOLUNTEER), `displayName` and `adultContact` (nonempty strings, at most 160 characters each), and `servicePoint` with finite numeric `lat` in [-90,90] and `lng` in [-180,180]. Unknown fields are rejected. Orphanage capacities and volunteer availability are managed later through `PATCH /me/profile`.
 
 ## Socket.IO
 

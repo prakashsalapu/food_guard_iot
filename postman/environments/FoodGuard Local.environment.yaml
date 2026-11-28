@@ -1,0 +1,28 @@
+name: FoodGuard Local
+values:
+  - key: baseUrl
+    value: 'http://localhost:5000'
+  - key: origin
+    value: 'http://localhost:5173'
+  - key: adminEmail
+    value: ''
+  - key: donorEmail
+    value: ''
+  - key: orphanageEmail
+    value: ''
+  - key: volunteerEmail
+    value: ''
+  - key: password
+    value: ''
+  - key: newPassword
+    value: ''
+  - key: accessToken
+    value: ''
+  - key: csrfToken
+    value: ''
+  - key: userId
+    value: ''
+  - key: sessionId
+    value: ''
+  - key: targetUserId
+    value: ''

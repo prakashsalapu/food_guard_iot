@@ -1,0 +1,16 @@
+$kind: http-request
+description: Requires the current refresh cookie from Postman's cookie jar; rotates the cookie and CSRF token.
+url: "{{baseUrl}}/api/v1/auth/refresh"
+method: POST
+headers:
+  Origin: "{{origin}}"
+  X-CSRF-Token: "{{csrfToken}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) { const data = pm.response.json().data; pm.environment.set("accessToken", data.accessToken); pm.environment.set("csrfToken", data.csrfToken); pm.environment.set("userId", data.user.id); }
+    language: text/javascript
+order: 2000

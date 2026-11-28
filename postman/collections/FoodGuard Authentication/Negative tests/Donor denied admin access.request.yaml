@@ -1,0 +1,11 @@
+$kind: http-request
+description: First login as an approved and verified donor.
+url: "{{baseUrl}}/api/v1/admin/users"
+method: GET
+headers:
+  Origin: "{{origin}}"
+scripts:
+  - type: afterResponse
+    code: pm.test("Status 403", () => pm.response.to.have.status(403));
+    language: text/javascript
+order: 8000

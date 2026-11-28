@@ -1,0 +1,108 @@
+import bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
+import { Prisma } from '../generated/prisma/client.js';
+import { db, createProfile, readProfile, profilePoint } from './repository.js';
+import { csrfFor, digest, newRefresh, refreshLifetimeMs, signAccess } from './security.js';
+import type { z } from 'zod';
+import type { registerSchema, profileSchema } from './schemas.js';
+
+export class AuthError extends Error {
+  constructor(public status: number, public code: string, message: string) { super(message); }
+}
+const invalid = () => new AuthError(401, 'UNAUTHENTICATED', 'Invalid credentials or session.');
+export const publicUser = (user: { id: string; role: string; approval: string; verified_at: Date | null }) =>
+  ({ id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null });
+export async function register(input: z.output<typeof registerSchema>) {
+  const passwordHash = await bcrypt.hash(input.password, 12);
+  try {
+    await db().$transaction(async (tx) => {
+      const user = await tx.user.create({ data: { email: input.email, password_hash: passwordHash, role: input.role } });
+      await createProfile(tx, user.id, input.displayName, input.adultContact, input.servicePoint);
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return;
+    throw error;
+  }
+}
+async function issueSession(user: { id: string; role: string; approval: string; verified_at: Date | null }) {
+  const token = newRefresh();
+  const refreshDigest = digest(token);
+  const session = await db().session.create({ data: { user_id: user.id, family_id: randomUUID(), refresh_digest: refreshDigest,
+    expires_at: new Date(Date.now() + refreshLifetimeMs) } });
+  return { token, data: { accessToken: signAccess(user.id, session.id), csrfToken: csrfFor(session.id, refreshDigest), user: publicUser(user) } };
+}
+export async function login(email: string, password: string) {
+  const user = await db().user.findUnique({ where: { email } });
+  if (!user) { await bcrypt.compare(password, '$2b$12$hLgW1f5afhD0LKwLRBWf2uzmClKDmwdeLtDUvLKiBNU/i1YPzHjkG'); throw invalid(); }
+  if (!await bcrypt.compare(password, user.password_hash)) throw invalid();
+  if (user.approval === 'SUSPENDED') throw invalid();
+  return issueSession(user);
+}
+export async function refresh(token: string) {
+  const refreshDigest = digest(token);
+  const old = await db().session.findUnique({ where: { refresh_digest: refreshDigest }, include: { user: true } });
+  if (!old) throw invalid();
+  if (old.consumed_at || old.revoked_at) {
+    await db().session.updateMany({ where: { family_id: old.family_id }, data: { revoked_at: new Date() } });
+    throw invalid();
+  }
+  if (old.expires_at <= new Date() || old.user.approval === 'SUSPENDED') throw invalid();
+  const nextToken = newRefresh();
+  const nextDigest = digest(nextToken);
+  const newId = randomUUID();
+  const rotated = await db().$transaction(async (tx) => {
+    const changed = await tx.session.updateMany({ where: { id: old.id, consumed_at: null, revoked_at: null, expires_at: { gt: new Date() } }, data: { consumed_at: new Date() } });
+    if (changed.count !== 1) return false;
+    await tx.session.create({ data: { id: newId, user_id: old.user_id, family_id: old.family_id, refresh_digest: nextDigest,
+      expires_at: new Date(Date.now() + refreshLifetimeMs) } });
+    return true;
+  });
+  if (!rotated) {
+    await db().session.updateMany({ where: { family_id: old.family_id }, data: { revoked_at: new Date() } });
+    throw invalid();
+  }
+  return { token: nextToken, data: { accessToken: signAccess(old.user_id, newId), csrfToken: csrfFor(newId, nextDigest), user: publicUser(old.user) } };
+}
+export async function logout(token: string) {
+  await db().session.updateMany({ where: { refresh_digest: digest(token), revoked_at: null }, data: { revoked_at: new Date() } });
+}
+export async function changePassword(userId: string, current: string, next: string) {
+  const user = await db().user.findUnique({ where: { id: userId } });
+  if (!user || !await bcrypt.compare(current, user.password_hash)) throw invalid();
+  const nextHash = await bcrypt.hash(next, 12);
+  await db().$transaction(async (tx) => {
+    const result = await tx.user.updateMany({ where: { id: userId, password_hash: user.password_hash }, data: { password_hash: nextHash } });
+    if (result.count !== 1) throw new AuthError(409, 'STATE_CONFLICT', 'Password changed concurrently.');
+    await tx.session.updateMany({ where: { user_id: userId, revoked_at: null }, data: { revoked_at: new Date() } });
+  });
+}
+export async function getProfile(userId: string) {
+  const profile = await readProfile(userId);
+  if (!profile) throw new AuthError(404, 'NOT_FOUND', 'Profile not found.');
+  const capacities = await db().capacity.findMany({ where: { orphanage_id: userId }, select: { unit: true, maximum: true, reserved: true } });
+  return { displayName: profile.display_name, adultContact: profile.adult_contact, address: profile.address,
+    servicePoint: { lat: profile.lat, lng: profile.lng }, available: profile.available,
+    capacities: capacities.map((c) => ({ unit: c.unit, maximum: c.maximum.toString(), reserved: c.reserved.toString() })) };
+}
+export async function updateProfile(userId: string, role: string, patch: z.output<typeof profileSchema>) {
+  if (patch.available !== undefined && role !== 'VOLUNTEER') throw new AuthError(403, 'FORBIDDEN', 'Field is not available for this role.');
+  if (patch.capacities && role !== 'ORPHANAGE') throw new AuthError(403, 'FORBIDDEN', 'Field is not available for this role.');
+  if (patch.capacities && new Set(patch.capacities.map((c) => c.unit)).size !== patch.capacities.length) throw new AuthError(400, 'VALIDATION_ERROR', 'Duplicate capacity unit.');
+  await db().$transaction(async (tx) => {
+    await tx.profile.update({ where: { user_id: userId }, data: {
+      ...(patch.displayName !== undefined ? { display_name: patch.displayName } : {}),
+      ...(patch.adultContact !== undefined ? { adult_contact: patch.adultContact } : {}),
+      ...(patch.address !== undefined ? { address: patch.address } : {}),
+      ...(patch.available !== undefined ? { available: patch.available } : {}),
+    } });
+    if (patch.servicePoint) await profilePoint(tx, userId, patch.servicePoint);
+    for (const capacity of patch.capacities ?? []) {
+      const rows = await tx.$queryRaw<Array<{ reserved: Prisma.Decimal }>>`SELECT reserved FROM capacities WHERE orphanage_id=${userId}::uuid AND unit=${capacity.unit}::"Unit" FOR UPDATE`;
+      if (rows[0] && new Prisma.Decimal(capacity.maximum).lessThan(rows[0].reserved)) throw new AuthError(409, 'CAPACITY_CONFLICT', 'Maximum is below reserved capacity.');
+      await tx.capacity.upsert({ where: { orphanage_id_unit: { orphanage_id: userId, unit: capacity.unit } },
+        create: { orphanage_id: userId, unit: capacity.unit, maximum: capacity.maximum, reserved: '0' },
+        update: { maximum: capacity.maximum } });
+    }
+  });
+  return getProfile(userId);
+}

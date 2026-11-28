@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/me/profile"
+method: PATCH
+headers:
+  Origin: "{{origin}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "displayName": "Updated synthetic profile"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Status 200", () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 3000

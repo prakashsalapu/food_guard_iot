@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import jwt from 'jsonwebtoken';
+
+process.env.JWT_SECRET = 'test-only-signing-key-with-more-than-thirty-two-characters';
+const { app } = await import('../src/app.js');
+const { env } = await import('../src/config/env.js');
+const { signAccess, verifyAccess, csrfFor, digest } = await import('../src/auth/security.js');
+const { registerSchema, password } = await import('../src/auth/schemas.js');
+const { requireOwner } = await import('../src/auth/middleware.js');
+
+test('public registration excludes admin and rejects mass assignment', () => {
+  const input = { email: '  PERSON@Example.Org ', password: 'a secure password', role: 'DONOR', displayName: 'Person', adultContact: 'Adult Contact', servicePoint: { lat: 12, lng: 77 } };
+  const parsed = registerSchema.parse(input);
+  assert.equal(parsed.email, 'person@example.org');
+  assert.equal(registerSchema.safeParse({ ...input, role: 'ADMIN' }).success, false);
+  assert.equal(registerSchema.safeParse({ ...input, approval: 'APPROVED' }).success, false);
+  assert.equal(password.safeParse('😀'.repeat(20)).success, false);
+});
+
+test('access tokens pin signature, audience, issuer and expiry', () => {
+  const token = signAccess('user-id', 'session-id');
+  assert.deepEqual(verifyAccess(token), { userId: 'user-id', sessionId: 'session-id' });
+  assert.throws(() => verifyAccess(token + 'x'));
+  assert.throws(() => verifyAccess('invalid'));
+  const expired = jwt.sign({}, process.env.JWT_SECRET!, { algorithm: 'HS256', subject: 'user-id', jwtid: 'session-id',
+    issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE, expiresIn: -1 });
+  assert.throws(() => verifyAccess(expired));
+  assert.notEqual(digest('refresh-a'), 'refresh-a');
+  assert.notEqual(csrfFor('session-a', digest('refresh-a')), csrfFor('session-a', digest('refresh-b')));
+});
+
+test('ownership uses server principal and denies another owner', () => {
+  const donor = { id: 'a', role: 'DONOR' as const, approval: 'APPROVED' as const, verified: true };
+  assert.doesNotThrow(() => requireOwner(donor, 'a'));
+  assert.throws(() => requireOwner(donor, 'b'));
+});
+
+test('HTTP rejects unauthorized access, invalid registration and excessive login attempts', async () => {
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const base = `http://127.0.0.1:${address.port}`;
+  try {
+    const unauthenticated = await fetch(base + '/api/v1/me');
+    assert.equal(unauthenticated.status, 401);
+    const invalid = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'x@example.org', password: 'secure password', role: 'ADMIN', displayName: 'X', servicePoint: { lat: 0, lng: 0 } }) });
+    assert.equal(invalid.status, 400);
+    const sample = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Test Donor', email: 'testdonor@example.com', password: 'DevOnly@12345', role: 'DONOR' }) });
+    assert.equal(sample.status, 400);
+    const sampleBody = await sample.json() as { details: Array<{ field: string; message: string }> };
+    assert.deepEqual(new Set(sampleBody.details.map((issue) => issue.field)), new Set(['name', 'displayName', 'adultContact', 'servicePoint']));
+    assert.equal(JSON.stringify(sampleBody).includes('DevOnly@12345'), false);
+    const validRegistration = { email: 'new@example.org', password: 'secure password', role: 'DONOR', displayName: 'Adult', adultContact: 'Adult contact', servicePoint: { lat: 12, lng: 77 } };
+    for (const [body, field] of [
+      [{ ...validRegistration, email: 'invalid-email' }, 'email'],
+      [{ ...validRegistration, password: 'short' }, 'password'],
+      [{ ...validRegistration, servicePoint: { lat: 91, lng: 77 } }, 'servicePoint.lat'],
+      [{ ...validRegistration, role: 'UNKNOWN' }, 'role'],
+      [{ email: 'new@example.org', password: 'secure password', role: 'DONOR' }, 'displayName'],
+    ] as const) {
+      const response = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      assert.equal(response.status, 400);
+      const result = await response.json() as { details: Array<{ field: string }> };
+      assert.ok(result.details.some((issue) => issue.field === field));
+    }
+    const missingLogin = await fetch(base + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: env.FRONTEND_ORIGIN }, body: '{}' });
+    assert.equal(missingLogin.status, 400);
+    const missingLoginBody = await missingLogin.json() as { details: Array<{ field: string }> };
+    assert.deepEqual(new Set(missingLoginBody.details.map((issue) => issue.field)), new Set(['email', 'password']));
+    const legacy = await fetch(base + '/api/auth/register', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'x@example.org', password: 'secure password', role: 'ADMIN', displayName: 'X', servicePoint: { lat: 0, lng: 0 } }) });
+    assert.equal(legacy.status, 307);
+    assert.equal(new URL(legacy.headers.get('location')!, base).pathname, '/api/v1/auth/register');
+    const followed = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'x@example.org', password: 'secure password', role: 'ADMIN', displayName: 'X', servicePoint: { lat: 0, lng: 0 } }) });
+    assert.equal(followed.status, 400);
+    const originRejected = await fetch(base + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' }, body: '{}' });
+    assert.equal(originRejected.status, 403);
+    let last = 0;
+    for (let i = 0; i < 21; i++) {
+      const response = await fetch(base + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: env.FRONTEND_ORIGIN }, body: '{}' });
+      last = response.status;
+    }
+    assert.equal(last, 429);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
