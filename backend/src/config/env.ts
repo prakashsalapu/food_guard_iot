@@ -9,6 +9,9 @@ const schema = z.object({
   JWT_ISSUER: z.string().min(1).default('foodguard'),
   JWT_AUDIENCE: z.string().min(1).default('foodguard-api'),
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  CLOUDINARY_CLOUD_NAME: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
+  CLOUDINARY_API_KEY: z.string().min(1).optional(),
+  CLOUDINARY_API_SECRET: z.string().min(1).optional(),
 }).superRefine((value, ctx) => {
   if (value.NODE_ENV === 'production' && !value.JWT_SECRET) ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET is required in production.' });
   if (value.NODE_ENV === 'production' && !value.FRONTEND_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['FRONTEND_ORIGIN'], message: 'Production frontend origin requires HTTPS.' });

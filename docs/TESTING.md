@@ -21,3 +21,11 @@ Use synthetic adult accounts, two donors, two orphanages, two competing voluntee
 - Data lifecycle: seed records on both sides of 30/90/365-day boundaries and active dependencies. Run cleanup twice; verify scoped deletion, preserved current assignments and correct totals. Restore a backup into an empty isolated DB, compare row counts, constraints and sample timelines. Record observed recovery time and last recoverable timestamp for owner approval.
 
 Release evidence consists of test output, role-scoped screenshots with synthetic data, concurrent transaction results, latency distribution and restore log. No tests have been run against an application at this specification stage.
+
+## Phase 6A backend verification
+
+Actual implementation evidence is appended to PROGRESS.md. Run backend `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Donation unit tests exercise strict schemas, decimal/unit/time rules, coordinates, cursors, ownership and actual image re-encoding/metadata removal.
+
+With explicit authorization for creating/removing only a disposable schema on a confirmed development server, set `PHASE6A_TEST_SCHEMA_APPROVED=yes` and run `npm run test:donations:isolated`. The runner uses real PostgreSQL/PostGIS, applies all existing migrations in a validated random `fg_donations_verify_*` schema, verifies spatial indexes, starts the API on an ephemeral port and cleans up only that schema. It tests creation/persistence, eligibility, cross-donor access, invalid payloads, version races, cursor/filter scope, history/summary, pre-pickup cancellation/resource release, state restrictions, expiry, rollback, image metadata/ownership/cleanup and upload rate limits.
+
+Only the outbound image provider is stubbed for successful-upload tests. Real HTTP requests verify missing Cloudinary credentials return 503; no successful real provider interaction is claimed. Configure backend Cloudinary secrets privately and separately exercise staging authenticated upload/download/delete before demonstration. Details and configuration: [donation implementation](DONATIONS_IMPLEMENTATION.md). This suite does not close allocation, dispatch, IoT, notification delivery or complete AT-01/02/03 gates.

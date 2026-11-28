@@ -1,0 +1,156 @@
+import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
+import { v2 as cloudinary } from 'cloudinary';
+import { z } from 'zod';
+import { env } from '../config/env.js';
+import { AuthError } from '../auth/service.js';
+import type { Principal } from '../auth/middleware.js';
+import { eligibleDonor, assertOwner } from './service.js';
+import { db, transaction } from './repository.js';
+
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export async function inspectImage(buffer: Buffer, mime: string) {
+  if (buffer.length > MAX_IMAGE_BYTES) throw new AuthError(413, 'PAYLOAD_TOO_LARGE', 'Image must not exceed 5 MiB.');
+  const jpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const png = buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (!(mime === 'image/jpeg' && jpeg) && !(mime === 'image/png' && png))
+    throw new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected a matching JPEG or PNG image.');
+  try {
+    const image = sharp(buffer, { limitInputPixels: 25_000_000, failOn: 'warning' });
+    const metadata = await image.metadata();
+    if ((metadata.pages ?? 1) !== 1 || !['jpeg', 'png'].includes(metadata.format ?? '')) throw new Error('Invalid image');
+    // Re-encode to decode the complete input and strip EXIF/GPS and other metadata.
+    const output = await image.rotate().toFormat(mime === 'image/jpeg' ? 'jpeg' : 'png').toBuffer();
+    if (output.length > MAX_IMAGE_BYTES) throw new AuthError(413, 'PAYLOAD_TOO_LARGE', 'Processed image exceeds 5 MiB.');
+    return output;
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    throw new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Image could not be decoded.');
+  }
+}
+export interface ImageProvider {
+  upload(key: string, buffer: Buffer): Promise<void>;
+  destroy(key: string): Promise<void>;
+  download(key: string, mime: string): Promise<Buffer>;
+}
+function configured() {
+  if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET)
+    throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image provider is not configured.');
+  cloudinary.config({ cloud_name: env.CLOUDINARY_CLOUD_NAME, api_key: env.CLOUDINARY_API_KEY, api_secret: env.CLOUDINARY_API_SECRET, secure: true });
+}
+export const cloudinaryProvider: ImageProvider = {
+  async upload(key, buffer) {
+    configured();
+    await new Promise<void>((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream({ public_id: key, type: 'authenticated', resource_type: 'image',
+        overwrite: false, timeout: 10000, allowed_formats: ['jpg', 'png'], unique_filename: false },
+      (error, result) => error || !result || result.public_id !== key || result.type !== 'authenticated' ||
+        result.resource_type !== 'image' || !['jpg', 'png'].includes(result.format) || result.bytes > MAX_IMAGE_BYTES ?
+        reject(new Error('Upload failed')) : resolve());
+      stream.on('error', reject);
+      stream.end(buffer);
+    });
+  },
+  async destroy(key) {
+    configured();
+    const options = { resource_type: 'image' as const, type: 'authenticated' as const, invalidate: true, timeout: 10000 };
+    const result: { result: string } = await cloudinary.uploader.destroy(key, options);
+    if (!['ok', 'not found'].includes(result.result)) throw new Error('Cleanup failed');
+  },
+  async download(key, mime) {
+    configured();
+    const url = cloudinary.utils.private_download_url(key, mime === 'image/png' ? 'png' : 'jpg', {
+      type: 'authenticated', resource_type: 'image', expires_at: Math.floor(Date.now() / 1000) + 60, attachment: false,
+    });
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: 'error' });
+    if (!response.ok) throw new Error('Image unavailable');
+    if (!response.body) throw new Error('Image unavailable');
+    const reader = response.body.getReader(); const chunks: Buffer[] = []; let bytes = 0;
+    try {
+      for (;;) {
+        const part = await reader.read(); if (part.done) break;
+        bytes += part.value.byteLength;
+        if (bytes > MAX_IMAGE_BYTES) { await reader.cancel(); throw new Error('Invalid provider image'); }
+        chunks.push(Buffer.from(part.value));
+      }
+    } finally { reader.releaseLock(); }
+    if (!bytes) throw new Error('Invalid provider image');
+    return Buffer.concat(chunks, bytes);
+  },
+};
+const photoMetadata = z.strictObject({ id: z.uuid(), key: z.string().regex(/^foodguard\/donations\/[0-9a-f-]{36}$/),
+  mime: z.enum(['image/jpeg', 'image/png']), size: z.number().int().positive().max(MAX_IMAGE_BYTES) });
+
+// Provider injection is for tests only. Production always uses the server-side Cloudinary adapter.
+export function photoService(provider: ImageProvider = cloudinaryProvider) {
+  return {
+    async upload(principal: Principal, buffer: Buffer, mime: string) {
+      const clean = await inspectImage(buffer, mime);
+      const id = randomUUID();
+      const metadata = photoMetadata.parse({ id, key: `foodguard/donations/${id}`, mime, size: clean.length });
+      // Fail eligibility before any external write, then recheck it at persistence.
+      await transaction((tx) => eligibleDonor(tx, principal));
+      if (provider === cloudinaryProvider) configured();
+      try {
+        await provider.upload(metadata.key, clean);
+        await transaction(async (tx) => {
+          await eligibleDonor(tx, principal);
+          await tx.photo.create({ data: { id, donor_id: principal.id, private_asset_key: metadata.key, verified_type: metadata.mime, size_bytes: metadata.size } });
+        });
+      } catch (error) {
+        // The deterministic key also permits cleanup after an ambiguous upload timeout.
+        try { await provider.destroy(metadata.key); }
+        catch { console.error(JSON.stringify({ code: 'PHOTO_CLEANUP_REQUIRED', assetKey: metadata.key })); }
+        if (error instanceof AuthError) throw error;
+        throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image upload failed.');
+      }
+      return { id };
+    },
+    async remove(principal: Principal, id: string) {
+      return transaction(async (tx) => {
+        await eligibleDonor(tx, principal);
+        await tx.$queryRaw`SELECT id FROM photos WHERE id=${id}::uuid FOR UPDATE`;
+        const photo = await tx.photo.findUnique({ where: { id }, include: { _count: { select: { donations: true } } } });
+        if (!photo) throw new AuthError(404, 'NOT_FOUND', 'Photo not found.');
+        assertOwner(photo.donor_id, principal);
+        if (photo._count.donations) throw new AuthError(409, 'STATE_CONFLICT', 'Linked photos are retained with donation history.');
+        try { await provider.destroy(photo.private_asset_key); }
+        catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image cleanup failed; retry later.'); }
+        await tx.photo.delete({ where: { id } });
+      });
+    },
+    async read(principal: Principal, id: string) {
+      const photo = await transaction(async (tx) => {
+        await eligibleDonor(tx, principal);
+        const found = await tx.photo.findUnique({ where: { id }, include: { _count: { select: { donations: true } } } });
+        if (!found) throw new AuthError(404, 'NOT_FOUND', 'Photo not found.');
+        assertOwner(found.donor_id, principal);
+        if (!found._count.donations) throw new AuthError(403, 'FORBIDDEN', 'Photo must be linked to an owned donation.');
+        return found;
+      });
+      try { return { buffer: await provider.download(photo.private_asset_key, photo.verified_type), mime: photo.verified_type }; }
+      catch (error) {
+        if (error instanceof AuthError) throw error;
+        throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image is unavailable.');
+      }
+    },
+  };
+}
+
+// Explicit maintenance command only; row locks serialize cleanup with donation linking.
+export async function cleanupUnclaimedPhotos(provider: ImageProvider = cloudinaryProvider) {
+  const cutoff = new Date(Date.now() - 24 * 60 * 60_000);
+  const candidates = await db().photo.findMany({ where: { created_at: { lt: cutoff }, donations: { none: {} } }, take: 100, orderBy: { created_at: 'asc' } });
+  let removed = 0;
+  for (const photo of candidates) {
+    removed += await transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM photos WHERE id=${photo.id}::uuid FOR UPDATE`;
+      const current = await tx.photo.findUnique({ where: { id: photo.id }, include: { _count: { select: { donations: true } } } });
+      if (!current || current._count.donations || current.created_at >= cutoff) return 0;
+      await provider.destroy(current.private_asset_key);
+      await tx.photo.delete({ where: { id: current.id } });
+      return 1;
+    });
+  }
+  return removed;
+}

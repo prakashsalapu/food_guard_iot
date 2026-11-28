@@ -3,7 +3,7 @@ import { db } from './repository.js';
 import { AuthError } from './service.js';
 import { verifyAccess } from './security.js';
 
-export type Principal = { id: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
+export type Principal = { id: string; sessionId?: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
 declare module 'express-serve-static-core' { interface Locals { principal?: Principal; requestId?: string } }
 export const authenticate: RequestHandler = async (req, res, next) => {
   try {
@@ -12,7 +12,7 @@ export const authenticate: RequestHandler = async (req, res, next) => {
     const { userId, sessionId } = verifyAccess(header.slice(7));
     const session = await db().session.findUnique({ where: { id: sessionId }, include: { user: true } });
     if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED') throw new Error('Inactive session');
-    res.locals.principal = { id: session.user.id, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
+    res.locals.principal = { id: session.user.id, sessionId, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
     next();
   } catch { next(new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.')); }
 };

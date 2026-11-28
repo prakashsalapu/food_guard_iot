@@ -16,11 +16,14 @@ Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refre
 | GET /me/sessions, DELETE /me/sessions/:id | Self → active session IDs and expiry; revoke an owned session → 204. |
 | GET/PATCH /me/profile | Self; patch adult contact, displayName, address, servicePoint; orphanage capacities [{unit,maximum}], volunteer available. Cannot reduce capacity below reserved. Returns own profile. |
 | POST /photos | Approved donor, multipart image (JPEG/PNG, ≤5 MiB) → 201 {id}; invalid media 415, oversize 413. |
+| GET/DELETE /photos/:id | Approved donor: GET streams a photo linked to own donation; DELETE removes an own unlinked upload (204), linked assets return 409. No public image URLs. |
 | POST /donations | Donor {category,description,quantity,unit,preparedAt,useBy,allergens,storageHistory,pickupPoint,pickupAddress,photoId?} → 201 donation. Require preparedAt ≤ now < useBy, nonempty description/history/allergens. |
 | GET /donations, GET/PATCH /donations/:id | Role-scoped discovery/history; filters status,category. PATCH donor own AVAILABLE lot with expectedVersion and editable creation fields; increment version and rematch. |
 | POST /donations/:id/requests | Eligible orphanage {} → 201 {requestId,deliveryId,status:"ACCEPTED"}. Atomically check current availability, distance and capacity. No separate accept needed. |
 | POST /requests/:id/accept | Compatibility command, owning recipient only. Existing accepted request returns its reservation (200); cancelled request returns 409. Cannot create or transfer reservation. |
 | POST /donations/:id/cancel | Owning donor {reason} → updated donation. |
+| GET /donations/:id/history | Owning approved donor; limit/cursor → immutable donation audit events, newest first. |
+| GET /donations/summary | Approved donor → [{unit,status,lots,quantity}] scoped to own posted lots; distinct units, effective expiry; not confirmed distribution/waste totals. |
 | GET /deliveries, GET /deliveries/:id | Admin or related participant; eligible volunteers also see redacted AWAITING_CLAIM summaries; list filters status. Detail includes state, version, risk, monitoring timestamps and permitted actions. |
 | POST /deliveries/:id/claim, /release, /cancel | Eligible volunteer {}, assigned volunteer/admin {reason}, assigned recipient/admin {reason}, respectively. Apply SRS transitions → updated delivery. |
 | POST /deliveries/:id/device-assignment | Assigned volunteer while ASSIGNED {code} → 201 {assignmentId,deviceId}; enabled, same environment, unpaired. |

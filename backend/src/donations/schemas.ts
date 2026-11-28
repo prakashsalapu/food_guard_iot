@@ -1,0 +1,30 @@
+import { z } from 'zod';
+import { pointSchema } from '../database/geography.js';
+
+export const statuses = ['AVAILABLE', 'RESERVED', 'IN_DELIVERY', 'DISTRIBUTED', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
+export const categories = ['COOKED', 'BAKERY', 'PRODUCE', 'OTHER'] as const;
+const text = (max: number) => z.string().trim().min(1).max(max);
+export const donationFields = z.strictObject({
+  category: z.enum(categories), description: text(5000),
+  quantity: z.string().regex(/^\d{1,9}(\.\d{1,3})?$/).refine((value) => Number(value) > 0, 'Quantity must be positive.'),
+  unit: z.enum(['SERVING', 'KG']),
+  preparedAt: z.iso.datetime({ offset: true }), useBy: z.iso.datetime({ offset: true }),
+  allergens: z.array(text(100)).min(1).max(50), storageHistory: text(5000),
+  pickupPoint: pointSchema, pickupAddress: text(1000), photoId: z.uuid().nullable().optional(),
+});
+export const createSchema = donationFields;
+export const updateSchema = donationFields.partial().extend({ expectedVersion: z.number().int().positive() })
+  .refine((value) => Object.keys(value).some((key) => key !== 'expectedVersion'), 'At least one editable field is required.');
+export const cancelSchema = z.strictObject({ reason: text(500) });
+export const listSchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  cursor: z.string().max(1000).optional(), status: z.enum(statuses).optional(), category: z.enum(categories).optional(),
+});
+export const cursorSchema = z.strictObject({ createdAt: z.iso.datetime(), id: z.uuid() });
+export function decodeCursor(value?: string) {
+  if (!value) return undefined;
+  return cursorSchema.parse(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')));
+}
+export type DonationInput = z.output<typeof donationFields>;
+export type DonationUpdate = z.output<typeof updateSchema>;
+export type ListInput = z.output<typeof listSchema>;

@@ -8,6 +8,7 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { databaseReady } from './database/client.js';
 import { authRouter, meRouter, adminRouter, authError } from './auth/routes.js';
+import { donationRouter, photoRouter } from './donations/routes.js';
 export const logger = pino();
 export const app = express();
 app.use(helmet());
@@ -25,6 +26,8 @@ app.use('/api/auth', (req, res) => { res.redirect(307, `/api/v1/auth${req.url}`)
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/me', meRouter);
 app.use('/api/v1/admin', adminRouter);
+app.use('/api/v1/donations', donationRouter);
+app.use('/api/v1/photos', photoRouter);
 const health = (_req: express.Request, res: express.Response) => { res.json({ data: { status: 'ok' } }); };
 app.get('/api/health', health);
 app.get('/health/live', health);
