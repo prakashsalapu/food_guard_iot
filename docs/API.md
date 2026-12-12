@@ -57,6 +57,27 @@ Handshake auth {accessToken}; verify approval and expiry; disconnect on expiry/r
 
 Before application coding publish the machine-readable OpenAPI contract derived from this catalog with examples, schemas, errors and authorization tests. This document is the human-review contract.
 
+## Phase 6B orphanage and donor endpoints
+
+All routes use the `/api/v1` prefix and an active session for an approved, verified account. Donors keep the Phase 6A view of their own donations. Available discovery and assigned recipient detail use the same donation paths for orphanages.
+
+| Method and path | Caller and behavior |
+|---|---|
+| GET /donations | Orphanage sees available, unexpired full lots within its service radius that fit remaining capacity in the original unit. Filters are `status=AVAILABLE`, `category`, `unit`, `minQuantity`, `maxQuantity`, `useByAfter`, `radiusM`, paired `lat`/`lng`, `limit` and `cursor`. |
+| GET /donations/:id | Orphanage receives coarse eligible details before reservation. The assigned orphanage can see the pickup point and address during an active reservation or delivery. |
+| POST /donations/:id/requests | Orphanage submits `{}` and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Returns 201 with request ID, delivery ID and ACCEPTED. |
+| GET /requests | Orphanage sees its requests. Donor sees requests against its lots. Filters are `status`, `allocated=true` for active allocations, `limit` and `cursor`. Quantity, unit and donation status describe the current lot. |
+| GET /requests/:id | Owning orphanage or owning donor can retrieve the request, current lot quantity/unit and linked delivery status. |
+| GET /donations/:id/requests | Donor reads request history for one owned lot, with the same paging and filters. |
+| POST /requests/:id/accept | Owning orphanage submits `{}` to retrieve an already accepted reservation. Returns 409 for a cancelled request. |
+| POST /deliveries/:id/cancel | Assigned orphanage or operational admin submits `{reason}`. Before pickup this releases the full capacity, preserves the attempt and returns the updated delivery summary. |
+
+The SRS grants acceptance to the first eligible request. A donor can withdraw their own lot through the existing donation cancellation command. The request status vocabulary is ACCEPTED/CANCELLED. Rejection at receipt is a later custody operation. The three request history/detail GET paths above specify the reads requested in Phase 6B.
+
+The registered service point defines geographic eligibility. Optional lat/lng confirm that point within one metre. A different query origin yields an empty page. `MATCH_RADIUS_M` defaults to 5000 metres and `radiusM` can narrow it. PostGIS evaluates inclusive distance on WGS84 geography and returns distance rounded to 100 metres. Results sort by reported distance, then UUID. Request history sorts newest first with microsecond timestamp/UUID cursors. Both lists default to 25 and cap at 100.
+
+Reservation retries within 24 hours return the original successful response for the same actor, donation route, key and body, including after a later cancellation. Fetch the request to see its current state. A conflicting payload under a retained key returns 409. A different key must satisfy all current allocation conditions.
+
 ## Worked reservation and receipt
 
 An approved orphanage sends POST /donations/{id}/requests with body {} and a fresh Idempotency-Key. A 201 result includes data.requestId and data.deliveryId. The client opens GET /deliveries/{deliveryId}; a volunteer can now claim that job. A different recipient racing the same lot receives 409 and refreshes discovery. Releasing the volunteer returns the job to AWAITING_CLAIM without issuing another reservation.

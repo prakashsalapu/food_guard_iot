@@ -21,6 +21,11 @@ import {
 } from './auth/routes';
 import type { Role } from './auth/contracts';
 import { DashboardPage, PlaceholderPage } from './dashboard/Pages';
+import { DonationEditor } from './food/DonationForm';
+import { LotList, Requests } from './food/Lists';
+import { DonationDetails, RequestDetails } from './food/Details';
+import { FoodDashboard } from './food/Dashboard';
+import './food/food.css';
 
 function RouteFocus() {
   const { pathname } = useLocation();
@@ -55,8 +60,80 @@ export default function App() {
                 <Route key={role} element={<RequireRole role={role} />}>
                   <Route
                     path={`/${role.toLowerCase()}/dashboard`}
-                    element={<DashboardPage role={role} />}
+                    element={
+                      role === 'DONOR' || role === 'ORPHANAGE' ? (
+                        <FoodDashboard
+                          role={role === 'DONOR' ? 'donor' : 'orphanage'}
+                        />
+                      ) : (
+                        <DashboardPage role={role} />
+                      )
+                    }
                   />
+                  {role === 'DONOR' && (
+                    <>
+                      <Route
+                        path="/donor/create-donation"
+                        element={<DonationEditor />}
+                      />
+                      <Route
+                        path="/donor/donations"
+                        element={<LotList role="donor" />}
+                      />
+                      <Route
+                        path="/donor/history"
+                        element={<LotList role="donor" history />}
+                      />
+                      <Route
+                        path="/donor/donations/:id"
+                        element={<DonationDetails role="donor" />}
+                      />
+                      <Route
+                        path="/donor/donations/:id/edit"
+                        element={<DonationEditor />}
+                      />
+                      <Route
+                        path="/donor/requests"
+                        element={<Requests role="donor" />}
+                      />
+                      <Route
+                        path="/donor/requests/:id"
+                        element={<RequestDetails role="donor" />}
+                      />
+                    </>
+                  )}
+                  {role === 'ORPHANAGE' && (
+                    <>
+                      <Route
+                        path="/orphanage/nearby"
+                        element={<LotList role="orphanage" />}
+                      />
+                      <Route
+                        path="/orphanage/donations/:id"
+                        element={<DonationDetails role="orphanage" />}
+                      />
+                      <Route
+                        path="/orphanage/requests"
+                        element={<Requests role="orphanage" />}
+                      />
+                      <Route
+                        path="/orphanage/requests/:id"
+                        element={<RequestDetails role="orphanage" />}
+                      />
+                      <Route
+                        path="/orphanage/allocated"
+                        element={<Requests role="orphanage" mode="allocated" />}
+                      />
+                      <Route
+                        path="/orphanage/received"
+                        element={<Requests role="orphanage" mode="received" />}
+                      />
+                      <Route
+                        path="/orphanage/history"
+                        element={<Requests role="orphanage" mode="history" />}
+                      />
+                    </>
+                  )}
                   <Route
                     path={`/${role.toLowerCase()}/:section`}
                     element={<PlaceholderPage role={role} />}

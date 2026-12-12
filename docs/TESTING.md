@@ -22,6 +22,10 @@ Use synthetic adult accounts, two donors, two orphanages, two competing voluntee
 
 Release evidence consists of test output, role-scoped screenshots with synthetic data, concurrent transaction results, latency distribution and restore log. No tests have been run against an application at this specification stage.
 
+## Phase 6B allocation verification
+
+Phase 6B adds `npm run test:allocation:isolated` in the backend. Set `PHASE6B_TEST_SCHEMA_APPROVED=yes` for the authorized development test target. The runner uses the same isolated migration and cleanup procedure as Phase 6A. It exercises discovery bounds, coarse detail, capacity, expiry, cross-owner access, request and cancellation history, full-lot races, same-key replay and database rollback over real HTTP and PostgreSQL. Run `test:donations:isolated` and `test:auth:isolated` with their existing flags for regressions.
+
 ## Phase 6A backend verification
 
 Actual implementation evidence is appended to PROGRESS.md. Run backend `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Donation unit tests exercise strict schemas, decimal/unit/time rules, coordinates, cursors, ownership and actual image re-encoding/metadata removal.
@@ -29,3 +33,9 @@ Actual implementation evidence is appended to PROGRESS.md. Run backend `npm run 
 With explicit authorization for creating/removing only a disposable schema on a confirmed development server, set `PHASE6A_TEST_SCHEMA_APPROVED=yes` and run `npm run test:donations:isolated`. The runner uses real PostgreSQL/PostGIS, applies all existing migrations in a validated random `fg_donations_verify_*` schema, verifies spatial indexes, starts the API on an ephemeral port and cleans up only that schema. It tests creation/persistence, eligibility, cross-donor access, invalid payloads, version races, cursor/filter scope, history/summary, pre-pickup cancellation/resource release, state restrictions, expiry, rollback, image metadata/ownership/cleanup and upload rate limits.
 
 Only the outbound image provider is stubbed for successful-upload tests. Real HTTP requests verify missing Cloudinary credentials return 503; no successful real provider interaction is claimed. Configure backend Cloudinary secrets privately and separately exercise staging authenticated upload/download/delete before demonstration. Details and configuration: [donation implementation](DONATIONS_IMPLEMENTATION.md). This suite does not close allocation, dispatch, IoT, notification delivery or complete AT-01/02/03 gates.
+
+## Phase 6C browser verification
+
+Run the frontend lint, typecheck, test and build scripts. For the browser suite, use the existing backend browser runner with `PHASE4B_TEST_SCHEMA_APPROVED=yes` and `FG_TEST_GREP=Phase 6C`. From `backend`, run `node --import tsx scripts/verify-frontend-auth.ts`. The runner needs PostgreSQL/PostGIS, Edge, free local ports 5084 and 5184, and server-side Cloudinary credentials for the image case.
+
+Playwright signs in separately as an approved donor and orphanage, configures capacity, publishes and edits a lot, reserves it, verifies both dashboards, releases it and submits a stale request after donor withdrawal. The image case verifies a real private upload, authenticated read, detachment and provider deletion. Tiles are blocked in the map interaction tests to exercise the fallback and avoid automated traffic to the public tile service. The harness migrates a fresh random database schema and checks it for residual fixture images during teardown. Results are recorded in PROGRESS.md.

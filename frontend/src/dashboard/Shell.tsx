@@ -31,17 +31,19 @@ export function DashboardShell({ user }: { user: User }) {
   const operational = isOperational(user);
   const items = operational ? navigation[user.role] : [];
   const active = items.find(
-    (item) => itemPath(user.role, item.slug) === location.pathname,
+    (item) => location.pathname.split('/')[2] === item.slug,
   );
   const title =
     active?.label ??
-    (location.pathname.startsWith('/account/profile')
-      ? 'Profile'
-      : location.pathname === '/account/password'
-        ? 'Change password'
-        : location.pathname === '/account/status'
-          ? 'Account status'
-          : 'Overview');
+    (location.pathname.startsWith('/orphanage/donations/')
+      ? 'Donation details'
+      : location.pathname.startsWith('/account/profile')
+        ? 'Profile'
+        : location.pathname === '/account/password'
+          ? 'Change password'
+          : location.pathname === '/account/status'
+            ? 'Account status'
+            : 'Overview');
   useEffect(() => {
     if (open) dialog.current?.showModal();
     else if (dialog.current?.open) dialog.current.close();

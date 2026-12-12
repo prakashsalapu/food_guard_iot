@@ -66,7 +66,7 @@ export function effectiveStatus(donation: { status: string; use_by: Date }, now 
 }
 export async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    try { return await db().$transaction(work, { timeout: 15000 }); }
+    try { return await db().$transaction(work, { maxWait: 30000, timeout: 30000 }); }
     catch (error) {
       const adapter = error instanceof Prisma.PrismaClientKnownRequestError ? error.meta?.driverAdapterError : undefined;
       const cause = adapter && typeof adapter === 'object' && 'cause' in adapter ? adapter.cause : undefined;

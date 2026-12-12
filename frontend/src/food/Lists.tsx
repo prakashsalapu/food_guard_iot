@@ -1,0 +1,437 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { ArrowUpRight, MapPin } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  Skeleton,
+} from '../components/ui/foundation';
+import { authApi } from '../auth/api';
+import {
+  amount,
+  categories,
+  foodApi,
+  foodKeys,
+  label,
+  localTime,
+  statuses,
+  type Filters,
+  type Food,
+} from './api';
+import { FoodMap } from './Map';
+import { Failure, More, usePages } from './shared';
+
+export type Workspace = 'donor' | 'orphanage';
+export function LotCard({ lot, role }: { lot: Food; role: Workspace }) {
+  const { search } = useLocation();
+  return (
+    <Card className="food-lot">
+      <div className="food-row">
+        <span className="fg-kicker">{label(lot.category)}</span>
+        <Badge>{label(lot.status)}</Badge>
+      </div>
+      <h2>
+        <Link
+          state={{ listSearch: search }}
+          to={'/' + role + '/donations/' + lot.id}
+        >
+          {lot.description}
+        </Link>
+      </h2>
+      <strong>{amount(lot.quantity, lot.unit)}</strong>
+      {lot.distanceM !== undefined && (
+        <span className="food-distance">
+          <MapPin size={15} />
+          About {lot.distanceM} m away
+        </span>
+      )}
+      <dl className="food-facts">
+        <dt>Declared use-by</dt>
+        <dd>{localTime(lot.useBy)}</dd>
+        <dt>Prepared</dt>
+        <dd>{localTime(lot.preparedAt)}</dd>
+        <dt>Allergens</dt>
+        <dd>{lot.allergens.join(', ')}</dd>
+      </dl>
+    </Card>
+  );
+}
+function DiscoveryMap({ radius, lots }: { radius?: string; lots: Food[] }) {
+  const org = useQuery({
+    queryKey: ['private', 'profile'],
+    queryFn: authApi.profile,
+  });
+  if (org.isError) return <Failure error={org.error} retry={org.refetch} />;
+  return (
+    <Card>
+      <h2>Search area</h2>
+      <p>
+        Centred on your registered service point. Rings show the approximate
+        distances of the listed lots. Pickup addresses appear after allocation.
+      </p>
+      {org.data ? (
+        <FoodMap
+          point={org.data.servicePoint}
+          distances={lots.flatMap((l) =>
+            l.distanceM === undefined ? [] : [l.distanceM],
+          )}
+          radius={radius ? Number(radius) : undefined}
+        />
+      ) : (
+        <Skeleton />
+      )}
+    </Card>
+  );
+}
+const quantityInput = '[0-9]{1,9}(\\.[0-9]{1,3})?';
+export function LotList({
+  role,
+  history = false,
+}: {
+  role: Workspace;
+  history?: boolean;
+}) {
+  const nearby = role === 'orphanage';
+  const [params, setParams] = useSearchParams();
+  const filters: Filters = {};
+  const allowed = nearby
+    ? ([
+        'category',
+        'unit',
+        'radiusM',
+        'minQuantity',
+        'maxQuantity',
+        'useByAfter',
+      ] as const)
+    : (['status', 'category'] as const);
+  for (const key of allowed) {
+    const value = params.get(key);
+    if (value) filters[key] = value;
+  }
+  const q = usePages(foodKeys.list(role, filters), (cursor) =>
+    foodApi.list(filters, cursor),
+  );
+  const [search, setSearch] = useState('');
+  const [validation, setValidation] = useState('');
+  const rows = q.data?.pages.flatMap((p) => p.data) ?? [];
+  const visible = rows.filter((lot) =>
+    [lot.description, ...lot.allergens]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+  const title = nearby
+    ? 'Available nearby food'
+    : history
+      ? 'Donation history'
+      : 'My donations';
+  return (
+    <>
+      <PageHeader
+        eyebrow={nearby ? 'Orphanage workspace' : 'Donor workspace'}
+        title={title}
+        description={
+          nearby
+            ? 'Eligible full lots, nearest first.'
+            : history
+              ? 'Open a donation to review its recorded changes and outcome.'
+              : 'Manage your published food lots.'
+        }
+      />
+      {!nearby && (
+        <Link
+          className="fg-button fg-button--primary"
+          to="/donor/create-donation"
+        >
+          Create donation
+        </Link>
+      )}
+      <Card>
+        <form
+          className="food-filters"
+          key={params.toString()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            const next = new URLSearchParams();
+            for (const key of allowed) {
+              const value = String(data.get(key) ?? '').trim();
+              if (value)
+                next.set(
+                  key,
+                  key === 'useByAfter' ? new Date(value).toISOString() : value,
+                );
+            }
+            const min = next.get('minQuantity'),
+              max = next.get('maxQuantity');
+            if (
+              (min && +min <= 0) ||
+              (max && +max <= 0) ||
+              (min && max && +min > +max)
+            ) {
+              setValidation(
+                'Use positive quantities with a maximum at least as large as the minimum.',
+              );
+              return;
+            }
+            setValidation('');
+            setParams(next);
+          }}
+        >
+          <label>
+            Category
+            <select name="category" defaultValue={filters.category}>
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {label(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {nearby ? (
+            <>
+              <label>
+                Search radius (metres)
+                <input
+                  type="number"
+                  step="any"
+                  min=".01"
+                  name="radiusM"
+                  placeholder="Service default"
+                  defaultValue={filters.radiusM}
+                />
+              </label>
+              <label>
+                Unit
+                <select name="unit" defaultValue={filters.unit}>
+                  <option value="">All units</option>
+                  <option value="SERVING">Servings</option>
+                  <option value="KG">Kilograms</option>
+                </select>
+              </label>
+              <label>
+                Minimum quantity
+                <input
+                  name="minQuantity"
+                  inputMode="decimal"
+                  pattern={quantityInput}
+                  defaultValue={filters.minQuantity}
+                />
+              </label>
+              <label>
+                Maximum quantity
+                <input
+                  name="maxQuantity"
+                  inputMode="decimal"
+                  pattern={quantityInput}
+                  defaultValue={filters.maxQuantity}
+                />
+              </label>
+              <label>
+                Use-by after
+                <input
+                  type="datetime-local"
+                  name="useByAfter"
+                  defaultValue={
+                    filters.useByAfter &&
+                    Number.isFinite(Date.parse(filters.useByAfter))
+                      ? new Date(
+                          Date.parse(filters.useByAfter) -
+                            new Date(filters.useByAfter).getTimezoneOffset() *
+                              60000,
+                        )
+                          .toISOString()
+                          .slice(0, 16)
+                      : ''
+                  }
+                />
+              </label>
+            </>
+          ) : (
+            <label>
+              Status
+              <select name="status" defaultValue={filters.status}>
+                <option value="">All statuses</option>
+                {statuses.map((s) => (
+                  <option key={s} value={s}>
+                    {label(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Button>Apply filters</Button>
+          <Button
+            variant="secondary"
+            type="button"
+            onClick={(e) => {
+              e.currentTarget.form?.reset();
+              setParams({});
+              setSearch('');
+              setValidation('');
+            }}
+          >
+            Clear filters
+          </Button>
+        </form>
+        {validation && <p role="alert">{validation}</p>}
+      </Card>
+      <label className="food-search">
+        Search loaded lots
+        <input
+          type="search"
+          placeholder="Description or allergen"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
+      {nearby && <DiscoveryMap radius={filters.radiusM} lots={visible} />}
+      {q.isError ? (
+        <Failure error={q.error} retry={q.refetch} />
+      ) : q.isPending ? (
+        <Skeleton label="Loading donations" />
+      ) : (
+        <>
+          {visible.length ? (
+            <div className="food-grid">
+              {visible.map((lot) => (
+                <LotCard key={lot.id} lot={lot} role={role} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              title="No matching donations"
+              description={
+                nearby
+                  ? 'Check your filters, registered location and available capacity.'
+                  : 'Published lots matching your filters appear here.'
+              }
+            />
+          )}
+          <More
+            more={q.hasNextPage}
+            busy={q.isFetchingNextPage}
+            next={q.fetchNextPage}
+          />
+        </>
+      )}
+    </>
+  );
+}
+export function Requests({
+  role,
+  mode = 'requests',
+  lot,
+}: {
+  role: Workspace;
+  mode?: 'requests' | 'allocated' | 'received' | 'history';
+  lot?: string;
+}) {
+  const [status, setStatus] = useState('');
+  const filters: Filters =
+    mode === 'allocated'
+      ? { allocated: 'true' }
+      : mode === 'received'
+        ? { status: 'ACCEPTED' }
+        : status
+          ? { status }
+          : {};
+  const q = usePages(foodKeys.requests(role, filters, lot), (cursor) =>
+    foodApi.requests(filters, cursor, lot),
+  );
+  const rows =
+    q.data?.pages
+      .flatMap((p) => p.data)
+      .filter(
+        (r) => mode !== 'received' || r.donationStatus === 'DISTRIBUTED',
+      ) ?? [];
+  const title =
+    mode === 'allocated'
+      ? 'Allocated donations'
+      : mode === 'received'
+        ? 'Received donations'
+        : mode === 'history'
+          ? 'Donation history'
+          : role === 'donor'
+            ? 'Incoming food requests'
+            : 'My requests';
+  return (
+    <>
+      {lot ? (
+        <h2>{title}</h2>
+      ) : (
+        <PageHeader
+          title={title}
+          eyebrow={label(role) + ' workspace'}
+          description={
+            mode === 'received'
+              ? 'Accepted lots recorded as distributed.'
+              : mode === 'allocated'
+                ? 'Your active full-lot allocations.'
+                : 'The first eligible request reserves the entire lot automatically.'
+          }
+        />
+      )}
+      {(mode === 'requests' || mode === 'history') && (
+        <label className="food-search">
+          Request status
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All requests</option>
+            <option value="ACCEPTED">Accepted</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        </label>
+      )}
+      {q.isError ? (
+        <Failure error={q.error} retry={q.refetch} />
+      ) : q.isPending ? (
+        <Skeleton />
+      ) : (
+        <>
+          {rows.length ? (
+            <div className="food-grid">
+              {rows.map((r) => (
+                <Card key={r.id} className="food-lot">
+                  <div className="food-row">
+                    <span className="fg-kicker">Full lot</span>
+                    <Badge>{label(r.status)}</Badge>
+                  </div>
+                  <h2>{amount(r.quantity, r.unit)}</h2>
+                  <p>
+                    {label(r.donationStatus)} · {localTime(r.createdAt)}
+                  </p>
+                  <Link to={'/' + role + '/requests/' + r.id}>
+                    View request <ArrowUpRight size={15} />
+                  </Link>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              title={
+                mode === 'received'
+                  ? 'No received donations in these results'
+                  : 'No matching requests'
+              }
+              description={
+                q.hasNextPage
+                  ? 'Load more to review older requests.'
+                  : 'Requests matching this view will appear here.'
+              }
+            />
+          )}
+          <More
+            more={q.hasNextPage}
+            busy={q.isFetchingNextPage}
+            next={q.fetchNextPage}
+          />
+        </>
+      )}
+    </>
+  );
+}

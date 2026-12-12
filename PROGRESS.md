@@ -216,3 +216,87 @@ Changed/new files:
 - `docs/API.md`, `docs/TESTING.md`, `docs/DONATIONS_IMPLEMENTATION.md`, `PROGRESS.md`.
 
 Phase 6A backend implementation and scoped automated verification are complete, with the stated environment blockers. Remaining configuration prerequisites are the application spatial-index migration and real Cloudinary credentials/staging verification. M2.1 and later allocation, dispatch, monitoring and communication milestones are not complete and have not been started here. Stop at Phase 6A.
+
+## Phase 6B orphanage discovery and allocation — 28 November 2026
+
+Implemented the FR-05/08/09 orphanage workflow and pre-pickup reservation cancellation. The first eligible request automatically takes the entire lot in its posted unit. The owner-only compatibility accept returns the existing reservation. Manual donor approval, request rejection and split quantities conflict with the SRS request model. The request body is empty, and the original ACCEPTED/CANCELLED enum applies. Added three scoped GETs for the requested history and detail reads. Paths, DTOs, radius settings and pagination are documented in [API.md](docs/API.md).
+
+Discovery uses parameterized PostGIS geography predicates in metres against the registered service point, optionally confirmed by lat/lng. Radius defaults to 5 km. Distance is rounded to 100 m before sorting and cursor generation. Capacity, donor eligibility, status, use-by and category/unit/quantity predicates apply inside the query. Only the active assigned orphanage receives precise pickup details.
+
+Reservation locks the eligible donation row and rechecks account, session, donor and recipient service point. A conditional capacity UPDATE takes the full quantity only if space remains. One transaction writes the accepted request, unassigned AWAITING_CLAIM job, audit/inbox and idempotency result. The final conditional donation update checks AVAILABLE and the PostgreSQL wall clock, so an expired deadline rolls the transaction back. PostgreSQL enforces one accepted request per lot, one non-cancelled delivery per lot, one delivery per request, request/delivery/recipient consistency, bounded reserved capacity and unique actor/route/idempotency keys. Bounded transaction retries reuse the existing service. Cancellation and the five-second pre-pickup expiry worker share the release transaction. The worker locks due rows with SKIP LOCKED and preserves prior attempts.
+
+| Executed check | Result |
+|---|---|
+| Backend lint, strict typecheck, Prisma validation, production build | Passed. |
+| Backend unit/HTTP tests | 18 passed, one existing dedicated-database test skipped. |
+| Isolated PostgreSQL/PostGIS allocation suite | Passed. At 4999.99 m the lot was visible, at 5000.01 m it was inaccessible. Tested coarse pagination, coordinate validation, mismatched origin, eligibility, capacity, overdue/cancelled lots, role/owner denials and assigned pickup visibility. |
+| Real races and rollback | 20 competing requests for one lot returned one 201 and nineteen 409s. Two lots contending for 5.500 kg capacity produced one winner and one capacity conflict. Two concurrent accepts returned the same reference. Simultaneous retries with the same key returned identical successful responses. Conflicting body reuse returned 409. An expired reservation attempt left zero requests, idempotency keys and reserved capacity for the fixture. |
+| Cancellation and expiry | Recipient/admin release, denied unrelated cancellation, cancelled accept, re-reservation with a fresh request ID and reserved expiry/capacity release passed. |
+| Existing regression suites | Isolated authentication passed all nine groups, including CSRF and rotation/replay. All twelve Phase 6A donation regression groups passed in the combined run. Successful isolated runs removed their own schemas. |
+| Application catalog and migration status | Read-only catalog inspection found no spatial indexes. Prisma status exited 1 for the existing pending `20261127160000_restore_spatial_indexes` migration. The complete migration chain supplied all three GiST indexes in the isolated schemas. Phase 6B required no new migration. |
+
+The initial contention run returned one success, fifteen conflicts and four HTTP 500 responses. Narrowing the row lock to AVAILABLE lots reduced serialization among losing requests. The final remote integration runner allowed 30 seconds for pool acquisition with ten connections. A separate connection attempt timed out before schema creation. The final dedicated run passed and cleaned up its schema. These are functional concurrency results under the stated test configuration. Production load, tail latency and Phase 7 volunteer claims remain unverified.
+
+Changed the backend allocation module (routes, controllers, schemas, repository, service and expiry worker), shared donation transaction and cancellation helpers, route mounting, server lifecycle, radius configuration/template, isolated test harness and package scripts. Updated API.md and TESTING.md. Phase 6B is complete within its requested scope.
+
+## Phase 6C donor and orphanage frontend — 30 November 2026
+
+Donors can publish, list, filter, edit and withdraw food lots, inspect audit history, and review requests across their account or for a single donation. Orphanages can search nearby food, inspect coarse details, reserve a full lot, view assigned pickup details, release eligible reservations and inspect allocated, historical and received lots. Received history reads accepted requests for distributed lots. Dashboard totals come from the donor summary and the orphanage capacity profile.
+
+The SRS and implemented routes grant the first eligible request automatic acceptance. The donor interface shows allocation outcomes and pre-pickup withdrawal. The API has no donor approval or rejection command. Discovery keeps its server-side filters on return from a stale lot. Free-text search is explicitly limited to loaded pages. Leaflet renders the registered service point and approximate distance rings. The pickup form also accepts manual coordinates and optional browser geolocation.
+
+The food module reuses the account client, role and operational guards, private React Query cache, and shared forms, dialog and feedback components. It validates the donation contract with Zod, sends UTC timestamps, preserves the edit version, and sends a stable idempotency key when retrying a reservation. The donor photo flow previews local images, reports transfer progress, uses authenticated upload/read routes, and requests cleanup after detachment or a failed save.
+
+Changed the frontend food module, routes, navigation, breadcrumbs, Leaflet dependencies and browser tests, plus the isolated backend browser runner and frontend design/testing documentation. Application schema and migration changes for this milestone: none.
+
+| Verification | Observed result |
+| --- | --- |
+| Frontend lint, strict type checking, production build | Passed. The main bundle was 600.12 kB minified (190.50 kB gzip). Leaflet loads in a separate chunk. Vite reported its main bundle size warning and upstream Zod annotation warnings. |
+| Vitest | 37 passed, covering the existing 26 checks and 11 donation validation and conversion cases. |
+| Real Edge, HTTP API, PostgreSQL/PostGIS | The two-account allocation scenario passed. It covered publish, map click, opt-in geolocation, manual coordinate fields populated from the registered point, edit, audit history, radius search, full-lot reservation, pre/post-allocation address visibility, edit and cancellation restrictions, stale inventory, cross-role denial, dashboards and 320px reflow. |
+| Cloudinary | The image browser case passed with the configured provider. It checked invalid file selection, preview, successful upload, private image read, detachment and deletion. |
+| Final combined run | Both Edge cases passed together in 2.0 minutes against the actual API. The runner removed its isolated schema and exited successfully. Backend lint and type checking also passed after the test-harness changes. |
+
+Earlier runs exposed a map bounds error and an idle test-harness database connection reset. The map now uses geographic bounds and the runner opens a fresh connection for teardown. The interrupted schema, its verified linked fixture image and its local test server were removed. The first photo run timed out after upload and dropped its schema before provider cleanup was in place. Removal of that first synthetic Cloudinary asset is unverified. The updated runner checks remaining photo identifiers in its own disposable schema. Browser map tests deliberately blocked external tile requests. Live tile availability and a full assistive-technology audit were outside the executed checks.
+
+## Phase 6 Postman collection — 30 November 2026
+
+Added `docs/postman/FoodGuard_Donations_Requests.postman_collection.json` and role-specific local environment variables. The collection documents fixture prerequisites and execution order, exercises donor and orphanage bearer sessions, creates unique synthetic lots, captures donation, request and delivery IDs, and covers discovery, automatic allocation, cancellation, authorization and validation. Photo upload requires a locally selected file and configured Cloudinary. The shared Postman cookie jar holds the last login's refresh cookie, so cookie and CSRF operations must use the matching role session.
+
+Both Postman files were parsed as JSON and checked for existence. The collection was not executed against a live API in this documentation task. Cross-donor ownership, image signature validation, all pagination cases, and the full set of negative quantity and timestamp cases remain to be added or exercised.
+
+## Phase 6 preflight — 12 December 2026
+
+Started the local backend and frontend for preflight. Backend liveness returned HTTP 200 and frontend returned HTTP 200. Backend readiness returned HTTP 503. Both configured runtime and migration PostgreSQL connections were rejected by the provider with SQLSTATE XX000 and “Tenant or user not found”. Prisma migration status and PostGIS/index checks therefore could not complete. The pending migration SQL contains three CREATE INDEX IF NOT EXISTS GiST statements. The target database identity and current migration history could not be verified, so no migration was applied.
+
+The development seed password and confirmed target host/name are absent from the local backend environment. Account existence, eligibility, credentials and location/capacity could not be checked while the database was unavailable. Existing seed definitions describe synthetic accounts and nearby fixture coordinates. The earlier synthetic Cloudinary image's exact identifier is not recorded in the project files. Its existence and ownership could not be established, and no provider asset was deleted.
+
+Inspected the Phase 6 collection and corrected its documented execution order to create required donation/request IDs before validation and authorization requests. Removed unnecessary shared-cookie clearing from role logins. The latest login owns the cookie jar, while separate bearer and CSRF variables retain the roles' values. Both Postman files parse and all collection scripts pass JavaScript syntax checks. The collection was not executed against the API. No database records were changed and no commit was created.
+
+## Phase 6 final verification attempt — 12 December 2026
+
+| Check | Result |
+| --- | --- |
+| Backend lint, typecheck and production build | PASS |
+| Backend automated tests | PASS, 18 passed and one database test skipped |
+| Frontend lint, typecheck and production build | PASS, with existing bundle size and upstream Zod annotation warnings |
+| Frontend unit tests | PASS, 37 tests |
+| Isolated PostgreSQL authentication regression | PASS |
+| Isolated PostgreSQL discovery and allocation | PASS, including 20 competing requests with one winner, competing capacity, rollback, idempotency, ownership and cancellation. The test schema was removed. |
+| Phase 6C end-to-end browser workflow | NOT RUN in this verification. The earlier 30 November run passed both browser cases. |
+| Application spatial migration | FAIL milestone requirement. Prisma status connected and reported `20261127160000_restore_spatial_indexes` pending. The isolated allocation schema had all GiST indexes. |
+| Earlier synthetic Cloudinary image | NOT VERIFIED. Exact identifier remains unknown. |
+| Postman execution report | NOT REVIEWED. No report was supplied or found in the workspace. |
+| Working tree security review | Partial. No private key or matching JWT pattern was found in the scanned source and Postman paths. Only example env files are tracked. Untracked preflight logs and four empty root files need review before committing. This is not a comprehensive secret audit. |
+
+Phase 6 completion remains blocked on the application spatial migration, Cloudinary asset disposition and Postman report review. Phase 7 is not yet unblocked.
+
+## Postman report review — 12 December 2026
+
+The supplied report records two ad-hoc health checks passing with HTTP 200. The collection workflow was not run because its imported environment lacked donor and orphanage credentials. The report also showed an empty login URL in Postman. The repository collection contained the correct raw login URL, but its URL objects lacked structured host and path fields. Added host, path and query fields to all 40 requests to improve Postman import compatibility. The actual login endpoint is POST /api/v1/auth/login. Both JSON files parse and all 40 request URLs and scripts pass structural and JavaScript syntax checks. Postman import and the workflow have not yet been rerun. Phase 6 remains incomplete.
+
+## Postman development account verification — 12 December 2026
+
+Created five dedicated synthetic accounts in the user-confirmed development database. A fixture administrator was inserted as an approved, verified development identity. Four participant accounts were registered through the API, marked verified as development fixtures because email verification delivery is not implemented, and approved through the administrator API. The orphanage was configured with SERVING and KG capacities. All five accounts logged in successfully and returned approved, verified user data. The donor and orphanage donation-list endpoints and administrator user-list endpoint returned success. The donor and orphanage fixture coordinates are both 17.7231, 83.3012.
+
+The generated credentials are in the gitignored local file `backend/.env.postman.local.json`. Newman 6.2.3 ran the selected sequential collection folders against the running API. It exited successfully after 37 requests, with 73 declared assertions and no reported failures. Login, donation creation and update, discovery, full-lot reservation, idempotent retry, cross-donor denial, cancellation and validation were exercised. The two image requests and the manual concurrent race were excluded. Login tokens, CSRF values, donation/version and request/delivery variables were populated during the run. The earlier spatial migration and Cloudinary asset disposition remain unresolved.

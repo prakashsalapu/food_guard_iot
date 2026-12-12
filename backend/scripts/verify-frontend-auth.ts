@@ -60,11 +60,14 @@ scoped.searchParams.set(
   'options',
   `-c search_path=${schema},public,extensions`,
 );
-const admin = new pg.Client({
+const adminConnection = {
   connectionString: configured,
   connectionTimeoutMillis: 5000,
-});
+};
+const admin = new pg.Client(adminConnection);
+let setupClosed = false;
 let created = false;
+let fixturesReady = false;
 let server:
   ReturnType<(typeof import('../src/app.js'))['app']['listen']> | undefined;
 let disconnect: (() => Promise<void>) | undefined;
@@ -81,6 +84,7 @@ try {
   stage = 'isolated schema migration';
   await admin.query(`CREATE SCHEMA "${schema}"`);
   created = true;
+  console.log('Created isolated browser-test schema:', schema);
   await admin.query(`SET search_path TO "${schema}", public, extensions`);
   const current = await admin.query<{ name: string }>(
     'SELECT current_schema() AS name',
@@ -133,9 +137,12 @@ try {
   logger.level = 'silent';
   disconnect = (await import('../src/database/client.js')).disconnectDatabase;
   stage = 'API startup';
+  fixturesReady = true;
   server = app.listen(5084, '127.0.0.1');
   await once(server, 'listening');
   stage = 'real browser tests';
+  await admin.end();
+  setupClosed = true;
   const frontend = resolve('../frontend');
   const child = spawn(
     process.execPath,
@@ -162,10 +169,10 @@ try {
     throw new Error(
       'Browser verification failed; inspect the assertion output.',
     );
-  console.log('PASS Phase 4B isolated real-browser verification.');
+  console.log('PASS isolated real-browser verification.');
 } catch {
   console.error(
-    `FAIL Phase 4B stage: ${stage}. No credentials or database error payloads are logged.`,
+    `FAIL browser verification stage: ${stage}. No credentials or database error payloads are logged.`,
   );
   process.exitCode = 1;
 } finally {
@@ -174,12 +181,40 @@ try {
       server!.close((error) => (error ? reject(error) : resolveClose())),
     );
   if (disconnect) await disconnect();
+  if (!setupClosed) await admin.end();
   if (created) {
     // The name is generated internally, never supplied by an environment variable or user input.
     assert.match(schema, /^fg_frontend_verify_[a-f0-9]{12}$/);
-    await admin.query('SET search_path TO public');
-    await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-    console.log('Removed only the isolated Phase 4B test schema.');
+    const cleanup = new pg.Client(adminConnection);
+    await cleanup.connect();
+    try {
+      if (fixturesReady && process.env.FG_TEST_GREP?.includes('Phase 6C')) {
+        const photos = await cleanup.query<{
+          id: string;
+          private_asset_key: string;
+        }>(`SELECT id, private_asset_key FROM "${schema}".photos`);
+        for (const photo of photos.rows) {
+          assert.equal(
+            photo.private_asset_key,
+            `foodguard/donations/${photo.id}`,
+          );
+          try {
+            const { cloudinaryProvider } =
+              await import('../src/donations/photos.js');
+            await cloudinaryProvider.destroy(photo.private_asset_key);
+          } catch {
+            console.error(
+              'Test image cleanup required:',
+              photo.private_asset_key,
+            );
+            process.exitCode = 1;
+          }
+        }
+      }
+      await cleanup.query(`DROP SCHEMA "${schema}" CASCADE`);
+      console.log('Removed isolated browser-test schema:', schema);
+    } finally {
+      await cleanup.end();
+    }
   }
-  await admin.end();
 }

@@ -19,6 +19,7 @@
     "admin:provision": "tsx scripts/provision-admin.ts",
     "test:auth:isolated": "tsx scripts/verify-auth-isolated.ts",
     "test:donations:isolated": "tsx scripts/verify-donations-isolated.ts",
+    "test:allocation:isolated": "tsx scripts/verify-donations-isolated.ts --allocation-only",
     "photos:cleanup": "tsx scripts/cleanup-unclaimed-photos.ts",
     "test": "tsx --test tests/*.test.ts",
     "prebuild": "prisma generate",

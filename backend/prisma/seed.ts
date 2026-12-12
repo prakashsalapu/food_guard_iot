@@ -39,8 +39,20 @@ type Unit = 'SERVING' | 'KG';
 type Category = 'COOKED' | 'BAKERY' | 'PRODUCE' | 'OTHER';
 const users: Array<{ role: Role; name: string; email: string; lat: number; lng: number }> = [
   { role: 'ADMIN', name: 'Avery Bell', email: 'admin.seed@foodguard.example.invalid', lat: 12.9716, lng: 77.5946 },
-  ...['Mira Vale', 'Jonah Reed', 'Leila Hart', 'Owen Marsh', 'Nia Solis'].map((name, n) => ({ role: 'DONOR' as const, name, email: `donor${n + 1}.seed@foodguard.example.invalid`, lat: 12.9700 + n * 0.002, lng: 77.5910 + n * 0.001 })),
-  ...['Willow House', 'Harbor House', 'Cedar House'].map((name, n) => ({ role: 'ORPHANAGE' as const, name, email: `orphanage${n + 1}.seed@foodguard.example.invalid`, lat: 12.9720 + n * 0.003, lng: 77.5960 + n * 0.001 })),
+  ...['Mira Vale', 'Jonah Reed', 'Leila Hart', 'Owen Marsh', 'Nia Solis'].map((name, n) => ({
+    role: 'DONOR' as const,
+    name,
+    email: `donor${n + 1}.seed@foodguard.example.invalid`,
+    lat: n === 0 ? 17.7231 : 12.9700 + n * 0.002,
+    lng: n === 0 ? 83.3012 : 77.5910 + n * 0.001,
+  })),
+  ...['Willow House', 'Harbor House', 'Cedar House'].map((name, n) => ({
+    role: 'ORPHANAGE' as const,
+    name,
+    email: `orphanage${n + 1}.seed@foodguard.example.invalid`,
+    lat: n === 0 ? 17.7240 : 12.9720 + n * 0.003,
+    lng: n === 0 ? 83.3020 : 77.5960 + n * 0.001,
+  })),
   ...['Eli Rowan', 'Sana Brooks', 'Theo Kim', 'Iris Moss', 'Noah Lane'].map((name, n) => ({ role: 'VOLUNTEER' as const, name, email: `volunteer${n + 1}.seed@foodguard.example.invalid`, lat: 12.9705 + n * 0.001, lng: 77.5920 + n * 0.001 })),
 ];
 const donations: Array<{ category: Category; description: string; quantity: string; unit: Unit; allergens: string[] }> = [
@@ -102,6 +114,15 @@ async function verifySeed(tx: Prisma.TransactionClient) {
     WHERE p.user_id IN (${Prisma.join(users.map((_, n) => id('user', n)))})
       AND ST_SRID(p.service_point::geometry) = 4326`;
   if (points[0]?.valid !== 14n) throw new Error('Seed profile geography verification failed.');
+  const testLocation = await tx.$queryRaw<Array<{ valid: bigint }>>`
+    SELECT count(*)::bigint AS valid FROM profiles donor
+    JOIN donations d ON d.id = ${id('donation', 0)}::uuid AND d.donor_id = donor.user_id
+    JOIN profiles orphanage ON orphanage.user_id = ${orphanage(0)}::uuid
+    WHERE donor.user_id = ${donor(0)}::uuid
+      AND ST_X(d.pickup_point::geometry) = 83.3012
+      AND ST_Y(d.pickup_point::geometry) = 17.7231
+      AND ST_DWithin(orphanage.service_point, d.pickup_point, 1000)`;
+  if (testLocation[0]?.valid !== 1n) throw new Error('Seed Postman location eligibility verification failed.');
   const badAssignments = await tx.$queryRaw<Array<{ count: bigint }>>`
     SELECT count(*)::bigint AS count FROM device_assignments a
     JOIN deliveries d ON d.id = a.delivery_id

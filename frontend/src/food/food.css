@@ -1,0 +1,182 @@
+.food-form,
+.food-fields,
+.food-lot,
+.food-map-panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.food-form {
+  max-width: 56rem;
+}
+.food-fields {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.food-fields .fg-card {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.food-fields .form-field {
+  margin: 0;
+}
+.food-form label,
+.food-filters label,
+.food-search,
+.fg-dialog label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.food-form input,
+.food-form select,
+.food-filters input,
+.food-filters select,
+.food-search input,
+.food-search select,
+.fg-dialog textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #92a79a;
+  background: white;
+  border-radius: 6px;
+  color: var(--fg-text);
+  font: inherit;
+}
+.food-form input:focus-visible,
+.food-filters :focus-visible,
+.food-search :focus-visible,
+.fg-dialog textarea:focus-visible {
+  outline: 3px solid var(--fg-primary);
+  outline-offset: 2px;
+}
+.food-actions,
+.food-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.food-row {
+  justify-content: space-between;
+}
+.food-actions,
+.food-map-panel,
+.food-search,
+.food-grid,
+.food-facts {
+  margin-block: 0.8rem;
+}
+.food-map-panel {
+  justify-items: start;
+}
+.food-map {
+  width: 100%;
+  height: clamp(15rem, 36vh, 26rem);
+  border-radius: 8px;
+  isolation: isolate;
+  z-index: 0;
+}
+.food-map .leaflet-control-attribution a {
+  color: #07539a;
+}
+.food-grid,
+.food-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+.food-filters {
+  align-items: end;
+}
+.food-search {
+  max-width: 27rem;
+}
+.food-lot {
+  align-content: start;
+  gap: 0.55rem;
+}
+.food-lot h2,
+.food-lot p,
+.food-facts dd,
+.food-facts dt,
+.food-facts,
+.food-form p:empty {
+  margin: 0;
+}
+.food-lot a {
+  color: var(--fg-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.food-lot h2 a {
+  display: inline;
+  color: var(--fg-text);
+}
+.food-lot,
+.food-facts dd,
+.fg-page-header h1,
+.food-timeline {
+  overflow-wrap: anywhere;
+}
+.food-facts {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) 1fr;
+  gap: 0.5rem 0.8rem;
+  padding-block: 0.8rem;
+}
+.food-facts dt,
+.food-timeline time,
+.food-distance {
+  font-size: 0.85rem;
+  color: #4a6355;
+}
+.food-distance {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.food-amount {
+  font-size: 1.55rem;
+}
+.food-photo {
+  display: block;
+  max-width: min(100%, 25rem);
+  max-height: 18rem;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.food-timeline {
+  padding-left: 1.5rem;
+}
+.food-timeline li {
+  padding: 0.65rem 0;
+}
+.fg-dialog textarea {
+  min-height: 5rem;
+}
+.fg-dialog .fg-button {
+  margin-top: 0.6rem;
+}
+@media (max-width: 450px) {
+  .food-facts {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+  .food-facts dd {
+    margin-bottom: 0.45rem;
+  }
+  .food-form .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .food-map {
+    height: 15rem;
+  }
+}

@@ -2,7 +2,7 @@
     "info":  {
                  "name":  "FoodGuard Authentication",
                  "_postman_id":  "3ea202f8-860e-4b0a-96d5-dde2a6d40c9e",
-                 "description":  "Import the local environment and set synthetic credentials in local values. Postman cookie jar is required; log in again when switching roles. Requests mutate the configured database; use a suitable development target. Pending or unverified accounts cannot access operational admin endpoints. Run destructive account actions intentionally. Select FoodGuard Local and enter password and role email as local current values before sending. The password must be the actual account password, at least 12 characters and at most 72 UTF-8 bytes. Never commit credentials.",
+                 "description":  "Import the local environment and set synthetic credentials in local values. Postman cookie jar is required; log in again when switching roles. Requests mutate the configured database; use a suitable development target. Pending or unverified accounts cannot access operational admin endpoints. Run destructive account actions intentionally. Select FoodGuard Local and enter password and role email as local current values before sending. The password must be the actual account password, at least 12 characters and at most 72 UTF-8 bytes. Never commit credentials.\n\nDevelopment account logins use role-specific secret variables adminPassword, donorPassword, orphanagePassword and volunteerPassword. Login requests clear the previous refresh cookie and capture per-role access tokens and CSRF values. The session lifecycle folder is volunteer-only; do not interleave role logins with refresh/logout. Registration alone does not verify or approve accounts; use the development seed for operationally eligible fixtures.",
                  "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
              },
     "auth":  {
@@ -130,7 +130,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"{{donorEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"DONOR\",\n  \"displayName\": \"Test DONOR\",\n  \"adultContact\": \"Synthetic adult contact\",\n  \"servicePoint\": {\n    \"lat\": 12.9716,\n    \"lng\": 77.5946\n  }\n}",
+                                                                   "raw":  "{\"email\":\"{{donorEmail}}\",\"password\":\"{{donorPassword}}\",\"role\":\"DONOR\",\"displayName\":\"Synthetic DONOR\",\"adultContact\":\"Synthetic adult contact\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -144,10 +144,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password = pm.variables.get(\"password\");",
-                                                                                    "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
-                                                                                    "}"
+                                                                                    "const password=pm.environment.get(\"donorPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set donorPassword as a Postman secret current value before sending.\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -156,7 +153,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 202\", () =\u003e pm.response.to.have.status(202));"
+                                                                                    "pm.test(\"HTTP 202\",()=\u003epm.response.to.have.status(202));"
                                                                                 ]
                                                                    }
                                                     }
@@ -194,7 +191,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"{{orphanageEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"ORPHANAGE\",\n  \"displayName\": \"Test ORPHANAGE\",\n  \"adultContact\": \"Synthetic adult contact\",\n  \"servicePoint\": {\n    \"lat\": 12.9716,\n    \"lng\": 77.5946\n  }\n}",
+                                                                   "raw":  "{\"email\":\"{{orphanageEmail}}\",\"password\":\"{{orphanagePassword}}\",\"role\":\"ORPHANAGE\",\"displayName\":\"Synthetic ORPHANAGE\",\"adultContact\":\"Synthetic adult contact\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -208,10 +205,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password = pm.variables.get(\"password\");",
-                                                                                    "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
-                                                                                    "}"
+                                                                                    "const password=pm.environment.get(\"orphanagePassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set orphanagePassword as a Postman secret current value before sending.\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -220,7 +214,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 202\", () =\u003e pm.response.to.have.status(202));"
+                                                                                    "pm.test(\"HTTP 202\",()=\u003epm.response.to.have.status(202));"
                                                                                 ]
                                                                    }
                                                     }
@@ -258,7 +252,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"{{volunteerEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"VOLUNTEER\",\n  \"displayName\": \"Test VOLUNTEER\",\n  \"adultContact\": \"Synthetic adult contact\",\n  \"servicePoint\": {\n    \"lat\": 12.9716,\n    \"lng\": 77.5946\n  }\n}",
+                                                                   "raw":  "{\"email\":\"{{volunteerEmail}}\",\"password\":\"{{volunteerPassword}}\",\"role\":\"VOLUNTEER\",\"displayName\":\"Synthetic VOLUNTEER\",\"adultContact\":\"Synthetic adult contact\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -272,10 +266,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password = pm.variables.get(\"password\");",
-                                                                                    "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
-                                                                                    "}"
+                                                                                    "const password=pm.environment.get(\"volunteerPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set volunteerPassword as a Postman secret current value before sending.\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -284,7 +275,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 202\", () =\u003e pm.response.to.have.status(202));"
+                                                                                    "pm.test(\"HTTP 202\",()=\u003epm.response.to.have.status(202));"
                                                                                 ]
                                                                    }
                                                     }
@@ -327,7 +318,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                                                                   "raw":  "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -341,10 +332,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password = pm.variables.get(\"password\");",
-                                                                                    "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
-                                                                                    "}"
+                                                                                    "const password=pm.environment.get(\"adminPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set adminPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
                                                                                 ]
                                                                    }
                                                     },
@@ -353,8 +341,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 200\", () =\u003e pm.response.to.have.status(200));",
-                                                                                    "if (pm.response.code === 200) { const data = pm.response.json().data; pm.environment.set(\"accessToken\", data.accessToken); pm.environment.set(\"csrfToken\", data.csrfToken); pm.environment.set(\"userId\", data.user.id); }"
+                                                                                    "pm.test(\"HTTP 200\",()=\u003epm.response.to.have.status(200));if(pm.response.code===200){const d=pm.response.json().data;pm.test(\"ADMIN account eligible\",()=\u003e{pm.expect(d.user.role).to.eql(\"ADMIN\");pm.expect(d.user.approval).to.eql(\"APPROVED\");pm.expect(d.user.verified).to.eql(true);pm.expect(d.accessToken).to.be.a(\"string\");pm.expect(d.csrfToken).to.be.a(\"string\");});pm.environment.set(\"adminToken\",d.accessToken);pm.environment.set(\"adminCsrf\",d.csrfToken);pm.environment.set(\"adminUserId\",d.user.id);pm.environment.set(\"accessToken\",d.accessToken);pm.environment.set(\"csrfToken\",d.csrfToken);pm.environment.set(\"userId\",d.user.id);}"
                                                                                 ]
                                                                    }
                                                     }
@@ -392,7 +379,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"{{donorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                                                                   "raw":  "{\"email\":\"{{donorEmail}}\",\"password\":\"{{donorPassword}}\"}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -406,10 +393,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password = pm.variables.get(\"password\");",
-                                                                                    "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
-                                                                                    "}"
+                                                                                    "const password=pm.environment.get(\"donorPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set donorPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
                                                                                 ]
                                                                    }
                                                     },
@@ -418,8 +402,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 200\", () =\u003e pm.response.to.have.status(200));",
-                                                                                    "if (pm.response.code === 200) { const data = pm.response.json().data; pm.environment.set(\"accessToken\", data.accessToken); pm.environment.set(\"csrfToken\", data.csrfToken); pm.environment.set(\"userId\", data.user.id); }"
+                                                                                    "pm.test(\"HTTP 200\",()=\u003epm.response.to.have.status(200));if(pm.response.code===200){const d=pm.response.json().data;pm.test(\"DONOR account eligible\",()=\u003e{pm.expect(d.user.role).to.eql(\"DONOR\");pm.expect(d.user.approval).to.eql(\"APPROVED\");pm.expect(d.user.verified).to.eql(true);pm.expect(d.accessToken).to.be.a(\"string\");pm.expect(d.csrfToken).to.be.a(\"string\");});pm.environment.set(\"donorToken\",d.accessToken);pm.environment.set(\"donorCsrf\",d.csrfToken);pm.environment.set(\"donorUserId\",d.user.id);pm.environment.set(\"accessToken\",d.accessToken);pm.environment.set(\"csrfToken\",d.csrfToken);pm.environment.set(\"userId\",d.user.id);}"
                                                                                 ]
                                                                    }
                                                     }
@@ -457,7 +440,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"{{orphanageEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                                                                   "raw":  "{\"email\":\"{{orphanageEmail}}\",\"password\":\"{{orphanagePassword}}\"}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -471,10 +454,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password = pm.variables.get(\"password\");",
-                                                                                    "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
-                                                                                    "}"
+                                                                                    "const password=pm.environment.get(\"orphanagePassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set orphanagePassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
                                                                                 ]
                                                                    }
                                                     },
@@ -483,8 +463,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 200\", () =\u003e pm.response.to.have.status(200));",
-                                                                                    "if (pm.response.code === 200) { const data = pm.response.json().data; pm.environment.set(\"accessToken\", data.accessToken); pm.environment.set(\"csrfToken\", data.csrfToken); pm.environment.set(\"userId\", data.user.id); }"
+                                                                                    "pm.test(\"HTTP 200\",()=\u003epm.response.to.have.status(200));if(pm.response.code===200){const d=pm.response.json().data;pm.test(\"ORPHANAGE account eligible\",()=\u003e{pm.expect(d.user.role).to.eql(\"ORPHANAGE\");pm.expect(d.user.approval).to.eql(\"APPROVED\");pm.expect(d.user.verified).to.eql(true);pm.expect(d.accessToken).to.be.a(\"string\");pm.expect(d.csrfToken).to.be.a(\"string\");});pm.environment.set(\"orphanageToken\",d.accessToken);pm.environment.set(\"orphanageCsrf\",d.csrfToken);pm.environment.set(\"orphanageUserId\",d.user.id);pm.environment.set(\"accessToken\",d.accessToken);pm.environment.set(\"csrfToken\",d.csrfToken);pm.environment.set(\"userId\",d.user.id);}"
                                                                                 ]
                                                                    }
                                                     }
@@ -522,7 +501,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"{{volunteerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                                                                   "raw":  "{\"email\":\"{{volunteerEmail}}\",\"password\":\"{{volunteerPassword}}\"}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -536,10 +515,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password = pm.variables.get(\"password\");",
-                                                                                    "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
-                                                                                    "}"
+                                                                                    "const password=pm.environment.get(\"volunteerPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set volunteerPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
                                                                                 ]
                                                                    }
                                                     },
@@ -548,8 +524,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 200\", () =\u003e pm.response.to.have.status(200));",
-                                                                                    "if (pm.response.code === 200) { const data = pm.response.json().data; pm.environment.set(\"accessToken\", data.accessToken); pm.environment.set(\"csrfToken\", data.csrfToken); pm.environment.set(\"userId\", data.user.id); }"
+                                                                                    "pm.test(\"HTTP 200\",()=\u003epm.response.to.have.status(200));if(pm.response.code===200){const d=pm.response.json().data;pm.test(\"VOLUNTEER account eligible\",()=\u003e{pm.expect(d.user.role).to.eql(\"VOLUNTEER\");pm.expect(d.user.approval).to.eql(\"APPROVED\");pm.expect(d.user.verified).to.eql(true);pm.expect(d.accessToken).to.be.a(\"string\");pm.expect(d.csrfToken).to.be.a(\"string\");});pm.environment.set(\"volunteerToken\",d.accessToken);pm.environment.set(\"volunteerCsrf\",d.csrfToken);pm.environment.set(\"volunteerUserId\",d.user.id);pm.environment.set(\"accessToken\",d.accessToken);pm.environment.set(\"csrfToken\",d.csrfToken);pm.environment.set(\"userId\",d.user.id);}"
                                                                                 ]
                                                                    }
                                                     }
@@ -581,7 +556,17 @@
                                                                                "me"
                                                                            ]
                                                               },
-                                                      "description":  ""
+                                                      "description":  "",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{volunteerToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
                                                   },
                                       "event":  [
                                                     {
@@ -617,7 +602,17 @@
                                                                                "profile"
                                                                            ]
                                                               },
-                                                      "description":  ""
+                                                      "description":  "",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{volunteerToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
                                                   },
                                       "event":  [
                                                     {
@@ -666,6 +661,16 @@
                                                                                                "language":  "json"
                                                                                            }
                                                                                }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{volunteerToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
                                                                }
                                                   },
                                       "event":  [
@@ -702,7 +707,17 @@
                                                                                "sessions"
                                                                            ]
                                                               },
-                                                      "description":  ""
+                                                      "description":  "",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{volunteerToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
                                                   },
                                       "event":  [
                                                     {
@@ -740,7 +755,17 @@
                                                                                "{{sessionId}}"
                                                                            ]
                                                               },
-                                                      "description":  "Use a session ID owned by the current user; revoking the current session invalidates its access token."
+                                                      "description":  "Use a session ID owned by the current user; revoking the current session invalidates its access token.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{volunteerToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
                                                   },
                                       "event":  [
                                                     {
@@ -783,12 +808,22 @@
                                                       "description":  "Revokes all sessions. Set a new password privately and update the matching account password afterward.",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+                                                                   "raw":  "{\n  \"currentPassword\": \"{{volunteerPassword}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
                                                                                            }
                                                                                }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{volunteerToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
                                                                }
                                                   },
                                       "event":  [
@@ -797,10 +832,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password = pm.variables.get(\"password\");",
-                                                                                    "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
-                                                                                    "}"
+                                                                                    "const p=pm.environment.get(\"volunteerPassword\");const n=pm.environment.get(\"newPassword\");if(typeof p!==\"string\"||p.length\u003c12)throw new Error(\"Set volunteerPassword as a Postman secret current value.\");if(typeof n!==\"string\"||n.length\u003c12)throw new Error(\"Set newPassword as a Postman secret current value.\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -809,8 +841,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 204\", () =\u003e pm.response.to.have.status(204));",
-                                                                                    "if (pm.response.code === 204) { pm.environment.unset(\"accessToken\"); pm.environment.unset(\"csrfToken\"); }"
+                                                                                    "pm.test(\"HTTP 204\",()=\u003epm.response.to.have.status(204));if(pm.response.code===204){pm.environment.unset(\"volunteerToken\");pm.environment.unset(\"volunteerCsrf\");pm.environment.unset(\"accessToken\");pm.environment.unset(\"csrfToken\");}"
                                                                                 ]
                                                                    }
                                                     }
@@ -819,7 +850,7 @@
                               ]
                  },
                  {
-                     "name":  "Refresh and logout",
+                     "name":  "Refresh and logout (volunteer session)",
                      "item":  [
                                   {
                                       "name":  "Bootstrap CSRF",
@@ -854,8 +885,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 200\", () =\u003e pm.response.to.have.status(200));",
-                                                                                    "if (pm.response.code === 200) pm.environment.set(\"csrfToken\", pm.response.json().data.csrfToken);"
+                                                                                    "pm.test(\"HTTP 200\",()=\u003epm.response.to.have.status(200));if(pm.response.code===200)pm.environment.set(\"volunteerCsrf\",pm.response.json().data.csrfToken);"
                                                                                 ]
                                                                    }
                                                     }
@@ -872,7 +902,7 @@
                                                                      },
                                                                      {
                                                                          "key":  "X-CSRF-Token",
-                                                                         "value":  "{{csrfToken}}"
+                                                                         "value":  "{{volunteerCsrf}}"
                                                                      }
                                                                  ],
                                                       "url":  {
@@ -898,8 +928,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 200\", () =\u003e pm.response.to.have.status(200));",
-                                                                                    "if (pm.response.code === 200) { const data = pm.response.json().data; pm.environment.set(\"accessToken\", data.accessToken); pm.environment.set(\"csrfToken\", data.csrfToken); pm.environment.set(\"userId\", data.user.id); }"
+                                                                                    "pm.test(\"HTTP 200\",()=\u003epm.response.to.have.status(200));if(pm.response.code===200){const d=pm.response.json().data;pm.test(\"Volunteer refresh session\",()=\u003epm.expect(d.user.role).to.eql(\"VOLUNTEER\"));pm.environment.set(\"volunteerToken\",d.accessToken);pm.environment.set(\"volunteerCsrf\",d.csrfToken);pm.environment.set(\"accessToken\",d.accessToken);pm.environment.set(\"csrfToken\",d.csrfToken);pm.environment.set(\"volunteerUserId\",d.user.id);pm.environment.set(\"userId\",d.user.id);}"
                                                                                 ]
                                                                    }
                                                     }
@@ -916,7 +945,7 @@
                                                                      },
                                                                      {
                                                                          "key":  "X-CSRF-Token",
-                                                                         "value":  "{{csrfToken}}"
+                                                                         "value":  "{{volunteerCsrf}}"
                                                                      }
                                                                  ],
                                                       "url":  {
@@ -942,14 +971,14 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"Status 204\", () =\u003e pm.response.to.have.status(204));",
-                                                                                    "if (pm.response.code === 204) { pm.environment.unset(\"accessToken\"); pm.environment.unset(\"csrfToken\"); }"
+                                                                                    "pm.test(\"HTTP 204\",()=\u003epm.response.to.have.status(204));if(pm.response.code===204){pm.environment.unset(\"volunteerToken\");pm.environment.unset(\"volunteerCsrf\");pm.environment.unset(\"accessToken\");pm.environment.unset(\"csrfToken\");}"
                                                                                 ]
                                                                    }
                                                     }
                                                 ]
                                   }
-                              ]
+                              ],
+                     "description":  "Login VOLUNTEER is last in the login folder and refresh/logout use only that role?s cookie and volunteerCsrf. Run these requests before logging in as another role."
                  },
                  {
                      "name":  "Admin",
@@ -976,7 +1005,17 @@
                                                                                "users"
                                                                            ]
                                                               },
-                                                      "description":  "Login as an approved and verified ADMIN first."
+                                                      "description":  "Login as an approved and verified ADMIN first.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
                                                   },
                                       "event":  [
                                                     {
@@ -1026,6 +1065,16 @@
                                                                                                "language":  "json"
                                                                                            }
                                                                                }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
                                                                }
                                                   },
                                       "event":  [
@@ -1035,6 +1084,15 @@
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
                                                                                     "pm.test(\"Status 200\", () =\u003e pm.response.to.have.status(200));"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const id=pm.environment.get(\"donorUserId\");if(!id)throw new Error(\"Run Login DONOR first to resolve donorUserId.\");pm.environment.set(\"targetUserId\",id);"
                                                                                 ]
                                                                    }
                                                     }
@@ -1443,7 +1501,17 @@
                                                                                "users"
                                                                            ]
                                                               },
-                                                      "description":  "First login as an approved and verified donor."
+                                                      "description":  "First login as an approved and verified donor.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{donorToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
                                                   },
                                       "event":  [
                                                     {
@@ -1492,6 +1560,16 @@
                                                                                                "language":  "json"
                                                                                            }
                                                                                }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{donorToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
                                                                }
                                                   },
                                       "event":  [

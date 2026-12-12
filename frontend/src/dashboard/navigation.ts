@@ -90,6 +90,12 @@ export const navigation: Record<Role, NavigationItem[]> = {
   ],
   DONOR: [
     item(
+      'Incoming food requests',
+      'requests',
+      ClipboardList,
+      'Review allocations for your food lots.',
+    ),
+    item(
       'Create donation',
       'create-donation',
       HandHeart,
@@ -116,6 +122,12 @@ export const navigation: Record<Role, NavigationItem[]> = {
     item('Notifications', 'notifications', Bell, 'View account notifications.'),
   ],
   ORPHANAGE: [
+    item(
+      'Allocated donations',
+      'allocated',
+      PackageCheck,
+      'View your active reservations.',
+    ),
     item('Nearby food', 'nearby', MapPin, 'Discover eligible food nearby.'),
     item(
       'Food requests',

@@ -5,17 +5,23 @@ import { authenticate, requireRole, requireOperational } from '../auth/middlewar
 import { AuthError } from '../auth/service.js';
 import { MAX_IMAGE_BYTES } from './photos.js';
 import * as controller from './controller.js';
+import * as allocation from '../allocation/controller.js';
 
 export const donationRouter = Router();
 export const photoRouter = Router();
-for (const router of [donationRouter, photoRouter]) router.use(authenticate, requireRole('DONOR'), requireOperational);
+donationRouter.use(authenticate, requireOperational);
+photoRouter.use(authenticate, requireRole('DONOR'), requireOperational);
 function limiter(limit: number) {
   return rateLimit({ windowMs: 15 * 60_000, limit, standardHeaders: 'draft-8', legacyHeaders: false,
     keyGenerator: (_req, res) => res.locals.principal!.id,
     handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts.', requestId: res.locals.requestId }) });
 }
 const writes = limiter(100);
-donationRouter.get('/', controller.list);
+donationRouter.get('/', requireRole('DONOR','ORPHANAGE'), (req,res) =>
+  res.locals.principal!.role === 'ORPHANAGE' ? allocation.discovery(req,res) : controller.list(req,res));
+donationRouter.get('/:id', (req,res,next) =>
+  res.locals.principal!.role === 'ORPHANAGE' && req.params.id !== 'summary' ? allocation.detail(req,res) : next());
+donationRouter.use(requireRole('DONOR'));
 donationRouter.get('/summary', controller.summary);
 donationRouter.post('/', writes, controller.create);
 donationRouter.get('/:id/history', controller.history);

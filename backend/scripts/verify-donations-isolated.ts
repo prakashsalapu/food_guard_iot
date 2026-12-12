@@ -8,13 +8,16 @@ import pg from 'pg';
 import sharp from 'sharp';
 import type { Principal } from '../src/auth/middleware.js';
 import type { ImageProvider } from '../src/donations/photos.js';
+import { checkAllocations } from './allocation-checks.js';
 
-if (process.env.PHASE6A_TEST_SCHEMA_APPROVED !== 'yes') throw new Error('Explicit isolated donation test approval is required.');
+const allocationOnly = process.argv.includes('--allocation-only');
+if (process.env[allocationOnly ? 'PHASE6B_TEST_SCHEMA_APPROVED' : 'PHASE6A_TEST_SCHEMA_APPROVED'] !== 'yes')
+  throw new Error('Explicit isolated schema approval is required.');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
 const target = new URL(process.env.DATABASE_URL);
 if (/(^|[.-])(prod|production|live)([.-]|$)/i.test(`${target.hostname}.${target.pathname}`)) throw new Error('Production-labelled target is not allowed.');
 const schema = `fg_donations_verify_${randomBytes(8).toString('hex')}`;
-const admin = new pg.Client({ connectionString: target.toString(), connectionTimeoutMillis: 5000 });
+const admin = new pg.Client({ connectionString: target.toString(), connectionTimeoutMillis: 30000 });
 let created = false;
 let server: ReturnType<(typeof import('../src/app.js'))['app']['listen']> | undefined;
 let disconnect: (() => Promise<void>) | undefined;
@@ -22,7 +25,7 @@ let stage = 'connection';
 const checks: string[] = [];
 type Donation = { id: string; status: string; version: number; quantity: string; preparedAt: string; pickupPoint?: { lat: number; lng: number }; pickupAddress?: string };
 
-try {
+async function verify() {
   await admin.connect();
   stage = 'target and extensions';
   const identity = await admin.query<{ name: string; postgis: boolean; gist: boolean }>(`SELECT current_database() AS name,
@@ -43,6 +46,8 @@ try {
   assert.equal(indexes.rows[0]?.count, 3); checks.push('all migrations and spatial GiST indexes in isolated schema');
   const scoped = new URL(target); scoped.searchParams.set('schema', schema);
   process.env.DATABASE_URL = scoped.toString(); process.env.NODE_ENV = 'test';
+  // Allow two waves of twenty simultaneous HTTP requests through the ten-connection remote pool.
+  process.env.DATABASE_CONNECT_TIMEOUT_MS = '30000';
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
   const configured = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'].every((key) => !!process.env[key]);
   console.log(JSON.stringify({ liveCloudinaryCredentialsPresent: configured, outboundImages: 'test provider only; live Cloudinary not exercised' }));
@@ -68,6 +73,12 @@ try {
     await admin.query(`INSERT INTO profiles(user_id,display_name,adult_contact,service_point) VALUES($1,'Synthetic adult','Synthetic contact',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`, [id]);
     await admin.query(`INSERT INTO sessions(id,user_id,family_id,refresh_digest,expires_at) VALUES($1,$2,$3,$4,now()+interval '1 day')`, [sessionId, id, randomUUID(), randomBytes(32).toString('hex')]);
     return { id, token: signAccess(id, sessionId), principal: { id, sessionId, role, approval, verified } };
+  }
+  if (allocationOnly) {
+    stage = 'Phase 6B allocation';
+    await checkAllocations(base,admin,account);
+    checks.push('Phase 6B real PostgreSQL discovery, request and allocation races');
+    return;
   }
   const a = await account('DONOR'); const b = await account('DONOR'); const recipient = await account('ORPHANAGE');
   const volunteer = await account('VOLUNTEER'); const pending = await account('DONOR', 'PENDING');
@@ -256,7 +267,8 @@ try {
   }
   assert.ok(limited); checks.push('per-account upload rate limit and Retry-After');
   console.log('Isolated donation integration checks passed.');
-} catch (error) {
+}
+try { await verify(); } catch (error) {
   console.error(`Isolated donation integration failed at ${stage}; ${error instanceof assert.AssertionError ? error.message : 'provider/database details withheld'}`);
   process.exitCode = 1;
 } finally {

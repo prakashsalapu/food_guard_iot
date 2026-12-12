@@ -6,9 +6,12 @@ import { insertDonation, lockDonation, readDonation, donationDto, donationPage, 
 import { decodeCursor, type DonationInput, type DonationUpdate, type ListInput } from './schemas.js';
 
 export async function eligibleDonor(tx: Tx, principal: Principal) {
+  return eligibleActor(tx, principal, ['DONOR']);
+}
+export async function eligibleActor(tx: Tx, principal: Principal, roles: Principal['role'][]) {
   // Keep approval stable through commit, including a concurrent administrator suspension.
   const { user, session } = await lockedIdentity(tx, principal.id, principal.sessionId);
-  if (!user || user.role !== 'DONOR' || user.approval !== 'APPROVED' || !user.verified_at)
+  if (!user || user.role !== principal.role || !roles.includes(principal.role) || user.approval !== 'APPROVED' || !user.verified_at)
     throw new AuthError(403, 'FORBIDDEN', 'Account is not eligible.');
   if (!session || session.user_id !== principal.id || session.revoked_at || session.consumed_at || session.expires_at <= new Date())
     throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
@@ -38,7 +41,7 @@ async function verifyPhoto(tx: Tx, photoId: string | null | undefined, donorId: 
   if (!photo) throw new AuthError(404, 'NOT_FOUND', 'Photo not found.');
   if (photo.donor_id !== donorId) throw new AuthError(403, 'FORBIDDEN', 'Access denied.');
 }
-async function event(tx: Tx, id: string, actor: string, from: string | null, to: string, reason: string, requestId: string) {
+async function event(tx: Tx, id: string, actor: string | null, from: string | null, to: string, reason: string, requestId: string) {
   return tx.auditLog.create({ data: { actor_id: actor, entity_type: 'DONATION', entity_id: id,
     from_state: from, to_state: to, reason, request_id: requestId } });
 }
@@ -52,8 +55,8 @@ export async function createDonation(principal: Principal, input: DonationInput,
     return readDonation(tx, id);
   });
 }
-async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<ReturnType<typeof lockDonation>>>, principal: Principal,
-  target: 'EXPIRED' | 'CANCELLED', reason: string, requestId: string) {
+export async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<ReturnType<typeof lockDonation>>>, principal: Principal | null,
+  target: 'EXPIRED' | 'CANCELLED' | 'AVAILABLE', reason: string, requestId: string) {
   const now = new Date();
   const deliveries = await tx.delivery.findMany({ where: { donation_id: donation.id, status: { not: 'CANCELLED' } }, orderBy: { id: 'asc' } });
   for (const delivery of deliveries) {
@@ -67,6 +70,8 @@ async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<ReturnTyp
     });
     if (released.count !== 1) throw new AuthError(409, 'STATE_CONFLICT', 'Reservation resources are inconsistent.');
     await tx.foodRequest.update({ where: { id: current.request_id }, data: { status: 'CANCELLED' } });
+    await tx.auditLog.create({ data: { actor_id: principal?.id, entity_type: 'FOOD_REQUEST', entity_id: current.request_id,
+      from_state: 'ACCEPTED', to_state: 'CANCELLED', reason, request_id: requestId } });
     await tx.delivery.update({ where: { id: current.id }, data: { status: 'CANCELLED', version: { increment: 1 } } });
     const assignments = await tx.deviceAssignment.findMany({ where: { delivery_id: current.id, end_at: null }, orderBy: { device_id: 'asc' } });
     for (const assignment of assignments) {
@@ -76,15 +81,18 @@ async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<ReturnTyp
         WHERE id=${assignment.id}::uuid AND end_at IS NULL`;
     }
     await tx.receiptChallenge.updateMany({ where: { delivery_id: current.id, used_at: null, invalidated_at: null }, data: { invalidated_at: now } });
-    const audit = await tx.auditLog.create({ data: { actor_id: principal.id, entity_type: 'DELIVERY', entity_id: current.id,
+    const audit = await tx.auditLog.create({ data: { actor_id: principal?.id, entity_type: 'DELIVERY', entity_id: current.id,
       from_state: current.status, to_state: 'CANCELLED', reason, request_id: requestId } });
-    for (const ownerId of new Set([principal.id, current.orphanage_id, current.volunteer_id].filter((id): id is string => !!id))) {
-      await tx.notification.create({ data: { owner_id: ownerId, event_id: audit.id, kind: target === 'EXPIRED' ? 'DONATION_EXPIRED' : 'DONATION_CANCELLED', resource_id: current.id } });
+    for (const ownerId of new Set([donation.donor_id, current.orphanage_id, current.volunteer_id].filter((id): id is string => !!id))) {
+      const kind = target === 'AVAILABLE' ? 'RESERVATION_CANCELLED' : 'DONATION_' + target;
+      await tx.notification.create({ data: { owner_id: ownerId, event_id: audit.id, kind, resource_id: current.id } });
     }
   }
-  const finalTarget = donation.use_by <= new Date() ? 'EXPIRED' : target;
-  await tx.donation.update({ where: { id: donation.id }, data: { status: finalTarget, version: { increment: 1 } } });
-  await event(tx, donation.id, principal.id, donation.status, finalTarget, reason, requestId);
+  const [updated] = await tx.$queryRaw<Array<{ status: 'EXPIRED' | 'CANCELLED' | 'AVAILABLE' }>>`UPDATE donations
+    SET status=CASE WHEN use_by<=clock_timestamp() THEN 'EXPIRED'::"DonationStatus" ELSE ${target}::"DonationStatus" END,
+        version=version+1 WHERE id=${donation.id}::uuid RETURNING status`;
+  const finalTarget = updated!.status;
+  await event(tx, donation.id, principal?.id ?? null, donation.status, finalTarget, reason, requestId);
   return finalTarget;
 }
 export async function updateDonation(principal: Principal, id: string, input: DonationUpdate, requestId: string) {
