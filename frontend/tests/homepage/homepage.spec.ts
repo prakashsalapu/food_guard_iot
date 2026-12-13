@@ -1,0 +1,145 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/health'))
+      return route.fulfill({ json: { data: { status: 'ok' } } });
+    if (path.endsWith('/auth/csrf'))
+      return route.fulfill({
+        json: { data: { csrfToken: 'public-test-only' } },
+      });
+    return route.fulfill({
+      status: 401,
+      json: { code: 'UNAUTHENTICATED', message: 'No session.' },
+    });
+  });
+});
+
+test('public previews, keyboard tabs, workflow, FAQ and existing auth routes', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Good food deserves a better destination.',
+  );
+  await expect(page.getByRole('status')).toContainText('Backend connected');
+  await page.getByRole('button', { name: /05 Monitor the journey/ }).click();
+  await expect(
+    page.getByRole('region', { name: 'Selected workflow step' }),
+  ).toContainText('Monitoring integration planned');
+  const donorTab = page.getByRole('tab', { name: 'Donor', exact: true });
+  await donorTab.click();
+  await donorTab.press('ArrowRight');
+  await expect(
+    page.getByRole('tab', { name: 'Orphanage', exact: true }),
+  ).toBeFocused();
+  await expect(page.getByRole('tabpanel')).toContainText(
+    'Discover food. Coordinate with confidence.',
+  );
+  await page.getByRole('tab', { name: 'Orphanage', exact: true }).press('End');
+  await expect(page.getByRole('tabpanel')).toContainText('Device registry');
+  await page
+    .getByText('Does monitoring guarantee that food is safe?', { exact: true })
+    .click();
+  await expect(page.locator('details[open]')).toContainText(
+    'cannot certify food safety',
+  );
+  expect(await page.locator('a[href="/register/admin"]').count()).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: 'test-results/homepage/desktop.png',
+    fullPage: true,
+  });
+  await page.getByRole('link', { name: 'Donate Food', exact: true }).click();
+  await expect(page).toHaveURL(/\/register\/donor$/);
+  await expect(
+    page.getByRole('heading', { name: 'Create your account' }),
+  ).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test('mobile drawer contains focus, closes on Escape and follows section links', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Open navigation' });
+  await trigger.click();
+  const menu = page.getByRole('dialog', { name: 'Mobile navigation' });
+  await expect(menu).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Close navigation' })
+    .press('Shift+Tab');
+  expect(
+    await menu.evaluate((dialog) => dialog.contains(document.activeElement)),
+  ).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(menu).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await menu.getByRole('link', { name: /How It Works/ }).click();
+  await expect(menu).not.toBeVisible();
+  await expect(page).toHaveURL(/#how-it-works$/);
+  await page.screenshot({
+    path: 'test-results/homepage/mobile.png',
+    fullPage: true,
+  });
+});
+
+test('responsive reflow and reduced motion at small, tablet and desktop widths', async ({
+  page,
+}) => {
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    // Inspect actual element bounds too: overflow:clip must not hide layout defects.
+    const overflowing = await page
+      .locator('main a, main button, main h1, main h2, main p, [role="tab"]')
+      .evaluateAll((elements) =>
+        elements
+          .filter((element) => {
+            const rect = element.getBoundingClientRect();
+            return (
+              rect.width > 0 &&
+              (rect.left < -1 || rect.right > window.innerWidth + 1)
+            );
+          })
+          .map((element) => element.textContent?.slice(0, 70)),
+      );
+    expect(overflowing, `content at ${width}px`).toEqual([]);
+    expect(
+      await page
+        .locator('.home-tech-connection')
+        .first()
+        .evaluate(
+          (element) => getComputedStyle(element, '::after').animationName,
+        ),
+    ).toBe('none');
+  }
+});
+
+test('health outage remains readable and retries independently of authentication', async ({
+  page,
+}) => {
+  let healthy = false;
+  await page.route('**/api/health', (route) =>
+    healthy
+      ? route.fulfill({ json: { data: { status: 'ok' } } })
+      : route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }),
+  );
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('Backend disconnected');
+  healthy = true;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Backend connected');
+});

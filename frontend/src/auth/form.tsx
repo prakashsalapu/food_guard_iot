@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import { Eye, EyeOff, HeartHandshake } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { useFormContext } from 'react-hook-form';
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { apiError } from './api';
+import { AuthLayout } from './AuthLayout';
 
 export function showFormError<T extends FieldValues>(
   form: UseFormReturn<T>,
@@ -28,35 +28,23 @@ export function AuthFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="auth-background">
-      <header className="auth-brand">
-        <Link to="/" className="brand">
-          <HeartHandshake aria-hidden="true" />
-          FoodGuard
-        </Link>
-        <Link to="/login">Sign in</Link>
-      </header>
-      <main id="main-content" className="auth-panel">
-        <h1>{title}</h1>
-        <p className="intro">{description}</p>
-        {children}
-      </main>
-      <footer className="auth-footer">
-        Coordinating food donations with care.
-      </footer>
-    </div>
+    <AuthLayout title={title} description={description}>
+      {children}
+    </AuthLayout>
   );
 }
 export function Field({
   name,
   label,
   hint,
+  icon,
   type = 'text',
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   name: string;
   label: string;
   hint?: string;
+  icon?: ReactNode;
 }) {
   const { register, getFieldState, formState } = useFormContext();
   const error = getFieldState(name, formState).error;
@@ -66,7 +54,21 @@ export function Field({
   return (
     <div className="form-field">
       <label htmlFor={id}>{label}</label>
-      <div className={isPassword ? 'password-field' : undefined}>
+      <div
+        className={
+          [
+            isPassword ? 'password-field' : '',
+            icon ? 'auth-input-with-icon' : '',
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
+      >
+        {icon && (
+          <span className="auth-input-icon" aria-hidden="true">
+            {icon}
+          </span>
+        )}
         <input
           {...register(name, type === 'number' ? { valueAsNumber: true } : {})}
           {...props}

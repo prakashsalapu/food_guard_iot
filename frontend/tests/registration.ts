@@ -1,0 +1,45 @@
+import { expect, type Page } from '@playwright/test';
+
+// Test-only tile fixture. Prevents automated requests to the public tile provider.
+export async function fixtureMapTiles(page: Page) {
+  await page.route('https://tile.openstreetmap.org/**', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/+sAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+}
+
+export async function selectRegistrationPoint(page: Page) {
+  await page
+    .getByRole('button', { name: 'Choose on map', exact: true })
+    .click();
+  const map = page.getByRole('region', { name: 'Service location map' });
+  await expect(map).toBeVisible();
+  await map.focus();
+  // Leaflet keyboard panning/zooming works without numeric coordinate entry.
+  for (let index = 0; index < 8; index++) await map.press('+');
+  const choose = page.getByRole('button', {
+    name: 'Use map center',
+    exact: true,
+  });
+  await expect(choose).toBeEnabled();
+  await choose.click();
+  await expect(
+    page.getByText('Service location selected.', { exact: false }),
+  ).toBeVisible();
+}
+
+export async function fillRegistrationAccount(
+  page: Page,
+  email: string,
+  password: string,
+) {
+  await page.getByLabel('Email address', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByLabel('Confirm password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+}

@@ -20,3 +20,7 @@ Donors publish directly to AVAILABLE. The form converts local dates to UTC, vali
 Nearby discovery uses the registered service point. The API applies radius, category, unit, quantity and earliest use-by filters and returns cursor pages ordered by approximate distance. Text search covers the pages loaded in the browser. Map rings show rounded distances around the service point. The map requests tiles when opened and retains visible attribution. Manual coordinates and the lot list also work without tiles. [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
 
 The full-lot confirmation sends an idempotency key. Acceptance occurs during reservation. The donor can inspect the accepted request or withdraw a pre-pickup lot. The assigned orphanage can release a pre-pickup reservation. Request quantities describe the current lot. Received history selects accepted requests for lots already recorded as distributed, with cursor paging for older entries.
+
+## Public homepage presentation
+
+The public homepage has an isolated presentation system documented in [HOMEPAGE.md](HOMEPAGE.md). Its styles, display font, illustrative product interfaces and Motion animations are scoped to the landing components and preserve the authenticated application foundation.

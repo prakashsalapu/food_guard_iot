@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import {
+  fixtureMapTiles,
+  selectRegistrationPoint,
+  fillRegistrationAccount,
+} from '../registration';
 
 test.skip(
   process.env.FG_BROWSER_TEST !== 'yes',
@@ -24,8 +29,11 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
     page,
   }) => {
     const email = `${randomUUID()}@example.invalid`;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await fixtureMapTiles(page);
     await page.goto(`/register/${role.toLowerCase()}`);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await fillRegistrationAccount(page, email, password);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByText('Enter a display name.')).toBeVisible();
     await page
       .getByLabel('Display name', { exact: true })
@@ -33,10 +41,9 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
     await page
       .getByLabel('Adult contact', { exact: true })
       .fill('Synthetic adult');
-    await page.getByLabel('Email address', { exact: true }).fill(email);
-    await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByLabel('Latitude', { exact: true }).fill('12');
-    await page.getByLabel('Longitude', { exact: true }).fill('77');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await selectRegistrationPoint(page);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(
       page.getByRole('heading', { name: 'Registration received' }),
