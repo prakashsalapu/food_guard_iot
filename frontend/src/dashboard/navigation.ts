@@ -58,10 +58,10 @@ export const navigation: Record<Role, NavigationItem[]> = {
       'Review delivery activity and statistics.',
     ),
     item(
-      'Device monitoring',
+      'Device registry',
       'devices',
       Radio,
-      'Monitor registered devices and connectivity.',
+      'Manage device availability and review assignment history.',
     ),
     item(
       'Risk alerts',

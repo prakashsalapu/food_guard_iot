@@ -11,7 +11,8 @@ import type { ImageProvider } from '../src/donations/photos.js';
 import { checkAllocations } from './allocation-checks.js';
 
 const allocationOnly = process.argv.includes('--allocation-only');
-if (process.env[allocationOnly ? 'PHASE6B_TEST_SCHEMA_APPROVED' : 'PHASE6A_TEST_SCHEMA_APPROVED'] !== 'yes')
+const deliveryOnly = process.argv.includes('--deliveries');
+if (process.env[deliveryOnly ? 'PHASE7A_TEST_SCHEMA_APPROVED' : allocationOnly ? 'PHASE6B_TEST_SCHEMA_APPROVED' : 'PHASE6A_TEST_SCHEMA_APPROVED'] !== 'yes')
   throw new Error('Explicit isolated schema approval is required.');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
 const target = new URL(process.env.DATABASE_URL);
@@ -46,6 +47,7 @@ async function verify() {
   assert.equal(indexes.rows[0]?.count, 3); checks.push('all migrations and spatial GiST indexes in isolated schema');
   const scoped = new URL(target); scoped.searchParams.set('schema', schema);
   process.env.DATABASE_URL = scoped.toString(); process.env.NODE_ENV = 'test';
+  if (deliveryOnly) process.env.DEVICE_ENVIRONMENT = 'SIMULATED';
   // Allow two waves of twenty simultaneous HTTP requests through the ten-connection remote pool.
   process.env.DATABASE_CONNECT_TIMEOUT_MS = '30000';
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
@@ -73,6 +75,12 @@ async function verify() {
     await admin.query(`INSERT INTO profiles(user_id,display_name,adult_contact,service_point) VALUES($1,'Synthetic adult','Synthetic contact',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`, [id]);
     await admin.query(`INSERT INTO sessions(id,user_id,family_id,refresh_digest,expires_at) VALUES($1,$2,$3,$4,now()+interval '1 day')`, [sessionId, id, randomUUID(), randomBytes(32).toString('hex')]);
     return { id, token: signAccess(id, sessionId), principal: { id, sessionId, role, approval, verified } };
+  }
+  if (deliveryOnly) {
+    stage = 'Phase 7A delivery commands';
+    const { checkDeliveries } = await import('./delivery-checks.js');
+    await checkDeliveries(base,admin,account,checks);
+    return;
   }
   if (allocationOnly) {
     stage = 'Phase 6B allocation';

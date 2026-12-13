@@ -1,0 +1,271 @@
+import type { z } from 'zod';
+import { Prisma } from '../generated/prisma/client.js';
+import type { Principal } from '../auth/middleware.js';
+import { geographyPoint } from '../database/geography.js';
+import { paging, unpack } from '../allocation/schemas.js';
+import { cursorSchema } from '../donations/schemas.js';
+import type { Tx } from '../donations/repository.js';
+import { actions } from './lifecycle.js';
+import { enforceHold } from './monitoring.js';
+import {
+  conflict,
+  denied,
+  event,
+  lockedJob,
+  missing,
+  operation,
+  page,
+  paginated,
+  related,
+  roles,
+  terminal,
+  type Job,
+} from './repository.js';
+import type * as s from './schemas.js';
+
+export function availability(
+  p: Principal,
+  input: z.output<typeof s.availability>,
+) {
+  return operation(p, ['VOLUNTEER'], async (tx) => {
+    const [row] = await tx.$queryRaw<
+      { available: boolean; lat: number; lng: number }[]
+    >(Prisma.sql`UPDATE profiles SET available=${input.available}
+      ${input.servicePoint ? Prisma.sql`,service_point=${geographyPoint(input.servicePoint)}` : Prisma.empty}
+      WHERE user_id=${p.id}::uuid RETURNING available,ST_Y(service_point::geometry) AS lat,ST_X(service_point::geometry) AS lng`);
+    if (!row) throw missing();
+    return {
+      available: row.available,
+      servicePoint: { lat: row.lat, lng: row.lng },
+    };
+  });
+}
+export function listJobs(p: Principal, q: s.List) {
+  return operation(p, roles, (tx) => page(tx, p, q));
+}
+export function detail(p: Principal, id: string, trace: string) {
+  return operation(p, roles, async (tx) => {
+    const j = await lockedJob(tx, id);
+    if (!related(p, j)) {
+      const [coarse] = (await page(tx, p, { limit: 1, view: 'nearby' }, id))
+        .data;
+      if (!coarse) throw denied();
+      return { ...coarse, permittedActions: ['claim'] };
+    }
+    const m = await enforceHold(tx, j, trace);
+    const expiredBeforePickup = !j.pickup_at && m.cause === 'EXPIRED';
+    const precise =
+      !terminal.includes(j.status) &&
+      j.status !== 'AWAITING_CLAIM' &&
+      !expiredBeforePickup;
+    const pairing = await tx.deviceAssignment.findFirst({
+      where: {
+        delivery_id: id,
+        ...(terminal.includes(j.status) ? {} : { end_at: null }),
+      },
+      orderBy: { start_at: 'desc' },
+      select: {
+        device: { select: { code: true, mode: true, enabled: true } },
+        start_at: true,
+        end_at: true,
+      },
+    });
+    const [addresses] = precise
+      ? await tx.$queryRaw<object[]>`SELECT d.pickup_address AS "pickupAddress",
+     ST_Y(d.pickup_point::geometry) AS "pickupLat",ST_X(d.pickup_point::geometry) AS "pickupLng",
+     o.address AS "dropoffAddress", ST_Y(o.service_point::geometry) AS "dropoffLat",ST_X(o.service_point::geometry) AS "dropoffLng",
+     o.adult_contact AS "recipientContact",donor.adult_contact AS "donorContact"
+     FROM donations d JOIN profiles donor ON donor.user_id=d.donor_id JOIN profiles o ON o.user_id=${j.orphanage_id}::uuid WHERE d.id=${j.donation_id}::uuid`
+      : [];
+    const volunteer =
+      precise &&
+      j.volunteer_id &&
+      ['DONOR', 'ORPHANAGE', 'ADMIN'].includes(p.role)
+        ? await tx.profile.findUnique({
+            where: { user_id: j.volunteer_id },
+            select: { display_name: true },
+          })
+        : null;
+    const outcome = ['DELIVERED', 'REJECTED'].includes(j.status)
+      ? await tx.wasteRecord.findUnique({
+          where: { delivery_id: id },
+          select: {
+            accepted_quantity: true,
+            rejected_quantity: true,
+            unit: true,
+            reason: true,
+            disposal_outcome: true,
+          },
+        })
+      : null;
+    return {
+      id,
+      status: j.status,
+      version: j.version,
+      donationId: j.donation_id,
+      category: j.donation.category,
+      volunteer: volunteer ? { displayName: volunteer.display_name } : null,
+      outcome: outcome
+        ? {
+            acceptedQuantity: outcome.accepted_quantity.toString(),
+            rejectedQuantity: outcome.rejected_quantity.toString(),
+            unit: outcome.unit,
+            reason: outcome.reason,
+            disposalOutcome: outcome.disposal_outcome,
+          }
+        : null,
+      requestId: j.request_id,
+      pickupAt: j.pickup_at,
+      completedAt: j.completed_at,
+      quantity: j.donation.quantity.toString(),
+      unit: j.donation.unit,
+      useBy: j.donation.use_by,
+      mode: pairing?.device.mode ?? null,
+      assignment: pairing
+        ? {
+            mode: pairing.device.mode,
+            enabled: pairing.device.enabled,
+            startAt: pairing.start_at,
+            endAt: pairing.end_at,
+            ...(p.role === 'ADMIN' || p.id === j.volunteer_id
+              ? { code: pairing.device.code }
+              : {}),
+          }
+        : null,
+      latestCaptureAt: m.capturedAt,
+      quality: m.quality,
+      risk:
+        j.status === 'HOLD'
+          ? 'HOLD'
+          : m.cause || !m.quality
+            ? 'UNKNOWN'
+            : m.warning
+              ? 'WARNING'
+              : 'MONITORING',
+      permittedActions: expiredBeforePickup
+        ? []
+        : actions(p, j).filter(
+            (a) =>
+              !['resume', 'receipt'].includes(a) ||
+              (!m.critical && !m.cause && m.quality === 'COMPLETE'),
+          ),
+      ...addresses,
+    };
+  });
+}
+function gpsAccess(p: Principal, j: Job) {
+  if (!related(p, j)) throw denied();
+  if (!['IN_TRANSIT', 'HOLD'].includes(j.status))
+    throw conflict('Location is available during custody.');
+}
+export function postLocation(
+  p: Principal,
+  id: string,
+  b: z.output<typeof s.location>,
+  trace: string,
+) {
+  return operation(p, ['VOLUNTEER'], async (tx) => {
+    const j = await lockedJob(tx, id);
+    gpsAccess(p, j);
+    const [row] = await tx.$queryRaw<
+      { id: string; capturedAt: Date }[]
+    >(Prisma.sql`INSERT INTO location_history
+      (delivery_id,volunteer_id,captured_at,point,accuracy_m) SELECT j.id,${p.id}::uuid,${b.capturedAt}::timestamptz,${geographyPoint({ lat: b.lat, lng: b.lng })},${b.accuracyM}
+      FROM deliveries j WHERE j.id=${id}::uuid AND ${b.capturedAt}::timestamptz BETWEEN j.pickup_at AND clock_timestamp()
+      ON CONFLICT DO NOTHING RETURNING id,captured_at AS "capturedAt"`);
+    if (!row)
+      throw conflict(
+        'Location timestamp is outside custody or already recorded.',
+      );
+    await enforceHold(tx, j, trace);
+    await event(
+      tx,
+      j,
+      p.id,
+      trace,
+      'location-updated',
+      'Consented location updated.',
+    );
+    return row;
+  });
+}
+export function locations(
+  p: Principal,
+  id: string,
+  q: z.output<typeof paging>,
+  latest: boolean,
+) {
+  return operation(p, roles, async (tx) => {
+    gpsAccess(p, await lockedJob(tx, id));
+    const c = unpack(q.cursor, cursorSchema);
+    const rows = await tx.$queryRaw<
+      {
+        id: string;
+        createdAt: string;
+        capturedAt: Date;
+        accuracyM: number;
+        lat: number;
+        lng: number;
+        stale: boolean;
+      }[]
+    >(Prisma.sql`
+      SELECT id,captured_at AS "capturedAt",accuracy_m AS "accuracyM",ST_Y(point::geometry) AS lat,ST_X(point::geometry) AS lng,
+      captured_at < clock_timestamp()-interval '60 seconds' AS stale,
+      to_char(captured_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+      FROM location_history WHERE delivery_id=${id}::uuid
+      ${c ? Prisma.sql`AND (captured_at,id)<(${c.createdAt}::timestamptz,${c.id}::uuid)` : Prisma.empty}
+      ORDER BY captured_at DESC,id DESC LIMIT ${latest ? 1 : q.limit + 1}`);
+    return latest ? { data: rows[0] ?? null } : paginated(rows, q.limit);
+  });
+}
+export function alerts(p: Principal, id: string, q: z.output<typeof paging>) {
+  return operation(p, roles, async (tx) => {
+    const j = await lockedJob(tx, id);
+    if (!related(p, j)) throw denied();
+    const c = unpack(q.cursor, cursorSchema);
+    const rows = await tx.$queryRaw<
+      {
+        id: string;
+        createdAt: string;
+        cause: string;
+        severity: string;
+        status: string;
+        ruleVersion: string;
+      }[]
+    >(Prisma.sql`
+      SELECT a.id,a.cause,a.severity,a.status,r.version AS "ruleVersion",
+        to_char(a.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+      FROM alerts a JOIN risk_rules r ON r.id=a.rule_id WHERE a.delivery_id=${id}::uuid
+        ${c ? Prisma.sql`AND (a.created_at,a.id)<(${c.createdAt}::timestamptz,${c.id}::uuid)` : Prisma.empty}
+      ORDER BY a.created_at DESC,a.id DESC LIMIT ${q.limit + 1}`);
+    return paginated(rows, q.limit);
+  });
+}
+export function resolve(
+  p: Principal,
+  id: string,
+  b: z.output<typeof s.review>,
+  trace: string,
+) {
+  return operation(p, ['ADMIN'], async (tx: Tx) => {
+    const alert = await tx.alert.findUnique({ where: { id } });
+    if (!alert) throw missing();
+    const j = await lockedJob(tx, alert.delivery_id);
+    const m = await enforceHold(tx, j, trace);
+    if (m.cause === alert.cause)
+      throw conflict('Blocking condition remains present.');
+    const changed = await tx.alert.updateMany({
+      where: { id, status: { not: 'RESOLVED' } },
+      data: {
+        status: 'RESOLVED',
+        resolution_actor_id: p.id,
+        resolution_at: new Date(),
+        inspection: b.inspection,
+        disposition: b.disposition,
+      },
+    });
+    if (!changed.count) throw conflict();
+    await event(tx, j, p.id, trace, 'alert-resolved', 'Reviewed alert ' + id);
+    return { id, status: 'RESOLVED' };
+  });
+}

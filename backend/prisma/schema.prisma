@@ -304,6 +304,8 @@ model SensorReading {
   mq2_raw            Int?
   buzzer             Boolean
   quality            ReadingQuality
+  evaluated_rule_id  String?       @db.Uuid
+  evaluated_rule     RiskRule?     @relation(fields: [evaluated_rule_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   assignment         DeviceAssignment @relation(fields: [assignment_id, device_id], references: [id, device_id], onDelete: Restrict, onUpdate: Restrict)
   alerts             Alert[]
 
@@ -315,6 +317,7 @@ model SensorReading {
 }
 
 model RiskRule {
+  evaluated_readings SensorReading[]
   id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   category     Category
   version      String
@@ -474,6 +477,7 @@ model IdempotencyKey {
   key              String
   request_digest   String
   result_reference String   @db.Uuid
+  result_body      Json?
   result_status    Int
   expires_at       DateTime @db.Timestamptz(6)
   actor            User     @relation(fields: [actor_id], references: [id], onDelete: Restrict, onUpdate: Restrict)

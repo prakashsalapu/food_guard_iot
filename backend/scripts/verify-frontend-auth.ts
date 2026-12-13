@@ -102,15 +102,25 @@ try {
   const password = randomBytes(24).toString('base64url');
   const hash = await bcrypt.hash(password, 12);
   const accounts: Record<string, string> = {};
+  const crossRole = process.env.FG_TEST_GREP?.includes('Phase 7C');
   for (const label of [
     'ADMIN',
     'DONOR',
     'ORPHANAGE',
     'VOLUNTEER',
+    ...(process.env.FG_TEST_GREP?.includes('Phase 7B')
+      ? ['VOLUNTEER_RIVAL']
+      : []),
+    ...(crossRole ? ['DONOR_OUTSIDER'] : []),
     'PENDING',
     'SUSPENDED',
   ]) {
-    const role = label === 'PENDING' || label === 'SUSPENDED' ? 'DONOR' : label;
+    const role =
+      label === 'PENDING' || label === 'SUSPENDED' || label === 'DONOR_OUTSIDER'
+        ? 'DONOR'
+        : label === 'VOLUNTEER_RIVAL'
+          ? 'VOLUNTEER'
+          : label;
     const id = randomUUID();
     const email = `${role.toLowerCase()}.${randomUUID()}@example.invalid`;
     accounts[label] = email;
@@ -127,6 +137,20 @@ try {
     await admin.query(
       `INSERT INTO "${schema}".profiles(user_id,display_name,adult_contact,service_point) VALUES ($1,$2,'Synthetic adult contact',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`,
       [id, `Synthetic ${role}`],
+    );
+  }
+  if (crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
+    process.env.DEVICE_ENVIRONMENT = 'SIMULATED';
+    await admin.query(
+      "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('COOKED','DEMO-1','{}',true,now())",
+    );
+    await admin.query(
+      "INSERT INTO capacities(orphanage_id,unit,maximum) SELECT id,'SERVING',100 FROM users WHERE email=$1",
+      [accounts.ORPHANAGE],
+    );
+    await admin.query(
+      "UPDATE profiles SET address='Synthetic recipient entrance' WHERE user_id=(SELECT id FROM users WHERE email=$1)",
+      [accounts.ORPHANAGE],
     );
   }
   process.env.DATABASE_URL = scoped.toString();

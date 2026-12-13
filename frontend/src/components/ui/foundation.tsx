@@ -44,7 +44,7 @@ export function EmptyState({
   icon: Icon = Inbox,
 }: {
   title: string;
-  description: string;
+  description?: string;
   icon?: LucideIcon;
 }) {
   return (
@@ -53,7 +53,7 @@ export function EmptyState({
         <Icon size={20} aria-hidden="true" />
       </span>
       <h3>{title}</h3>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
     </div>
   );
 }
@@ -83,10 +83,12 @@ export function MetricCard({
   label,
   detail,
   icon: Icon,
+  value = '—',
 }: {
   label: string;
   detail: string;
   icon: LucideIcon;
+  value?: string;
 }) {
   return (
     <Card className="fg-metric">
@@ -94,7 +96,7 @@ export function MetricCard({
         <span>{label}</span>
         <Icon size={18} aria-hidden="true" />
       </div>
-      <strong>—</strong>
+      <strong>{value}</strong>
       <p>{detail}</p>
     </Card>
   );

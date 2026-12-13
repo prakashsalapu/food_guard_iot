@@ -277,3 +277,7 @@
 {"level":30,"time":1797068475875,"pid":14940,"hostname":"Prakash","requestId":"40b02fe6-798b-4b2d-8a79-1eb9abadbedd","method":"POST","route":"/","status":400,"durationMs":403,"msg":"request"}
 {"level":30,"time":1797068477031,"pid":14940,"hostname":"Prakash","requestId":"e0bb6840-acc1-4249-ab1f-c41ffcc7602f","method":"POST","route":"/","status":409,"durationMs":1059,"msg":"request"}
 {"level":30,"time":1797068477520,"pid":14940,"hostname":"Prakash","requestId":"dcb8ee18-7e9f-4563-9271-776147820175","method":"POST","route":"/","status":400,"durationMs":383,"msg":"request"}
+{"level":30,"time":1797069709671,"pid":14940,"hostname":"Prakash","requestId":"4086f083-01f0-44ee-85d7-806087b491b4","method":"GET","route":"/health/live","status":200,"durationMs":1,"msg":"request"}
+{"level":30,"time":1797069709985,"pid":14940,"hostname":"Prakash","requestId":"665ef082-8752-41b1-a3b0-60fbc17e3f90","method":"GET","route":"/health/ready","status":200,"durationMs":157,"msg":"request"}
+{"level":30,"time":1797069865590,"pid":14940,"hostname":"Prakash","requestId":"2f2d0431-4121-413a-91d0-5bc17fc89be7","method":"GET","route":"/health/ready","status":200,"durationMs":228,"msg":"request"}
+{"level":30,"time":1797070972404,"pid":14940,"hostname":"Prakash","requestId":"10c6f560-6eac-44b9-a125-f59d298bcbcf","method":"GET","route":"/health/ready","status":200,"durationMs":154,"msg":"request"}

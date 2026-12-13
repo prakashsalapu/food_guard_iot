@@ -1,5 +1,11 @@
 # MQTT telemetry and virtual device
 
+## Phase 7A handoff to the telemetry evaluator
+
+Set DEVICE_ENVIRONMENT to PHYSICAL for physical devices or SIMULATED in a separately provisioned demo environment. Registration and pairing enforce the configured mode. Pickup pins a category rule. Simulation requires DEMO-1, and physical custody requires an effective non-demo rule. Device registration stores an opaque credential reference. Broker provisioning remains an operator action.
+
+The later trusted ingestion service must lock the delivery and persist the reading, evaluated_rule_id and incident decisions in the same transaction. The rule must match the delivery's pickup pin. Phase 7A exposes no HTTP command to manufacture readings or mark one evaluated. Receipt and resumption require a current enabled assignment, a complete fresh capture from its custody interval, the pinned evaluation, an unexpired lot and no unresolved critical incident. A new reading cannot clear a hold. Receipt stays blocked in the startup grace period until qualifying evidence exists.
+
 HiveMQ Cloud over TLS with broker certificate verification, per-device credentials and publish-only ACL for foodguard/devices/{deviceId}/telemetry. The subscriber has read access to foodguard/devices/+/telemetry. Use a persistent client identity, QoS 1, non-retained messages, 15-second default interval. Never trust a topic or payload as proof of delivery assignment. Admin provisions credentials out of band; rotate/revoke at the broker and disable compromised device records. Simulation uses separate broker, DB and credentials; derive mode from device registry.
 
 ## Version 1 JSON example

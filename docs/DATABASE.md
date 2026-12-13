@@ -1,5 +1,13 @@
 # PostgreSQL data specification
 
+## Phase 7A migration and custody transactions
+
+`202612120001_delivery_commands` adds nullable JSONB `idempotency_keys.result_body` for exact delivery-command replay and nullable `sensor_readings.evaluated_rule_id` referencing the immutable risk rule. Existing reservations continue to replay through their request reference. A trigger permits one update to an open device assignment to set its end time, preserving its identity, start time and delivery. Business APIs retain closed intervals for history.
+
+The delivery service locks the lot before its delivery, sharing that ordering with Phase 6B cancellation. Claims additionally serialize on the volunteer profile and recheck registered distance, availability, accepted reservation, use-by and participant eligibility. Existing partial unique indexes enforce one active job per volunteer and one open pairing per device and per delivery. The device interval exclusion constraint also covers historical overlap. Release preserves the accepted request and reserved capacity. Receipt or rejection consumes the reservation capacity and records one reconciled full-lot disposition. The accepted request remains the historical allocation.
+
+Custody changes, audit events, inbox notifications, socket outbox records and successful command receipts commit together. Location events carry a delivery reference for an authorized refetch. A future dispatcher must reauthorize the current participant before emitting. OTPs and precise GPS are excluded from outbox payloads.
+
 All business identifiers are UUIDs. Use timestamptz and server UTC for decisions. Unless marked optional, fields are required. References below are foreign keys. Use RESTRICT on business history, explicit cleanup for dependents and CASCADE only for disposable secrets/session children. State vocabularies and legal edges are defined in SRS.md. Record transitions through domain transactions; CHECK alone cannot verify previous state.
 
 | Table | Fields and integrity |

@@ -8,8 +8,15 @@ export type MapProps = {
   onPick?: (point: Point) => void;
   radius?: number;
   distances?: number[];
+  markers?: { point: Point; label: string; color: string }[];
 };
-export default function Canvas({ point, onPick, radius, distances }: MapProps) {
+export default function Canvas({
+  point,
+  onPick,
+  radius,
+  distances,
+  markers,
+}: MapProps) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const pick = useRef(onPick);
@@ -45,6 +52,31 @@ export default function Canvas({ point, onPick, radius, distances }: MapProps) {
   const lat = point?.lat,
     lng = point?.lng;
   const rings = [...new Set(distances)].sort((a, b) => a - b).join(',');
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !markers?.length) return;
+    const layers = L.layerGroup().addTo(instance);
+    const bounds = L.latLngBounds([]);
+    for (const { point, label, color } of markers) {
+      const center = L.latLng(point.lat, point.lng);
+      bounds.extend(center);
+      const tooltip = document.createElement('span');
+      tooltip.textContent = label;
+      L.circleMarker(center, {
+        radius: 8,
+        color: '#fff',
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 1,
+      })
+        .bindTooltip(tooltip)
+        .addTo(layers);
+    }
+    instance.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+    return () => {
+      layers.remove();
+    };
+  }, [markers]);
   useEffect(() => {
     const instance = map.current;
     if (
@@ -101,7 +133,13 @@ export default function Canvas({ point, onPick, radius, distances }: MapProps) {
         className="food-map"
         ref={host}
         role="region"
-        aria-label={onPick ? 'Pickup location map' : 'Search area map'}
+        aria-label={
+          markers
+            ? 'Delivery locations map'
+            : onPick
+              ? 'Pickup location map'
+              : 'Search area map'
+        }
       />
       {tileError && (
         <p role="status">

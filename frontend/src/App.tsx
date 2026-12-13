@@ -25,7 +25,15 @@ import { DonationEditor } from './food/DonationForm';
 import { LotList, Requests } from './food/Lists';
 import { DonationDetails, RequestDetails } from './food/Details';
 import { FoodDashboard } from './food/Dashboard';
+import { History, Tasks, VolunteerDashboard } from './volunteer/Board';
+import { ActivePage, HistoryPage } from './volunteer/Delivery';
+import {
+  ParticipantDeliveries,
+  ParticipantDetail,
+} from './deliveries/Participant';
+import { Registry, DeviceDetail } from './deliveries/Registry';
 import './food/food.css';
+import './volunteer/volunteer.css';
 
 function RouteFocus() {
   const { pathname } = useLocation();
@@ -65,6 +73,8 @@ export default function App() {
                         <FoodDashboard
                           role={role === 'DONOR' ? 'donor' : 'orphanage'}
                         />
+                      ) : role === 'VOLUNTEER' ? (
+                        <VolunteerDashboard />
                       ) : (
                         <DashboardPage role={role} />
                       )
@@ -72,6 +82,14 @@ export default function App() {
                   />
                   {role === 'DONOR' && (
                     <>
+                      <Route
+                        path="/donor/deliveries"
+                        element={<ParticipantDeliveries role="donor" />}
+                      />
+                      <Route
+                        path="/donor/deliveries/:id"
+                        element={<ParticipantDetail role="donor" />}
+                      />
                       <Route
                         path="/donor/create-donation"
                         element={<DonationEditor />}
@@ -102,8 +120,34 @@ export default function App() {
                       />
                     </>
                   )}
+                  {role === 'VOLUNTEER' && (
+                    <>
+                      <Route path="/volunteer/tasks" element={<Tasks />} />
+                      <Route
+                        path="/volunteer/delivery"
+                        element={<ActivePage />}
+                      />
+                      <Route
+                        path="/volunteer/monitoring"
+                        element={<ActivePage device />}
+                      />
+                      <Route path="/volunteer/history" element={<History />} />
+                      <Route
+                        path="/volunteer/history/:id"
+                        element={<HistoryPage />}
+                      />
+                    </>
+                  )}
                   {role === 'ORPHANAGE' && (
                     <>
+                      <Route
+                        path="/orphanage/deliveries"
+                        element={<ParticipantDeliveries role="orphanage" />}
+                      />
+                      <Route
+                        path="/orphanage/deliveries/:id"
+                        element={<ParticipantDetail role="orphanage" />}
+                      />
                       <Route
                         path="/orphanage/nearby"
                         element={<LotList role="orphanage" />}
@@ -126,11 +170,22 @@ export default function App() {
                       />
                       <Route
                         path="/orphanage/received"
-                        element={<Requests role="orphanage" mode="received" />}
+                        element={
+                          <ParticipantDeliveries role="orphanage" received />
+                        }
                       />
                       <Route
                         path="/orphanage/history"
                         element={<Requests role="orphanage" mode="history" />}
+                      />
+                    </>
+                  )}
+                  {role === 'ADMIN' && (
+                    <>
+                      <Route path="/admin/devices" element={<Registry />} />
+                      <Route
+                        path="/admin/devices/:id"
+                        element={<DeviceDetail />}
                       />
                     </>
                   )}

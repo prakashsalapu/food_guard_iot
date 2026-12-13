@@ -408,6 +408,7 @@ export function Requests({
                   <Link to={'/' + role + '/requests/' + r.id}>
                     View request <ArrowUpRight size={15} />
                   </Link>
+                  <Link to={'/' + role + '/deliveries/' + r.deliveryId}>View delivery</Link>
                 </Card>
               ))}
             </div>

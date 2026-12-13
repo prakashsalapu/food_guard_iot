@@ -13,6 +13,9 @@ const schema = z.object({
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
   MATCH_RADIUS_M: z.coerce.number().int().positive().max(100000).default(5000),
+  DEVICE_ENVIRONMENT: z.enum(['PHYSICAL', 'SIMULATED']).default('PHYSICAL'),
+  RECEIPT_SMTP_URL: z.url().refine(value => new URL(value).protocol === 'smtps:', 'Use TLS SMTP.').optional(),
+  RECEIPT_EMAIL_FROM: z.email().optional(),
 }).superRefine((value, ctx) => {
   if (value.NODE_ENV === 'production' && !value.JWT_SECRET) ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET is required in production.' });
   if (value.NODE_ENV === 'production' && !value.FRONTEND_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['FRONTEND_ORIGIN'], message: 'Production frontend origin requires HTTPS.' });

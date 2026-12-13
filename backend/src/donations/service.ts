@@ -83,6 +83,8 @@ export async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<Re
     await tx.receiptChallenge.updateMany({ where: { delivery_id: current.id, used_at: null, invalidated_at: null }, data: { invalidated_at: now } });
     const audit = await tx.auditLog.create({ data: { actor_id: principal?.id, entity_type: 'DELIVERY', entity_id: current.id,
       from_state: current.status, to_state: 'CANCELLED', reason, request_id: requestId } });
+    await tx.outbox.create({ data: { event_id: audit.id, channel: 'SOCKET', destination: 'delivery:' + current.id,
+      payload: { type: 'delivery-updated', deliveryId: current.id, status: 'CANCELLED', version: current.version + 1 } } });
     for (const ownerId of new Set([donation.donor_id, current.orphanage_id, current.volunteer_id].filter((id): id is string => !!id))) {
       const kind = target === 'AVAILABLE' ? 'RESERVATION_CANCELLED' : 'DONATION_' + target;
       await tx.notification.create({ data: { owner_id: ownerId, event_id: audit.id, kind, resource_id: current.id } });

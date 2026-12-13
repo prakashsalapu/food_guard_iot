@@ -341,6 +341,7 @@ export function RequestDetails({ role }: { role: Workspace }) {
           <dt>Allocation outcome</dt>
           <dd>{label(r.deliveryStatus)}</dd>
         </dl>
+        <Link to={'/' + role + '/deliveries/' + r.deliveryId}>View delivery</Link>
         {(role === 'donor' || active) && (
           <Link to={'/' + role + '/donations/' + r.donationId}>
             View donation

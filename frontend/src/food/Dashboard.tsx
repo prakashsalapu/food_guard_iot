@@ -127,7 +127,7 @@ export function FoodDashboard({ role }: { role: Workspace }) {
               <span>
                 <strong>{name}</strong>
                 <small>
-                  {['deliveries', 'notifications'].includes(slug)
+                  {slug === 'notifications'
                     ? 'Service unavailable'
                     : description}
                 </small>

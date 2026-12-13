@@ -1,0 +1,87 @@
+.volunteer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+}
+.volunteer-stack,
+.volunteer-panel,
+.volunteer-job {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+.volunteer-job,
+.volunteer-panel {
+  min-width: 0;
+}
+.volunteer-job .fg-badge,
+.volunteer-panel .fg-badge {
+  justify-self: start;
+}
+.volunteer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-block: 0.5rem;
+}
+.volunteer-actions label,
+.volunteer-stack form label {
+  display: grid;
+  gap: 0.25rem;
+}
+.volunteer-check {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+}
+.volunteer-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: #047857;
+}
+.volunteer-availability {
+  flex-wrap: wrap;
+}
+.volunteer-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.5rem;
+}
+.volunteer-facts dt {
+  font-weight: 600;
+}
+.volunteer-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.volunteer-id {
+  overflow-wrap: anywhere;
+}
+.volunteer-timeline {
+  list-style: decimal;
+  margin-inline-start: 1.25rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.volunteer-panel fieldset {
+  border: 0;
+  padding: 0;
+}
+.volunteer-panel legend {
+  font-weight: 600;
+}
+.volunteer-actions input,
+.volunteer-stack textarea {
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 1px solid var(--fg-border, #ccd8d2);
+  border-radius: 0.5rem;
+  max-width: 100%;
+}
+.volunteer-stack .fg-button,
+.volunteer-job .fg-button {
+  min-height: 44px;
+}

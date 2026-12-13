@@ -78,6 +78,40 @@ The registered service point defines geographic eligibility. Optional lat/lng co
 
 Reservation retries within 24 hours return the original successful response for the same actor, donation route, key and body, including after a later cancellation. Fetch the request to see its current state. A conflicting payload under a retained key returns 409. A different key must satisfy all current allocation conditions.
 
+## Phase 7A delivery endpoints
+
+All paths below are relative to `/api/v1`. Operational requests require a verified, approved account and a current bearer session. The volunteer's saved service point controls discovery independently of consented GPS during custody.
+
+| Method and path | Behavior |
+|---|---|
+| PATCH /volunteers/me/availability | Volunteer submits `{available,servicePoint?}` and receives the saved availability and point. GET /me/profile also returns the profile. |
+| GET /deliveries | Accepts status, view, radiusM, limit and cursor. Views are `nearby`, `active` and `history`. Nearby is volunteer-only and reports distance rounded to 100 m within MATCH_RADIUS_M. Active and terminal history are scoped to the participant, with global access for admins. Pages sort by reservation time and delivery ID, newest first. |
+| GET /deliveries/:id | Eligible volunteers see a coarse job before claim. Participants see custody, permitted lifecycle commands, monitoring and pairing metadata. Assigned parties can retrieve the addresses needed for handover. Terminal detail hides precise addresses and GPS. |
+| POST /deliveries/:id/claim, /release, /cancel | Claim uses the existing Phase 6B delivery ID. Release returns the same reservation to the job board and ends its pairing. Cancellation uses the Phase 6B command and releases the full capacity. |
+| GET, POST /admin/devices and PATCH /admin/devices/:id | List metadata, register an environment-matched device, or set enabled with a reason. Supply a secret-manager reference in credentialRef. Responses omit the reference. Disabling a paired device during transit places its delivery on hold. |
+| GET /admin/devices/:id/assignments | Admin pages through device intervals, newest start first. A null endAt identifies an open interval. The registry list itself pages by UUID. |
+| POST, DELETE /deliveries/:id/device-assignment | The assigned volunteer submits `{code}` to pair an enabled device before pickup. The assigned volunteer or admin can release it before pickup with DELETE. |
+| POST /deliveries/:id/pickup, /hold, /resume | Pickup requires the documented checklist, INTACT packaging, an active device and a category rule. Participants may report a hold. Admin resume requires inspection, disposition, current monitoring and resolution of blocking causes. |
+| GET /deliveries/:id/alerts and POST /alerts/:id/resolve | Participants and admins can page through causes, severities, statuses and rule versions. Admin records inspection and disposition for an addressed cause. Resumption requires a separate command. |
+| POST, GET /deliveries/:id/location and GET /deliveries/:id/location/history | During transit or hold, the assigned volunteer posts a consented point. Participants and admins read the latest point or page through history. Points carry capturedAt, accuracyM and stale. Latest returns null before the first update. |
+| POST /deliveries/:id/receipt-code, /receipt, /reject | Assigned recipient requests a code at their verified email. Receipt and rejection require an inspection and the full quantity in the original unit. Rejection also requires reason and disposalOutcome. Admin can reject a delivery on hold. |
+
+Claim, pickup, receipt and rejection require Idempotency-Key and return `{data:{id,status,version}}`. A successful retry within 24 hours returns its original projection after a current-access check. Changed validated input under the same key returns 409. An invalid receipt code returns 400 and consumes an attempt. The fifth failed attempt invalidates the challenge. Requesting another code within 60 seconds returns 429 with Retry-After. Unavailable email transport returns 503.
+
+## Phase 7B volunteer client
+
+The volunteer workspace uses the Phase 7A endpoints above. Discovery shows the category, quantity, declared use-by and approximate pickup distance. The assigned delivery view reads the authorized addresses and adult contacts from delivery detail. Phase 7A omits lot descriptions and organization names from the volunteer projection. Pairing returns a device UUID for the current client session. Delivery detail supplies its code, mode, enabled flag and assignment timestamps.
+
+Location sharing requires an explicit opt-in and runs while the active delivery page is visible. The client submits at most one point every ten seconds using the browser capture timestamp. Navigation away, logout, an ineligible delivery state or loss of access ends the watch. Pickup, destination and volunteer markers show positions. Address details remain available when map tiles fail. Monitoring cards use the assigned mode, latest capture, quality and risk fields returned by delivery detail. Sensor measurements and connectivity remain unavailable pending Phase 8.
+
+## Phase 7C cross-role delivery views
+
+Donor and orphanage delivery lists use the existing participant-scoped active and history views. Received donations use the orphanage history view with `status=DELIVERED`. Related delivery detail includes category and the assigned volunteer's display name during an active assignment for the donor, recipient and admin. The name is omitted from terminal views along with precise location. Terminal detail includes the recorded accepted and rejected quantities, unit, and any rejection reason and disposal outcome. Receipt and rejection retain the original recipient OTP, monitoring and full-lot guards.
+
+The device registry accepts `search` by code substring or complete UUID and optional `mode` and `enabled` filters before pagination. Admin-only `GET /admin/devices/:id` returns the same metadata as the list. List and detail include `activeAssignment`, with assignment ID, delivery ID and start time, or null. Credential references are write-only. Registry enabled state, assignment and connectivity are displayed separately.
+
+Admin can release a device before pickup. `DELETE /deliveries/:id/device-assignment?assignmentId=<uuid>` returns 409 if that assignment has ended or been replaced. The assigned volunteer pairs the device by code through the existing POST command.
+
 ## Worked reservation and receipt
 
 An approved orphanage sends POST /donations/{id}/requests with body {} and a fresh Idempotency-Key. A 201 result includes data.requestId and data.deliveryId. The client opens GET /deliveries/{deliveryId}; a volunteer can now claim that job. A different recipient racing the same lot receives 409 and refreshes discovery. Releasing the volunteer returns the job to AWAITING_CLAIM without issuing another reservation.

@@ -1,0 +1,358 @@
+import { createHmac } from 'node:crypto';
+import type { z } from 'zod';
+import { Prisma, type DeliveryStatus } from '../generated/prisma/client.js';
+import type { Principal } from '../auth/middleware.js';
+import { AuthError } from '../auth/service.js';
+import { env } from '../config/env.js';
+import type { Tx } from '../donations/repository.js';
+import * as s from './schemas.js';
+import {
+  conflict,
+  denied,
+  endPair,
+  event,
+  lockedJob,
+  nearbyWhere,
+  now,
+  operation,
+  related,
+  roles,
+  summary,
+  type Job,
+} from './repository.js';
+import { enforceHold, monitoring } from './monitoring.js';
+import { verifyCode } from './receipts.js';
+
+type Command =
+  | { action: 'claim'; body: Record<string, never> }
+  | { action: 'pickup'; body: z.output<typeof s.pickup> }
+  | { action: 'release' | 'hold'; body: { reason: string } }
+  | { action: 'resume'; body: z.output<typeof s.review> }
+  | { action: 'receipt'; body: z.output<typeof s.receipt> }
+  | { action: 'reject'; body: z.output<typeof s.rejection> };
+
+const allowed: Record<Command['action'], DeliveryStatus[]> = {
+  claim: ['AWAITING_CLAIM'],
+  release: ['ASSIGNED'],
+  pickup: ['ASSIGNED'],
+  hold: ['IN_TRANSIT'],
+  resume: ['HOLD'],
+  receipt: ['IN_TRANSIT'],
+  reject: ['IN_TRANSIT', 'HOLD'],
+};
+export function canAct(p: Principal, j: Job, action: Command['action']) {
+  switch (action) {
+    case 'claim':
+      return p.role === 'VOLUNTEER';
+    case 'release':
+      return (
+        p.role === 'ADMIN' ||
+        (p.role === 'VOLUNTEER' && j.volunteer_id === p.id)
+      );
+    case 'pickup':
+      return p.role === 'VOLUNTEER' && j.volunteer_id === p.id;
+    case 'hold':
+      return related(p, j);
+    case 'resume':
+      return p.role === 'ADMIN';
+    case 'receipt':
+      return p.role === 'ORPHANAGE' && p.id === j.orphanage_id;
+    case 'reject':
+      return (
+        (p.role === 'ORPHANAGE' && p.id === j.orphanage_id) ||
+        (p.role === 'ADMIN' && j.status === 'HOLD')
+      );
+  }
+}
+export function actions(p: Principal, j: Job) {
+  return (Object.keys(allowed) as Command['action'][]).filter(
+    (a) => allowed[a].includes(j.status) && canAct(p, j, a),
+  );
+}
+async function claim(tx: Tx, j: Job, p: Principal) {
+  await tx.$queryRaw`SELECT user_id FROM profiles WHERE user_id=${p.id}::uuid FOR UPDATE`;
+  const eligible = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM users WHERE id IN
+    (${j.donation.donor_id}::uuid,${j.orphanage_id}::uuid) AND approval='APPROVED' AND verified_at IS NOT NULL ORDER BY id FOR SHARE`;
+  if (eligible.length !== 2)
+    throw conflict('Reservation participants are unavailable.');
+  const rows = await tx.$queryRaw<
+    { id: string }[]
+  >(Prisma.sql`UPDATE deliveries j SET status='ASSIGNED',volunteer_id=${p.id}::uuid,version=j.version+1
+    FROM donations d,food_requests r,profiles p WHERE j.id=${j.id}::uuid AND d.id=j.donation_id AND r.id=j.request_id AND p.user_id=${p.id}::uuid
+    AND ${nearbyWhere(p.id, env.MATCH_RADIUS_M)} RETURNING j.id`);
+  if (!rows.length) throw conflict('Delivery is unavailable to claim.');
+  j.volunteer_id = p.id;
+}
+async function pickup(
+  tx: Tx,
+  j: Job,
+  body: z.output<typeof s.pickup>,
+  p: Principal,
+  trace: string,
+) {
+  const [device] = await tx.$queryRaw<
+    { mode: string }[]
+  >`SELECT dev.mode FROM device_assignments a JOIN iot_devices dev ON dev.id=a.device_id
+    WHERE a.delivery_id=${j.id}::uuid AND a.end_at IS NULL AND dev.enabled AND dev.mode::text=${env.DEVICE_ENVIRONMENT} FOR SHARE OF dev`;
+  if (!device) throw conflict('An enabled paired device is required.');
+  const demo = device.mode === 'SIMULATED';
+  const at = await now(tx);
+  const rule = await tx.riskRule.findFirst({
+    where: {
+      category: j.donation.category,
+      demo,
+      effective_at: { lte: at },
+      ...(demo ? { version: 'DEMO-1' } : {}),
+    },
+    orderBy: [{ effective_at: 'desc' }, { id: 'desc' }],
+  });
+  if (!rule) throw conflict('No applicable monitoring rule is configured.');
+  await tx.delivery.update({
+    where: { id: j.id },
+    data: {
+      status: 'PICKED_UP',
+      version: { increment: 1 },
+      pickup_at: at,
+      rule_id: rule.id,
+      checklist: body.checklist,
+      packaging: body.packagingCondition,
+    },
+  });
+  await event(
+    tx,
+    j,
+    p.id,
+    trace,
+    'delivery-updated',
+    'Pickup inspection recorded.',
+    'PICKED_UP',
+  );
+  await tx.delivery.update({
+    where: { id: j.id },
+    data: { status: 'IN_TRANSIT', version: { increment: 1 } },
+  });
+  await changeLot(tx, j, 'IN_DELIVERY', p, trace);
+}
+async function changeLot(
+  tx: Tx,
+  j: Job,
+  to: 'IN_DELIVERY' | 'DISTRIBUTED' | 'REJECTED',
+  p: Principal,
+  trace: string,
+) {
+  const changed =
+    await tx.$executeRaw(Prisma.sql`UPDATE donations SET status=${to}::"DonationStatus",version=version+1
+    WHERE id=${j.donation_id}::uuid AND status=${to === 'IN_DELIVERY' ? 'RESERVED' : 'IN_DELIVERY'}::"DonationStatus"
+    ${to === 'REJECTED' ? Prisma.empty : Prisma.sql`AND use_by>clock_timestamp()`}`);
+  if (!changed) throw conflict('Lot expired or changed.');
+  await tx.auditLog.create({
+    data: {
+      entity_type: 'DONATION',
+      entity_id: j.donation_id,
+      actor_id: p.id,
+      request_id: trace,
+      from_state: j.donation.status,
+      to_state: to,
+      reason: 'Delivery custody updated.',
+    },
+  });
+}
+async function finish(
+  tx: Tx,
+  j: Job,
+  c: Extract<Command, { action: 'receipt' | 'reject' }>,
+  p: Principal,
+  trace: string,
+) {
+  if (
+    c.body.unit !== j.donation.unit ||
+    !j.donation.quantity.equals(c.body.quantity)
+  )
+    throw conflict('Receipt must reconcile the full reserved lot.');
+  if (c.action === 'receipt' && !(await verifyCode(tx, j, c.body.otp)))
+    return new AuthError(
+      400,
+      'INVALID_OTP',
+      'Receipt code is invalid or expired.',
+    );
+  const accepted = c.action === 'receipt';
+  const capacity = await tx.capacity.updateMany({
+    where: {
+      orphanage_id: j.orphanage_id,
+      unit: j.donation.unit,
+      reserved: { gte: j.donation.quantity },
+    },
+    data: { reserved: { decrement: j.donation.quantity } },
+  });
+  if (capacity.count !== 1)
+    throw conflict('Reserved capacity is inconsistent.');
+  await tx.wasteRecord.create({
+    data: {
+      delivery_id: j.id,
+      unit: j.donation.unit,
+      accepted_quantity: accepted ? j.donation.quantity : 0,
+      rejected_quantity: accepted ? 0 : j.donation.quantity,
+      ...(c.action === 'reject'
+        ? { reason: c.body.reason, disposal_outcome: c.body.disposalOutcome }
+        : {}),
+    },
+  });
+  if (accepted) {
+    const m = await monitoring(tx, j.id);
+    if (m.cause || m.critical || m.quality !== 'COMPLETE')
+      throw conflict('Current monitoring is required.');
+  }
+  await changeLot(tx, j, accepted ? 'DISTRIBUTED' : 'REJECTED', p, trace);
+  const at = await now(tx);
+  await endPair(tx, j.id);
+  await tx.receiptChallenge.updateMany({
+    where: { delivery_id: j.id, used_at: null, invalidated_at: null },
+    data: { invalidated_at: at },
+  });
+  await tx.delivery.update({
+    where: { id: j.id },
+    data: {
+      status: accepted ? 'DELIVERED' : 'REJECTED',
+      completed_at: at,
+      version: { increment: 1 },
+    },
+  });
+}
+export async function run(
+  p: Principal,
+  id: string,
+  c: Command,
+  trace: string,
+  key?: string,
+) {
+  const result = await operation(p, roles, async (tx) => {
+    const j = await lockedJob(tx, id);
+    const lookup = {
+      actor_id: p.id,
+      route: '/deliveries/' + id + '/' + c.action,
+      key: key ?? '',
+    };
+    // A keyed digest also protects the small OTP space in retained command fingerprints.
+    const hash = key
+      ? createHmac('sha256', env.JWT_SECRET!)
+          .update(JSON.stringify(c.body))
+          .digest('hex')
+      : '';
+    if (key) {
+      const prior = await tx.idempotencyKey.findUnique({
+        where: { actor_id_route_key: lookup },
+      });
+      if (prior && prior.expires_at > (await now(tx))) {
+        if (!related(p, j)) throw denied();
+        if (prior.request_digest !== hash)
+          throw conflict('Key was used for a different command.');
+        return prior.result_body;
+      }
+    }
+    if (!canAct(p, j, c.action)) throw denied();
+    const m = await enforceHold(tx, j, trace);
+    if (
+      !allowed[c.action].includes(j.status) ||
+      j.request.status !== 'ACCEPTED'
+    )
+      return conflict();
+    if (
+      ['IN_TRANSIT', 'HOLD'].includes(j.status) &&
+      j.donation.status !== 'IN_DELIVERY'
+    )
+      return conflict('Lot custody is inconsistent.');
+    if (
+      ['ASSIGNED', 'AWAITING_CLAIM'].includes(j.status) &&
+      (j.donation.status !== 'RESERVED' || j.donation.use_by <= (await now(tx)))
+    )
+      return conflict('Reservation expired or changed.');
+    let to: DeliveryStatus, reason: string;
+    switch (c.action) {
+      case 'claim':
+        await claim(tx, j, p);
+        to = 'ASSIGNED';
+        reason = 'Volunteer claimed delivery.';
+        break;
+      case 'release':
+        await endPair(tx, id);
+        await tx.delivery.update({
+          where: { id },
+          data: {
+            volunteer_id: null,
+            status: 'AWAITING_CLAIM',
+            version: { increment: 1 },
+          },
+        });
+        to = 'AWAITING_CLAIM';
+        reason = c.body.reason;
+        break;
+      case 'pickup':
+        await pickup(tx, j, c.body, p, trace);
+        to = 'IN_TRANSIT';
+        reason = 'Monitored custody started.';
+        break;
+      case 'hold':
+      case 'resume':
+        if (
+          c.action === 'resume' &&
+          (m.cause || m.critical || m.quality !== 'COMPLETE')
+        )
+          return conflict(
+            'Review and current complete monitoring are required.',
+          );
+        to = c.action === 'hold' ? 'HOLD' : 'IN_TRANSIT';
+        reason = 'reason' in c.body ? c.body.reason : JSON.stringify(c.body);
+        await tx.delivery.update({
+          where: { id },
+          data: { status: to, version: { increment: 1 } },
+        });
+        break;
+      case 'receipt':
+      case 'reject': {
+        if (
+          c.action === 'receipt' &&
+          (m.quality !== 'COMPLETE' || m.cause || m.critical)
+        )
+          return conflict('Current complete monitoring is required.');
+        const failure = await finish(tx, j, c, p, trace);
+        if (failure) return failure;
+        to = c.action === 'receipt' ? 'DELIVERED' : 'REJECTED';
+        reason = c.body.inspection;
+        break;
+      }
+    }
+    await event(
+      tx,
+      j,
+      p.id,
+      trace,
+      'delivery-updated',
+      reason,
+      to,
+      c.action === 'pickup' ? 'PICKED_UP' : j.status,
+    );
+    const response = summary(
+      await tx.delivery.findUniqueOrThrow({ where: { id } }),
+    );
+    if (key) {
+      const saved = {
+        result_body: response,
+        request_digest: hash,
+        result_reference: id,
+        result_status: 200,
+        expires_at: new Date(+(await now(tx)) + 86400000),
+      };
+      await tx.idempotencyKey.upsert({
+        where: { actor_id_route_key: lookup },
+        create: { ...lookup, ...saved },
+        update: saved,
+      });
+    }
+    return response;
+  });
+  // Returning the domain error through the transaction commits new holds and failed OTP counters.
+  if (result instanceof AuthError) throw result;
+  return result;
+}

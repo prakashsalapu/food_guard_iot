@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { transaction } from '../donations/repository.js';
 import { closeBeforePickup } from '../donations/service.js';
+import { sweepCustody } from '../deliveries/monitoring.js';
 
 export async function expireBatch() {
   // One transaction per lot keeps capacity and attempt locks short across replicas.
@@ -33,6 +34,7 @@ export function startExpiry(onError: () => void) {
   const timer = setInterval(() => {
     if (!active)
       active = expireBatch()
+        .then(sweepCustody)
         .catch(onError)
         .finally(() => {
           active = undefined;

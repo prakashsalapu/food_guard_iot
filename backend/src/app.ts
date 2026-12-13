@@ -10,6 +10,7 @@ import { databaseReady } from './database/client.js';
 import { authRouter, meRouter, adminRouter, authError } from './auth/routes.js';
 import { donationRouter, photoRouter } from './donations/routes.js';
 import { allocationRouter } from './allocation/routes.js';
+import { deliveryRouter } from './deliveries/routes.js';
 export const logger = pino();
 export const app = express();
 app.use(helmet());
@@ -26,6 +27,7 @@ app.use(cookieParser());
 app.use('/api/auth', (req, res) => { res.redirect(307, `/api/v1/auth${req.url}`); });
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/me', meRouter);
+app.use('/api/v1', deliveryRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1', allocationRouter);
 app.use('/api/v1/donations', donationRouter);
@@ -41,6 +43,7 @@ app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND', message: 'Rou
 const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   const known = authError(error, res.locals.requestId);
   if (known) {
+    if (known.status === 429 && !res.hasHeader('Retry-After')) res.setHeader('Retry-After','60');
     if (known.status === 401 || known.status === 403 || known.status === 429) logger.warn({ requestId: res.locals.requestId, code: known.body.code, status: known.status }, 'security decision');
     res.status(known.status).json(known.body); return;
   }
