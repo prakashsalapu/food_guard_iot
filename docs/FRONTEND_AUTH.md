@@ -1,5 +1,9 @@
 # Phase 4B frontend authentication
 
+UI-02B adds Google sign-in to the public auth pages and the browser-bound continuation at `/register/google`. See [Google authentication and configuration](GOOGLE_AUTH.md).
+
+UI-02C adds explicit browser-location permission and confirmed map selection to registration, Google onboarding and profile editing. See [location onboarding](LOCATION_ONBOARDING.md).
+
 Phase 4A is the existing backend authentication implementation documented in AUTH_IMPLEMENTATION.md. Phase 4B adds the browser client; it does not implement Phase 5 or complete the broader SRS identity milestone (email verification delivery, password reset and authorized sockets are separate work).
 
 ## Routes and account eligibility
@@ -54,3 +58,13 @@ npx tsx scripts/verify-frontend-auth.ts
 The runner requires the privately configured development DATABASE_URL and a locally installed Microsoft Edge browser. It refuses production-labelled targets, creates a random `fg_frontend_verify_*` schema, applies the existing migration SQL on a scoped search path, creates synthetic adult accounts with a random password, and runs Playwright against the unchanged Express app on port 5084 and Vite on 5184. Credentials pass to the child process only through its environment. Traces, screenshots and video are disabled to avoid retaining credentials; generated test output is ignored by Git. Each group uses a fresh API process and schema to stay within the real in-memory rate limits. Security controls are not disabled. Finally it closes the API and pool and removes only its own generated schema. No application schema, migration status, existing account or unrelated record is modified.
 
 This suite is intentionally separate from a developer's normal servers and should be run through the isolated runner, not against application accounts. A machine kill or crash can prevent finally cleanup; inspect for only the runner's generated schemas before any explicitly authorized cleanup. Results and remaining acceptance limits are recorded in PROGRESS.md.
+
+## UI-02A public authentication redesign
+
+The public sign-in, role-selection and role-specific registration pages now share the split-panel presentation documented in [AUTH_UI.md](AUTH_UI.md). The underlying authentication API, strict production schemas, in-memory store, secure cookie/CSRF handling, route guards and dashboard redirection are unchanged.
+
+Registration uses Account, Details, Location and Review steps with client-only password confirmation. Manual coordinate inputs are removed from public registration; the reusable location selector requires an explicit map pin and never supplies a default service point. Browser geolocation remains deferred to UI-02C. Google controls show a disabled, honest unavailable state pending UI-02B. No recovery or public administrator registration route was added. Existing authenticated profile editing remains outside this visual milestone.
+
+## Temporary local dashboard access
+
+For the current development session, `backend/.env` may set `DEV_SKIP_APPROVAL=true` with `NODE_ENV=development`. Verified pending donor, volunteer and orphanage accounts then receive `operational:true` in login, refresh and `GET /me` responses, and route directly to their dashboards. This does not update database approval values. Suspended and unverified accounts stay restricted. Production and test startup reject the flag when it is true. Remove the setting or change it to false to restore the normal approval workflow.

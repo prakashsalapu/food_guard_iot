@@ -394,6 +394,16 @@ describe('routing and validation', () => {
     guards('/protected');
     expect(screen.getByText('Pending account')).toBeTruthy();
   });
+  it('allows a verified pending donor only when the server grants development operational access', () => {
+    acceptSession({ ...session, user: { ...user, approval: 'PENDING', operational: true } });
+    guards('/protected');
+    expect(screen.getByText('Protected dashboard')).toBeTruthy();
+  });
+  it('still blocks a suspended account when operational access is claimed', () => {
+    acceptSession({ ...session, user: { ...user, approval: 'SUSPENDED', operational: true } });
+    guards('/protected');
+    expect(screen.getByText('Pending account')).toBeTruthy();
+  });
   it('maps all roles to their own dashboard and ineligible accounts to status', () => {
     for (const role of ['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)
       expect(homePath({ ...user, role })).toBe(

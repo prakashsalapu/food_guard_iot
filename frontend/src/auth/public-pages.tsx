@@ -22,6 +22,7 @@ import {
   Link,
   Navigate,
   useNavigate,
+  useLocation,
   useParams,
   useSearchParams,
 } from 'react-router-dom';
@@ -36,7 +37,8 @@ import {
 } from './contracts';
 import type { LoginInput, RegistrationInput } from './contracts';
 import { AuthFrame, Field, FormError, showFormError, Submit } from './form';
-import { GoogleUnavailable } from './AuthLayout';
+import { GoogleButton } from './GoogleButton';
+import { readGoogleRoute } from './google-route';
 import { LocationSelector } from './LocationSelector';
 import {
   registrationFormSchema,
@@ -102,7 +104,7 @@ export function LoginPage() {
           </Submit>
         </form>
       </FormProvider>
-      <GoogleUnavailable />
+      <GoogleButton />
       <p className="auth-switch">
         New to FoodGuard?{' '}
         <Link to="/register">
@@ -142,6 +144,7 @@ const roles = [
 ] as const;
 
 export function AccountSelectionPage() {
+  const google = readGoogleRoute(useLocation().state);
   const [params] = useSearchParams();
   const remembered = publicRoleSchema.safeParse(
     params.get('role')?.toUpperCase(),
@@ -158,7 +161,9 @@ export function AccountSelectionPage() {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (selected) navigate(`/register/${selected.toLowerCase()}`);
+          if (!selected) return;
+          if (google) navigate('/register/google', { state: { ...google, role: selected } });
+          else navigate(`/register/${selected.toLowerCase()}`);
         }}
       >
         <fieldset className="auth-role-choices">
@@ -199,6 +204,7 @@ export function AccountSelectionPage() {
         Every participant completes an account review. Administrator accounts
         are provisioned separately.
       </p>
+      {!google && <GoogleButton signup role={selected} />}
       <p className="auth-switch">
         Already part of FoodGuard?{' '}
         <Link to="/login">
@@ -249,6 +255,7 @@ function RegistrationLocation() {
   const errors = formState.errors.servicePoint;
   return (
     <LocationSelector
+      role={useFormContext<RegistrationFormInput>().getValues('role')}
       value={value}
       error={
         errors
@@ -367,12 +374,10 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
           <p>{notice}</p>
           <div className="auth-completion-next">
             <strong>What happens next?</strong>
-            <p>
-              Email verification and account approval are required before
-              operational access. Email verification delivery is not yet
-              available.
-            </p>
-            {role === 'ORPHANAGE' && (
+            <p>{import.meta.env.DEV
+              ? 'In local development, verified accounts can sign in without administrator approval. Email verification delivery is not yet available.'
+              : 'Email verification and account approval are required before operational access. Email verification delivery is not yet available.'}</p>
+            {!import.meta.env.DEV && role === 'ORPHANAGE' && (
               <p>
                 Your receiving organization also requires administrator review.
               </p>
@@ -536,10 +541,9 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                         </dd>
                       </div>
                     </dl>
-                    <p className="auth-registration-notice">
-                      Registration is subject to email verification and account
-                      approval. Verification delivery isn’t available yet.
-                    </p>
+                    <p className="auth-registration-notice">{import.meta.env.DEV
+                      ? 'Verified accounts can sign in without administrator approval in local development. Verification delivery is not yet available.'
+                      : 'Registration is subject to email verification and account approval. Verification delivery is not yet available.'}</p>
                   </>
                 )}
               </div>
@@ -574,7 +578,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
               </div>
             </form>
           </FormProvider>
-          {step === 0 && <GoogleUnavailable signup />}
+          {step === 0 && <GoogleButton signup role={role} />}
           <p className="auth-switch">
             Already have an account?{' '}
             <Link to="/login">

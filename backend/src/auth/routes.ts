@@ -4,8 +4,10 @@ import { ZodError, z } from 'zod';
 import { authenticate, requireOperational, requireRole } from './middleware.js';
 import { registerSchema, loginSchema, profileSchema, passwordChangeSchema } from './schemas.js';
 import { AuthError, changePassword, getProfile, login, logout, refresh, register, updateProfile } from './service.js';
+import { operationalEligibility } from './eligibility.js';
 import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie } from './security.js';
 import { db } from './repository.js';
+import * as google from './google-controller.js';
 
 export const authRouter = Router();
 export const meRouter = Router();
@@ -25,6 +27,18 @@ async function cookieSession(req: Request, allowConsumed = false) {
   if (!session || session.revoked_at || (!allowConsumed && session.consumed_at) || session.expires_at <= new Date()) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
   return { token, session };
 }
+const googleLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many Google sign-in attempts.', requestId: res.locals.requestId }) });
+authRouter.use('/google', googleLimiter, (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  requireOrigin(req);
+  next();
+});
+authRouter.post('/google/start', wrap(google.start));
+authRouter.post('/google/credential', wrap(google.exchange));
+authRouter.get('/google/context', wrap(google.context));
+authRouter.post('/google/register', wrap(google.register));
+authRouter.post('/google/link', limiter, wrap(google.link));
 authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
   const input = registerSchema.parse(req.body);
   await register(input);
@@ -61,7 +75,8 @@ authRouter.post('/logout', wrap(async (req, res) => {
 meRouter.use(authenticate);
 meRouter.get('/', wrap(async (_req, res) => {
   const principal = res.locals.principal!;
-  res.json({ data: { id: principal.id, role: principal.role, approval: principal.approval, verified: principal.verified } });
+  res.json({ data: { id: principal.id, role: principal.role, approval: principal.approval, verified: principal.verified,
+    operational: operationalEligibility(principal) } });
 }));
 meRouter.get('/profile', wrap(async (_req, res) => { res.json({ data: await getProfile(res.locals.principal!.id) }); }));
 meRouter.patch('/profile', wrap(async (req, res) => {

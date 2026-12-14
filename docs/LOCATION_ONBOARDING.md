@@ -1,0 +1,9 @@
+# UI-02C location selection
+
+Registration, Google onboarding and profile editing use `LocationSelector`. The participant chooses either one browser location request or a point on an OpenStreetMap map. The browser permission request occurs only after **USE MY CURRENT LOCATION** is activated. A detected or manually chosen point remains a draft until **Confirm Location** is activated. Registration continues to require a confirmed service point and sends the existing `{lat,lng}` contract. Profile editing can retain its previously saved point without choosing a new one.
+
+The selector requests one position with high accuracy preferred, a 12 second timeout and a 60 second maximum cached age. It handles denial, timeout, unavailable position, missing browser support and insecure contexts. After a denial, the current page offers the map or browser permission changes. Registration does not start delivery tracking or subscribe to continuous location updates.
+
+The map supports clicks, keyboard pan and zoom followed by **Use map center**, a draggable marker, recentering and explicit confirmation. Tile failures are shown; the map can be closed and reopened to retry loading. Existing coordinates are retained if map adjustment is cancelled. Switching from a device reading to manual selection clears the device accuracy estimate and the draft marker. The fallback requires map tiles. No geocoding service is configured, so the existing optional profile address field remains editable and no address is inferred from coordinates.
+
+The backend registration and profile contracts, PostGIS columns, proximity queries, ownership rules and precise-location disclosure policy are unchanged. The selected service point is used for discovery eligibility. A device position may differ from the donor pickup, orphanage receiving location or volunteer service area, so the participant must review the point before submission.

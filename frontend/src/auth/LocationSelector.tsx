@@ -1,92 +1,82 @@
 import { lazy, Suspense, useState } from 'react';
 import { Check, MapPin, Navigation } from 'lucide-react';
 import type { z } from 'zod';
-import type { pointSchema } from './contracts';
+import type { pointSchema, Role } from './contracts';
 
 export type ServiceLocation = z.infer<typeof pointSchema>;
 const LocationMap = lazy(() => import('./LocationMap'));
+const purpose: Record<'DONOR' | 'ORPHANAGE' | 'VOLUNTEER', string> = {
+  DONOR: 'Choose your usual food pickup location.',
+  ORPHANAGE: 'Choose your receiving organization’s actual location.',
+  VOLUNTEER: 'Choose the area where you can volunteer.',
+};
 
-// UI-02C can supply an explicitly consented browser fix through this same value/onChange contract.
-export function LocationSelector({
-  value,
-  onChange,
-  error,
-}: {
+export function LocationPermission({ role, onMap, busy, onLocate }: {
+  role?: Role;
+  onMap: () => void;
+  busy: boolean;
+  onLocate: () => void;
+}) {
+  return <div className="auth-location-permission">
+    <Navigation size={25} aria-hidden="true" />
+    <h3>ENABLE LOCATION ACCESS</h3>
+    <p>Allow FoodGuard to access your location to discover nearby food donations and coordinate deliveries.</p>
+    <p>{role && role !== 'ADMIN' ? purpose[role] : 'Choose your service location.'} Your device may be elsewhere, so check the point before saving.</p>
+    <button className="primary-button" type="button" onClick={onLocate} disabled={busy}>{busy ? 'Finding your location…' : 'USE MY CURRENT LOCATION'}</button>
+    <button className="auth-location-open" type="button" onClick={onMap}>CHOOSE LOCATION ON MAP</button>
+  </div>;
+}
+
+export function LocationSelector({ value, onChange, error, role }: {
   value?: ServiceLocation;
   onChange: (point: ServiceLocation) => void;
   error?: string;
+  role?: Role;
 }) {
+  const [draft, setDraft] = useState<ServiceLocation | undefined>(value);
   const [open, setOpen] = useState(false);
-  return (
-    <div className="auth-location-picker">
-      <div className="auth-location-intro">
-        <span>
-          <MapPin size={23} strokeWidth={1.5} aria-hidden="true" />
-        </span>
-        <div>
-          <h3>Your service location</h3>
-          <p>
-            Choose your organization’s location or the area you serve. This is
-            separate from delivery tracking.
-          </p>
-        </div>
-      </div>
-      <button
-        className="auth-location-open"
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-controls="auth-location-map"
-      >
-        <MapPin size={18} aria-hidden="true" />
-        {open
-          ? 'Hide location map'
-          : value
-            ? 'Adjust selected location'
-            : 'Choose on map'}
-        <span aria-hidden="true">↗</span>
-      </button>
-      {open && (
-        <div id="auth-location-map">
-          <Suspense
-            fallback={
-              <p className="auth-availability" role="status">
-                Loading location map…
-              </p>
-            }
-          >
-            <LocationMap value={value} onChange={onChange} />
-          </Suspense>
-        </div>
-      )}
-      <p
-        className={`auth-location-status ${value ? 'has-location' : ''}`}
-        role="status"
-      >
-        {value ? (
-          <Check size={16} aria-hidden="true" />
-        ) : (
-          <MapPin size={16} aria-hidden="true" />
-        )}
-        {value
-          ? 'Service location selected. You can adjust it before submitting.'
-          : 'No location selected. A location is required to register.'}
-      </p>
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="auth-location-future">
-        <button type="button" disabled>
-          <Navigation size={16} aria-hidden="true" />
-          Use my current location
-        </button>
-        <p>
-          Automatic location detection isn’t available yet. Choose a pin on the
-          map to continue.
-        </p>
-      </div>
-    </div>
-  );
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [accuracy, setAccuracy] = useState<number>();
+  const [denied, setDenied] = useState(false);
+  function locate() {
+    if (!window.isSecureContext) { setMessage('Location requires HTTPS or localhost. Choose a location on the map.'); return; }
+    if (!navigator.geolocation) { setMessage('This browser does not support location access. Choose a location on the map.'); return; }
+    if (denied) { setMessage('Location permission was denied. Change browser permissions or choose a location on the map.'); return; }
+    setBusy(true);
+    setMessage('Finding your location…');
+    navigator.geolocation.getCurrentPosition(position => {
+      setBusy(false);
+      const { latitude, longitude, accuracy } = position.coords;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+        setMessage('The browser returned an invalid location. Choose a location on the map.'); return;
+      }
+      setDraft({ lat: latitude, lng: longitude });
+      setAccuracy(accuracy);
+      setOpen(true);
+      setMessage('Location detected. Adjust the point if needed, then confirm it.');
+    }, failure => {
+      setBusy(false);
+      if (failure.code === 1) setDenied(true);
+      setMessage(failure.code === 1 ? 'Location permission was denied. Choose a location on the map.' :
+        failure.code === 3 ? 'Location request timed out. Try again or choose a location on the map.' :
+          'Your location is unavailable. Try again or choose a location on the map.');
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  }
+  return <div className="auth-location-picker">
+    <LocationPermission role={role} busy={busy} onLocate={locate} onMap={() => { setDraft(value); setAccuracy(undefined); setOpen(true); }} />
+    {message && <p role="status" className="auth-location-feedback">{message}</p>}
+    {open && <div id="auth-location-map"><Suspense fallback={<p role="status">Loading location map…</p>}><LocationMap value={draft} onChange={setDraft} /></Suspense></div>}
+    {open && draft && <div className="auth-location-actions">
+      {accuracy !== undefined && <p>Device accuracy approximately {Math.round(accuracy)} metres. Check the map before confirming.</p>}
+      <button className="primary-button" type="button" onClick={() => { onChange(draft); setOpen(false); setMessage('Service location confirmed.'); }}>Confirm Location</button>
+      <button className="auth-step-back" type="button" onClick={() => { setDraft(undefined); setAccuracy(undefined); }}>Change Location</button>
+    </div>}
+    {open && <button className="auth-step-back" type="button" onClick={() => { setOpen(false); setDraft(value); setAccuracy(undefined); }}>Close map</button>}
+    <p className={`auth-location-status ${value ? 'has-location' : ''}`} role="status">
+      {value ? <Check size={16} aria-hidden="true" /> : <MapPin size={16} aria-hidden="true" />}
+      {value ? 'Service location confirmed. You can change it before submitting.' : 'No location confirmed. A service location is required.'}
+    </p>
+    {error && <p className="field-error" role="alert">{error}</p>}
+  </div>;
 }

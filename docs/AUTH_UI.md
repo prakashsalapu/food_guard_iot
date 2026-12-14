@@ -4,6 +4,8 @@ This milestone redesigns public authentication while preserving the existing API
 
 ## Layout and assets
 
+UI-02B connects the social controls on sign-in, role selection and registration. The unavailable state below describes UI-02A and is retained for installations without a Google client ID. See [Google authentication](GOOGLE_AUTH.md).
+
 `frontend/src/auth/AuthLayout.tsx` provides the shared responsive split panel. Existing `AuthFrame` delegates to it, preserving the form API. The dark branding panel uses the existing HeartHandshake identity, Plus Jakarta Sans, lime accents and a three-slide capability carousel. The white panel holds the sign-in, role-selection, registration and generic registration-receipt states. Long content expands naturally; there is no fixed form height or clipped action area. Mobile uses a compact brand panel and prioritizes the form.
 
 The carousel supports manual pagination, explicit pause/play, hover/focus pause, document-visibility pause and reduced motion. Motion handles entrance and crossfade/vertical transitions. Animations do not block form input. Auth-specific styles are scoped to `.auth-experience`; the homepage and authenticated application retain their existing presentation.
@@ -44,5 +46,7 @@ node node_modules/@playwright/test/cli.js test --config tests/homepage/playwrigh
 The UI-02A suite starts a separate Vite server on port 5187 and uses installed Edge. It uses test-only HTTP responses and image tiles, exercising the real frontend services and components without live credentials, database writes or automated public tile-provider traffic. It checks four-role dashboard redirection, three-role registration, generic receipt, exact registration payload fields, confirmation, required location, input preservation, server-error step mapping, pending/disabled submits, unavailable Google/GPS, role persistence and keyboard selection, tile failure, carousel timing and pause, reduced motion, and reflow at 360, 390, 768, 1024 and 1440 px.
 
 Screenshots under ignored `frontend/test-results/auth-ui/` include desktop/mobile login, desktop role selection/registration and mobile registration review. Desktop and mobile renders were inspected; the refinement pass corrected headline spacing and removed the noninteractive route-heading focus ring while retaining visible control focus.
+
+The final accessibility refinement clips the inactive skip link so it stays hidden in scrolled full-page captures. Activating it by keyboard focuses the form's main landmark. The mobile volunteer registration check also verifies this behavior.
 
 `tests/browser/auth.spec.ts` was adapted to the new steps and explicit pin selection for future isolated live-backend regression runs. Those database-backed tests were not run for UI-02A. The browser results here establish frontend behavior with controlled transport responses, not live authentication-provider, database or email delivery acceptance. Full screen-reader/WCAG, 200% zoom and cross-browser verification remain separate gates. Existing Zod annotation and large application bundle warnings remain.

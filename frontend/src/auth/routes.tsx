@@ -6,6 +6,7 @@ import { apiError, authApi, initializeSession } from './api';
 import { useAuth } from './store';
 import { homePath, isOperational } from './contracts';
 import type { Role } from './contracts';
+import { CheckCircle2, Clock3, MailCheck, ShieldCheck } from 'lucide-react';
 
 export function SessionBoundary({ children }: { children: React.ReactNode }) {
   const { initialized, loading, error } = useAuth();
@@ -84,7 +85,8 @@ export function AccountStatusPage() {
   if (!user) return <Navigate to="/login" replace />;
   if (isOperational(user)) return <Navigate to={homePath(user)} replace />;
   return (
-    <section className="account-card">
+    <section className="account-card fg-approval-card">
+      <div className="fg-approval-art" aria-hidden="true"><ShieldCheck size={64} strokeWidth={1.5} /><span><MailCheck size={24} /></span></div>
       <p className="eyebrow">Account status</p>
       <h1>
         {user.approval === 'SUSPENDED'
@@ -93,9 +95,9 @@ export function AccountStatusPage() {
             ? 'Email verification pending'
             : 'Awaiting approval'}
       </h1>
-      <ul>
-        <li>Email: {user.verified ? 'Verified' : 'Verification pending'}</li>
-        <li>Account review: {user.approval.toLowerCase()}</li>
+      <ul className="fg-approval-steps">
+        <li>{user.verified ? <CheckCircle2 /> : <Clock3 />} Email: {user.verified ? 'Verified' : 'Verification pending'}</li>
+        <li>{user.approval === 'APPROVED' ? <CheckCircle2 /> : <Clock3 />} Account review: {user.approval.toLowerCase()}</li>
       </ul>
       <p>
         Operational access requires verified email and approval. You can manage
@@ -125,6 +127,7 @@ export function AccountStatusPage() {
         {checking ? 'Checkingâ€¦' : 'Check account status'}
       </button>
       {error && <p role="alert">{error}</p>}
+      <div className="fg-approval-actions"><Link to="/account/profile/edit">Edit profile</Link><button type="button" onClick={() => { void authApi.logout().catch((err: unknown) => setError(apiError(err).message)); }}>Sign out</button></div>
     </section>
   );
 }

@@ -24,3 +24,7 @@ The full-lot confirmation sends an idempotency key. Acceptance occurs during res
 ## Public homepage presentation
 
 The public homepage has an isolated presentation system documented in [HOMEPAGE.md](HOMEPAGE.md). Its styles, display font, illustrative product interfaces and Motion animations are scoped to the landing components and preserve the authenticated application foundation.
+
+## UI-03 authenticated dashboard redesign
+
+The forest/cream dashboard shell, role dashboards and shared presentation components are documented in [DASHBOARD_UI.md](DASHBOARD_UI.md).

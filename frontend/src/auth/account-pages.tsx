@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FormProvider, useForm } from 'react-hook-form';
+import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiError, authApi } from './api';
@@ -15,10 +15,10 @@ import { queryClient } from '../lib/query-client';
 import {
   Field,
   FormError,
-  ServicePointFields,
   showFormError,
   Submit,
 } from './form';
+import { LocationSelector } from './LocationSelector';
 
 const profileKey = ['private', 'profile'] as const;
 function QueryFailure({ error, retry }: { error: unknown; retry: () => void }) {
@@ -181,7 +181,9 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           maxLength={500}
           autoComplete="street-address"
         />
-        <ServicePointFields />
+        <Controller control={form.control} name="servicePoint" render={({ field, fieldState }) =>
+          <LocationSelector role={user.role} value={field.value} onChange={field.onChange}
+            error={fieldState.invalid ? 'Confirm a service location before saving.' : undefined} />} />
         {user.role === 'VOLUNTEER' && (
           <label className="checkbox-field">
             <input type="checkbox" {...form.register('available')} />

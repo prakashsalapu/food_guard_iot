@@ -87,7 +87,8 @@ enum AlertStatus {
 model User {
   id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email            String             @unique
-  password_hash    String
+  password_hash    String?
+  identities       ProviderIdentity[]
   role             Role
   approval         Approval           @default(PENDING)
   verified_at      DateTime?          @db.Timestamptz(6)
@@ -111,6 +112,37 @@ model User {
   idempotency_keys IdempotencyKey[]
 
   @@map("users")
+}
+
+enum AuthProvider {
+  GOOGLE
+}
+
+model ProviderIdentity {
+  provider   AuthProvider
+  subject    String
+  user_id    String       @db.Uuid
+  email      String
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+  user       User         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([provider, subject])
+  @@unique([user_id, provider])
+  @@map("provider_identities")
+}
+
+model GoogleFlow {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  browser_digest      String
+  expires_at          DateTime  @db.Timestamptz(6)
+  subject             String?
+  email               String?
+  display_name        String?
+  authoritative_email Boolean   @default(false)
+  link_user_id        String?   @db.Uuid
+
+  @@index([expires_at])
+  @@map("google_auth_flows")
 }
 
 model Profile {

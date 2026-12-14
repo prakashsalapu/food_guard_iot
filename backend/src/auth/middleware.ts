@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { db } from './repository.js';
 import { AuthError } from './service.js';
 import { verifyAccess } from './security.js';
+import { operationalEligibility } from './eligibility.js';
 
 export type Principal = { id: string; sessionId?: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
 declare module 'express-serve-static-core' { interface Locals { principal?: Principal; requestId?: string } }
@@ -18,7 +19,7 @@ export const authenticate: RequestHandler = async (req, res, next) => {
 };
 export const requireOperational: RequestHandler = (_req, res, next) => {
   const user = res.locals.principal;
-  if (!user || user.approval !== 'APPROVED' || !user.verified) return next(new AuthError(403, 'FORBIDDEN', 'Account is not eligible.'));
+  if (!user || !operationalEligibility(user)) return next(new AuthError(403, 'FORBIDDEN', 'Account is not eligible.'));
   next();
 };
 export function requireRole(...roles: Principal['role'][]): RequestHandler {

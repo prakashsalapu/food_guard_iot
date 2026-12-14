@@ -8,6 +8,10 @@ Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refre
 
 | Routes | Caller, input → successful result |
 |---|---|
+| POST /auth/google/start, /auth/google/credential | Start a browser-bound challenge, then exchange a verified Google credential for a FoodGuard session or an explicit link/onboard step. |
+| GET /auth/google/context | Restore the verified continuation for this browser and flow ID. |
+| POST /auth/google/register, /auth/google/link | Complete the public profile or confirm the existing FoodGuard password and issue a session. Exact inputs, cookies, headers and responses are in [Google authentication](GOOGLE_AUTH.md). |
+| POST /me/change-password for a Google-only account | Returns 409 PASSWORD_UNAVAILABLE when the signed-in user has no existing FoodGuard password. |
 | POST /auth/register | Public {email,password,role,displayName,adultContact,servicePoint:{lat,lng}}; public roles only → 202 generic notice, including existing accounts. Adult contact and service point are required to create the profile atomically. |
 | POST /auth/verify-email, /auth/forgot-password, /auth/reset-password | Public {token}, {email}, {token,newPassword}; respectively verify (204), generic 202, reset and revoke sessions (204). |
 | POST /auth/login, /auth/refresh, /auth/logout | {email,password}, cookie, cookie; login/refresh → {accessToken,csrfToken,user:{id,role,approval,verified}} and cookie; logout revokes session and clears cookie. |
@@ -117,3 +121,9 @@ Admin can release a device before pickup. `DELETE /deliveries/:id/device-assignm
 An approved orphanage sends POST /donations/{id}/requests with body {} and a fresh Idempotency-Key. A 201 result includes data.requestId and data.deliveryId. The client opens GET /deliveries/{deliveryId}; a volunteer can now claim that job. A different recipient racing the same lot receives 409 and refreshes discovery. Releasing the volunteer returns the job to AWAITING_CLAIM without issuing another reservation.
 
 At receipt the assigned orphanage submits {"otp":"064215","inspection":"Packaging inspected on arrival","quantity":"12","unit":"SERVING"} with a new Idempotency-Key. The service locks the delivery, checks the latest complete capture is fresh, checks for unresolved critical causes and verifies the code and deadline. No reading yet, including during startup grace, blocks receipt. A successful result includes status DELIVERED and completedAt. The same transaction writes distributed quantity 12 and rejected quantity 0. Neither an OTP nor an acknowledgement overrides a hold.
+
+## Temporary development approval bypass � 14 December 2026
+
+The user authorized direct dashboard login while administrator approval is paused. With `NODE_ENV=development` and explicit `DEV_SKIP_APPROVAL=true`, a verified donor, volunteer or orphanage account with stored `PENDING` approval is operational. Stored approval is unchanged. Suspended accounts, unverified accounts and pending administrators remain restricted. The flag is false by default and configuration rejects it outside development.
+
+Login, refresh and `GET /me` retain the stored `approval` value and add `user.operational: boolean`. The client uses this server value for routing; when absent in older test fixtures it uses the ordinary verified-and-approved rule. Backend middleware, transactional participant checks, discovery and claim queries all use the same temporary eligibility rule. Remove the local flag or set it to false to restore approval gating without a migration.

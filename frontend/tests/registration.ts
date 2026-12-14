@@ -15,7 +15,7 @@ export async function fixtureMapTiles(page: Page) {
 
 export async function selectRegistrationPoint(page: Page) {
   await page
-    .getByRole('button', { name: 'Choose on map', exact: true })
+    .getByRole('button', { name: 'CHOOSE LOCATION ON MAP', exact: true })
     .click();
   const map = page.getByRole('region', { name: 'Service location map' });
   await expect(map).toBeVisible();
@@ -28,8 +28,9 @@ export async function selectRegistrationPoint(page: Page) {
   });
   await expect(choose).toBeEnabled();
   await choose.click();
+  await page.getByRole('button', { name: 'Confirm Location' }).click();
   await expect(
-    page.getByText('Service location selected.', { exact: false }),
+    page.getByText('Service location confirmed.', { exact: true }),
   ).toBeVisible();
 }
 

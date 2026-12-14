@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { apiError, googleApi } from './api';
+import { GoogleUnavailable } from './AuthLayout';
+import { homePath, type RegistrationInput } from './contracts';
+
+type IdentityClient = {
+  initialize(options: {
+    client_id: string;
+    nonce: string;
+    callback: (response: { credential?: string }) => void;
+    ux_mode: 'popup';
+    auto_select: false;
+  }): void;
+  renderButton(
+    element: HTMLElement,
+    options: {
+      type: 'standard';
+      theme: 'outline';
+      size: 'large';
+      text: 'continue_with';
+      width: number;
+      click_listener: () => void;
+    },
+  ): void;
+};
+declare global {
+  interface Window {
+    google?: { accounts?: { id?: IdentityClient } };
+  }
+}
+let loading: Promise<IdentityClient> | undefined;
+function loadGoogle() {
+  const existing = window.google?.accounts?.id;
+  if (existing) return Promise.resolve(existing);
+  loading ??= new Promise<IdentityClient>((resolve, reject) => {
+    const script = document.createElement('script');
+    const fail = () => {
+      clearTimeout(timer);
+      script.remove();
+      reject(
+        new Error(
+          'Google could not load. Check your connection and browser settings.',
+        ),
+      );
+    };
+    const timer = window.setTimeout(fail, 12000);
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => {
+      clearTimeout(timer);
+      const client = window.google?.accounts?.id;
+      if (client) resolve(client);
+      else fail();
+    };
+    script.onerror = fail;
+    document.head.append(script);
+  }).catch((error: unknown) => {
+    loading = undefined;
+    throw error;
+  });
+  return loading;
+}
+
+export function GoogleButton({
+  signup = false,
+  role,
+}: {
+  signup?: boolean;
+  role?: RegistrationInput['role'];
+}) {
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+  const container = useRef<HTMLDivElement>(null);
+  const selected = useRef(role);
+  useEffect(() => {
+    selected.current = role;
+  }, [role]);
+  const navigate = useNavigate();
+  const [attempt, setAttempt] = useState(0);
+  const [message, setMessage] = useState('');
+  const [retry, setRetry] = useState(false);
+  useEffect(() => {
+    const element = container.current;
+    if (!clientId || !element) return;
+    let active = true;
+    let exchanging = false;
+    const report = (message: string) => {
+      if (active) {
+        setMessage(message);
+        setRetry(true);
+      }
+    };
+    async function initialize() {
+      setMessage('Loading Google sign-in…');
+      setRetry(false);
+      const sdk = await loadGoogle();
+      if (!active) return;
+      const flow = await googleApi.start();
+      if (!active || !element) return;
+      if (flow.clientId !== clientId) {
+        report('Google sign-in configuration does not match this service.');
+        return;
+      }
+      sdk.initialize({
+        client_id: clientId,
+        nonce: flow.nonce,
+        ux_mode: 'popup',
+        auto_select: false,
+        callback: ({ credential }) => {
+          if (!active || exchanging) return;
+          if (!credential) {
+            report('Google sign-in was not completed. Try again.');
+            return;
+          }
+          exchanging = true;
+          element.replaceChildren();
+          setRetry(false);
+          setMessage('Verifying your Google account…');
+          void googleApi
+            .exchange(flow.flowId, credential)
+            .then((result) => {
+              if (!active) return;
+              if (result.step === 'authenticated')
+                navigate(homePath(result.user), { replace: true });
+              else {
+                const role = selected.current;
+                navigate(
+                  result.step === 'onboard' && !role
+                    ? '/register'
+                    : '/register/google',
+                  { state: { flowId: flow.flowId, role }, replace: true },
+                );
+              }
+            })
+            .catch((error: unknown) => report(apiError(error).message));
+        },
+      });
+      sdk.renderButton(element, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        width: Math.min(400, element.clientWidth || 240),
+        click_listener: () =>
+          report(
+            'Finish in the Google account chooser. If it closed or was blocked, allow popups and try again.',
+          ),
+      });
+      setMessage('');
+      setRetry(true);
+    }
+    void initialize().catch((error: unknown) =>
+      report(
+        error instanceof Error &&
+          error.message.startsWith('Google could not load')
+          ? error.message
+          : apiError(error).message,
+      ),
+    );
+    return () => {
+      active = false;
+      element.replaceChildren();
+    };
+  }, [attempt, clientId, navigate]);
+  if (!clientId) return <GoogleUnavailable signup={signup} />;
+  return (
+    <div className="auth-social">
+      <div className="auth-divider">
+        <span />
+        OR CONTINUE WITH
+        <span />
+      </div>
+      <div ref={container} className="gis-button" />
+      {message && <p role="status">{message}</p>}
+      {retry && (
+        <button
+          type="button"
+          className="auth-step-back"
+          onClick={() => setAttempt((value) => value + 1)}
+        >
+          Restart Google sign-in
+        </button>
+      )}
+    </div>
+  );
+}

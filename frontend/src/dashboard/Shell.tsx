@@ -1,12 +1,12 @@
 ﻿import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Bell,
   ChevronDown,
   ChevronsLeft,
   HeartHandshake,
   LogOut,
   Menu,
+  Search,
   UserRound,
   X,
 } from 'lucide-react';
@@ -26,6 +26,9 @@ export function DashboardShell({ user }: { user: User }) {
   const [error, setError] = useState<string>();
   const loading = useAuth((state) => state.loading);
   const location = useLocation();
+  const navigate = useNavigate();
+  const [search, setSearch] = useState('');
+  const [searchError, setSearchError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const operational = isOperational(user);
@@ -57,6 +60,7 @@ export function DashboardShell({ user }: { user: User }) {
       <NavLink
         to={homePath(user)}
         aria-label={operational ? 'Overview' : 'Account status'}
+        title={operational ? 'Dashboard' : 'Account status'}
         end
         className={({ isActive }) =>
           `fg-nav-item ${isActive ? 'is-active' : ''}`
@@ -69,6 +73,7 @@ export function DashboardShell({ user }: { user: User }) {
         <NavLink
           key={slug}
           aria-label={label}
+          title={label}
           to={itemPath(user.role, slug)}
           className={({ isActive }) =>
             `fg-nav-item ${isActive ? 'is-active' : ''}`
@@ -82,6 +87,7 @@ export function DashboardShell({ user }: { user: User }) {
       <NavLink
         to="/account/profile"
         aria-label="Profile"
+        title="Profile"
         className={({ isActive }) =>
           `fg-nav-item ${isActive ? 'is-active' : ''}`
         }
@@ -117,6 +123,7 @@ export function DashboardShell({ user }: { user: User }) {
           <span className="fg-role-dot" />
           <span>{roleNames[user.role]} workspace</span>
         </div>
+        <button className="fg-sidebar-logout" disabled={loading} onClick={signOut}><LogOut size={18} /><span>Sign out</span></button>
       </aside>
       <dialog
         ref={dialog}
@@ -170,20 +177,12 @@ export function DashboardShell({ user }: { user: User }) {
             </nav>
           </div>
           <div className="fg-top-actions">
-            {operational && (
-              <Link
-                to={itemPath(
-                  user.role,
-                  user.role === 'ADMIN' ? 'alerts' : 'notifications',
-                )}
-                className="fg-icon-button"
-                aria-label={
-                  user.role === 'ADMIN' ? 'Risk alerts' : 'Notifications'
-                }
-              >
-                <Bell size={19} />
-              </Link>
-            )}
+            {operational && <form className="fg-page-search" role="search" onSubmit={(event) => {
+              event.preventDefault();
+              const match = items.find((item) => item.label.toLowerCase().includes(search.trim().toLowerCase()) && search.trim());
+              if (match) { navigate(itemPath(user.role, match.slug)); setSearch(''); setSearchError(''); }
+              else setSearchError('No matching workspace page.');
+            }}><Search size={16} aria-hidden="true" /><input aria-label="Find a workspace page" placeholder="Find a page" value={search} onChange={(event) => { setSearch(event.target.value); setSearchError(''); }} list="fg-page-options" /><datalist id="fg-page-options">{items.map((item) => <option value={item.label} key={item.slug} />)}</datalist><span className="sr-only" role="status">{searchError}</span></form>}
             <details className="fg-profile-menu">
               <summary aria-label="Account menu">
                 <span className="fg-avatar">
@@ -196,6 +195,8 @@ export function DashboardShell({ user }: { user: User }) {
                 <Link to="/account/profile">
                   <UserRound size={16} /> Your profile
                 </Link>
+                <Link to="/account/profile/edit"><UserRound size={16} /> Edit profile</Link>
+                <Link to="/account/password"><UserRound size={16} /> Change password</Link>
                 <button disabled={loading} onClick={signOut}>
                   <LogOut size={16} />
                   {loading ? 'Signing out…' : 'Sign out'}

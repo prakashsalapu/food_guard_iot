@@ -18,3 +18,7 @@ Map requires visible OpenStreetMap attribution and configured tile-provider usag
 ## Accessibility and state changes
 
 Target WCAG 2.2 AA on core flows. Semantic landmarks, heading order, labelled controls, keyboard focus, visible errors linked to inputs, sufficient contrast, and text alongside status color. Use confirmation dialogs for terminal actions with lot, quantity and outcome; restore focus when closed. Announce meaningful status changes politely; avoid reading every sensor tick. Layout works at 320 CSS pixels and 200% zoom. Keep tables scrollable or provide card views. Use loading skeletons, actionable empty states, retry with preserved input on transient errors, forbidden screen on 403 and conflict refresh on 409. Offline mode shows cached timestamped data and disables irreversible commands. Reconnect by REST before enabling actions.
+
+## UI-03 dashboard presentation
+
+See [dashboard design and data rules](DASHBOARD_UI.md). Page-limited counts are labelled; quantities retain their units. Unsupported aggregate charts and notifications remain absent.

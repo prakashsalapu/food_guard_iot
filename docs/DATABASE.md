@@ -12,7 +12,9 @@ All business identifiers are UUIDs. Use timestamptz and server UTC for decisions
 
 | Table | Fields and integrity |
 |---|---|
-| users | id PK, normalized email UNIQUE, password_hash, role ADMIN/DONOR/ORPHANAGE/VOLUNTEER, approval PENDING/APPROVED/SUSPENDED, verified_at nullable, created_at, updated_at. No self-service role changes. |
+| users | id PK, normalized email UNIQUE, password_hash nullable for provider-only accounts, role ADMIN/DONOR/ORPHANAGE/VOLUNTEER, approval PENDING/APPROVED/SUSPENDED, verified_at nullable, created_at, updated_at. No self-service role changes. |
+| provider_identities | Composite PK (provider, subject), user_id FK, verified provider email at enrollment, created_at. Unique (user_id, provider). |
+| google_auth_flows | Short-lived browser-cookie digest, flow UUID and indexed expiry. Verified continuations also hold subject, email, optional display name, email authority and optional target user UUID for password-confirmed linking. Completion consumes the row. Starting a flow removes expired rows. |
 | profiles | user_id PK → users, display_name, adult contact, optional address, service_point geography(Point,4326), available boolean. Matching requires point. |
 | capacities | orphanage_id → profiles.user_id, unit, maximum, reserved; PK(orphanage_id,unit), 0 ≤ reserved ≤ maximum. Lock for reservation, release or capacity change. |
 | sessions / auth_tokens | sessions: id, user_id, family_id, refresh_digest unique, expires_at, consumed_at/revoked_at nullable. auth_tokens: id, user_id, purpose VERIFY/RESET, digest unique, expiry and consumed_at. Rotate refresh in transaction, revoke family on reuse. |

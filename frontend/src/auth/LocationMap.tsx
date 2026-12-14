@@ -12,7 +12,7 @@ export default function LocationMap({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<L.Map | null>(null);
-  const marker = useRef<L.CircleMarker | null>(null);
+  const marker = useRef<L.Marker | null>(null);
   const change = useRef(onChange);
   const initialPoint = useRef(value);
   const failed = useRef(false);
@@ -76,15 +76,17 @@ export default function LocationMap({
   }, []);
   useEffect(() => {
     const map = instance.current;
-    if (!map || !value) return;
     marker.current?.remove();
-    marker.current = L.circleMarker([value.lat, value.lng], {
-      radius: 9,
-      color: '#fff',
-      weight: 3,
-      fillColor: '#153d29',
-      fillOpacity: 1,
+    marker.current = null;
+    if (!map || !value) return;
+    marker.current = L.marker([value.lat, value.lng], {
+      draggable: true,
+      icon: L.divIcon({ className: 'auth-location-marker', html: '<span></span>', iconSize: [24, 24] }),
+    }).on('dragend', (event: L.LeafletEvent) => {
+      const point = (event.target as L.Marker).getLatLng().wrap();
+      change.current({ lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) });
     }).addTo(map);
+    map.setView([value.lat, value.lng], Math.max(map.getZoom(), 14));
   }, [value]);
   return (
     <div className="auth-location-map-content">
@@ -117,6 +119,7 @@ export default function LocationMap({
       >
         Use map center
       </button>
+      {value && <button type="button" className="auth-map-center" onClick={() => instance.current?.setView([value.lat, value.lng], 14)}>Recenter on selected point</button>}
       {!canChoose && !tileError && (
         <p className="auth-map-helper">
           Zoom in to neighborhood level to choose an accurate service point.

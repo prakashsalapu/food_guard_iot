@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
+import { googleAuthChecks } from './google-auth-checks.js';
+import { testAudience } from '../tests/google-fixture.js';
 
 if (process.env.PHASE4_TEST_SCHEMA_APPROVED !== 'yes') throw new Error('Explicit isolated auth test approval is required.');
 const baseUrl = process.env.DATABASE_URL;
@@ -53,6 +55,7 @@ async function run() {
   stage = 'startup';
   process.env.DATABASE_URL = isolatedUrl;
   process.env.NODE_ENV = 'test';
+  process.env.GOOGLE_CLIENT_ID = testAudience;
   process.env.JWT_SECRET = 'isolated-test-secret-with-at-least-thirty-two-characters';
   process.env.FRONTEND_ORIGIN = 'http://localhost:5173';
   const { app } = await import('../src/app.js');
@@ -94,6 +97,15 @@ async function run() {
   assert.equal(profiles.rows[0]?.count, 3);
   for (const user of users.rows) { assert.notEqual(user.password_hash, password); assert.equal(await bcrypt.compare(password, user.password_hash), true); }
   results.push('duplicate, atomic profiles, bcrypt hashes');
+  if (process.argv.includes('--google')) {
+    stage = 'Google HTTP and database checks';
+    await googleAuthChecks(base, origin, admin, emails[2]!, password);
+    results.push('Google browser binding, verified onboarding, approval, role and required-field checks, racing registrations, session rotation/logout, ownership proof, stable subject, suspension, expiry and replay');
+    await new Promise<void>((resolve) => server!.close(() => resolve()));
+    server = undefined;
+    await disconnectDatabase();
+    return;
+  }
   const failed = await http('/auth/login', 'POST', { email: emails[0], password: 'wrong-password' });
   stage = 'login';
   assert.equal(failed.response.status, 401);

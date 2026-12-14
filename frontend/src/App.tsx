@@ -1,6 +1,7 @@
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import LandingPage from './LandingPage';
+import { GoogleOnboarding } from './auth/GoogleOnboarding';
 import {
   AccountSelectionPage,
   LoginPage,
@@ -20,7 +21,8 @@ import {
   UnauthorizedPage,
 } from './auth/routes';
 import type { Role } from './auth/contracts';
-import { DashboardPage, PlaceholderPage } from './dashboard/Pages';
+import { PlaceholderPage } from './dashboard/Pages';
+import { AdminDashboard } from './dashboard/AdminDashboard';
 import { DonationEditor } from './food/DonationForm';
 import { LotList, Requests } from './food/Lists';
 import { DonationDetails, RequestDetails } from './food/Details';
@@ -34,6 +36,7 @@ import {
 import { Registry, DeviceDetail } from './deliveries/Registry';
 import './food/food.css';
 import './volunteer/volunteer.css';
+import './dashboard/dashboard.css';
 
 function RouteFocus() {
   const { pathname } = useLocation();
@@ -56,6 +59,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<AccountSelectionPage />} />
         <Route path="/register/:role" element={<RegistrationPage />} />
+        <Route path="/register/google" element={<GoogleOnboarding />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
         <Route element={<RequireAuth />}>
           <Route element={<AccountLayout />}>
@@ -76,7 +80,7 @@ export default function App() {
                       ) : role === 'VOLUNTEER' ? (
                         <VolunteerDashboard />
                       ) : (
-                        <DashboardPage role={role} />
+                        <AdminDashboard />
                       )
                     }
                   />

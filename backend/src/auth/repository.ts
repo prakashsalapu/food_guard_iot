@@ -3,6 +3,18 @@ import { getPrisma } from '../database/client.js';
 
 export const db = () => getPrisma();
 export type Tx = Prisma.TransactionClient;
+export async function createGoogleFlow(browserDigest: string, expiresAt: Date) {
+  await db().googleFlow.deleteMany({ where: { expires_at: { lte: new Date() } } });
+  return db().googleFlow.create({ data: { browser_digest: browserDigest, expires_at: expiresAt } });
+}
+export type FlowBinding = { id: string; browser_digest: string };
+export function activeGoogleFlow(binding: FlowBinding) {
+  return { ...binding, expires_at: { gt: new Date() } };
+}
+export async function lockedUser(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
+  return tx.user.findUnique({ where: { id } });
+}
 export async function profilePoint(tx: Tx, userId: string, point: { lat: number; lng: number }): Promise<void> {
   await tx.$executeRaw`UPDATE profiles SET service_point = ST_SetSRID(ST_MakePoint(${point.lng}, ${point.lat}),4326)::geography WHERE user_id = ${userId}::uuid`;
 }

@@ -74,7 +74,7 @@ async function claim(tx: Tx, j: Job, p: Principal) {
   const eligible = await tx.$queryRaw<
     { id: string }[]
   >`SELECT id FROM users WHERE id IN
-    (${j.donation.donor_id}::uuid,${j.orphanage_id}::uuid) AND approval='APPROVED' AND verified_at IS NOT NULL ORDER BY id FOR SHARE`;
+    (${j.donation.donor_id}::uuid,${j.orphanage_id}::uuid) AND (approval='APPROVED' OR (${env.DEV_SKIP_APPROVAL} AND approval='PENDING')) AND verified_at IS NOT NULL ORDER BY id FOR SHARE`;
   if (eligible.length !== 2)
     throw conflict('Reservation participants are unavailable.');
   const rows = await tx.$queryRaw<

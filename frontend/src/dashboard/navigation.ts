@@ -1,8 +1,5 @@
 ﻿import {
-  Activity,
-  Bell,
   Box,
-  ChartNoAxesCombined,
   ClipboardList,
   Gauge,
   HandHeart,
@@ -11,11 +8,8 @@
   MapPin,
   PackageCheck,
   Radio,
-  Recycle,
-  ShieldCheck,
   Truck,
   Users,
-  Utensils,
   type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '../auth/contracts';
@@ -40,52 +34,10 @@ export const navigation: Record<Role, NavigationItem[]> = {
       'Manage participant accounts and approvals.',
     ),
     item(
-      'Account verifications',
-      'verifications',
-      ShieldCheck,
-      'Review account verification status.',
-    ),
-    item(
-      'Donations',
-      'donations',
-      HandHeart,
-      'View donation activity and statistics.',
-    ),
-    item(
-      'Deliveries',
-      'deliveries',
-      Truck,
-      'Review delivery activity and statistics.',
-    ),
-    item(
       'Device registry',
       'devices',
       Radio,
       'Manage device availability and review assignment history.',
-    ),
-    item(
-      'Risk alerts',
-      'alerts',
-      Activity,
-      'Review alerts and required follow-up.',
-    ),
-    item(
-      'Waste management',
-      'waste',
-      Recycle,
-      'Review recorded waste and outcomes.',
-    ),
-    item(
-      'Distribution analytics',
-      'analytics',
-      ChartNoAxesCombined,
-      'Explore distribution by unit.',
-    ),
-    item(
-      'System activity',
-      'activity',
-      ClipboardList,
-      'Review operational activity.',
     ),
   ],
   DONOR: [
@@ -119,7 +71,6 @@ export const navigation: Record<Role, NavigationItem[]> = {
       History,
       'Review previous donation outcomes.',
     ),
-    item('Notifications', 'notifications', Bell, 'View account notifications.'),
   ],
   ORPHANAGE: [
     item(
@@ -153,7 +104,6 @@ export const navigation: Record<Role, NavigationItem[]> = {
       History,
       'Review your donation history.',
     ),
-    item('Notifications', 'notifications', Bell, 'View account notifications.'),
   ],
   VOLUNTEER: [
     item(
@@ -180,11 +130,9 @@ export const navigation: Record<Role, NavigationItem[]> = {
       History,
       'Review your completed deliveries.',
     ),
-    item('Notifications', 'notifications', Bell, 'View account notifications.'),
   ],
 };
 export const overviewIcon = LayoutDashboard;
-export const mealIcon = Utensils;
 export function itemPath(role: Role, slug: string) {
   return `/${role.toLowerCase()}/${slug}`;
 }

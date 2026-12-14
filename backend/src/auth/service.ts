@@ -1,17 +1,19 @@
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
-import { db, createProfile, readProfile, profilePoint } from './repository.js';
+import { db, createProfile, readProfile, profilePoint, type Tx } from './repository.js';
 import { csrfFor, digest, newRefresh, refreshLifetimeMs, signAccess } from './security.js';
 import type { z } from 'zod';
 import type { registerSchema, profileSchema } from './schemas.js';
+import { operationalEligibility } from './eligibility.js';
 
 export class AuthError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 const invalid = () => new AuthError(401, 'UNAUTHENTICATED', 'Invalid credentials or session.');
 export const publicUser = (user: { id: string; role: string; approval: string; verified_at: Date | null }) =>
-  ({ id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null });
+  ({ id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null,
+    operational: operationalEligibility({ role: user.role, approval: user.approval, verified: user.verified_at !== null }) });
 export async function register(input: z.output<typeof registerSchema>) {
   const passwordHash = await bcrypt.hash(input.password, 12);
   try {
@@ -24,18 +26,18 @@ export async function register(input: z.output<typeof registerSchema>) {
     throw error;
   }
 }
-async function issueSession(user: { id: string; role: string; approval: string; verified_at: Date | null }) {
+export async function issueSession(user: { id: string; role: string; approval: string; verified_at: Date | null }, tx: Tx = db()) {
+  if (user.approval === 'SUSPENDED') throw invalid();
   const token = newRefresh();
   const refreshDigest = digest(token);
-  const session = await db().session.create({ data: { user_id: user.id, family_id: randomUUID(), refresh_digest: refreshDigest,
+  const session = await tx.session.create({ data: { user_id: user.id, family_id: randomUUID(), refresh_digest: refreshDigest,
     expires_at: new Date(Date.now() + refreshLifetimeMs) } });
   return { token, data: { accessToken: signAccess(user.id, session.id), csrfToken: csrfFor(session.id, refreshDigest), user: publicUser(user) } };
 }
 export async function login(email: string, password: string) {
   const user = await db().user.findUnique({ where: { email } });
-  if (!user) { await bcrypt.compare(password, '$2b$12$hLgW1f5afhD0LKwLRBWf2uzmClKDmwdeLtDUvLKiBNU/i1YPzHjkG'); throw invalid(); }
+  if (!user?.password_hash) { await bcrypt.compare(password, '$2b$12$hLgW1f5afhD0LKwLRBWf2uzmClKDmwdeLtDUvLKiBNU/i1YPzHjkG'); throw invalid(); }
   if (!await bcrypt.compare(password, user.password_hash)) throw invalid();
-  if (user.approval === 'SUSPENDED') throw invalid();
   return issueSession(user);
 }
 export async function refresh(token: string) {
@@ -68,7 +70,9 @@ export async function logout(token: string) {
 }
 export async function changePassword(userId: string, current: string, next: string) {
   const user = await db().user.findUnique({ where: { id: userId } });
-  if (!user || !await bcrypt.compare(current, user.password_hash)) throw invalid();
+  if (!user) throw invalid();
+  if (!user.password_hash) throw new AuthError(409, 'PASSWORD_UNAVAILABLE', 'Your account uses Google sign-in and has no FoodGuard password to change.');
+  if (!await bcrypt.compare(current, user.password_hash)) throw invalid();
   const nextHash = await bcrypt.hash(next, 12);
   await db().$transaction(async (tx) => {
     const result = await tx.user.updateMany({ where: { id: userId, password_hash: user.password_hash }, data: { password_hash: nextHash } });

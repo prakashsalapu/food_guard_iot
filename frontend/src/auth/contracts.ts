@@ -66,6 +66,7 @@ export const userSchema = z.object({
   role: roleSchema,
   approval: z.enum(['PENDING', 'APPROVED', 'SUSPENDED']),
   verified: z.boolean(),
+  operational: z.boolean().optional(),
 });
 export const sessionResultSchema = z.object({
   accessToken: z.string().min(1),
@@ -104,6 +105,6 @@ export const roleNames: Record<Role, string> = {
 };
 export const dashboardPath = (role: Role) => `/${role.toLowerCase()}/dashboard`;
 export const isOperational = (user: User) =>
-  user.verified && user.approval === 'APPROVED';
+  user.verified && user.approval !== 'SUSPENDED' && (user.operational ?? user.approval === 'APPROVED');
 export const homePath = (user: User) =>
   isOperational(user) ? dashboardPath(user.role) : '/account/status';

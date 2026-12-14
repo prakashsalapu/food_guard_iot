@@ -205,6 +205,63 @@ accountClient.interceptors.response.use(
     return accountClient.request(config);
   },
 );
+const googleNext = z.object({
+  step: z.enum(['onboard', 'link']),
+  email: z.email(),
+  displayName: z.string(),
+});
+export type GoogleNext = z.infer<typeof googleNext>;
+const googleResult = z.union([
+  sessionResultSchema.extend({ step: z.literal('authenticated') }),
+  googleNext,
+]);
+export const googleDetails = registrationSchema.omit({
+  password: true,
+  email: true,
+});
+async function googleCommand(path: string, flowId: string, body: object) {
+  return cookieLock(async () => {
+    const response = await authTransport.post('/auth/google/' + path, body, {
+      headers: { 'X-Google-Flow': flowId },
+    });
+    const result = googleResult.parse(response.data.data);
+    if (result.step === 'authenticated') {
+      forget(null, true);
+      acceptSession({
+        accessToken: result.accessToken,
+        csrfToken: result.csrfToken,
+        user: result.user,
+      });
+    }
+    return result;
+  });
+}
+export const googleApi = {
+  start: () =>
+    cookieLock(async () =>
+      z
+        .object({
+          flowId: z.uuid(),
+          nonce: z.string().min(1),
+          clientId: z.string().min(1),
+        })
+        .parse((await authTransport.post('/auth/google/start', {})).data.data),
+    ),
+  exchange: (flowId: string, credential: string) =>
+    googleCommand('credential', flowId, { credential }),
+  context: async (flowId: string) =>
+    googleNext.parse(
+      (
+        await authTransport.get('/auth/google/context', {
+          headers: { 'X-Google-Flow': flowId },
+        })
+      ).data.data,
+    ),
+  link: (flowId: string, password: string) =>
+    googleCommand('link', flowId, { password }),
+  register: (flowId: string, details: z.infer<typeof googleDetails>) =>
+    googleCommand('register', flowId, googleDetails.parse(details)),
+};
 export const authApi = {
   register: async (input: RegistrationInput) =>
     z

@@ -50,6 +50,9 @@
 .auth-skip-link:focus {
   transform: none;
 }
+.auth-skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
 .auth-split {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -479,12 +482,9 @@
   cursor: not-allowed;
   background: #fcfcfb;
 }
-.auth-google-mark {
-  font-family: Arial, sans-serif;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1;
-  color: #67796c;
+.gis-button {
+  max-width: 400px;
+  margin-inline: auto;
 }
 .auth-social > p {
   font-size: 9px;
@@ -852,6 +852,23 @@
   border-radius: 9px;
   padding: 18px 15px;
 }
+.auth-location-permission {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid #dbe8db;
+  border-radius: 20px;
+  background: #f5faf4;
+  color: #183e2a;
+}
+.auth-location-permission h3 { margin: 0; font-size: 16px; letter-spacing: .06em; }
+.auth-location-permission p { margin: 0; line-height: 1.5; }
+.auth-location-permission .auth-location-open { width: 100%; }
+.auth-location-actions { display: grid; gap: 12px; margin-top: 16px; }
+.auth-location-actions p { margin: 0; color: #486353; }
+.auth-location-marker { border: 3px solid white; border-radius: 50%; background: #184b32; box-shadow: 0 2px 12px #102e20aa; }
+.auth-location-marker span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #ccec68; }
+.auth-location-feedback { margin-top: 12px; }
 .auth-location-intro > span {
   color: #6c8f52;
   margin-top: 1px;
@@ -1438,3 +1455,4 @@
     background: #a3e66f;
   }
 }
+.fg-approval-card{max-width:660px;margin:auto;background:#fffef9;border:1px solid #e5e7db;border-radius:18px;box-shadow:0 10px 30px #25452d10;padding:30px}.fg-approval-art{position:relative;display:grid;place-items:center;width:110px;height:110px;margin-bottom:18px;border-radius:50%;background:#eaf5d9;color:#15803d}.fg-approval-art span{position:absolute;right:0;bottom:0;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#ffedd4;color:#e97b21}.fg-approval-steps{padding:0;list-style:none;display:grid;gap:10px}.fg-approval-steps li{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e5e7db;border-radius:10px}.fg-approval-steps svg{color:#15803d;width:20px}.fg-approval-actions{display:flex;gap:14px;margin-top:18px;align-items:center}.fg-approval-actions a,.fg-approval-actions button{color:#14532d;font-weight:700;font-size:13px}.fg-approval-actions button{border:0;background:none;cursor:pointer}

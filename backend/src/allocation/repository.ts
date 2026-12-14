@@ -5,6 +5,7 @@ import { cursorSchema } from '../donations/schemas.js';
 import type { Principal } from '../auth/middleware.js';
 import type { Tx } from '../donations/repository.js';
 import { pack, unpack, type Discovery, type RequestList } from './schemas.js';
+import { env } from '../config/env.js';
 
 type Food = {
   id: string;
@@ -40,7 +41,7 @@ export async function discover(
       (round(ST_Distance(d.pickup_point,p.service_point)/100)*100)::int AS "distanceM"
     FROM profiles p JOIN capacities c ON c.orphanage_id=p.user_id JOIN donations d ON d.unit=c.unit
     JOIN users u ON u.id=d.donor_id
-    WHERE p.user_id=${owner}::uuid AND u.approval='APPROVED' AND u.verified_at IS NOT NULL
+    WHERE p.user_id=${owner}::uuid AND (u.approval='APPROVED' OR (${env.DEV_SKIP_APPROVAL} AND u.approval='PENDING')) AND u.verified_at IS NOT NULL
       AND d.status='AVAILABLE' AND d.use_by>clock_timestamp() AND c.maximum-c.reserved>=d.quantity
       AND ST_DWithin(d.pickup_point,p.service_point,${q.radiusM})
       ${q.lat === undefined ? Prisma.empty : Prisma.sql`AND ST_DWithin(p.service_point,${origin},1)`}

@@ -4,6 +4,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { geographyPoint } from '../database/geography.js';
 import { insertDonation, lockDonation, readDonation, donationDto, donationPage, historyPage, lockedIdentity, transaction, type Tx } from './repository.js';
 import { decodeCursor, type DonationInput, type DonationUpdate, type ListInput } from './schemas.js';
+import { operationalEligibility } from '../auth/eligibility.js';
 
 export async function eligibleDonor(tx: Tx, principal: Principal) {
   return eligibleActor(tx, principal, ['DONOR']);
@@ -11,7 +12,7 @@ export async function eligibleDonor(tx: Tx, principal: Principal) {
 export async function eligibleActor(tx: Tx, principal: Principal, roles: Principal['role'][]) {
   // Keep approval stable through commit, including a concurrent administrator suspension.
   const { user, session } = await lockedIdentity(tx, principal.id, principal.sessionId);
-  if (!user || user.role !== principal.role || !roles.includes(principal.role) || user.approval !== 'APPROVED' || !user.verified_at)
+  if (!user || user.role !== principal.role || !roles.includes(principal.role) || !operationalEligibility({ approval: user.approval, role: user.role, verified: !!user.verified_at }))
     throw new AuthError(403, 'FORBIDDEN', 'Account is not eligible.');
   if (!session || session.user_id !== principal.id || session.revoked_at || session.consumed_at || session.expires_at <= new Date())
     throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');

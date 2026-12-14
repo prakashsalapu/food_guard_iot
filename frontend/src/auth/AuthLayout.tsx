@@ -203,7 +203,7 @@ export function AuthLayout({
               <ArrowUpRight size={16} aria-hidden="true" />
             </div>
           </aside>
-          <main id="auth-content" className="auth-form-panel">
+          <main id="auth-content" className="auth-form-panel" tabIndex={-1}>
             <Link to="/" className="auth-back-home">
               <ArrowLeft size={14} aria-hidden="true" />
               Back to homepage
@@ -251,9 +251,6 @@ export function GoogleUnavailable({ signup = false }: { signup?: boolean }) {
         disabled
         aria-describedby="auth-google-unavailable"
       >
-        <span className="auth-google-mark" aria-hidden="true">
-          G
-        </span>
         Continue with Google
       </button>
       <p id="auth-google-unavailable">
