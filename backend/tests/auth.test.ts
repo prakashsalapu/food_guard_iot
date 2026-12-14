@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 process.env.JWT_SECRET = 'test-only-signing-key-with-more-than-thirty-two-characters';
 const { app } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
-const { signAccess, verifyAccess, csrfFor, digest } = await import('../src/auth/security.js');
+const { signAccess, verifyAccess, csrfFor, digest, approvedOrigin } = await import('../src/auth/security.js');
 const { registerSchema, password } = await import('../src/auth/schemas.js');
 const { requireOwner } = await import('../src/auth/middleware.js');
 
@@ -37,6 +37,20 @@ test('ownership uses server principal and denies another owner', () => {
   assert.throws(() => requireOwner(donor, 'b'));
 });
 
+test('origin validation accepts trusted Origin and trusted Referer only for GET fallback', () => {
+  const request = (method: string, headers: Record<string, string>) => ({
+    method,
+    get: (name: string) => headers[name.toLowerCase()],
+  }) as never;
+
+  assert.equal(approvedOrigin(request('POST', { origin: env.FRONTEND_ORIGIN })), true);
+  assert.equal(approvedOrigin(request('GET', { referer: `${env.FRONTEND_ORIGIN}/login` })), true);
+  assert.equal(approvedOrigin(request('GET', { origin: 'https://evil.example', referer: `${env.FRONTEND_ORIGIN}/login` })), false);
+  assert.equal(approvedOrigin(request('GET', { referer: 'https://evil.example/login' })), false);
+  assert.equal(approvedOrigin(request('GET', {})), false);
+  assert.equal(approvedOrigin(request('POST', { referer: `${env.FRONTEND_ORIGIN}/login` })), false);
+});
+
 test('HTTP rejects unauthorized access, invalid registration and excessive login attempts', async () => {
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -46,10 +60,10 @@ test('HTTP rejects unauthorized access, invalid registration and excessive login
   try {
     const unauthenticated = await fetch(base + '/api/v1/me');
     assert.equal(unauthenticated.status, 401);
-    const invalid = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const invalid = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: env.FRONTEND_ORIGIN },
       body: JSON.stringify({ email: 'x@example.org', password: 'secure password', role: 'ADMIN', displayName: 'X', servicePoint: { lat: 0, lng: 0 } }) });
     assert.equal(invalid.status, 400);
-    const sample = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const sample = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: env.FRONTEND_ORIGIN },
       body: JSON.stringify({ name: 'Test Donor', email: 'testdonor@example.com', password: 'DevOnly@12345', role: 'DONOR' }) });
     assert.equal(sample.status, 400);
     const sampleBody = await sample.json() as { details: Array<{ field: string; message: string }> };
@@ -63,7 +77,7 @@ test('HTTP rejects unauthorized access, invalid registration and excessive login
       [{ ...validRegistration, role: 'UNKNOWN' }, 'role'],
       [{ email: 'new@example.org', password: 'secure password', role: 'DONOR' }, 'displayName'],
     ] as const) {
-      const response = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const response = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: env.FRONTEND_ORIGIN }, body: JSON.stringify(body) });
       assert.equal(response.status, 400);
       const result = await response.json() as { details: Array<{ field: string }> };
       assert.ok(result.details.some((issue) => issue.field === field));
@@ -76,7 +90,7 @@ test('HTTP rejects unauthorized access, invalid registration and excessive login
       body: JSON.stringify({ email: 'x@example.org', password: 'secure password', role: 'ADMIN', displayName: 'X', servicePoint: { lat: 0, lng: 0 } }) });
     assert.equal(legacy.status, 307);
     assert.equal(new URL(legacy.headers.get('location')!, base).pathname, '/api/v1/auth/register');
-    const followed = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const followed = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: env.FRONTEND_ORIGIN },
       body: JSON.stringify({ email: 'x@example.org', password: 'secure password', role: 'ADMIN', displayName: 'X', servicePoint: { lat: 0, lng: 0 } }) });
     assert.equal(followed.status, 400);
     const originRejected = await fetch(base + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' }, body: '{}' });

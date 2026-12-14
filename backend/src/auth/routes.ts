@@ -40,6 +40,7 @@ authRouter.get('/google/context', wrap(google.context));
 authRouter.post('/google/register', wrap(google.register));
 authRouter.post('/google/link', limiter, wrap(google.link));
 authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
+  requireOrigin(req);
   const input = registerSchema.parse(req.body);
   await register(input);
   res.status(202).json({ data: { message: 'If eligible, account registration has been received.' } });

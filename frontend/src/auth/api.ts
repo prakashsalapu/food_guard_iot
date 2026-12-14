@@ -144,11 +144,18 @@ export function refreshSession(): Promise<void> {
 export function initializeSession(): Promise<void> {
   if (initializing) return initializing;
   if (useAuth.getState().initialized) return Promise.resolve();
+  const hadSession = !!useAuth.getState().user;
   useAuth.setState({ loading: true, error: null });
   initializing = refreshSession()
     .catch((error: unknown) => {
-      if (!isExpired(error))
-        useAuth.setState({ error: apiError(error).message });
+      if (isExpired(error)) {
+        // A missing/expired refresh cookie is the normal anonymous state. Make
+        // public auth pages render instead of leaving session restoration stuck.
+        if (!useAuth.getState().initialized)
+          forget(hadSession ? 'Your session has expired. Please sign in again.' : null);
+        return;
+      }
+      useAuth.setState({ error: apiError(error).message });
     })
     .finally(() => {
       useAuth.setState({ loading: false });

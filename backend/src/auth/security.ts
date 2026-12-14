@@ -31,7 +31,20 @@ export function csrfValid(req: Request, sessionId: string, refreshDigest: string
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 export function approvedOrigin(req: Request): boolean {
-  return req.get('Origin') === env.FRONTEND_ORIGIN;
+  const origin = req.get('Origin');
+  if (origin) return origin === env.FRONTEND_ORIGIN;
+  if (req.method.toUpperCase() !== 'GET') return false;
+
+  // Credentialed same-origin GETs sent through a reverse proxy may omit Origin.
+  // Referer is accepted only when its parsed origin exactly matches the trusted
+  // frontend origin; a missing or malformed Referer remains untrusted.
+  const referer = req.get('Referer');
+  if (!referer) return false;
+  try {
+    return new URL(referer).origin === env.FRONTEND_ORIGIN;
+  } catch {
+    return false;
+  }
 }
 export function setRefreshCookie(res: Response, token: string): void {
   res.cookie(REFRESH_COOKIE, token, { httpOnly: true, secure: env.NODE_ENV === 'production' || env.FRONTEND_ORIGIN.startsWith('https://'),
