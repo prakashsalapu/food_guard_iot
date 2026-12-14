@@ -4,11 +4,11 @@ Baseline date: 27 November 2026. Source: FoodGuard_SRS(2).docx, version 1.0, dra
 
 | Deliverable | Current evidence | Status |
 |---|---|---|
-| Product and architecture | SRS.md maps FR-01–25, NFR-01–10 and AT-01–07. ARCHITECTURE.md defines one backend and its adapters. | Draft |
+| Product and architecture | SRS.md maps FR-01â€“25, NFR-01â€“10 and AT-01â€“07. ARCHITECTURE.md defines one backend and its adapters. | Draft |
 | Data and transport | DATABASE.md, API.md and IOT_PROTOCOL.md define ownership, concurrency, custody and replay. | Draft |
 | Interface, backlog and verification | UI_GUIDELINES.md, TASKS.md, TESTING.md and AGENTS.md define screens, dependencies, gates and contribution rules. | Draft |
-| M0 review and machine-readable contract | Decisions D1–D7 await owners; OpenAPI publication is a pre-coding task. | Pending |
-| M1–M5 application, simulator, integration and deployment | No application code, migrations, live credentials, test runs or deployment in this delivery. | Pending |
+| M0 review and machine-readable contract | Decisions D1â€“D7 await owners; OpenAPI publication is a pre-coding task. | Pending |
+| M1â€“M5 application, simulator, integration and deployment | No application code, migrations, live credentials, test runs or deployment in this delivery. | Pending |
 
 ## Decisions proposed in this revision
 
@@ -19,23 +19,23 @@ Baseline date: 27 November 2026. Source: FoodGuard_SRS(2).docx, version 1.0, dra
 
 ## Next review
 
-Project guide and operations should walk through a concurrent claim, a broker failure during transit, an expiry on hold and a recipient rejection. Record decisions against D1–D7; publish OpenAPI before implementation. Qualified review of handling policy is required before any live distribution.
+Project guide and operations should walk through a concurrent claim, a broker failure during transit, an expiry on hold and a recipient rejection. Record decisions against D1â€“D7; publish OpenAPI before implementation. Qualified review of handling policy is required before any live distribution.
 
 ## Evidence register
 
 For future changes append date, task/decision ID, owner, change, test command or review artifact, result and remaining issue. No runtime acceptance gate has passed yet.
 
-## Phase 2 initialization evidence — 27 November 2026
+## Phase 2 initialization evidence â€” 27 November 2026
 
 Owner: implementation session. Initialized independent frontend, backend and simulator projects with Node 22.17.0. `npm install` succeeded in each (zero reported audit vulnerabilities). `npm run lint`, `npm run typecheck` and `npm run build` passed in each after fixes. Browser verification at localhost:5173 observed loading, connected with GET /api/health returning 200, and disconnected after stopping the API. `npm start` in simulator initialized and exited without a broker. Frontend Vite build required execution outside the sandbox after a sandbox spawn EPERM.
 
 Remaining: M0 decisions and machine-readable contracts remain pending. This initialization does not complete M1.1: CI, local PostGIS, MQTT and test mail are not configured, and no acceptance gates have been run. Readiness and provider health are not implemented. No business features or cloud resources were added.
 
-## Phase 2 final verification — 27 November 2026
+## Phase 2 final verification â€” 27 November 2026
 
 Ran `npm run lint`, `npm run typecheck`, and `npm run build` independently in all three applications: all passed. Frontend build initially hit sandbox `spawn EPERM` and passed outside the sandbox. Vite started on port 5174 because 5173 was already occupied; the existing frontend on 5173 displayed connected against the live API. A browser-injected connection refusal produced the disconnected state and retry control without stopping the existing service. Backend startup logged port 5000; GET /api/health returned 200. Allowed-origin response carried the configured CORS origin; an unapproved origin received the configured origin rather than a matching one. Unknown API route returned 404 NOT_FOUND; malformed JSON returned 400 VALIDATION_ERROR with request ID through centralized error handling. Invalid PORT and FRONTEND_ORIGIN and blank SIMULATOR_NAME each exited nonzero; the simulator started and exited successfully without a broker. All three lockfiles exist; `git ls-files --cached -- '*env*'` listed no tracked environment files. No source changes were required. This verifies the initialization only, not outstanding M0/M1.1 gates.
 
-## Phase 3 database architecture — 27 November 2026
+## Phase 3 database architecture â€” 27 November 2026
 
 Owner: implementation session; scope authorized by the Phase 3 request. Implemented M1.2 persistence code against the supplied database specification without treating outstanding M0 decisions as resolved. Added 22 Prisma models, 12 approved enums, UUID/timestamptz keys and fields, business-history RESTRICT FKs, disposable-secret cascades, composite ownership/assignment FKs, telemetry deduplication, query/retention indexes, PostGIS geography and parameterized matching utilities. Three migrations contain extension installation, generated relational DDL and reviewed custom SQL for partial uniqueness, device interval exclusion, quantity/sensor checks and immutable audit/rule updates. Added validated database configuration, reusable Prisma/pg adapter client, bounded pool lifecycle/shutdown and database readiness; Phase 2 liveness remains available without database credentials. Updated environment templates, ignore rules, dependency lockfile and [database implementation guide](docs/DATABASE_IMPLEMENTATION.md).
 
@@ -52,7 +52,7 @@ Verification executed:
 
 Remaining: DATABASE_URL, DIRECT_URL and SHADOW_DATABASE_URL were all absent; no confirmed development database identity or extension/migration permissions were available. No database objects were modified. M1.2 is **implemented but not live-verified**, not complete: fresh rebuild, migration status on a real server, PostGIS unit/boundary execution, constraints and competing transactions, and connected-pool shutdown remain pending. The opt-in rollback-only PostgreSQL integration suite is prepared but unexecuted. Future domain transactions must enforce role/authorization, custody, legal transitions, capacity and full-lot quantity reconciliation as specified. No authentication, donation APIs, dashboards, MQTT ingestion or next milestone was implemented.
 
-## Phase 3 connection configuration correction � 27 November 2026
+## Phase 3 connection configuration correction ï¿½ 27 November 2026
 
 Diagnosed Prisma's empty connection URL: DATABASE_URL was configured in the frontend environment rather than the backend environment loaded by Prisma. Moved the existing secret to the ignored backend environment without displaying its value. Ran the read-only command npx prisma migrate status; the sandbox initially blocked the schema engine with EPERM, and the approved rerun connected successfully and reported all three migrations pending (exit code 1 for pending migrations). No migrations were applied. This supersedes the earlier missing-DATABASE_URL blocker; confirmation of the development target and live migration/integrity verification remain outstanding.
 
@@ -62,7 +62,7 @@ Implemented a Prisma 7 `migrations.seed` command and TypeScript development fixt
 
 Verification: `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run prisma:validate` passed. `npm test`: nine passed, one PostgreSQL test skipped without dedicated test credentials. Read-only database preflight returned database `postgres`, schema `public`, both required extensions present and a Prisma migration table. Prior `npx prisma migrate status` reported all three migrations pending. `npx prisma db seed` and `npm run prisma:seed` both reached the configured script and exited nonzero under the missing seed password/explicit target settings; **zero fixture records were inserted**. The target's development-only identity is not yet confirmed. No migration was applied and no database write was attempted. Database execution and read-back count verification remain pending target confirmation, migration completion and privately configured `DEV_SEED_PASSWORD`.
 
-## Phase 3 final verification — 27 November 2026
+## Phase 3 final verification â€” 27 November 2026
 
 Read-only verification connected to the configured `postgres` database via PostgreSQL and Prisma. The server has PostGIS and `btree_gist`; a one-degree latitude geography distance was 110574.3885578 metres, with 112 km inside and 110 km outside `ST_DWithin`. Four migrations were recorded as applied. The applied `20261127151255_init` migration removed the three geography GiST indexes, and the live catalog confirmed they are absent. Added explicit Prisma GiST indexes and reviewed `20261127160000_restore_spatial_indexes` to restore them. That corrective migration is **pending** and has not been applied to the application schema; `npx prisma migrate status` exits 1 for the pending migration. The target's development-only identity has not been confirmed for that write.
 
@@ -93,7 +93,7 @@ Executed `npm run prisma:validate`, `npm run prisma:generate`, `npm run db:check
 
 Remaining: confirm the configured development target and authorization for the isolated schema, run its prepared integration suite, review the resulting real concurrency evidence, and apply the pending corrective migration only to the confirmed FoodGuard development database. The role constraint needs an explicit architecture decision. No database reset or unrelated-record deletion was performed.
 
-## Phase 4 backend authentication — 28 November 2026
+## Phase 4 backend authentication â€” 28 November 2026
 
 Implemented the authentication module using the existing user, profile and session schema: bcrypt passwords, normalized email, constrained public roles, bearer JWTs, hashed rotating refresh sessions with replay family revocation, CSRF-bound HttpOnly cookies, current-user/profile/password/session management, reusable role and ownership guards, approval auditing/revocation and a guarded one-time admin provisioning CLI. Installed jsonwebtoken, cookie-parser, express-rate-limit and TypeScript definitions. Generated a local JWT secret in the ignored backend environment without displaying it. No database migration or seed was run.
 
@@ -101,11 +101,11 @@ The owner approved required `adultContact` and `servicePoint` fields for registr
 
 Final verification: `npm run lint`, `npm run typecheck` and `npm run build` passed; `npm test` passed 13 tests and skipped one opt-in PostgreSQL suite. Auth unit/HTTP tests covered input/role rejection, JWT signature/issuer/audience/expiry, ownership guard, unauthenticated/origin denial and rate limiting. The approved `test:auth:isolated` run passed nine groups of real database/HTTP checks: three public roles, generic duplicate/admin rejection and bcrypt hashes; login and invalid/expired JWTs; CSRF, rotation and replay family revocation; logout; profile ownership, owned-session revoke and admin approval revocation; password change and session revocation; role/mass-assignment/suspension; and rate limiting. Every isolated run removed its random test schema, including failed diagnostic runs. Prisma CLI migration deployment inside the isolated schema failed (`P3018`, geography type lookup); applying unchanged migration SQL with an explicit scoped search path succeeded. The application schema and unrelated records were not changed. Phase 4 backend authentication is implemented and verified within its approved scope; M1.3 remains open because role dashboards and the separately excluded verification/reset workflows are not implemented.
 
-## Auth URL compatibility correction — 28 November 2026
+## Auth URL compatibility correction â€” 28 November 2026
 
 The reported POST to `/api/auth/register` returned `NOT_FOUND` because Phase 4 routes are mounted at `/api/v1/auth`. Added an HTTP 307 redirect for the pre-versioned `/api/auth/*` prefix so POST method and body are preserved while `/api/v1/auth/*` remains canonical. Updated the API contract note and regression test. `npm run lint`, `npm run typecheck`, `npm run build` passed; `npm test` passed 13 with one existing opt-in PostgreSQL test skipped. The isolated auth integration run passed, including successful registration through `/api/auth/register`, and removed its random test schema. No application data or database contract changed.
 
-## Phase 4 authentication debugging — 28 November 2026
+## Phase 4 authentication debugging â€” 28 November 2026
 
 Reproduced the Postman sample at the running backend (Node PID 2208, `tsx` entrypoint `src/server.ts`): POST `/api/auth/register` follows the 307 redirect and returns 400 because the body sends unknown `name` and omits required `displayName`, `adultContact`, and `servicePoint`. Its email, password and DONOR role are valid. Added safe field-level `details` to Zod 400 responses without echoing submitted values, plus HTTP cases for the sample, invalid email, weak password, invalid coordinates, missing fields and invalid role. Live POST now reports all four field errors. The API and auth implementation notes document constraints and role-specific profile edits.
 
@@ -113,11 +113,11 @@ Live checks: `/health/live` and `/health/ready` returned 200; `npm run db:check`
 
 Verification: `npm run lint`, `npm run typecheck`, `npm run build` passed; `npm test` passed 13 tests with the existing opt-in PostgreSQL suite skipped. The approved isolated-schema auth run passed actual HTTP and PostgreSQL checks for three public registrations, duplicate account handling, shared profile creation, bcrypt hashes, all four role logins, wrong/nonexistent credentials, JWT validity and expiry, refresh rotation and replay, logout, profile and session ownership, admin approval and revocation, password change, suspension, and rate limiting. The malformed sample returned 400 and did not create a partial user/profile; the runner removed its random schema. Existing application records were untouched. The separate email verification/reset workflows and Phase 3 spatial-index migration remain outside this task.
 
-## Spatial index migration review — 28 November 2026
+## Spatial index migration review â€” 28 November 2026
 
 Read-only `npx prisma migrate status` confirms `20261127160000_restore_spatial_indexes` is pending; its three `CREATE INDEX IF NOT EXISTS ... USING gist` statements contain no data deletion or table changes. The preceding applied migration removed these indexes. `npx tsx scripts/inspect-spatial-migration.ts` confirmed that runtime and migration URLs name the same Supabase host, `postgres` database and `public` schema; PostGIS 3.3.7 is installed, all three columns are `geography(Point,4326)`, the migration role owns the tables and has schema CREATE permission, and none of the three index names currently exists. `npx tsx scripts/verify-database-readonly.ts` passed, reporting 110574.3885578 metres for one latitude degree with correct 110/112 km boundaries. `npm run prisma:validate` passed; readiness returned 200; `npm test` passed 13 with one opt-in database test skipped. These are pre-migration results. The target is not independently identified as development-only: the user previously approved isolated test schemas, not a write to the application schema. Confirmation of this target is pending; no migration has been applied.
 
-## Postman variable review — 28 November 2026
+## Postman variable review â€” 28 November 2026
 
 The reported Register DONOR requests failed three times with 400 because the `password` variable did not supply a valid value; the user reports a direct request with a typed password returned 202 and an ad-hoc readiness call returned 200. These are reported observations, not newly executed tests. The exported local environment intentionally contains an empty secret and cannot populate an imported Postman environment's current value. Added pre-request checks and setup instructions to the collection so missing/short passwords are identified before sending, without storing credentials. The user must set the current value privately in Postman and rerun registration. No remaining requests or full plan were run in this review.
 ## Phase 5 prerequisite review - 28 November 2026
@@ -217,7 +217,7 @@ Changed/new files:
 
 Phase 6A backend implementation and scoped automated verification are complete, with the stated environment blockers. Remaining configuration prerequisites are the application spatial-index migration and real Cloudinary credentials/staging verification. M2.1 and later allocation, dispatch, monitoring and communication milestones are not complete and have not been started here. Stop at Phase 6A.
 
-## Phase 6B orphanage discovery and allocation — 28 November 2026
+## Phase 6B orphanage discovery and allocation â€” 28 November 2026
 
 Implemented the FR-05/08/09 orphanage workflow and pre-pickup reservation cancellation. The first eligible request automatically takes the entire lot in its posted unit. The owner-only compatibility accept returns the existing reservation. Manual donor approval, request rejection and split quantities conflict with the SRS request model. The request body is empty, and the original ACCEPTED/CANCELLED enum applies. Added three scoped GETs for the requested history and detail reads. Paths, DTOs, radius settings and pagination are documented in [API.md](docs/API.md).
 
@@ -239,7 +239,7 @@ The initial contention run returned one success, fifteen conflicts and four HTTP
 
 Changed the backend allocation module (routes, controllers, schemas, repository, service and expiry worker), shared donation transaction and cancellation helpers, route mounting, server lifecycle, radius configuration/template, isolated test harness and package scripts. Updated API.md and TESTING.md. Phase 6B is complete within its requested scope.
 
-## Phase 6C donor and orphanage frontend — 30 November 2026
+## Phase 6C donor and orphanage frontend â€” 30 November 2026
 
 Donors can publish, list, filter, edit and withdraw food lots, inspect audit history, and review requests across their account or for a single donation. Orphanages can search nearby food, inspect coarse details, reserve a full lot, view assigned pickup details, release eligible reservations and inspect allocated, historical and received lots. Received history reads accepted requests for distributed lots. Dashboard totals come from the donor summary and the orphanage capacity profile.
 
@@ -259,21 +259,21 @@ Changed the frontend food module, routes, navigation, breadcrumbs, Leaflet depen
 
 Earlier runs exposed a map bounds error and an idle test-harness database connection reset. The map now uses geographic bounds and the runner opens a fresh connection for teardown. The interrupted schema, its verified linked fixture image and its local test server were removed. The first photo run timed out after upload and dropped its schema before provider cleanup was in place. Removal of that first synthetic Cloudinary asset is unverified. The updated runner checks remaining photo identifiers in its own disposable schema. Browser map tests deliberately blocked external tile requests. Live tile availability and a full assistive-technology audit were outside the executed checks.
 
-## Phase 6 Postman collection — 30 November 2026
+## Phase 6 Postman collection â€” 30 November 2026
 
 Added `docs/postman/FoodGuard_Donations_Requests.postman_collection.json` and role-specific local environment variables. The collection documents fixture prerequisites and execution order, exercises donor and orphanage bearer sessions, creates unique synthetic lots, captures donation, request and delivery IDs, and covers discovery, automatic allocation, cancellation, authorization and validation. Photo upload requires a locally selected file and configured Cloudinary. The shared Postman cookie jar holds the last login's refresh cookie, so cookie and CSRF operations must use the matching role session.
 
 Both Postman files were parsed as JSON and checked for existence. The collection was not executed against a live API in this documentation task. Cross-donor ownership, image signature validation, all pagination cases, and the full set of negative quantity and timestamp cases remain to be added or exercised.
 
-## Phase 6 preflight — 12 December 2026
+## Phase 6 preflight â€” 12 December 2026
 
-Started the local backend and frontend for preflight. Backend liveness returned HTTP 200 and frontend returned HTTP 200. Backend readiness returned HTTP 503. Both configured runtime and migration PostgreSQL connections were rejected by the provider with SQLSTATE XX000 and “Tenant or user not found”. Prisma migration status and PostGIS/index checks therefore could not complete. The pending migration SQL contains three CREATE INDEX IF NOT EXISTS GiST statements. The target database identity and current migration history could not be verified, so no migration was applied.
+Started the local backend and frontend for preflight. Backend liveness returned HTTP 200 and frontend returned HTTP 200. Backend readiness returned HTTP 503. Both configured runtime and migration PostgreSQL connections were rejected by the provider with SQLSTATE XX000 and â€œTenant or user not foundâ€. Prisma migration status and PostGIS/index checks therefore could not complete. The pending migration SQL contains three CREATE INDEX IF NOT EXISTS GiST statements. The target database identity and current migration history could not be verified, so no migration was applied.
 
 The development seed password and confirmed target host/name are absent from the local backend environment. Account existence, eligibility, credentials and location/capacity could not be checked while the database was unavailable. Existing seed definitions describe synthetic accounts and nearby fixture coordinates. The earlier synthetic Cloudinary image's exact identifier is not recorded in the project files. Its existence and ownership could not be established, and no provider asset was deleted.
 
 Inspected the Phase 6 collection and corrected its documented execution order to create required donation/request IDs before validation and authorization requests. Removed unnecessary shared-cookie clearing from role logins. The latest login owns the cookie jar, while separate bearer and CSRF variables retain the roles' values. Both Postman files parse and all collection scripts pass JavaScript syntax checks. The collection was not executed against the API. No database records were changed and no commit was created.
 
-## Phase 6 final verification attempt — 12 December 2026
+## Phase 6 final verification attempt â€” 12 December 2026
 
 | Check | Result |
 | --- | --- |
@@ -291,23 +291,23 @@ Inspected the Phase 6 collection and corrected its documented execution order to
 
 Phase 6 completion remains blocked on the application spatial migration, Cloudinary asset disposition and Postman report review. Phase 7 is not yet unblocked.
 
-## Postman report review — 12 December 2026
+## Postman report review â€” 12 December 2026
 
 The supplied report records two ad-hoc health checks passing with HTTP 200. The collection workflow was not run because its imported environment lacked donor and orphanage credentials. The report also showed an empty login URL in Postman. The repository collection contained the correct raw login URL, but its URL objects lacked structured host and path fields. Added host, path and query fields to all 40 requests to improve Postman import compatibility. The actual login endpoint is POST /api/v1/auth/login. Both JSON files parse and all 40 request URLs and scripts pass structural and JavaScript syntax checks. Postman import and the workflow have not yet been rerun. Phase 6 remains incomplete.
 
-## Postman development account verification — 12 December 2026
+## Postman development account verification â€” 12 December 2026
 
 Created five dedicated synthetic accounts in the user-confirmed development database. A fixture administrator was inserted as an approved, verified development identity. Four participant accounts were registered through the API, marked verified as development fixtures because email verification delivery is not implemented, and approved through the administrator API. The orphanage was configured with SERVING and KG capacities. All five accounts logged in successfully and returned approved, verified user data. The donor and orphanage donation-list endpoints and administrator user-list endpoint returned success. The donor and orphanage fixture coordinates are both 17.7231, 83.3012.
 
 The generated credentials are in the gitignored local file `backend/.env.postman.local.json`. Newman 6.2.3 ran the selected sequential collection folders against the running API. It exited successfully after 37 requests, with 73 declared assertions and no reported failures. Login, donation creation and update, discovery, full-lot reservation, idempotent retry, cross-donor denial, cancellation and validation were exercised. The two image requests and the manual concurrent race were excluded. Login tokens, CSRF values, donation/version and request/delivery variables were populated during the run. The earlier spatial migration and Cloudinary asset disposition remain unresolved.
 
-## Phase 7A prerequisite check — 12 December 2026
+## Phase 7A prerequisite check â€” 12 December 2026
 
 Phase 6 remains incomplete. Backend `npm run prisma:status` initially encountered a sandbox spawn error. The approved read-only rerun found five migrations and exited 1 with `20261127160000_restore_spatial_indexes` pending. `node --import tsx scripts/inspect-spatial-migration.ts` confirmed PostGIS 3.3.7 and all three geography columns, with none of the expected GiST indexes on `profiles.service_point`, `donations.pickup_point` or `location_history.point`. The earlier Phase 6C synthetic Cloudinary upload still has no recorded asset identifier or confirmed cleanup. The prior Newman run covered 37 requests and excluded the image cases and manual race.
 
 Code inspection confirmed that Phase 6B already creates an AWAITING_CLAIM delivery in the full-lot reservation transaction. Stopped before Phase 7A implementation as requested. No migration, database write or Cloudinary change was made. Tests and builds were not rerun.
 
-## Phase 6 closure verification — 12 December 2026
+## Phase 6 closure verification â€” 12 December 2026
 
 The previously user-confirmed development database is the configured public application target. Reviewed Prisma configuration, migration history and SQL. Applied only the pending non-destructive 20261127160000_restore_spatial_indexes migration using Prisma migrate deploy. Prisma migrate status reports all five migrations applied and the database schema up to date. Catalog inspection confirms valid, ready GiST indexes donations_pickup_point_gist on donations(pickup_point), profiles_service_point_gist on profiles(service_point), and location_history_point_gist on location_history(point). All three columns are geography(Point,4326). PostGIS 3.3.7 and geography distance/boundary checks passed. Application liveness and readiness both returned HTTP 200.
 
@@ -315,11 +315,11 @@ Backend lint, typecheck, Prisma validation and build passed. Backend automated t
 
 The first Phase 6C synthetic Cloudinary asset remains unidentified. The prior test script and available preflight logs contain no recoverable identifier or confirmed deletion. No asset was deleted on guesswork. This is an unresolved maintenance item. The test used synthetic data, but the unknown asset's existence and metadata cannot be independently verified, so residual exposure or storage cost cannot be ruled out. Full accessibility, load, provider staging and broader acceptance gates remain outside the completed Phase 6 scope. Phase 6 prerequisites for starting Phase 7 are satisfied, subject to that documented maintenance item. No Phase 7 implementation was started.
 
-## Phase 7A volunteer and delivery backend — 13 December 2026
+## Phase 7A volunteer and delivery backend â€” 13 December 2026
 
-Verified the development prerequisites before implementation. Prisma reported all five Phase 6 migrations applied. PostgreSQL 17.12 and PostGIS 3.3.7 passed the connectivity, SRID and distance checks. The live catalog confirmed the three ready, valid geography GiST indexes. Readiness returned HTTP 200. The recorded Phase 6 Newman run completed 37 requests with 73 assertions and zero reported failures. The first unidentified photo came from a blank 2×2 browser canvas, used the authenticated upload path and has no application reference after fixture teardown. Its deletion remains unverified. The later run verified upload and removal for its own image.
+Verified the development prerequisites before implementation. Prisma reported all five Phase 6 migrations applied. PostgreSQL 17.12 and PostGIS 3.3.7 passed the connectivity, SRID and distance checks. The live catalog confirmed the three ready, valid geography GiST indexes. Readiness returned HTTP 200. The recorded Phase 6 Newman run completed 37 requests with 73 assertions and zero reported failures. The first unidentified photo came from a blank 2Ã—2 browser canvas, used the authenticated upload path and has no application reference after fixture teardown. Its deletion remains unverified. The later run verified upload and removal for its own image.
 
-Implemented FR-06, FR-10–14 and the device registry and pairing portion of FR-17 on the existing Phase 6B reservation. Claim and release operate on that delivery ID. Release retains the request and reserved capacity. The assigned volunteer records both pickup transitions in one transaction. Terminal receipt and rejection reconcile the full lot, close its pairing and release capacity. Pre-pickup cancellation continues through the original Phase 6 transaction. Delivery commands persist audit and inbox updates and prepare socket events in the transaction. The API exposes consented GPS and history during active custody.
+Implemented FR-06, FR-10â€“14 and the device registry and pairing portion of FR-17 on the existing Phase 6B reservation. Claim and release operate on that delivery ID. Release retains the request and reserved capacity. The assigned volunteer records both pickup transitions in one transaction. Terminal receipt and rejection reconcile the full lot, close its pairing and release capacity. Pre-pickup cancellation continues through the original Phase 6 transaction. Delivery commands persist audit and inbox updates and prepare socket events in the transaction. The API exposes consented GPS and history during active custody.
 
 Changed the delivery routes, controller, service, repository, lifecycle, schemas, monitoring, devices and receipt modules under `backend/src/deliveries/`. Integrated them in `src/app.ts`, `src/allocation/expiry.ts` and the existing cancellation helper in `src/donations/service.ts`. Updated backend configuration, environment example, package manifest and lockfile, Prisma schema, migration, isolated harness and delivery tests. Contract changes are in `docs/API.md`, `docs/DATABASE.md` and `docs/IOT_PROTOCOL.md`.
 
@@ -345,7 +345,7 @@ An early GPS fixture used the workstation clock and was rejected by the database
 
 The three final backend integration runs each removed their own generated schema. A separate read-only catalog check identified three residual fixture schemas from the earlier interrupted runs, holding 8, 9 and 7 synthetic accounts respectively. Automatic approval review rejected manual DROP SCHEMA CASCADE because irreversible deletion requires explicit owner approval. The remaining schemas are `fg_donations_verify_14391d2ee257b4dc`, `fg_donations_verify_900e44329bf0e202` and `fg_donations_verify_9a093780e3602e3f`. They are separate from the public application schema. This maintenance item does not block the verified Phase 7A workflow.
 
-## Phase 7B volunteer frontend — 13 December 2026
+## Phase 7B volunteer frontend â€” 13 December 2026
 
 Verified the recorded Phase 7A gate before implementation. Its nine PostgreSQL/PostGIS groups passed, all six migrations were applied in development, and the compiled backend returned HTTP 200 for readiness. The volunteer pages reuse the operational role guard, authenticated Axios client, private TanStack Query cache and Phase 5 components.
 
@@ -361,7 +361,7 @@ The volunteer API returns a category rather than a lot name, and authorized cont
 
 Final Playwright run with `FG_TEST_GREP='Phase 7B'` passed against the real Express and PostgreSQL backend in an isolated schema. It verified login, persisted availability, radius-filtered discovery, a real competing claim and list refresh, active detail, device pairing and visibility, pickup, an accepted GPS POST, the simulated browser permission-denied callback, cancelled history, role denial, and no horizontal overflow at 320 px. OpenStreetMap attribution was checked with external tile traffic intercepted. The harness removed its fixture schema. The verified frontend is ready for the next approved milestone.
 
-## Phase 7C cross-role delivery integration — 13 December 2026
+## Phase 7C cross-role delivery integration â€” 13 December 2026
 
 Verified the recorded Phase 7A and 7B gates before starting. Phase 7A passed its nine isolated PostgreSQL/PostGIS check groups and applied all six development migrations. Phase 7B passed its dedicated volunteer Playwright workflow and five browser authentication regressions.
 
@@ -377,7 +377,7 @@ The Phase 7C Playwright scenario passed in an isolated PostgreSQL schema and the
 
 The rerun of the Phase 7A PostgreSQL integration passed all nine groups, including successful OTP receipt with a controlled evaluated reading, rejected and expired custody, and competing claims and pairings. The Phase 7B volunteer browser regression passed against the updated API. Both runners removed their generated schemas. The receipt form's resend countdown and monitoring summary passed final lint, typecheck and build. Live SMTP, production telemetry and browser verification of the successful receipt path remain pending. The controlled backend receipt and browser blocked-receipt checks exercised the corresponding Phase 7C guards.
 
-## Phase 7D verification in progress — 13 December 2026
+## Phase 7D verification in progress â€” 13 December 2026
 
 The recorded Phase 7A, 7B and 7C gates were reviewed before work. Added a draft 51-request Postman collection and a local runbook under `docs/postman/`, and added blank second-volunteer variables to the existing environment template. JSON, structured URL fields and 63 embedded scripts passed parsing/syntax checks. The collection itself has **not** been executed: the development API on 127.0.0.1:5000 did not respond, a compatible collection runner was not found, and the five role credentials and second volunteer's eligibility have not been verified. Consequently collection request and assertion totals executed, passed and failed are all zero; collection behavior and expected results remain unverified. The collection is incomplete for separate eligible cancellation, hold-receipt and some requested negative scenarios. Its fixed development coordinates require editing when fixtures differ. Successful live receipt remains blocked on trusted evaluated monitoring and recipient OTP; no application telemetry was fabricated.
 
@@ -385,7 +385,7 @@ Reran `PHASE7A_TEST_SCHEMA_APPROVED=yes npm run test:deliveries:isolated` agains
 
 Backend lint, typecheck, build and tests passed; the unit suite reported 18 passed, zero failed, one optional PostgreSQL test skipped. The initial sandbox test attempt could not spawn workers (EPERM); the authorized rerun passed. Concurrent Prisma generation initially caused a typecheck pre-step file error; a sequential rerun passed. No backend defect was established. Phase 7D is **not complete** and must not be treated as approval to start Phase 8.
 
-## Phase 7E closure audit — 13 December 2026
+## Phase 7E closure audit â€” 13 December 2026
 
 **Phase 7 is not complete; Phase 8 is blocked.** Phases 7A, 7B and 7C retain their recorded implementation status; Phase 7D remains incomplete and its draft Postman collection has not been executed. Phase 7E closure therefore fails its prerequisite and coverage gates, regardless of the passing checks below. No Phase 8 feature or database migration was implemented.
 
@@ -414,7 +414,7 @@ Phase 8 has useful foundations: assignment intervals, telemetry uniqueness, a pi
 
 Git review: existing Phase 7 source and documentation are uncommitted; tracked `backend/preflight-backend.out` includes unrelated health-check log additions. Existing tracked preflight logs are potential temporary artifacts. Only example environment files are tracked; the private Postman environment, backend `.env`, generated Prisma files, build output and browser test results are ignored. No unrelated user files were deleted or committed. Earlier unidentified synthetic Cloudinary asset and three residual isolated schemas remain documented maintenance items. Database-level role guards remain absent; backend authorization is present, but cross-table role integrity needs an architectural decision. Full viewport/state coverage, accessibility, load and provider staging remain open.
 
-## Public homepage redesign — 13 December 2026
+## Public homepage redesign â€” 13 December 2026
 
 Authorized standalone presentation milestone; functional roadmap paused. Reviewed AGENTS.md, existing progress evidence, SRS, architecture, tasks, UI guidelines, frontend design system, frontend authentication and testing guidance. Inspected the existing landing route, session boundary, authentication links, shared components, global tokens, dependencies and available assets. Plan: preserve application boundaries, implement an isolated homepage design system and public product demonstrations, verify interactions and responsive reflow, then document results. No Phase 8 work, backend change, API/database contract change or database command was performed. Existing Phase 7 completion status remains unchanged.
 
@@ -432,7 +432,7 @@ Executed verification:
 
 Remaining: full screen-reader/WCAG review, actual 200% browser zoom, every browser/viewport and real API end-to-end regression were not executed for this presentation-only milestone. Product miniatures intentionally use scaled typography; main reading text is larger. Live MQTT, trusted telemetry, automated risk alerts, hardware commissioning and successful production monitoring-dependent receipt remain future functional work. No new functional milestone is authorized by this redesign.
 
-## UI-02A premium authentication redesign — 13 December 2026
+## UI-02A premium authentication redesign â€” 13 December 2026
 
 Completed the authorized public-authentication presentation milestone. Reviewed applicable AGENTS.md, progress evidence, SRS, API and UI guidelines, frontend authentication/design documentation, existing services/store, strict schemas, routes/guards and homepage styling. Plan: preserve authentication boundaries, build a shared reference-inspired presentation, refine role selection and registration, verify frontend behavior and responsive rendering, then document results. The attachment contained only the written brief; no reference image was available for direct visual comparison. Existing Phase 7 closure evidence was not rewritten and Phase 8 was not started.
 
@@ -456,7 +456,7 @@ The browser suites use test-only HTTP and map-tile responses while exercising th
 
 Remaining limitations: no supplied reference image, no Google integration or browser geolocation, new registrations require working map tiles, and full screen-reader/WCAG, 200% zoom and cross-browser verification remain separate gates. Existing Zod/bundle warnings remain. No real account, credential, location, database row or third-party OAuth state was created for these checks. Stopped after UI-02A.
 
-## UI-02B — Secure Google authentication, 13 December 2026
+## UI-02B â€” Secure Google authentication, 13 December 2026
 
 Implemented Google Identity Services popup sign-in, password-confirmed linking and complete public-role registration. Google identifies the participant by verified subject. FoodGuard issues its own JWTs, rotating refresh sessions and CSRF tokens. All public registrations retain the existing PENDING default. Google attestation establishes local email verification for Gmail and Google-hosted Workspace addresses. Other provider-verified email addresses remain subject to FoodGuard email verification.
 
@@ -464,11 +464,11 @@ Applied only `202612130001_google_auth` to the configured development database a
 
 ### Changed files
 
-- Backend runtime and configuration — `backend/src/auth/{google-controller,google-service,google-verifier,repository,routes,service}.ts`, `backend/src/config/env.ts`, `backend/.env.example`, package manifest and lockfile.
-- Persistence — `backend/prisma/schema.prisma` and `backend/prisma/migrations/202612130001_google_auth/migration.sql`.
-- Frontend — `frontend/src/App.tsx`, `frontend/src/auth/{AuthLayout,GoogleButton,GoogleOnboarding,public-pages}.tsx`, `frontend/src/auth/{api,google-route}.ts`, `frontend/src/auth/auth.css`, and `frontend/.env.example`.
-- Verification — `backend/tests/{google-fixture,google.test}.ts`, `backend/scripts/{verify-auth-isolated,google-auth-checks}.ts`, `frontend/src/auth/google.test.tsx`, `frontend/tests/auth-ui/playwright.config.ts`, and `frontend/tests/google/{google.spec,playwright.config}.ts`.
-- Contracts and setup — [API](docs/API.md), [database](docs/DATABASE.md), [Google setup and authentication](docs/GOOGLE_AUTH.md), [frontend authentication](docs/FRONTEND_AUTH.md), [authentication UI](docs/AUTH_UI.md), and this progress entry.
+- Backend runtime and configuration â€” `backend/src/auth/{google-controller,google-service,google-verifier,repository,routes,service}.ts`, `backend/src/config/env.ts`, `backend/.env.example`, package manifest and lockfile.
+- Persistence â€” `backend/prisma/schema.prisma` and `backend/prisma/migrations/202612130001_google_auth/migration.sql`.
+- Frontend â€” `frontend/src/App.tsx`, `frontend/src/auth/{AuthLayout,GoogleButton,GoogleOnboarding,public-pages}.tsx`, `frontend/src/auth/{api,google-route}.ts`, `frontend/src/auth/auth.css`, and `frontend/.env.example`.
+- Verification â€” `backend/tests/{google-fixture,google.test}.ts`, `backend/scripts/{verify-auth-isolated,google-auth-checks}.ts`, `frontend/src/auth/google.test.tsx`, `frontend/tests/auth-ui/playwright.config.ts`, and `frontend/tests/google/{google.spec,playwright.config}.ts`.
+- Contracts and setup â€” [API](docs/API.md), [database](docs/DATABASE.md), [Google setup and authentication](docs/GOOGLE_AUTH.md), [frontend authentication](docs/FRONTEND_AUTH.md), [authentication UI](docs/AUTH_UI.md), and this progress entry.
 
 ### Executed verification
 
@@ -487,7 +487,7 @@ An initial expiry fixture used the database host's clock. The final suite sets a
 
 **Live Google browser authentication remains blocked** because the development frontend and backend have no web client ID configured. The remaining manual steps are to configure the OAuth web client, set both environment variables, restart the services and perform the live test-account walkthrough in the setup guide. Work stopped at UI-02B.
 
-## UI-02C — Location permission and selection, 14 December 2026
+## UI-02C â€” Location permission and selection, 14 December 2026
 
 Implemented explicit browser geolocation permission and map confirmation in email registration, Google onboarding and profile editing. The existing service-point coordinate contract remains intact. The map supports adjustment, keyboard center selection, marker dragging and recentering. Role-specific instructions distinguish pickup, receiving and volunteer service locations. No geocoding provider is configured, so address lookup is unavailable and the optional profile address stays editable. See [location onboarding](docs/LOCATION_ONBOARDING.md).
 
@@ -510,7 +510,7 @@ Executed verification: frontend lint and strict typecheck passed after the final
 Remaining: populated role dashboards and full live API workflow regression, 200% zoom, screen-reader/WCAG review, and live maps/monitoring across viewports were not verified in this milestone. Backend aggregate endpoints would be required for complete charts and platform totals. The original inline SVG scenes include simplified characters; detailed visual comparison with the supplied reference remains a design review item. No Phase 8 work or next milestone was started.
 
 
-## UI-03 expanded donor, volunteer and orphanage dashboards � 14 December 2026
+## UI-03 expanded donor, volunteer and orphanage dashboards — 14 December 2026
 
 The volunteer's `/account/status` screen is the correct result for a verified but `PENDING` account. The existing `RequireRole` guard and `homePath` already route approved users to `/donor/dashboard`, `/volunteer/dashboard`, or `/orphanage/dashboard`; the status button already calls fresh `GET /me` and updates the auth store. The role dashboards existed, but had sparse summaries rather than the full role widgets. No auth guard or backend approval rule was weakened.
 
@@ -524,7 +524,7 @@ Remaining: no live eligible donor, volunteer or orphanage login was possible bec
 Final full frontend auth UI regression: node node_modules/@playwright/test/cli.js test --config tests/auth-ui/playwright.config.ts passed 19/19 in Edge, including the five UI-03 checks. No live account login was part of this fixture suite.
 Final browser rerun after populated chart fixtures and a test-only search-navigation ordering fix: 22/22 passed in Edge. A prior 22-test run had one donor fixture/navigation timeout; the focused 8/8 and final full 22/22 reruns passed. The populated chart checks use synthetic API responses, not live accounts.
 
-## Temporary direct dashboard access � 14 December 2026
+## Temporary direct dashboard access — 14 December 2026
 
 The user requested that administrator approval be paused for local development. The backend now accepts verified PENDING donor, volunteer and orphanage users as operational only when `NODE_ENV=development` and `DEV_SKIP_APPROVAL=true`. This is enabled in the ignored local `backend/.env` and defaults to false in the tracked example. No stored approval status was changed. Suspended and unverified accounts remain restricted, and pending administrators cannot use the bypass.
 
@@ -532,3 +532,44 @@ Backend auth responses now include `operational` while retaining the real `appro
 
 Verification: backend lint, typecheck and build passed. Backend regression with `DEV_SKIP_APPROVAL=false` passed 31 tests, one optional PostgreSQL test skipped; the focused eligibility tests passed with the local flag enabled. Frontend lint, typecheck, 48 unit tests and production build passed. The focused Edge dashboard suite passed 9/9, including a verified pending donor routed directly to the donor dashboard and a normal pending account still restricted when the server does not grant access. Local backend `/health/ready` and existing frontend on port 5173 both returned 200. The connected browser automation pipe was unavailable, so the user's signed-in donor and volunteer tabs could not be directly inspected. The browser tests used synthetic HTTP fixtures. Refreshing the account status page or signing in again should fetch the new `operational` response.
 Final complete frontend auth UI browser regression after the local bypass: 23/23 passed in Edge. This suite uses synthetic transport fixtures; live signed-in browser verification remained unavailable because the computer-use native pipe could not connect.
+
+## Deployed Google login diagnosis and prepared fix — 14 December 2026
+
+User reported the Vercel login page showing `GOOGLE_BINDING_INVALID` after Google sign-in. Public deployment checks found the frontend bundle sending API calls directly to the Render domain. Render readiness passed and its preflight accepted the Vercel origin, but its Google start response set the HttpOnly binding cookie as `SameSite=Lax`. Cross-site browser requests from Vercel to Render omit that cookie; the credential endpoint therefore returns 403. The screenshot's initial CSRF 401 reflects an anonymous browser, not the cause. Direct deployed `/login` returned a Vercel 404 on refresh.
+
+Prepared a same-origin Vercel API rewrite and SPA fallback in `vercel.json` at the repository root and `frontend/vercel.json` for either project-root setting. Production `frontend/src/lib/api.ts` uses `/api`, while local Vite continues to use `VITE_API_URL`. Vercel API rewrite caching is explicitly disabled. No backend cookie weakening or Google credential change was made. Frontend lint, typecheck, 48 unit tests and production build passed. Verified the built bundle does not contain the direct Render API URL; both Vercel JSON files parse with API-before-fallback order.
+
+**Publication and live Google browser verification remain pending.** No Vercel CLI or project link exists in this workspace. The live site still serves the earlier bundle. After an authorized deployment, test direct `/login` (200), same-origin `/api/health` (200), and a real Google sign-in with the `fg_google` cookie sent on the credential request. No commit or deployment was made in this session.
+
+## Participant account review removed — 14 December 2026
+
+The user removed the public participant account review requirement. Donor, orphanage and volunteer registration now stores APPROVED; verified legacy PENDING participants are operational without a database update. Backend middleware and matching, allocation and delivery queries use the same eligibility rule. Unverified or suspended users remain restricted, and administrator accounts still require separate provisioning and APPROVED status. The admin account update endpoint supports suspension and reactivation, not assignment to PENDING. The approval field remains in the database and API for compatibility and suspension tracking. Public registration and onboarding copy, account status, profile, landing FAQ and admin account views no longer present account review as a required step. The development-only bypass configuration was removed from tracked code.
+
+Relevant specifications and authentication docs were updated. No database migration or existing account write was performed. Verification results and remaining deployment limits are recorded in the final task report.
+
+## F1 authentication verification - 14 December 2026
+
+Reviewed the existing participant eligibility changes: verified DONOR, VOLUNTEER and ORPHANAGE accounts, including legacy PENDING accounts, are eligible without review; unverified and suspended accounts remain restricted. Corrected stale browser fixture assertions for the revised Google redirect and current admin metric count. No application code or database records were changed in this verification pass.
+
+Backend and frontend lint, typecheck and builds passed; frontend build retained Zod annotation and bundle-size warnings. Backend tests: 31 passed, one skipped. Frontend tests: 48 passed. Auth UI browser run: 22 passed, one stale admin assertion failed; its corrected focused rerun passed. Corrected Google fixture browser test passed after an initial timeout and stale redirect assertion. Browser suites use mocked transport. Local liveness and readiness returned 200; db:check passed. Google client IDs are configured and match, but a real provider login was not tested.
+
+Remaining: email verification delivery is unavailable, so newly registered password accounts cannot independently become dashboard-eligible. Three dedicated nearby development accounts were not created because the configured database has not been confirmed as a development target and seed safeguards are absent. Live role login, session rotation, logout and cross-role API checks remain unverified in this pass. The isolated Google test was rejected by automatic approval review because cleanup drops a schema; the isolated auth test also requires its explicit schema-approval setting. Do not run either until schema creation and deletion on a confirmed development target are approved.
+
+## F1 continuation - target preflight, 14 December 2026
+
+Identified configured Supabase project azpwhfvzhtzfntdenclp, database postgres; target confirmation requested before account creation. Read-only Prisma status found all seven migrations applied. Reviewed the spatial-index migration; catalog inspection confirmed all three GiST indexes valid and ready. No migration, schema cleanup, reset, or account write was performed. Backend readiness returned 200. Live account authentication and Google sign-in remain pending.
+
+## F2 workflow preflight - 14 December 2026
+
+Reviewed the existing Phase 6/7 API and UI paths. Donation publishing/editing, full-lot reservation, delivery claim, device pairing, pickup, location sharing, receipt and history actions are implemented; no F2 application change was justified by this read-only review. Prisma previously reported seven migrations current and catalog inspection showed all three spatial GiST indexes valid and ready. The configured Supabase project is azpwhfvzhtzfntdenclp, database postgres; explicit confirmation for new synthetic workflow records is pending. Read-only synthetic account count returned zero. Receipt SMTP settings and MQTT transport are absent; Cloudinary settings are present. The current browser harness creates and drops an isolated schema, so it was not run under the request to avoid destructive cleanup. No live three-role website workflow was executed and F2 is not complete.
+
+## F3 notification implementation - 14 December 2026
+
+Added Socket.IO server/client dependencies, owner-scoped notification list/unread/read/read-all endpoints, an authenticated Socket.IO connection with user and authorized delivery rooms, and post-commit polling of persisted inbox and socket outbox rows. Donation publication now records notifications for nearby eligible orphanages in its transaction; reservation records nearby available-volunteer task notifications in its transaction. The existing reservation and delivery audit/notification writes remain in place. Dashboard bell displays persisted unread state, provides read actions and authorized links, and refreshes private query data on socket events, reconnect and window focus.
+
+Backend lint, strict typecheck and build passed; backend tests passed 31 with one existing optional PostgreSQL test skipped. Frontend lint and typecheck passed; frontend tests passed 48. Frontend production build passed with existing Zod annotation and large-chunk warnings. No authenticated three-role browser run was possible: the configured database has no synthetic accounts, development-target confirmation remains unanswered, and the existing browser harness drops an isolated schema, which the user previously prohibited. Live socket delivery, persisted notification creation, duplicate prevention and read authorization therefore remain unverified against a real workflow. The current running backend predates these code changes until restarted. F3 is implemented in code but not accepted as complete.
+
+## F3 live verification continuation - 14 December 2026
+
+Restarted the verified FoodGuard backend watch process on local port 5000. The restarted API returned 200 for `/api/health` and `/health/ready`; unauthenticated `GET /api/v1/notifications` returned 401. A separate PostgreSQL 18 service listens on localhost:5432 but rejects passwordless connections, and no local test database URL is configured. The configured Supabase target remains unconfirmed for synthetic account and workflow writes. Requested a dedicated local test database URL or explicit confirmation of the Supabase development target. No synthetic accounts or donation records were created, no three-session browser workflow was run, and F3 remains incomplete pending a safe writable test target.
+Unauthenticated Socket.IO handshake at `/api/socket.io` was rejected with `UNAUTHENTICATED`. Authenticated notification ownership, live delivery, reconnection and duplicate behavior still require the test database and accounts.

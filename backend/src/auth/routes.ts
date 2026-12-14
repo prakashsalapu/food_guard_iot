@@ -120,7 +120,7 @@ adminRouter.get('/users', wrap(async (req, res) => {
 }));
 adminRouter.patch('/users/:id', wrap(async (req, res) => {
   const id = z.uuid().parse(req.params.id);
-  const input = z.strictObject({ approval: z.enum(['PENDING', 'APPROVED', 'SUSPENDED']), reason: z.string().trim().min(1).max(500) }).parse(req.body);
+  const input = z.strictObject({ approval: z.enum(['APPROVED', 'SUSPENDED']), reason: z.string().trim().min(1).max(500) }).parse(req.body);
   if (id === res.locals.principal!.id) throw new AuthError(403, 'FORBIDDEN', 'Cannot change own approval.');
   const user = await db().$transaction(async (tx) => {
     const before = await tx.user.findUnique({ where: { id } });

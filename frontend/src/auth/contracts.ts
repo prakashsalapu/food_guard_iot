@@ -105,6 +105,6 @@ export const roleNames: Record<Role, string> = {
 };
 export const dashboardPath = (role: Role) => `/${role.toLowerCase()}/dashboard`;
 export const isOperational = (user: User) =>
-  user.verified && user.approval !== 'SUSPENDED' && (user.operational ?? user.approval === 'APPROVED');
+  user.verified && user.approval !== 'SUSPENDED' && (user.operational ?? (user.role !== 'ADMIN' || user.approval === 'APPROVED'));
 export const homePath = (user: User) =>
   isOperational(user) ? dashboardPath(user.role) : '/account/status';

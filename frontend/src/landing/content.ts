@@ -102,7 +102,7 @@ export const previews = [
     role: 'Administrator',
     title: 'A clearer view of the whole network.',
     subtitle:
-      'Oversee participant approvals, deliveries and registered devices.',
+      'Oversee participant accounts, deliveries and registered devices.',
     label: 'Device registry',
     items: ['Registered device', 'Delivery assignment', 'Connectivity'],
     states: ['Enabled', 'Assigned', 'Unavailable'],
@@ -116,7 +116,7 @@ export const faqs = [
   ],
   [
     'Who can join the platform?',
-    'Individuals and organizations can register as donors, orphanages or volunteers. Email verification and account approval are required for operational access; verification delivery is not yet available. Administrator accounts are provisioned separately.',
+    'Individuals and organizations can register as donors, orphanages or volunteers. Email verification is required for dashboard access; verification delivery is not yet available. Administrator accounts are provisioned separately.',
   ],
   [
     'Can an organization reserve part of a donation?',

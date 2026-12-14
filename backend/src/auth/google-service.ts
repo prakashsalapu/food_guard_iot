@@ -167,6 +167,7 @@ export async function completeGoogle(binding: FlowBinding, input: Completion) {
           data: {
             email: flow.email,
             role,
+            approval: 'APPROVED',
             verified_at: flow.authoritative_email ? new Date() : null,
           },
         });

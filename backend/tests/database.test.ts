@@ -46,7 +46,7 @@ test('nearby matching binds inputs and filters role, approval and remaining capa
   assert.ok(query.values.includes('12.500'));
   assert.match(query.text, /ST_DWithin/);
   assert.match(query.text, /c.maximum - c.reserved/);
-  assert.match(query.text, /u.approval = 'APPROVED'/);
+  assert.match(query.text, /u.approval IN \('APPROVED','PENDING'\)/);
   assert.doesNotMatch(query.text, /12\.500/);
   assert.match(query.text, /round\(ST_Distance/);
 });

@@ -4,7 +4,7 @@ All paths below use /api/v1 except /health/live and /health/ready. JSON, camelCa
 
 Legacy `/api/auth/*` requests receive a 307 redirect to `/api/v1/auth/*`, preserving the HTTP method and request body. New clients should use `/api/v1/auth/*` directly.
 
-Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refresh cookie, Secure, HttpOnly. Deploy same-site custom origins by preference; for cross-site cookies require SameSite=None; Secure and test browser restrictions. Cookie-bearing commands require approved Origin and session-bound CSRF token via X-CSRF-Token (provided at login/refresh; session bootstrap via GET /auth/csrf with credentialed allowlisted origin). Pin signing algorithm, issuer and audience. Check active session, verification and approval on operational calls and socket joins. Hash passwords with bcrypt, reject inputs exceeding 72 UTF-8 bytes, minimum 12 characters. Verify and reset tokens are random, expiring and single-use. Rate-limit auth and email challenges by account and source. Allowlist origins explicitly.
+Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refresh cookie, Secure, HttpOnly. Deploy same-site custom origins by preference; for cross-site cookies require SameSite=None; Secure and test browser restrictions. Cookie-bearing commands require approved Origin and session-bound CSRF token via X-CSRF-Token (provided at login/refresh; session bootstrap via GET /auth/csrf with credentialed allowlisted origin). Pin signing algorithm, issuer and audience. Check active session, verification, suspension and role on operational calls and socket joins. Public participants do not require account review. Hash passwords with bcrypt, reject inputs exceeding 72 UTF-8 bytes, minimum 12 characters. Verify and reset tokens are random, expiring and single-use. Rate-limit auth and email challenges by account and source. Allowlist origins explicitly.
 
 | Routes | Caller, input â†’ successful result |
 |---|---|
@@ -41,7 +41,7 @@ Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refre
 | POST /alerts/:id/acknowledge, /resolve | Assigned parties/admin may acknowledge {}; admin resolves {inspection,disposition}. Return alert. Resolution alone does not resume delivery. |
 | GET /notifications, PATCH /notifications/:id | Owner only; {read:true} â†’ notification. POST/DELETE /me/push-tokens register {token} / revoke {tokenId} for caller. |
 | GET /reports | Approved roles, from/to UTC and optional unit. Scope by own donated/received/delivered lots or all for admin. Return [{unit,distributed,rejected,completedLots,rejectedLots}] from terminal dispositions by completedAt. |
-| GET /admin/users, PATCH /admin/users/:id | Admin; patch {approval,reason}. Audit, revoke suspended sessions, invalidate sockets. |
+| GET /admin/users, PATCH /admin/users/:id | Admin; patch {approval: APPROVED or SUSPENDED,reason} to reactivate or suspend an account. Audit changes and revoke target sessions. |
 | GET/POST /admin/devices, PATCH /admin/devices/:id | Admin; create {code,mode,credentialRef,adcMax}, patch {enabled,reason}. Return metadata excluding credentials; disable during transit raises hold. |
 | GET /health/live, /health/ready | Minimal public status, 200 or 503; no secrets or provider details. |
 
@@ -57,13 +57,13 @@ Zod validation failures include `details:[{field,message}]` in the 400 response.
 
 ## Socket.IO
 
-Handshake auth {accessToken}; verify approval and expiry; disconnect on expiry/revocation. Server joins user:{userId} itself. Client sends join-delivery {deliveryId}; successful ack {ok:true}, failure {ok:false,status:403,code:"FORBIDDEN"}. Recheck at emission or evict on assignment change before broadcasting. Envelope {eventId,occurredAt,deliveryId?,data}; sensor-reading carries latest reading ID and measurement DTO, device-status carries connectivity/quality, alert-created carries alert ID/severity, delivery-updated carries status/version, location-updated carries permitted current point. notification-created uses the owner's room and inbox ID. Use participant-specific projections when fields differ. Clients deduplicate eventId and refetch detail, alerts, inbox and latest readings on reconnect.
+Handshake auth {accessToken}; verify eligibility and expiry; disconnect on expiry/revocation. Server joins user:{userId} itself. Client sends join-delivery {deliveryId}; successful ack {ok:true}, failure {ok:false,status:403,code:"FORBIDDEN"}. Recheck at emission or evict on assignment change before broadcasting. Envelope {eventId,occurredAt,deliveryId?,data}; sensor-reading carries latest reading ID and measurement DTO, device-status carries connectivity/quality, alert-created carries alert ID/severity, delivery-updated carries status/version, location-updated carries permitted current point. notification-created uses the owner's room and inbox ID. Use participant-specific projections when fields differ. Clients deduplicate eventId and refetch detail, alerts, inbox and latest readings on reconnect.
 
 Before application coding publish the machine-readable OpenAPI contract derived from this catalog with examples, schemas, errors and authorization tests. This document is the human-review contract.
 
 ## Phase 6B orphanage and donor endpoints
 
-All routes use the `/api/v1` prefix and an active session for an approved, verified account. Donors keep the Phase 6A view of their own donations. Available discovery and assigned recipient detail use the same donation paths for orphanages.
+All routes use the `/api/v1` prefix and an active session for a verified, active participant account. Donors keep the Phase 6A view of their own donations. Available discovery and assigned recipient detail use the same donation paths for orphanages.
 
 | Method and path | Caller and behavior |
 |---|---|
@@ -84,7 +84,7 @@ Reservation retries within 24 hours return the original successful response for 
 
 ## Phase 7A delivery endpoints
 
-All paths below are relative to `/api/v1`. Operational requests require a verified, approved account and a current bearer session. The volunteer's saved service point controls discovery independently of consented GPS during custody.
+All paths below are relative to `/api/v1`. Operational requests require a verified, active participant account and a current bearer session. The volunteer's saved service point controls discovery independently of consented GPS during custody.
 
 | Method and path | Behavior |
 |---|---|
@@ -118,12 +118,16 @@ Admin can release a device before pickup. `DELETE /deliveries/:id/device-assignm
 
 ## Worked reservation and receipt
 
-An approved orphanage sends POST /donations/{id}/requests with body {} and a fresh Idempotency-Key. A 201 result includes data.requestId and data.deliveryId. The client opens GET /deliveries/{deliveryId}; a volunteer can now claim that job. A different recipient racing the same lot receives 409 and refreshes discovery. Releasing the volunteer returns the job to AWAITING_CLAIM without issuing another reservation.
+An eligible orphanage sends POST /donations/{id}/requests with body {} and a fresh Idempotency-Key. A 201 result includes data.requestId and data.deliveryId. The client opens GET /deliveries/{deliveryId}; a volunteer can now claim that job. A different recipient racing the same lot receives 409 and refreshes discovery. Releasing the volunteer returns the job to AWAITING_CLAIM without issuing another reservation.
 
 At receipt the assigned orphanage submits {"otp":"064215","inspection":"Packaging inspected on arrival","quantity":"12","unit":"SERVING"} with a new Idempotency-Key. The service locks the delivery, checks the latest complete capture is fresh, checks for unresolved critical causes and verifies the code and deadline. No reading yet, including during startup grace, blocks receipt. A successful result includes status DELIVERED and completedAt. The same transaction writes distributed quantity 12 and rejected quantity 0. Neither an OTP nor an acknowledgement overrides a hold.
 
-## Temporary development approval bypass — 14 December 2026
+## Participant access without account review — 14 December 2026
 
-The user authorized direct dashboard login while administrator approval is paused. With `NODE_ENV=development` and explicit `DEV_SKIP_APPROVAL=true`, a verified donor, volunteer or orphanage account with stored `PENDING` approval is operational. Stored approval is unchanged. Suspended accounts, unverified accounts and pending administrators remain restricted. The flag is false by default and configuration rejects it outside development.
+Verified donors, volunteers and orphanages can use operational routes without administrator review, including legacy accounts stored as PENDING. Unverified and suspended accounts remain restricted; administrators require separate provisioning and active status.
 
-Login, refresh and `GET /me` retain the stored `approval` value and add `user.operational: boolean`. The client uses this server value for routing; when absent in older test fixtures it uses the ordinary verified-and-approved rule. Backend middleware, transactional participant checks, discovery and claim queries all use the same temporary eligibility rule. Remove the local flag or set it to false to restore approval gating without a migration.
+Login, refresh and `GET /me` retain the stored `approval` value and add `user.operational: boolean`. The client uses this server value for routing; when absent in older test fixtures it allows verified, active public participants and requires approved administrators. Backend middleware, transactional participant checks, discovery and claim queries apply the same rule.
+
+## F3 notification endpoints
+
+Authenticated operational users can GET `/api/v1/notifications` for their latest 50 persisted notifications and unread count, GET `/api/v1/notifications/unread-count`, PATCH `/api/v1/notifications/:id` with `{read:true}`, and POST `/api/v1/notifications/read-all`. Reads and updates are scoped to the bearer user's ID. Socket.IO connects at `/api/socket.io` with `{accessToken}` in the handshake and emits `notification-created` to the authenticated user's room. Delivery outbox events are sent only to current delivery participants after a successful commit; clients refetch the protected REST data on arrival and reconnect.

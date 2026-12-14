@@ -44,7 +44,7 @@ export function AdminUsers() {
       <PageHeader
         eyebrow="Administrator workspace"
         title="User management"
-        description="View participant accounts and their current review status."
+        description="View participant accounts and access status."
       />
       <Card>
         <div className="fg-card-heading">
@@ -69,13 +69,13 @@ export function AdminUsers() {
         ) : (
           <>
             <DataTable
-              headers={['Email', 'Role', 'Approval', 'Email verified']}
+              headers={['Email', 'Role', 'Account', 'Email verified']}
             >
               {users.data.data.map((user) => (
                 <tr key={user.id}>
                   <td>{user.email}</td>
                   <td>{user.role}</td>
-                  <td>{user.approval}</td>
+                  <td>{user.approval === 'SUSPENDED' ? 'Suspended' : 'Active'}</td>
                   <td>{user.verified ? 'Verified' : 'Pending'}</td>
                 </tr>
               ))}

@@ -4,7 +4,7 @@ Use React/Vite/TypeScript with Tailwind and shadcn/ui. Design mobile-first for v
 
 | Screen | Decision and required content |
 |---|---|
-| Landing, registration, login, verification, reset | Explain participant roles and review process. No public addresses. Separate pending verification, awaiting approval and suspended states. |
+| Landing, registration, login, verification, reset | Explain participant roles and email verification. No public addresses. Separate pending verification and suspended states. |
 | Donor dashboard and lot form | Create, edit available lot, withdraw before pickup. Inputs mirror API; allow explicit unknown allergens. Pair quantity with unit; show pickup pin with address input, photo preview and field-level errors. History shows actual outcome. |
 | Orphanage discovery, requests, receipt | Maintain capacity per unit. List and Leaflet map give approximate distance. Only show actionable request for eligible lots. If another recipient wins, refresh and preserve filters. For receipt show inspection, quantity, use-by, monitoring, OTP resend countdown and separate reject-with-disposition action. |
 | Volunteer job board and pickup | Availability switch and service point; claim reserved job. Assigned view shows contact/address, paired device code and checklist. Explain blocked pickup and allow release. Prevent double submission while pending. |

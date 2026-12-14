@@ -11,6 +11,7 @@ import { authRouter, meRouter, adminRouter, authError } from './auth/routes.js';
 import { donationRouter, photoRouter } from './donations/routes.js';
 import { allocationRouter } from './allocation/routes.js';
 import { deliveryRouter } from './deliveries/routes.js';
+import { notificationRouter } from './notifications/routes.js';
 export const logger = pino();
 export const app = express();
 app.use(helmet());
@@ -28,6 +29,7 @@ app.use('/api/auth', (req, res) => { res.redirect(307, `/api/v1/auth${req.url}`)
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/me', meRouter);
 app.use('/api/v1', deliveryRouter);
+app.use('/api/v1', notificationRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1', allocationRouter);
 app.use('/api/v1/donations', donationRouter);

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiError, authApi } from '../auth/api';
+import { Notifications } from './Notifications';
 import { homePath, isOperational, roleNames } from '../auth/contracts';
 import type { User } from '../auth/contracts';
 import { useAuth } from '../auth/store';
@@ -177,6 +178,7 @@ export function DashboardShell({ user }: { user: User }) {
             </nav>
           </div>
           <div className="fg-top-actions">
+            {operational && <Notifications />}
             {operational && <form className="fg-page-search" role="search" onSubmit={(event) => {
               event.preventDefault();
               const match = items.find((item) => item.label.toLowerCase().includes(search.trim().toLowerCase()) && search.trim());

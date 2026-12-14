@@ -10,7 +10,7 @@ Phase 4A is the existing backend authentication implementation documented in AUT
 
 The existing landing page and independent `/api/health` query remain at `/`. Public routes are `/login`, `/register` (account selection), and `/register/donor`, `/register/orphanage`, `/register/volunteer`. Unknown registration roles return to selection; no public admin registration exists.
 
-Authenticated account routes are `/account/profile`, `/account/profile/edit`, `/account/password` and `/account/status`. Account-status content distinguishes email verification from pending approval. The backend rejects suspended logins with its existing generic invalid-credentials response, and invalidates suspended sessions; the client preserves that policy rather than exposing account existence. Pending users may manage their own profile as permitted by the backend.
+Authenticated account routes are `/account/profile`, `/account/profile/edit`, `/account/password` and `/account/status`. Account status shows email verification or suspension. The backend rejects suspended logins and invalidates suspended sessions. Unverified users may manage their own profile as permitted by the backend.
 
 `RequireAuth` waits for initialization before redirecting an anonymous visitor to `/login`. `RequireRole` checks the current server-provided role and requires verified email plus APPROVED status. It sends cross-role visitors to `/unauthorized` and ineligible users to `/account/status`. The four `/{role}/dashboard` routes contain explicitly labelled placeholders only. The account layout rechecks `/me` on entry, focus and every 60 seconds. Backend authorization remains authoritative on every request.
 
@@ -67,4 +67,4 @@ Registration uses Account, Details, Location and Review steps with client-only p
 
 ## Temporary local dashboard access
 
-For the current development session, `backend/.env` may set `DEV_SKIP_APPROVAL=true` with `NODE_ENV=development`. Verified pending donor, volunteer and orphanage accounts then receive `operational:true` in login, refresh and `GET /me` responses, and route directly to their dashboards. This does not update database approval values. Suspended and unverified accounts stay restricted. Production and test startup reject the flag when it is true. Remove the setting or change it to false to restore the normal approval workflow.
+Verified donors, volunteers and orphanages can enter dashboards without administrator review, including legacy records stored as PENDING. Suspended and unverified accounts stay restricted. Administrators require separate provisioning and active status.

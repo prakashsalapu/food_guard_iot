@@ -70,8 +70,7 @@ test('Google popup cancellation, role preservation, reload and session acceptanc
   await page.getByLabel('Adult contact').fill('Synthetic contact');
   await selectRegistrationPoint(page);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL('/account/status');
-  await expect(page.getByRole('heading', { name: 'Awaiting approval' })).toBeVisible();
+  await expect(page).toHaveURL('/orphanage/dashboard');
   expect(credentials).toBe(1);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });

@@ -63,8 +63,8 @@ export function ProfilePage() {
               </dd>
               <dt>Email verification</dt>
               <dd>{user.verified ? 'Verified' : 'Pending'}</dd>
-              <dt>Approval</dt>
-              <dd>{user.approval.toLowerCase()}</dd>
+              <dt>Account</dt>
+              <dd>{user.approval === 'SUSPENDED' ? 'Suspended' : 'Active'}</dd>
               {user.role === 'VOLUNTEER' && (
                 <>
                   <dt>Availability</dt>

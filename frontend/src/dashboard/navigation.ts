@@ -31,7 +31,7 @@ export const navigation: Record<Role, NavigationItem[]> = {
       'User management',
       'users',
       Users,
-      'Manage participant accounts and approvals.',
+      'Manage participant accounts and suspensions.',
     ),
     item(
       'Device registry',

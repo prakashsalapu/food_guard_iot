@@ -241,7 +241,7 @@ test('multiple tabs serialize cookie rotation and propagate logout', async ({
   await expect(page).toHaveURL('/login');
   await expect(other).toHaveURL('/login');
 });
-test('account approval and suspension states follow the actual backend', async ({
+test('email verification and suspension states follow the actual backend', async ({
   page,
 }) => {
   await page.goto('/login');
@@ -251,7 +251,7 @@ test('account approval and suspension states follow the actual backend', async (
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'Awaiting approval' }),
+    page.getByRole('heading', { name: 'Email verification pending' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL('/login');

@@ -18,7 +18,7 @@ export async function register(input: z.output<typeof registerSchema>) {
   const passwordHash = await bcrypt.hash(input.password, 12);
   try {
     await db().$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { email: input.email, password_hash: passwordHash, role: input.role } });
+      const user = await tx.user.create({ data: { email: input.email, password_hash: passwordHash, role: input.role, approval: 'APPROVED' } });
       await createProfile(tx, user.id, input.displayName, input.adultContact, input.servicePoint);
     });
   } catch (error) {

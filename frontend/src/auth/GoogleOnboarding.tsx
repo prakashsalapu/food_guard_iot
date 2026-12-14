@@ -47,7 +47,7 @@ export function GoogleOnboarding() {
       description={
         context?.step === 'link'
           ? 'Confirm your existing FoodGuard password to use Google with this account.'
-          : 'Finish registration to submit your account for review.'
+          : 'Finish registration to open your account.'
       }
     >
       {!context && !error && <p role="status">Checking Google sign-in…</p>}
@@ -173,7 +173,7 @@ function DetailsForm({
           )}
         />
         <p className="auth-registration-notice">
-          An administrator reviews your account before operational access.
+          A verified email is required for dashboard access.
         </p>
         <FormError message={form.formState.errors.root?.message} />
         <Submit pending={form.formState.isSubmitting}>Create account</Submit>

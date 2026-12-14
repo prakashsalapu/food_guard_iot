@@ -91,16 +91,13 @@ export function AccountStatusPage() {
       <h1>
         {user.approval === 'SUSPENDED'
           ? 'Account suspended'
-          : !user.verified
-            ? 'Email verification pending'
-            : 'Awaiting approval'}
+          : 'Email verification pending'}
       </h1>
       <ul className="fg-approval-steps">
         <li>{user.verified ? <CheckCircle2 /> : <Clock3 />} Email: {user.verified ? 'Verified' : 'Verification pending'}</li>
-        <li>{user.approval === 'APPROVED' ? <CheckCircle2 /> : <Clock3 />} Account review: {user.approval.toLowerCase()}</li>
       </ul>
       <p>
-        Operational access requires verified email and approval. You can manage
+        Dashboard access requires a verified email and an active account. You can manage
         your profile while waiting.
       </p>
       {!user.verified && (

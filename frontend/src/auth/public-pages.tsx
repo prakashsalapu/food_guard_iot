@@ -112,8 +112,8 @@ export function LoginPage() {
         </Link>
       </p>
       <p className="auth-availability">
-        Email verification and password recovery aren’t available yet. New
-        accounts require review before operational access.
+        Email verification and password recovery aren’t available yet. Email
+        verification is required before operational access.
       </p>
     </AuthFrame>
   );
@@ -200,10 +200,6 @@ export function AccountSelectionPage() {
           {submitArrow}
         </button>
       </form>
-      <p className="auth-role-review">
-        Every participant completes an account review. Administrator accounts
-        are provisioned separately.
-      </p>
       {!google && <GoogleButton signup role={selected} />}
       <p className="auth-switch">
         Already part of FoodGuard?{' '}
@@ -242,7 +238,7 @@ function PasswordGuidance() {
           : 'Use a unique passphrase with at least 12 characters.'}
       </span>
       <small>
-        Up to 72 UTF-8 bytes. Your password is never shown in the review.
+        Up to 72 UTF-8 bytes. Your password is never shown publicly.
       </small>
     </div>
   );
@@ -374,14 +370,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
           <p>{notice}</p>
           <div className="auth-completion-next">
             <strong>What happens next?</strong>
-            <p>{import.meta.env.DEV
-              ? 'In local development, verified accounts can sign in without administrator approval. Email verification delivery is not yet available.'
-              : 'Email verification and account approval are required before operational access. Email verification delivery is not yet available.'}</p>
-            {!import.meta.env.DEV && role === 'ORPHANAGE' && (
-              <p>
-                Your receiving organization also requires administrator review.
-              </p>
-            )}
+            <p>Email verification is required before operational access. Verification delivery is not yet available.</p>
           </div>
           <Link className="primary-button" to="/login">
             <span>Go to sign in</span>
@@ -515,7 +504,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                 {step === 3 && (
                   <>
                     <p className="auth-step-explanation">
-                      Check your details before submitting for account review.
+                      Check your details before creating your account.
                     </p>
                     <dl className="auth-registration-review">
                       <div>
@@ -541,9 +530,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                         </dd>
                       </div>
                     </dl>
-                    <p className="auth-registration-notice">{import.meta.env.DEV
-                      ? 'Verified accounts can sign in without administrator approval in local development. Verification delivery is not yet available.'
-                      : 'Registration is subject to email verification and account approval. Verification delivery is not yet available.'}</p>
+                    <p className="auth-registration-notice">Email verification is required for dashboard access. Verification delivery is not yet available.</p>
                   </>
                 )}
               </div>

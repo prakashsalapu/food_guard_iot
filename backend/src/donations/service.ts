@@ -5,6 +5,7 @@ import { geographyPoint } from '../database/geography.js';
 import { insertDonation, lockDonation, readDonation, donationDto, donationPage, historyPage, lockedIdentity, transaction, type Tx } from './repository.js';
 import { decodeCursor, type DonationInput, type DonationUpdate, type ListInput } from './schemas.js';
 import { operationalEligibility } from '../auth/eligibility.js';
+import { env } from '../config/env.js';
 
 export async function eligibleDonor(tx: Tx, principal: Principal) {
   return eligibleActor(tx, principal, ['DONOR']);
@@ -52,7 +53,14 @@ export async function createDonation(principal: Principal, input: DonationInput,
     await verifyPhoto(tx, input.photoId, principal.id);
     validateFood(input);
     const id = await insertDonation(tx, principal.id, input);
-    await event(tx, id, principal.id, null, 'AVAILABLE', 'Published by donor.', requestId);
+    const published = await event(tx, id, principal.id, null, 'AVAILABLE', 'Published by donor.', requestId);
+    await tx.$executeRaw`INSERT INTO notifications(owner_id,event_id,kind,resource_id)
+      SELECT p.user_id,${published.id}::uuid,'DONATION_AVAILABLE',${id}::uuid FROM profiles p
+      JOIN users u ON u.id=p.user_id JOIN donations d ON d.id=${id}::uuid
+      WHERE u.role='ORPHANAGE' AND u.verified_at IS NOT NULL AND u.approval IN ('APPROVED','PENDING')
+        AND ST_DWithin(p.service_point,d.pickup_point,${env.MATCH_RADIUS_M})
+        AND EXISTS (SELECT 1 FROM capacities c WHERE c.orphanage_id=u.id AND c.unit=d.unit AND c.maximum-c.reserved>=d.quantity)
+      ON CONFLICT(owner_id,event_id) DO NOTHING`;
     return readDonation(tx, id);
   });
 }

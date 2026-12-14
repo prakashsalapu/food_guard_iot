@@ -387,17 +387,21 @@ describe('routing and validation', () => {
   });
   it.each([
     { verified: false },
-    { approval: 'PENDING' as const },
     { approval: 'SUSPENDED' as const },
   ])('blocks an ineligible account: %j', (patch) => {
     acceptSession({ ...session, user: { ...user, ...patch } });
     guards('/protected');
     expect(screen.getByText('Pending account')).toBeTruthy();
   });
-  it('allows a verified pending donor only when the server grants development operational access', () => {
-    acceptSession({ ...session, user: { ...user, approval: 'PENDING', operational: true } });
+  it('allows a verified pending donor without administrator review', () => {
+    acceptSession({ ...session, user: { ...user, approval: 'PENDING' } });
     guards('/protected');
     expect(screen.getByText('Protected dashboard')).toBeTruthy();
+  });
+  it('blocks a pending administrator', () => {
+    acceptSession({ ...session, user: { ...user, role: 'ADMIN', approval: 'PENDING' } });
+    guards('/protected', 'ADMIN');
+    expect(screen.getByText('Pending account')).toBeTruthy();
   });
   it('still blocks a suspended account when operational access is claimed', () => {
     acceptSession({ ...session, user: { ...user, approval: 'SUSPENDED', operational: true } });

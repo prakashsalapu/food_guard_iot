@@ -72,8 +72,8 @@ export const summary = (j: {
 export function nearbyWhere(volunteer: string, radius: number) {
   return Prisma.sql`j.status='AWAITING_CLAIM' AND j.volunteer_id IS NULL AND d.status='RESERVED'
     AND r.status='ACCEPTED' AND d.use_by>clock_timestamp() AND p.available
-    AND EXISTS (SELECT 1 FROM users u WHERE u.id=d.donor_id AND (u.approval='APPROVED' OR (${env.DEV_SKIP_APPROVAL} AND u.approval='PENDING')) AND u.verified_at IS NOT NULL)
-    AND EXISTS (SELECT 1 FROM users u WHERE u.id=j.orphanage_id AND (u.approval='APPROVED' OR (${env.DEV_SKIP_APPROVAL} AND u.approval='PENDING')) AND u.verified_at IS NOT NULL)
+    AND EXISTS (SELECT 1 FROM users u WHERE u.id=d.donor_id AND u.approval IN ('APPROVED','PENDING') AND u.verified_at IS NOT NULL)
+    AND EXISTS (SELECT 1 FROM users u WHERE u.id=j.orphanage_id AND u.approval IN ('APPROVED','PENDING') AND u.verified_at IS NOT NULL)
     AND ST_DWithin(d.pickup_point,p.service_point,${radius})
     AND NOT EXISTS (SELECT 1 FROM deliveries busy WHERE busy.volunteer_id=${volunteer}::uuid
       AND busy.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD'))`;
@@ -192,7 +192,7 @@ export async function event(
     await tx.$executeRaw`INSERT INTO notifications(owner_id,event_id,kind,resource_id)
       SELECT p.user_id,${audit.id}::uuid,'DELIVERY_AVAILABLE',${j.id}::uuid FROM profiles p
       JOIN users u ON u.id=p.user_id JOIN donations d ON d.id=${j.donation_id}::uuid
-      WHERE p.available AND u.role='VOLUNTEER' AND u.verified_at IS NOT NULL AND (u.approval='APPROVED' OR (${env.DEV_SKIP_APPROVAL} AND u.approval='PENDING'))
+      WHERE p.available AND u.role='VOLUNTEER' AND u.verified_at IS NOT NULL AND u.approval IN ('APPROVED','PENDING')
         AND d.use_by>clock_timestamp() AND ST_DWithin(p.service_point,d.pickup_point,${env.MATCH_RADIUS_M})
         AND NOT EXISTS (SELECT 1 FROM deliveries busy WHERE busy.volunteer_id=p.user_id
           AND busy.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD'))

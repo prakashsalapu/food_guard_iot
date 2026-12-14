@@ -9,13 +9,13 @@ Coordinate one surplus-food lot from posting to documented receipt or disposal. 
 ## Functional requirements
 
 - **FR-01** Users shall register as donor, orphanage or volunteer, verify email, sign in, sign out and reset passwords. Admin accounts shall be provisioned separately.
-- **FR-02** The server shall enforce role and resource ownership checks on every API and socket subscription. Pending or suspended accounts shall not perform operational actions.
-- **FR-03** Admin shall approve or suspend accounts, manage devices, inspect all operational records and resolve incidents. Administrative changes shall be audited.
+- **FR-02** The server shall enforce role and resource ownership checks on every API and socket subscription. Public participants with verified email may perform operational actions without account review; unverified or suspended accounts shall not. Administrators require separate provisioning.
+- **FR-03** Admin shall suspend or reactivate accounts, manage devices, inspect all operational records and resolve incidents. Administrative changes shall be audited.
 - **FR-04** Donor shall create and manage own donations, see assigned delivery progress and receive status notifications.
 - **FR-05** Orphanage shall maintain capacity, location and contact information; view eligible donations, request food, track assigned deliveries and confirm or reject receipt.
 - **FR-06** Volunteer shall maintain availability, view eligible jobs, claim assigned work, record pickup, pair a device, share location and report delivery exceptions.
 - **FR-07** Donor shall submit food category, description, servings or weight with unit, preparation time, declared use-by time, allergens (including unknown), storage history, pickup coordinates and optional photo. Reject invalid or expired submissions.
-- **FR-08** System shall match approved orphanages by capacity and distance (default 5 km, configurable) and notify eligible volunteers. Exact addresses shall be disclosed only to assigned parties.
+- **FR-08** System shall match eligible orphanages by capacity and distance (default 5 km, configurable) and notify eligible volunteers. Exact addresses shall be disclosed only to assigned parties.
 - **FR-09** Orphanage shall request an available donation. First eligible accepted request reserves it atomically; concurrent requests shall not allocate the same donation twice.
 - **FR-10** An eligible volunteer shall claim a reserved delivery atomically. The system shall prevent duplicate active assignments and support cancellation or reassignment before pickup.
 - **FR-11** Volunteer shall record pickup time, checklist, packaging condition and device assignment. Missing required inspection or device assignment shall prevent monitored transit.

@@ -88,7 +88,7 @@ function visit(path: string) {
         <Route path="/register" element={<AccountSelectionPage />} />
         <Route path="/register/google" element={<GoogleOnboarding />} />
         <Route path="/register/:role" element={<RegistrationPage />} />
-        <Route path="/account/status" element={<h1>Pending approval</h1>} />
+        <Route path="/account/status" element={<h1>Email verification pending</h1>} />
         <Route
           path="/orphanage/dashboard"
           element={<h1>Orphanage dashboard</h1>}
@@ -119,7 +119,7 @@ it('completes passwordless onboarding from login after explicit role, contact an
   fireEvent.click(await screen.findByText('Select test point'));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm Location' }));
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
-  await screen.findByText('Pending approval');
+  await screen.findByText('Orphanage dashboard');
   expect(register).toHaveBeenCalledWith(flowId, {
     role: 'ORPHANAGE',
     displayName: next.displayName,
@@ -149,7 +149,7 @@ it('requires explicit password confirmation for a collision from role onboarding
   fireEvent.click(
     screen.getByRole('button', { name: 'Link account and sign in' }),
   );
-  await screen.findByText('Pending approval');
+  await screen.findByText('Orphanage dashboard');
   expect(link).toHaveBeenCalledWith(flowId, 'test password');
 });
 it('routes a returning approved identity using the FoodGuard session', async () => {

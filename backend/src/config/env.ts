@@ -5,7 +5,6 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   FRONTEND_ORIGIN: z.url().default('http://localhost:5173'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DEV_SKIP_APPROVAL: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   JWT_SECRET: z.string().min(32).optional(),
   JWT_ISSUER: z.string().min(1).default('foodguard'),
   GOOGLE_CLIENT_ID: z.string().trim().transform(value => value || undefined).optional(),
@@ -19,7 +18,6 @@ const schema = z.object({
   RECEIPT_SMTP_URL: z.url().refine(value => new URL(value).protocol === 'smtps:', 'Use TLS SMTP.').optional(),
   RECEIPT_EMAIL_FROM: z.email().optional(),
 }).superRefine((value, ctx) => {
-  if (value.DEV_SKIP_APPROVAL && value.NODE_ENV !== 'development') ctx.addIssue({ code: 'custom', path: ['DEV_SKIP_APPROVAL'], message: 'Approval bypass is allowed only in development.' });
   if (value.NODE_ENV === 'production' && !value.JWT_SECRET) ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET is required in production.' });
   if (value.NODE_ENV === 'production' && !value.FRONTEND_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['FRONTEND_ORIGIN'], message: 'Production frontend origin requires HTTPS.' });
   if (value.COOKIE_SAME_SITE === 'none' && !value.FRONTEND_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['COOKIE_SAME_SITE'], message: 'Cross-site cookies require HTTPS.' });

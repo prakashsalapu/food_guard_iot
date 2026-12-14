@@ -22,7 +22,7 @@ for (const role of roles) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Synthetic participant');
-    await expect(page.locator('.fg-stat, .fg-metric')).toHaveCount(4);
+    await expect(page.locator('.fg-stat, .fg-metric')).toHaveCount(role === 'ADMIN' ? 3 : 4);
     if (role === 'DONOR') {
       await expect(page.getByRole('heading', { name: 'Donation overview' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Food types donated' })).toBeVisible();
@@ -57,10 +57,10 @@ for (const role of roles) {
   });
 }
 
-test('pending volunteer remains on account status and can refresh approval', async ({ page }) => {
-  let approved = false;
+test('unverified volunteer remains on account status and can refresh verification', async ({ page }) => {
+  let verified = false;
   let loggedIn = false;
-  const user = () => ({ id: 'a0000000-0000-4000-8000-000000000001', role: 'VOLUNTEER', approval: approved ? 'APPROVED' : 'PENDING', verified: true });
+  const user = () => ({ id: 'a0000000-0000-4000-8000-000000000001', role: 'VOLUNTEER', approval: 'PENDING', verified });
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/auth/csrf')) return route.fulfill({ json: { data: { csrfToken: 'test-csrf' } } });
@@ -75,10 +75,10 @@ test('pending volunteer remains on account status and can refresh approval', asy
   await page.getByLabel('Password', { exact: true }).fill('Synthetic-passphrase-2026');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/account/status');
-  await expect(page.getByRole('heading', { name: 'Awaiting approval' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Email verification pending' })).toBeVisible();
   await page.goto('/volunteer/dashboard');
   await expect(page).toHaveURL('/account/status');
-  approved = true;
+  verified = true;
   await page.getByRole('button', { name: 'Check account status' }).click();
   await expect(page).toHaveURL('/volunteer/dashboard');
 });
