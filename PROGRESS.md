@@ -599,3 +599,9 @@ Verification after the final changes: frontend tests passed 48/48, strict typech
 The deployed browser console showed `Invalid URL` from the old notification socket code: production Axios uses relative `/api/v1`, but the deployed bundle called `new URL('/api/v1')` without a base origin. The source was corrected to resolve the relative base against `window.location.origin`; the screenshot confirms the currently deployed Vercel bundle predates that correction. Added `Cross-Origin-Opener-Policy: same-origin-allow-popups` to both Vercel configurations to support Google Identity Services popup messaging while preserving the existing `/api` proxy.
 
 The `GET /api/v1/auth/csrf` 401 shown during anonymous session bootstrap is expected when no refresh cookie exists; it is not a credential leak or a CSRF bypass. The fatal dashboard error was the invalid URL exception. Frontend tests (48), strict typecheck and production build passed after the source fix. The latest source must be redeployed to Vercel before live verification; no external deployment was performed from this workspace.
+
+## Vercel notification transport follow-up - 14 December 2026
+
+The next deployed console showed Socket.IO attempting `wss://food-guard-iot.vercel.app/api/socket.io`; Vercel's configured rewrite proxies REST but does not provide a WebSocket upgrade path. Production now skips the Socket.IO connection when the API base is relative and retains the existing 30-second notification REST polling and focus refresh. Local direct-API development still uses realtime sockets. This removes the repeated WebSocket failures without changing authentication or notification authorization.
+
+Final frontend verification after this change: 48 tests passed, strict typecheck passed, and production build passed with only the existing Zod annotation and large-chunk warnings. Vercel must be redeployed with this latest bundle before the browser console can confirm the fix.

@@ -36,7 +36,10 @@ export function Notifications() {
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
   } });
   useEffect(() => {
-    if (!token || !user) return;
+    // Vercel rewrites REST requests but does not proxy Socket.IO upgrades.
+    // Production therefore uses the 30-second REST poll and focus refresh;
+    // realtime sockets are limited to local Vite development.
+    if (!import.meta.env.DEV || !token || !user) return;
     const socketOrigin = new URL(
       accountClient.defaults.baseURL!,
       window.location.origin,
