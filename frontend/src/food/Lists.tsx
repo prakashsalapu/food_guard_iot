@@ -117,9 +117,12 @@ export function LotList({
   );
   const [search, setSearch] = useState('');
   const [validation, setValidation] = useState('');
-  const rows = q.data?.pages.flatMap((p) => p.data) ?? [];
+  const rows =
+    q.data?.pages?.flatMap((page) =>
+      Array.isArray(page?.data) ? page.data : [],
+    ) ?? [];
   const visible = rows.filter((lot) =>
-    [lot.description, ...lot.allergens]
+    [lot.description, ...(lot.allergens ?? [])]
       .join(' ')
       .toLowerCase()
       .includes(search.trim().toLowerCase()),

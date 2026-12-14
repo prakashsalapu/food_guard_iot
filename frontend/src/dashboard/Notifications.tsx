@@ -37,7 +37,11 @@ export function Notifications() {
   } });
   useEffect(() => {
     if (!token || !user) return;
-    const socket = io(new URL(accountClient.defaults.baseURL!).origin, { path: '/api/socket.io', auth: { accessToken: token }, transports: ['websocket'] });
+    const socketOrigin = new URL(
+      accountClient.defaults.baseURL!,
+      window.location.origin,
+    ).origin;
+    const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token }, transports: ['websocket'] });
     const refresh = () => { void cache.invalidateQueries({ queryKey: ['private'] }); void cache.invalidateQueries({ queryKey: ['private', 'notifications'] }); };
     socket.on('connect', refresh);
     socket.on('notification-created', () => { setToast('New FoodGuard update'); refresh(); });
@@ -52,8 +56,8 @@ export function Notifications() {
     {open && <div className="fg-notification-menu"><div><strong>Notifications</strong><button type="button" disabled={!q.data?.unread || all.isPending} onClick={() => all.mutate()}>Mark all read</button></div>
       {q.isError && <p role="alert">{apiError(q.error).message}</p>}
       {q.isPending && <p>Loading notifications…</p>}
-      {q.data?.items.length === 0 && <p>No notifications yet.</p>}
-      {q.data?.items.map(item => <button type="button" key={item.id} className={item.readAt ? '' : 'unread'} onClick={() => { if (!item.readAt) mark.mutate(item.id); setOpen(false); navigate(path(item, user.role)); }}><strong>{title(item.kind)}</strong><span>{item.kind.replaceAll('_', ' ').replaceAll('-', ' ')}</span><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></button>)}
+      {q.data?.items?.length === 0 && <p>No notifications yet.</p>}
+      {q.data?.items?.map(item => <button type="button" key={item.id} className={item.readAt ? '' : 'unread'} onClick={() => { if (!item.readAt) mark.mutate(item.id); setOpen(false); navigate(path(item, user.role)); }}><strong>{title(item.kind)}</strong><span>{item.kind.replaceAll('_', ' ').replaceAll('-', ' ')}</span><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></button>)}
     </div>}
     {toast && <div role="status" className="fg-notification-toast" onClick={() => setToast('')}>{toast}</div>}
   </div>;
