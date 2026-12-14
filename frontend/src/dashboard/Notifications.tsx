@@ -19,6 +19,7 @@ function path(item: Item, role: string) {
 }
 export function Notifications() {
   const user = useAuth(s => s.user);
+  const userId = useAuth(s => s.user?.id);
   const token = useAuth(s => s.accessToken);
   const cache = useQueryClient();
   const navigate = useNavigate();
@@ -39,20 +40,20 @@ export function Notifications() {
     // Vercel rewrites REST requests but does not proxy Socket.IO upgrades.
     // Production therefore uses the 30-second REST poll and focus refresh;
     // realtime sockets are limited to local Vite development.
-    if (!import.meta.env.DEV || !token || !user) return;
+    if (!import.meta.env.DEV || !token || !userId) return;
     const socketOrigin = new URL(
       accountClient.defaults.baseURL!,
       window.location.origin,
     ).origin;
     const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token }, transports: ['websocket'] });
-    const refresh = () => { void cache.invalidateQueries({ queryKey: ['private'] }); void cache.invalidateQueries({ queryKey: ['private', 'notifications'] }); };
+    const refresh = () => { void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' }); };
     socket.on('connect', refresh);
     socket.on('notification-created', () => { setToast('New FoodGuard update'); refresh(); });
     socket.on('delivery-updated', refresh);
     socket.on('location-updated', refresh);
     window.addEventListener('focus', refresh);
     return () => { window.removeEventListener('focus', refresh); socket.disconnect(); };
-  }, [token, user, cache]);
+  }, [token, userId, cache]);
   if (!user) return null;
   return <div className="fg-notifications">
     <button type="button" className="fg-icon-button" aria-label={`Notifications, ${q.data?.unread ?? 0} unread`} onClick={() => setOpen(!open)}><Bell size={19} />{q.data?.unread ? <span>{q.data.unread}</span> : null}</button>
