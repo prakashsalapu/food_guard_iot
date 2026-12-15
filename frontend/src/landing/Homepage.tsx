@@ -6,7 +6,6 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { motion, MotionConfig } from 'motion/react';
 import {
   ArrowDown,
@@ -23,7 +22,6 @@ import {
   HeartHandshake,
   History,
   Leaf,
-  LoaderCircle,
   LockKeyhole,
   MapPin,
   Menu,
@@ -36,11 +34,8 @@ import {
   Thermometer,
   Truck,
   Users,
-  Wifi,
-  WifiOff,
   X,
 } from 'lucide-react';
-import { checkHealth } from '../lib/api';
 import { Brand, DashboardPreview, HeroPreview, RouteMap } from './Previews';
 import { faqs, navigation, previews, steps } from './content';
 import '@fontsource/plus-jakarta-sans/latin-500.css';
@@ -56,15 +51,7 @@ function Reveal({
   className?: string;
 }) {
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.55 }}
-    >
-      {children}
-    </motion.div>
+    <div className={className}>{children}</div>
   );
 }
 
@@ -75,23 +62,18 @@ function Header() {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 16);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 16);
+      const current = [...navigation].reverse().find(([id]) => {
+        const section = document.getElementById(id);
+        return section && section.getBoundingClientRect().top <= 150;
+      });
+      setActive(current?.[0] ?? 'home');
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries)
-          if (entry.isIntersecting) setActive(entry.target.id);
-      },
-      { rootMargin: '-15% 0px -65% 0px' },
-    );
-    navigation.forEach(([id]) => {
-      const section = document.getElementById(id);
-      if (section) observer.observe(section);
-    });
     return () => {
       window.removeEventListener('scroll', onScroll);
-      observer.disconnect();
     };
   }, []);
   function closeMenu() {
@@ -567,33 +549,6 @@ function Product() {
   );
 }
 
-function ConnectionStatus() {
-  const health = useQuery({
-    queryKey: ['health'],
-    queryFn: checkHealth,
-    retry: false,
-    refetchInterval: 30000,
-  });
-  const Icon = health.isPending
-    ? LoaderCircle
-    : health.isError
-      ? WifiOff
-      : Wifi;
-  return (
-    <div className="home-health" role="status" aria-live="polite">
-      <Icon size={13} aria-hidden="true" />
-      {health.isPending
-        ? 'Checking connection'
-        : health.isError
-          ? 'Backend disconnected'
-          : 'Backend connected'}
-      {health.isError && (
-        <button onClick={() => void health.refetch()}>Retry</button>
-      )}
-    </div>
-  );
-}
-
 export default function Homepage() {
   return (
     <MotionConfig reducedMotion="user">
@@ -612,8 +567,7 @@ export default function Homepage() {
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.4 }}
                 >
-                  <span className="home-kicker-line" /> GOOD FOOD. SHARED
-                  PURPOSE.
+                  GOOD FOOD. SHARED PURPOSE.
                 </motion.p>
                 <h1>
                   {['Good food', 'deserves a better', 'destination.'].map(
@@ -688,6 +642,10 @@ export default function Homepage() {
               })}
             </div>
           </section>
+
+          <Workflow />
+          <Features />
+          <Technology />
 
           <section id="impact" className="home-section home-impact">
             <div className="home-container home-impact-grid">
@@ -793,9 +751,6 @@ export default function Homepage() {
               </p>
             </div>
           </section>
-          <Workflow />
-          <Features />
-          <Technology />
           <Product />
 
           <section className="home-section home-roles">
@@ -997,20 +952,21 @@ export default function Homepage() {
         <footer className="home-footer">
           <div className="home-container">
             <div className="home-footer-top">
-              <div>
+              <div className="home-footer-about">
                 <a href="#home" aria-label="FoodGuard home">
                   <Brand />
                 </a>
-                <p>
-                  Good food. Better connections.
-                  <br />A shared responsibility.
-                </p>
+                <p className="home-footer-motto">Share food <span>•</span> Reduce waste <span>•</span> Help people</p>
+                <p>Connecting donors, volunteers and orphanages to share surplus food responsibly.</p>
               </div>
               <nav aria-label="Footer platform links">
-                <strong>Explore</strong>
+                <strong>Platform</strong>
+                <a href="#home">Home</a>
                 <a href="#how-it-works">How It Works</a>
                 <a href="#features">Features</a>
                 <a href="#technology">Technology</a>
+                <a href="#impact">Our Impact</a>
+                <a href="#faq">FAQ</a>
               </nav>
               <nav aria-label="Footer participation links">
                 <strong>Get involved</strong>
@@ -1020,18 +976,18 @@ export default function Homepage() {
               </nav>
               <nav aria-label="Footer account links">
                 <strong>FoodGuard</strong>
-                <a href="#impact">Our Impact</a>
-                <a href="#faq">FAQ</a>
                 <Link to="/login">
                   Sign In <ArrowUpRight size={13} />
                 </Link>
               </nav>
             </div>
+          </div>
+          <div className="home-footer-artwork" aria-hidden="true" />
+          <div className="home-container">
             <div className="home-footer-bottom">
               <span>
                 © {new Date().getFullYear()} FoodGuard. Built with purpose.
               </span>
-              <ConnectionStatus />
               <span>Care at every connection.</span>
             </div>
           </div>

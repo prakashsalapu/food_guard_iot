@@ -63,11 +63,6 @@
   line-height: 1.6;
   margin: 0 0 23px;
 }
-.home-kicker-line {
-  height: 1px;
-  width: 29px;
-  background: #059669;
-}
 .home-dot {
   display: inline-block;
   width: 6px;
@@ -141,6 +136,9 @@
   outline: 3px solid #059669;
   outline-offset: 5px;
 }
+.foodguard-home h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
 .home-header {
   height: 88px;
   position: sticky;
@@ -199,7 +197,7 @@
 .home-desktop-nav a[aria-current] {
   color: #047857;
 }
-.home-desktop-nav a[aria-current]:after {
+.home-desktop-nav a:after {
   content: '';
   position: absolute;
   bottom: 4px;
@@ -207,6 +205,14 @@
   right: 0;
   height: 2px;
   background: #059669;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s ease;
+}
+.home-desktop-nav a[aria-current]:after,
+.home-desktop-nav a:hover:after,
+.home-desktop-nav a:focus-visible:after {
+  transform: scaleX(1);
 }
 .home-nav-actions {
   display: flex;
@@ -1915,19 +1921,6 @@
   color: #8a978c;
   font-size: 9px;
 }
-.home-health {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #728576;
-}
-.home-health button {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  min-height: 24px;
-  padding: 0 5px;
-  color: #426f4e;
-}
 @keyframes home-data {
   0% {
     left: 0;
@@ -1943,6 +1936,11 @@
     left: 100%;
     opacity: 0;
   }
+}
+@keyframes home-data-vertical {
+  0% { top: 0; opacity: 0; }
+  25%, 80% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
 }
 @keyframes home-in {
   from {
@@ -2724,7 +2722,7 @@
     width: 4px;
     left: -1.5px;
     top: 0;
-    animation: none;
+    animation: home-data-vertical 4s ease-in-out infinite;
   }
   .home-esp32 {
     width: 140px;
@@ -2987,9 +2985,6 @@
   .home-footer-bottom > span:last-child {
     display: none;
   }
-  .home-health {
-    font-size: 8px;
-  }
   .home-desktop-break {
     display: none;
   }
@@ -3146,4 +3141,141 @@
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* Match the authenticated dashboard's surfaces and typography. */
+.foodguard-home {
+  --home-emerald: #15803d;
+  --home-forest: #0c4d32;
+  --home-deep: #093b29;
+  --home-mint: #dcf5b4;
+  --home-muted: #5f7066;
+  --home-border: #e5e4d6;
+  color: #18251b;
+  background: #fbf8ef;
+}
+.foodguard-home h1, .foodguard-home h2, .foodguard-home h3 { font-weight: 700; }
+.home-header, .home-header.is-scrolled, .home-mobile-menu { background: #fffef9; border-color: #e5e4d6; }
+.home-brand, .home-text-link, .home-final h2 { color: #0c4d32; }
+.home-brand-icon, .home-brand-period, .home-kicker, .home-feature > svg, .home-feature-icon { color: #15803d; }
+.home-dot, .home-desktop-nav a[aria-current]:after { background: #15803d; }
+.home-button { background: #15803d; border-radius: 8px; font-weight: 650; gap: 8px; }
+.home-button:hover { background: #126c34; transform: none; box-shadow: none; }
+.home-button-outline { background: #fffef9; border-color: #e5e4d6; color: #0c4d32; }
+.home-button-outline:hover { color: white; }
+.home-hero, .home-workflow, .home-product, .home-tracking { background: #fbf8ef; }
+.home-solution, .home-features, .home-roles, .home-faq { background: #f8f2df; border-color: #e5e4d6; }
+.home-feature, .home-role, .home-step-visual, .home-hero-window, .home-dashboard, .home-tracking-preview {
+  background: #fffef9;
+  border: 1px solid #e5e4d6;
+  border-radius: 16px;
+  box-shadow: 0 5px 18px rgba(39, 69, 43, 0.06);
+}
+.home-role { padding: 24px; }
+.home-feature-monitoring, .home-feature-access { background: #fffef9; }
+.home-step-visual { background: #f8f2df; }
+.home-workflow-orbit > div { background: #0c4d32; color: #dcf5b4; border-color: #e5e4d6; transform: none; animation: none; }
+.home-impact-art {
+  background: linear-gradient(0deg, rgba(9, 59, 41, .88), rgba(9, 59, 41, .48)), url('../auth/assets/community-donations.jpg') center / cover;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.home-impact-art .home-kicker, .home-impact-words, .home-impact-art-bottom { color: #fffef9; }
+.home-technology { background: #093b29; }
+.home-final { background: #eaf5ed; }
+.home-final h2 span { color: #15803d; }
+.home-final-mark { display: none; }
+.home-footer { background: #fffef9; }
+.home-footer-top nav a { min-height: 44px; font-size: 13px; }
+.home-menu-toggle, .home-mobile-top button { min-width: 44px; min-height: 44px; }
+.home-product-tabs > button { min-height: 44px; }
+.home-desktop-nav a,
+.home-mobile-menu nav a {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 550;
+}
+.home-desktop-nav a[aria-current] { font-weight: 700; }
+.home-header,
+.home-header.is-scrolled,
+.home-footer {
+  background: #0d281c;
+  border-color: #ffffff24;
+}
+.home-header .home-brand,
+.home-footer .home-brand,
+.home-header .home-desktop-nav a,
+.home-header .home-sign-in,
+.home-header .home-menu-toggle,
+.home-footer-top nav strong {
+  color: #fff;
+}
+.home-header .home-brand-icon,
+.home-header .home-brand-period,
+.home-footer .home-brand-icon,
+.home-footer .home-brand-period,
+.home-header .home-desktop-nav a:hover,
+.home-header .home-desktop-nav a[aria-current],
+.home-footer-top nav a:hover {
+  color: #a3e66f;
+}
+.home-header .home-desktop-nav a:after { background: #a3e66f; }
+.home-header .home-mobile-menu {
+  background: #0d281c;
+  color: #fff;
+}
+.home-mobile-menu nav a { color: #fff; border-color: #ffffff24; }
+.home-mobile-menu nav small { color: #a3e66f; }
+.home-footer-top > div > p,
+.home-footer-top nav a,
+.home-footer-bottom { color: #c3d4c7; }
+.home-footer-bottom { border-color: #ffffff24; }
+.foodguard-home :where(.home-header, .home-footer) :where(a, button):focus-visible {
+  outline-color: #a3e66f;
+}
+@media (max-width: 640px) {
+  .home-container { width: calc(100% - 32px); }
+  .home-section { padding-block: 56px; }
+  .home-hero-copy h1 { font-size: clamp(36px, 9vw, 54px); letter-spacing: -0.04em; }
+  .home-hero-actions { flex-wrap: wrap; gap: 8px 16px; }
+  .home-nav-actions .home-button { min-height: 44px; font-size: 12px; }
+  .home-roles-grid { grid-template-columns: 1fr; gap: 12px; }
+  .home-role h3 { min-height: 0; }
+  .home-role > a { font-size: 13px; }
+  .home-footer-top nav a { font-size: 13px; }
+  .home-product-tabs > button { font-size: 11px; }
+}
+
+/* Footer artwork sits below the navigation, aligned with the divider. */
+.home-footer { padding: 24px 0 0; background: #0d281c; color: #fff4d6; }
+.home-footer-artwork {
+  height: clamp(80px, 8vw, 160px);
+  background: url('/foodguard/footerOverlayer.png') center top / auto 125% repeat-x;
+  opacity: 0.25;
+  pointer-events: none;
+}
+.home-footer-top { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 36px; padding-bottom: 0; }
+.home-footer-about { min-width: 0; padding: 0 24px 0 0; border-right: 1px solid #a3e66f66; }
+.home-footer .home-brand { font-size: clamp(24px, 2.5vw, 38px); }
+.home-footer .home-brand-icon { width: 42px; height: 42px; }
+.home-footer .home-brand-icon svg { width: 34px; height: 34px; }
+.home-footer-top > .home-footer-about > p { color: #fff4d6; font-size: 14px; line-height: 1.7; max-width: 360px; }
+.home-footer-top > .home-footer-about > .home-footer-motto { display: inline-block; padding: 6px 12px; border-radius: 8px; background: #fff4d6; color: #0d281c; font-size: 12px; font-weight: 700; }
+.home-footer-motto span { color: #d97706; padding: 0 3px; }
+.home-footer-top nav { gap: 4px; }
+.home-footer-top nav strong { color: #fff4d6; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+.home-footer-top nav strong::after { content: ''; display: block; width: 36px; height: 3px; margin-top: 8px; border-radius: 2px; background: #d97706; }
+.home-footer-top nav a { min-height: 0; color: #fff4d6; line-height: 1.4; }
+.home-footer-bottom { padding: 14px 0; border-color: #fff4d655; color: #fff4d6; font-size: 12px; }
+@media (max-width: 900px) {
+  .home-footer-top { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+  .home-footer-top > .home-footer-about { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid #a3e66f66; }
+}
+@media (max-width: 640px) {
+  .home-footer-top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+  .home-footer-top > .home-footer-about { grid-column: 1 / -1; padding-bottom: 12px; }
+  .home-footer-top nav { gap: 0; }
+  .home-footer-top nav strong { margin-bottom: 4px; }
+  .home-footer-top nav a { min-height: 32px; }
+  .home-footer-bottom { line-height: 1.6; }
 }

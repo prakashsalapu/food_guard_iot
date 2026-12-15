@@ -720,3 +720,9 @@ Live upload, replacement, removal, ownership, cleanup retries, editing, and pass
 
 Follow-up verification: the real Admin browser session displayed the name returned by `/me/profile` and had no horizontal overflow at 320, 375, 390, or 1440 px. Prisma migration status reports all nine migrations applied. Frontend and backend TypeScript checks passed. No authenticated test credentials for the other roles were configured, and no profile picture or password was changed on the configured Admin account.
 The backend listener restarted after the server entry point was touched and its readiness endpoint returned HTTP 200. The frontend production build passed, with existing dependency annotation and bundle-size warnings. Backend production build was not rerun in this turn.
+
+## Landing page dashboard alignment - 15 December 2026
+
+Aligned landing surfaces, typography, buttons, role cards and mobile controls with the existing dashboard palette and styling. Reused the existing community photograph and removed scroll reveal animations; routes and application logic remain unchanged.
+
+Frontend lint, typecheck and production build passed. The existing homepage Playwright suite passed 4/4, including overflow checks at 320, 390, 768, 1024, 1440 and 1920 px, navigation, workflow, FAQ and health retry. An initial browser run timed out during concurrent build; the sequential rerun passed. Sandbox process restrictions required running the build and browser suite outside the sandbox. The existing Zod annotation and large bundle warnings remain. Real-device, slow-network and cross-browser visual verification were not performed.

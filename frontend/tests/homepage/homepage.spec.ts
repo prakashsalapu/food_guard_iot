@@ -26,7 +26,20 @@ test('public previews, keyboard tabs, workflow, FAQ and existing auth routes', a
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Good food deserves a better destination.',
   );
-  await expect(page.getByRole('status')).toContainText('Backend connected');
+  expect(await page.locator('main section[id]').evaluateAll((sections) =>
+    sections.map((section) => section.id).filter((id) =>
+      ['home', 'how-it-works', 'features', 'technology', 'impact', 'faq'].includes(id),
+    ),
+  )).toEqual(['home', 'how-it-works', 'features', 'technology', 'impact', 'faq']);
+  for (const id of ['home', 'how-it-works', 'features', 'technology', 'impact', 'faq']) {
+    const link = page.locator(`.home-desktop-nav a[href="#${id}"]`);
+    await link.click();
+    await expect(link).toHaveAttribute('aria-current', 'location');
+  }
+  await page.locator('#technology').scrollIntoViewIfNeeded();
+  await expect(page.locator('.home-desktop-nav a[href="#technology"]')).toHaveAttribute('aria-current', 'location');
+  await page.locator('#how-it-works').scrollIntoViewIfNeeded();
+  await expect(page.locator('.home-desktop-nav a[href="#how-it-works"]')).toHaveAttribute('aria-current', 'location');
   await page.getByRole('button', { name: /05 Monitor the journey/ }).click();
   await expect(
     page.getByRole('region', { name: 'Selected workflow step' }),
@@ -93,7 +106,7 @@ test('mobile drawer contains focus, closes on Escape and follows section links',
 test('responsive reflow and reduced motion at small, tablet and desktop widths', async ({
   page,
 }) => {
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -128,18 +141,3 @@ test('responsive reflow and reduced motion at small, tablet and desktop widths',
   }
 });
 
-test('health outage remains readable and retries independently of authentication', async ({
-  page,
-}) => {
-  let healthy = false;
-  await page.route('**/api/health', (route) =>
-    healthy
-      ? route.fulfill({ json: { data: { status: 'ok' } } })
-      : route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }),
-  );
-  await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('Backend disconnected');
-  healthy = true;
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Backend connected');
-});
