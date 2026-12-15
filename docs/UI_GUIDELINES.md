@@ -22,3 +22,7 @@ Target WCAG 2.2 AA on core flows. Semantic landmarks, heading order, labelled co
 ## UI-03 dashboard presentation
 
 See [dashboard design and data rules](DASHBOARD_UI.md). Page-limited counts are labelled; quantities retain their units. Unsupported aggregate charts and notifications remain absent.
+
+## Donor dashboard redesign (15 December 2026)
+
+The shared authenticated shell (`DashboardShell`) renames `Profile` to `Settings`, removes `Sign out` from the sidebar and header, displays the authenticated user's `displayName` and initials avatar alongside the notification bell and workspace search (with no role label, dropdown arrow, or top-right settings icon), and moves `Sign out` into Settings (`/account/profile`, `/donor/settings`). On mobile (`< 768px`), the Donor workspace provides a compact forest-green header, native drawer, fixed five-item bottom navigation (`Home`, `Requests`, `Donate`, `Track`, `Settings`), a 2×2 KPI grid, quick actions and recent donation cards prioritized above secondary analytics (`Donation overview`, `Your impact`, `Food types donated`). Local optimized WebP Indian food and community-meal imagery replaces synthetic donor SVG artwork while preserving all existing API contracts, role guards, loading/empty/error states and unit separation.

@@ -8,11 +8,18 @@ import { CategoryDonutChart, CountBarChart } from '../dashboard/Charts';
 import { allDeliveries, allDonations, allRequests } from '../dashboard/data';
 import { amount, categories, foodApi, foodKeys, label, localTime } from './api';
 import { deliveryApi, keys } from '../volunteer/api';
+import { DonorDashboard } from './DonorDashboard';
 import type { Workspace } from './Lists';
 
 const active = { view: 'active' } as const;
 export function FoodDashboard({ role }: { role: Workspace }) {
-  const donor = role === 'donor';
+  if (role === 'donor') return <DonorDashboard />;
+  return <OrphanageDashboard />;
+}
+
+function OrphanageDashboard() {
+  const role: Workspace = 'orphanage';
+  const donor = false;
   const summary = useQuery({ queryKey: foodKeys.summary, queryFn: foodApi.summary, enabled: donor });
   const donations = useQuery({ queryKey: [...foodKeys.list('donor', {}), 'preview'], queryFn: () => foodApi.list({}), enabled: donor });
   const profile = useQuery({ queryKey: ['private', 'profile'], queryFn: authApi.profile, enabled: !donor });

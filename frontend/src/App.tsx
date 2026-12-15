@@ -127,6 +127,10 @@ export default function App() {
                         path="/donor/requests/:id"
                         element={<RequestDetails role="donor" />}
                       />
+                      <Route
+                        path="/donor/settings"
+                        element={<ProfilePage />}
+                      />
                     </>
                   )}
                   {role === 'VOLUNTEER' && (

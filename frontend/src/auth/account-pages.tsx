@@ -33,11 +33,24 @@ function QueryFailure({ error, retry }: { error: unknown; retry: () => void }) {
 }
 export function ProfilePage() {
   const user = useAuth((state) => state.user)!;
+  const loading = useAuth((state) => state.loading);
+  const [signOutError, setSignOutError] = useState<string>();
   const profile = useQuery({ queryKey: profileKey, queryFn: authApi.profile });
+  const signOut = () => {
+    setSignOutError(undefined);
+    void authApi
+      .logout()
+      .catch((err: unknown) => setSignOutError(apiError(err).message));
+  };
   return (
-    <>
+    <div className="fg-settings-stack">
+      <div className="fg-page-header">
+        <p className="fg-eyebrow">Account</p>
+        <h1>Settings</h1>
+        <p>Manage your FoodGuard profile, security, sessions and sign-out.</p>
+      </div>
       <section className="account-card">
-        <h1>Your profile</h1>
+        <h2>Your profile</h2>
         <p className="intro">Your account details are private.</p>
         {profile.isPending ? (
           <p role="status">Loading profile…</p>
@@ -101,7 +114,28 @@ export function ProfilePage() {
         )}
       </section>
       <SessionList />
-    </>
+      <section className="account-card fg-settings-signout">
+        <h2>Account session</h2>
+        <p className="intro">
+          Sign out of your current FoodGuard session on this browser.
+        </p>
+        <div className="action-row">
+          <button
+            type="button"
+            className="danger-button"
+            disabled={loading}
+            onClick={signOut}
+          >
+            {loading ? 'Signing out…' : 'Sign out'}
+          </button>
+        </div>
+        {signOutError && (
+          <p role="alert" className="error-notice">
+            Sign out failed: {signOutError}
+          </p>
+        )}
+      </section>
+    </div>
   );
 }
 export function EditProfilePage() {

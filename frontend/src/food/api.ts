@@ -27,6 +27,7 @@ const food = z.object({
   useBy: z.string(),
   status: z.enum(statuses),
   version: z.number(),
+  createdAt: z.string().optional(),
   photoId: z.uuid().nullable().optional(),
   distanceM: z.number().optional(),
   pickupPoint: pointSchema.optional(),
@@ -211,4 +212,12 @@ export const localTime = (value: string) =>
   new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
     timeStyle: 'long',
+  }).format(new Date(value));
+export const shortDateTime = (value: string) =>
+  new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   }).format(new Date(value));

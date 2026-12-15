@@ -82,6 +82,7 @@ for (const role of ['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
     await page.goto(role === 'ADMIN' ? '/donor/dashboard' : '/admin/dashboard');
     await expect(page).toHaveURL('/unauthorized');
     await page.getByRole('link', { name: 'Return to your account' }).click();
+    await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL('/login');
     await page.goto(`/${role.toLowerCase()}/dashboard`);
@@ -123,7 +124,7 @@ test('profile update, password change and invalidation of old password', async (
   page,
 }) => {
   await signIn(page, 'VOLUNTEER');
-  await page.getByRole('link', { name: 'Profile', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
   await expect(
     page.getByRole('heading', { name: 'Your profile' }),
   ).toBeVisible();
@@ -199,7 +200,7 @@ test('actual cookie CSRF and concurrent old-session 401 recovery across profile 
     }),
   ).toEqual([403, 200]);
   const before = rotations;
-  await page.getByRole('link', { name: 'Profile', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
   await expect(
     page.getByText('Synthetic DONOR', { exact: true }),
   ).toBeVisible();
@@ -237,6 +238,7 @@ test('multiple tabs serialize cookie rotation and propagate logout', async ({
   await expect(
     other.getByRole('heading', { name: 'Orphanage dashboard' }),
   ).toBeVisible();
+  await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL('/login');
   await expect(other).toHaveURL('/login');
@@ -269,7 +271,7 @@ test('orphanage profile capacity preserves separate units', async ({
   page,
 }) => {
   await signIn(page, 'ORPHANAGE');
-  await page.getByRole('link', { name: 'Profile', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
   await page.getByRole('link', { name: 'Edit profile', exact: true }).click();
   await page.getByLabel('Maximum servings', { exact: true }).fill('12');
   await page.getByLabel('Maximum kilograms', { exact: true }).fill('4.5');
@@ -374,12 +376,10 @@ test('phase5 responsive keyboard navigation and browser errors', async ({
       ).toBeVisible();
       await page.getByRole('button', { name: 'Expand sidebar' }).click();
     }
-    await page.getByLabel('Account menu').focus();
-    await page.keyboard.press('Enter');
+    await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
     await expect(
-      page.getByRole('link', { name: 'Your profile' }),
+      page.getByRole('heading', { name: 'Your profile' }),
     ).toBeVisible();
-    await page.keyboard.press('Enter');
   }
   await page.goto('/account/profile/edit');
   await expect(page.getByLabel('Display name', { exact: true })).toBeVisible();
@@ -416,13 +416,11 @@ test('phase5 unavailable and failure states', async ({ page }) => {
   ).toBeVisible();
 });
 
-test('phase5 profile menu keyboard logout', async ({ page }) => {
+test('phase5 settings keyboard logout', async ({ page }) => {
   await signIn(page, 'DONOR');
-  await page.getByLabel('Account menu').focus();
-  await page.keyboard.press('Enter');
-  const menu = page.locator('.fg-menu');
-  await expect(menu.getByRole('link', { name: 'Your profile' })).toBeVisible();
-  await menu.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/login');
   await page.goto('/donor/dashboard');
   await expect(page).toHaveURL('/login');

@@ -1,31 +1,46 @@
-﻿import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ChevronDown,
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
   ChevronsLeft,
+  ClipboardList,
   HeartHandshake,
-  LogOut,
+  Home,
   Menu,
+  PlusCircle,
   Search,
-  UserRound,
+  Settings,
+  Truck,
   X,
 } from 'lucide-react';
-import { apiError, authApi } from '../auth/api';
-import { Notifications } from './Notifications';
+import { authApi } from '../auth/api';
 import { homePath, isOperational, roleNames } from '../auth/contracts';
 import type { User } from '../auth/contracts';
-import { useAuth } from '../auth/store';
+import { foodAssets } from './assets/foodAssets';
+import { Notifications } from './Notifications';
 import {
   itemPath,
   navigation,
   overviewIcon as OverviewIcon,
 } from './navigation';
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return (parts[0]?.slice(0, 2) || 'U').toUpperCase();
+}
+
 export function DashboardShell({ user }: { user: User }) {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string>();
-  const loading = useAuth((state) => state.loading);
   const location = useLocation();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
@@ -33,35 +48,59 @@ export function DashboardShell({ user }: { user: User }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const operational = isOperational(user);
+  const isDonor = user.role === 'DONOR';
   const items = operational ? navigation[user.role] : [];
+  const profile = useQuery({
+    queryKey: ['private', 'profile'],
+    queryFn: authApi.profile,
+  });
+
+  const displayName = profile.data?.displayName || roleNames[user.role];
+  const avatarInitials = getInitials(displayName);
+
   const active = items.find(
     (item) => location.pathname.split('/')[2] === item.slug,
   );
+  const onSettingsRoute =
+    location.pathname.startsWith('/account/profile') ||
+    location.pathname === '/account/password' ||
+    location.pathname === '/donor/settings';
+
   const title =
     active?.label ??
-    (location.pathname.startsWith('/orphanage/donations/')
+    (location.pathname.startsWith('/orphanage/donations/') ||
+    location.pathname.startsWith('/donor/donations/')
       ? 'Donation details'
-      : location.pathname.startsWith('/account/profile')
-        ? 'Profile'
-        : location.pathname === '/account/password'
-          ? 'Change password'
-          : location.pathname === '/account/status'
-            ? 'Account status'
-            : 'Overview');
+      : location.pathname.startsWith('/donor/requests/')
+        ? 'Request details'
+        : location.pathname.startsWith('/donor/deliveries/')
+          ? 'Delivery tracking'
+          : location.pathname.startsWith('/account/profile/edit')
+            ? 'Edit profile'
+            : location.pathname === '/account/password'
+              ? 'Change password'
+              : onSettingsRoute
+                ? 'Settings'
+                : location.pathname === '/account/status'
+                  ? 'Account status'
+                  : 'Overview');
+
   useEffect(() => {
     if (open) dialog.current?.showModal();
     else if (dialog.current?.open) dialog.current.close();
   }, [open]);
+
   useEffect(() => {
     setOpen(false);
   }, [location.pathname]);
+
   const nav = (
     <>
       <div className="fg-nav-label">WORKSPACE</div>
       <NavLink
         to={homePath(user)}
         aria-label={operational ? 'Overview' : 'Account status'}
-        title={operational ? 'Dashboard' : 'Account status'}
+        title={operational ? 'Overview' : 'Account status'}
         end
         className={({ isActive }) =>
           `fg-nav-item ${isActive ? 'is-active' : ''}`
@@ -87,44 +126,75 @@ export function DashboardShell({ user }: { user: User }) {
       <div className="fg-nav-label fg-account-label">ACCOUNT</div>
       <NavLink
         to="/account/profile"
-        aria-label="Profile"
-        title="Profile"
-        className={({ isActive }) =>
-          `fg-nav-item ${isActive ? 'is-active' : ''}`
-        }
+        aria-label="Settings"
+        title="Settings"
+        className={`fg-nav-item ${onSettingsRoute ? 'is-active' : ''}`}
       >
-        <UserRound size={18} />
-        <span>Profile</span>
+        <Settings size={18} />
+        <span>Settings</span>
       </NavLink>
     </>
   );
-  const signOut = () => {
-    setError(undefined);
-    void authApi
-      .logout()
-      .catch((err: unknown) => setError(apiError(err).message));
-  };
+
   return (
     <div
-      className={`fg-shell ${collapsed ? 'is-collapsed' : ''}`}
+      className={`fg-shell ${collapsed ? 'is-collapsed' : ''} ${isDonor ? 'fg-shell--donor' : ''}`}
       key={user.id}
     >
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
       <aside className="fg-sidebar">
+        <div className="fg-sidebar-mandala" aria-hidden="true">
+          <svg viewBox="0 0 120 120" fill="none">
+            <circle cx="0" cy="0" r="88" stroke="currentColor" strokeWidth="1" />
+            <circle
+              cx="0"
+              cy="0"
+              r="68"
+              stroke="currentColor"
+              strokeWidth="1"
+              strokeDasharray="4 4"
+            />
+            <circle cx="0" cy="0" r="46" stroke="currentColor" strokeWidth="1" />
+          </svg>
+        </div>
         <Link to={homePath(user)} className="fg-logo">
-          <span>
+          <span className="fg-logo-mark">
             <HeartHandshake size={21} />
           </span>
-          <strong>FoodGuard</strong>
+          <span className="fg-logo-copy">
+            <strong>FoodGuard</strong>
+            <small>Food for a Better Tomorrow</small>
+          </span>
         </Link>
         <nav aria-label="Workspace navigation">{nav}</nav>
-        <div className="fg-sidebar-footer">
-          <span className="fg-role-dot" />
-          <span>{roleNames[user.role]} workspace</span>
+        <div className="fg-sidebar-art" aria-hidden="true">
+          <svg
+            className="fg-sidebar-skyline"
+            viewBox="0 0 244 74"
+            fill="none"
+            preserveAspectRatio="none"
+          >
+            <path
+              d="M0 64 Q40 48 82 58 T165 54 T244 62 V74 H0 Z"
+              fill="#195c34"
+              opacity="0.55"
+            />
+            <path
+              d="M42 54 V40 L48 31 L54 40 V54 M70 55 V34 L76 22 L82 34 V55 M108 54 V24 L117 10 L126 24 V54 M144 55 V32 L152 20 L160 32 V55 M178 56 V39 L185 28 L192 39 V56"
+              stroke="#d4b34e"
+              strokeWidth="1.2"
+              opacity="0.55"
+            />
+          </svg>
+          <img
+            src={foodAssets.sidebarThali}
+            alt=""
+            className="fg-sidebar-thali"
+            loading="lazy"
+          />
         </div>
-        <button className="fg-sidebar-logout" disabled={loading} onClick={signOut}><LogOut size={18} /><span>Sign out</span></button>
       </aside>
       <dialog
         ref={dialog}
@@ -139,8 +209,14 @@ export function DashboardShell({ user }: { user: User }) {
         }}
       >
         <div className="fg-drawer-head">
-          <span className="brand">
-            <HeartHandshake size={21} /> FoodGuard
+          <span className="fg-drawer-brand">
+            <span className="fg-logo-mark">
+              <HeartHandshake size={19} />
+            </span>
+            <span className="fg-logo-copy">
+              <strong>FoodGuard</strong>
+              <small>Food for a Better Tomorrow</small>
+            </span>
           </span>
           <button
             className="fg-icon-button"
@@ -176,52 +252,133 @@ export function DashboardShell({ user }: { user: User }) {
               <span aria-hidden="true">/</span>
               <strong>{title}</strong>
             </nav>
+            <Link to={homePath(user)} className="fg-mobile-brand">
+              <span className="fg-logo-mark">
+                <HeartHandshake size={18} />
+              </span>
+              <span className="fg-logo-copy">
+                <strong>FoodGuard</strong>
+                <small>Food for a Better Tomorrow</small>
+              </span>
+            </Link>
           </div>
           <div className="fg-top-actions">
             {operational && <Notifications />}
-            {operational && <form className="fg-page-search" role="search" onSubmit={(event) => {
-              event.preventDefault();
-              const match = items.find((item) => item.label.toLowerCase().includes(search.trim().toLowerCase()) && search.trim());
-              if (match) { navigate(itemPath(user.role, match.slug)); setSearch(''); setSearchError(''); }
-              else setSearchError('No matching workspace page.');
-            }}><Search size={16} aria-hidden="true" /><input aria-label="Find a workspace page" placeholder="Find a page" value={search} onChange={(event) => { setSearch(event.target.value); setSearchError(''); }} list="fg-page-options" /><datalist id="fg-page-options">{items.map((item) => <option value={item.label} key={item.slug} />)}</datalist><span className="sr-only" role="status">{searchError}</span></form>}
-            <details className="fg-profile-menu">
-              <summary aria-label="Account menu">
-                <span className="fg-avatar">
-                  {roleNames[user.role].slice(0, 1)}
+            {operational && (
+              <form
+                className="fg-page-search"
+                role="search"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const term = search.trim().toLowerCase();
+                  if (!term) {
+                    setSearchError('No matching workspace page.');
+                    return;
+                  }
+                  if ('settings'.includes(term) || 'profile'.includes(term)) {
+                    navigate('/account/profile');
+                    setSearch('');
+                    setSearchError('');
+                    return;
+                  }
+                  const match = items.find((item) =>
+                    item.label.toLowerCase().includes(term),
+                  );
+                  if (match) {
+                    navigate(itemPath(user.role, match.slug));
+                    setSearch('');
+                    setSearchError('');
+                  } else {
+                    setSearchError('No matching workspace page.');
+                  }
+                }}
+              >
+                <Search size={16} aria-hidden="true" />
+                <input
+                  aria-label="Find a workspace page"
+                  placeholder="Find a page"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setSearchError('');
+                  }}
+                  list="fg-page-options"
+                />
+                <datalist id="fg-page-options">
+                  {items.map((item) => (
+                    <option value={item.label} key={item.slug} />
+                  ))}
+                  <option value="Settings" />
+                </datalist>
+                <span className="sr-only" role="status">
+                  {searchError}
                 </span>
-                <span className="fg-profile-role">{roleNames[user.role]}</span>
-                <ChevronDown size={15} />
-              </summary>
-              <div className="fg-menu">
-                <Link to="/account/profile">
-                  <UserRound size={16} /> Your profile
-                </Link>
-                <Link to="/account/profile/edit"><UserRound size={16} /> Edit profile</Link>
-                <Link to="/account/password"><UserRound size={16} /> Change password</Link>
-                <button disabled={loading} onClick={signOut}>
-                  <LogOut size={16} />
-                  {loading ? 'Signing out…' : 'Sign out'}
-                </button>
-              </div>
-            </details>
-            <button
-              className="fg-signout text-button"
-              disabled={loading}
-              onClick={signOut}
+              </form>
+            )}
+            <Link
+              to="/account/profile"
+              className="fg-user-chip"
+              aria-label={`Account settings for ${displayName}`}
+              title={displayName}
             >
-              {loading ? 'Signing out…' : 'Sign out'}
-            </button>
+              <span className="fg-avatar" aria-hidden="true">
+                {avatarInitials}
+              </span>
+              <span className="fg-user-name">{displayName}</span>
+            </Link>
           </div>
         </header>
         <main id="main-content" className="fg-content">
-          {error && (
-            <p className="error-notice" role="alert">
-              Sign out failed: {error}
-            </p>
-          )}
           <Outlet />
         </main>
+        {operational && isDonor && (
+          <nav className="fg-bottom-nav" aria-label="Mobile quick navigation">
+            <NavLink
+              to="/donor/dashboard"
+              end
+              className={({ isActive }) =>
+                `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`
+              }
+            >
+              <Home size={20} />
+              <span>Home</span>
+            </NavLink>
+            <NavLink
+              to="/donor/requests"
+              className={({ isActive }) =>
+                `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`
+              }
+            >
+              <ClipboardList size={20} />
+              <span>Requests</span>
+            </NavLink>
+            <NavLink
+              to="/donor/create-donation"
+              className={({ isActive }) =>
+                `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`
+              }
+            >
+              <PlusCircle size={20} />
+              <span>Donate</span>
+            </NavLink>
+            <NavLink
+              to="/donor/deliveries"
+              className={({ isActive }) =>
+                `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`
+              }
+            >
+              <Truck size={20} />
+              <span>Track</span>
+            </NavLink>
+            <NavLink
+              to="/account/profile"
+              className={`fg-bottom-nav-item ${onSettingsRoute ? 'is-active' : ''}`}
+            >
+              <Settings size={20} />
+              <span>Settings</span>
+            </NavLink>
+          </nav>
+        )}
       </div>
     </div>
   );
