@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Bell, BellOff, CheckCheck, X, RefreshCw } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { accountClient, apiError } from '../auth/api';
 import { useAuth } from '../auth/store';
@@ -10,7 +10,7 @@ import { useAuth } from '../auth/store';
 const notification = z.object({ id: z.string(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
 const inbox = z.object({ data: z.object({ items: z.array(notification), unread: z.number() }) });
 type Item = z.infer<typeof notification>;
-const title = (kind: string) => ({ DONATION_AVAILABLE: 'Food available nearby', DONATION_RESERVED: 'Food reserved', DELIVERY_AVAILABLE: 'Delivery task nearby', 'delivery-updated': 'Delivery updated', delivery_claimed: 'Volunteer assigned', pickup: 'Food picked up', receipt: 'Delivery completed', reject: 'Delivery rejected' })[kind] ?? kind.replaceAll('_', ' ').replaceAll('-', ' ');
+const title = (kind: string) => (({ DONATION_AVAILABLE: 'Food available nearby', DONATION_RESERVED: 'Food reserved', DELIVERY_AVAILABLE: 'Delivery task nearby', 'delivery-updated': 'Delivery updated', delivery_claimed: 'Volunteer assigned', pickup: 'Food picked up', receipt: 'Delivery completed', reject: 'Delivery rejected' }) as Record<string, string>)[kind] ?? kind.replaceAll('_', ' ').replaceAll('-', ' ');
 function path(item: Item, role: string) {
   if (role === 'ADMIN') {
     if (item.kind === 'DONATION_RESERVED' || item.kind === 'DONATION_AVAILABLE') return `/admin/donations/${item.resourceId}`;
@@ -29,13 +29,45 @@ export function Notifications() {
   const navigate = useNavigate();
   const [toast, setToast] = useState('');
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const location = useLocation();
+  const toastTimer = useRef<number | undefined>(undefined);
+  useEffect(() => { setOpen(false); }, [location.key, userId]);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setOpen(false); trigger.current?.focus(); }
+    };
+    const focusOutside = (event: FocusEvent) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    document.addEventListener('focusin', focusOutside);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+      document.removeEventListener('focusin', focusOutside);
+    };
+  }, [open]);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  const showToast = useCallback((message: string) => {
+    window.clearTimeout(toastTimer.current);
+    setToast(message);
+    toastTimer.current = window.setTimeout(() => setToast(''), 4500);
+  }, []);
   const q = useQuery({ queryKey: ['private', 'notifications'], queryFn: async () => inbox.parse((await accountClient.get('/notifications')).data).data, enabled: !!user, refetchInterval: 30000 });
-  const mark = useMutation({ mutationFn: (id: string) => accountClient.patch(`/notifications/${id}`, { read: true }), onSuccess: async (_response, id) => {
+  const mark = useMutation({ onError: (error) => showToast(apiError(error).message), mutationFn: (id: string) => accountClient.patch(`/notifications/${id}`, { read: true }), onSuccess: async (_response, id) => {
     await cache.cancelQueries({ queryKey: ['private', 'notifications'] });
-    cache.setQueryData<z.infer<typeof inbox>['data']>(['private', 'notifications'], old => old && ({ items: old.items.map(item => item.id === id ? { ...item, readAt: new Date().toISOString() } : item), unread: Math.max(0, old.unread - (old.items.find(item => item.id === id)?.readAt ? 0 : 1)) }));
+    cache.setQueryData<z.infer<typeof inbox>['data']>(['private', 'notifications'], old => old && ({ items: old.items.map(item => item.id === id ? { ...item, readAt: new Date().toISOString() } : item), unread: Math.max(0, old.unread - (old.items.some(item => item.id === id && !item.readAt) ? 1 : 0)) }));
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
   } });
-  const all = useMutation({ mutationFn: () => accountClient.post('/notifications/read-all'), onSuccess: async () => {
+  const all = useMutation({ onError: (error) => showToast(apiError(error).message), mutationFn: () => accountClient.post('/notifications/read-all'), onSuccess: async () => {
     await cache.cancelQueries({ queryKey: ['private', 'notifications'] });
     cache.setQueryData<z.infer<typeof inbox>['data']>(['private', 'notifications'], old => old && ({ items: old.items.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })), unread: 0 }));
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
@@ -50,21 +82,51 @@ export function Notifications() {
     const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token }, transports: ['websocket'] });
     const refresh = () => { void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' }); };
     socket.on('connect', refresh);
-    socket.on('notification-created', () => { setToast('New FoodGuard update'); refresh(); });
+    socket.on('notification-created', () => { showToast('New FoodGuard update'); refresh(); });
     socket.on('delivery-updated', refresh);
     socket.on('location-updated', refresh);
     window.addEventListener('focus', refresh);
     return () => { window.removeEventListener('focus', refresh); socket.disconnect(); };
-  }, [token, userId, cache]);
+  }, [token, userId, cache, showToast]);
   if (!user) return null;
-  return <div className="fg-notifications">
-    <button type="button" className="fg-icon-button" aria-label={`Notifications, ${q.data?.unread ?? 0} unread`} onClick={() => setOpen(!open)}><Bell size={19} />{q.data?.unread ? <span>{q.data.unread}</span> : null}</button>
-    {open && <div className="fg-notification-menu"><div><strong>Notifications</strong><button type="button" disabled={!q.data?.unread || all.isPending} onClick={() => all.mutate()}>Mark all read</button></div>
-      {q.isError && <p role="alert">{apiError(q.error).message}</p>}
-      {q.isPending && <p>Loading notifications…</p>}
-      {q.data?.items?.length === 0 && <p>No notifications yet.</p>}
-      {q.data?.items?.map(item => <button type="button" key={item.id} className={item.readAt ? '' : 'unread'} onClick={() => { if (!item.readAt) mark.mutate(item.id); setOpen(false); navigate(path(item, user.role)); }}><strong>{title(item.kind)}</strong><span>{item.kind.replaceAll('_', ' ').replaceAll('-', ' ')}</span><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></button>)}
-    </div>}
-    {toast && <div role="status" className="fg-notification-toast" onClick={() => setToast('')}>{toast}</div>}
-  </div>;
+  const unread = q.data?.unread ?? 0;
+  const close = () => { setOpen(false); trigger.current?.focus(); };
+  return (
+    <div className="fg-notifications" ref={root}>
+      <button ref={trigger} type="button" className="fg-icon-button fg-notification-trigger"
+        aria-label={`Notifications, ${unread} unread`} aria-expanded={open}
+        aria-controls={open ? panelId : undefined} onClick={() => setOpen(value => !value)}>
+        <Bell size={20} aria-hidden="true" />
+        {unread > 0 && <span>{unread > 99 ? '99+' : unread}</span>}
+      </button>
+      {open && (
+        <section id={panelId} className="fg-notification-menu" aria-label="Notifications">
+          <div className="fg-notification-head">
+            <div><h2>Notifications</h2><small>{unread ? `${unread} unread` : 'You’re all caught up'}</small></div>
+            <button type="button" className="fg-notification-close" aria-label="Close notifications" onClick={close}><X size={18} /></button>
+          </div>
+          <div className="fg-notification-toolbar">
+            <span>Inbox</span>
+            <button type="button" disabled={!unread || all.isPending || mark.isPending} onClick={() => all.mutate()}><CheckCheck size={16} /> {all.isPending ? 'Updating…' : 'Mark all read'}</button>
+          </div>
+          <div className="fg-notification-list" aria-busy={q.isPending}>
+            {q.isError && <div className="fg-notification-empty"><p role="alert">{apiError(q.error).message}</p><button type="button" onClick={() => void q.refetch()}><RefreshCw size={15} /> Retry</button></div>}
+            {q.isPending && <div className="fg-notification-empty" role="status">Loading notifications…</div>}
+            {!q.isError && q.data?.items.length === 0 && <div className="fg-notification-empty"><span className="fg-notification-empty-icon"><BellOff size={25} /></span><strong>No notifications yet</strong></div>}
+            {q.data?.items.map(item => (
+              <button type="button" key={item.id} className={`fg-notification-row ${item.readAt ? '' : 'unread'}`} onClick={() => {
+                if (!item.readAt) mark.mutate(item.id);
+                setOpen(false); navigate(path(item, user.role));
+              }}>
+                <span className="fg-notification-row-icon"><Bell size={17} /></span>
+                <span className="fg-notification-row-copy"><strong>{title(item.kind)}</strong><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></span>
+                {!item.readAt && <span className="fg-notification-dot" aria-label="Unread" />}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {toast && <div className="fg-notification-toast"><span role="status">{toast}</span><button type="button" aria-label="Dismiss notification" onClick={() => setToast('')}><X size={16} /></button></div>}
+    </div>
+  );
 }
