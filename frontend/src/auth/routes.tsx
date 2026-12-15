@@ -39,8 +39,9 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
 }
 export function RequireAuth() {
   const { user, initialized } = useAuth();
+  const { pathname } = useLocation();
   if (!initialized) return <p role="status">Restoring your sessionâ€¦</p>;
-  return user ? <Outlet /> : <Navigate to="/login" replace />;
+  return user ? <Outlet /> : <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
 }
 export function RequireRole({ role }: { role: Role }) {
   const { user } = useAuth();

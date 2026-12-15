@@ -1,0 +1,67 @@
+import { Prisma } from '../generated/prisma/client.js';
+import { adminDb, donationSelect } from './repository.js';
+
+const db = adminDb;
+const since = () => {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
+};
+export type ListQuery = { page: number; limit: number; search?: string; status?: string };
+const paging = (q: ListQuery) => ({ skip: (q.page - 1) * q.limit, take: q.limit });
+
+export async function overview() {
+  const start = since();
+  const [roles, donationStates, deliveryStates] = await Promise.all([
+    db().user.groupBy({ by: ['role'], _count: { _all: true } }),
+    db().donation.groupBy({ by: ['status'], _count: { _all: true } }),
+    db().delivery.groupBy({ by: ['status'], _count: { _all: true } }),
+  ]);
+  const [recentDonations, recentDeliveries, recentUsers] = await Promise.all([
+    db().donation.findMany({ take: 6, orderBy: { created_at: 'desc' }, select: donationSelect }),
+    db().delivery.findMany({ take: 6, orderBy: { request: { created_at: 'desc' } }, select: { id: true, status: true, request: { select: { created_at: true } }, donation: { select: { category: true } }, orphanage: { select: { profile: { select: { display_name: true } } } } } }),
+    db().user.findMany({ take: 6, orderBy: { created_at: 'desc' }, select: { id: true, email: true, role: true, created_at: true, profile: { select: { display_name: true } } } }),
+  ]);
+  const [donationMonths, deliveryMonths] = await Promise.all([
+    db().$queryRaw<Array<{ month: Date; count: bigint }>>(Prisma.sql`SELECT date_trunc('month', created_at) AS month, count(*)::bigint AS count FROM donations WHERE created_at >= ${start} GROUP BY 1 ORDER BY 1`),
+    db().$queryRaw<Array<{ month: Date; count: bigint }>>(Prisma.sql`SELECT date_trunc('month', completed_at) AS month, count(*)::bigint AS count FROM deliveries WHERE completed_at >= ${start} AND status = 'DELIVERED' GROUP BY 1 ORDER BY 1`),
+  ]);
+  const [openAlerts, enabledDevices] = await Promise.all([
+    db().alert.count({ where: { status: 'OPEN' } }),
+    db().iotDevice.count({ where: { enabled: true } }),
+  ]);
+  const roleCount = Object.fromEntries(roles.map(r => [r.role, r._count._all]));
+  const donationCount = Object.fromEntries(donationStates.map(r => [r.status, r._count._all]));
+  const deliveryCount = Object.fromEntries(deliveryStates.map(r => [r.status, r._count._all]));
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i, 1));
+    const key = d.toISOString().slice(0, 7);
+    return { month: key, donations: Number(donationMonths.find(row => row.month.toISOString().slice(0, 7) === key)?.count ?? 0), deliveries: Number(deliveryMonths.find(row => row.month.toISOString().slice(0, 7) === key)?.count ?? 0) };
+  });
+  return {
+    totals: { users: roles.reduce((sum, r) => sum + r._count._all, 0), donors: roleCount.DONOR ?? 0, volunteers: roleCount.VOLUNTEER ?? 0, orphanages: roleCount.ORPHANAGE ?? 0, donations: donationStates.reduce((sum, r) => sum + r._count._all, 0), availableDonations: donationCount.AVAILABLE ?? 0, reservedDonations: donationCount.RESERVED ?? 0, activeDeliveries: deliveryStates.filter(r => !['DELIVERED', 'REJECTED', 'CANCELLED'].includes(r.status)).reduce((sum, r) => sum + r._count._all, 0), completedDeliveries: deliveryCount.DELIVERED ?? 0, cancelledOrRejectedDeliveries: (deliveryCount.CANCELLED ?? 0) + (deliveryCount.REJECTED ?? 0), openAlerts, enabledDevices },
+    distribution: roles.map(r => ({ name: r.role, count: r._count._all })), months,
+    recentDonations: recentDonations.map(donationDto),
+    recentDeliveries: recentDeliveries.map(d => ({ id: d.id, status: d.status, createdAt: d.request.created_at, category: d.donation.category, orphanage: d.orphanage.profile?.display_name ?? null })),
+    recentUsers: recentUsers.map(u => ({ id: u.id, email: u.email, role: u.role, createdAt: u.created_at, displayName: u.profile?.display_name ?? null })),
+  };
+}
+
+export function donationDto(d: Prisma.DonationGetPayload<{ select: typeof donationSelect }>) {
+  return { id: d.id, donorId: d.donor_id, donorEmail: d.donor.email, donorName: d.donor.profile?.display_name ?? null, category: d.category, description: d.description, quantity: d.quantity.toString(), unit: d.unit, allergens: d.allergens, storageHistory: d.storage_history, preparedAt: d.prepared_at, useBy: d.use_by, pickupAddress: d.pickup_address, photoId: d.photo_id, status: d.status, createdAt: d.created_at, requests: d.requests.map(r => ({ id: r.id, status: r.status, createdAt: r.created_at, orphanageEmail: r.orphanage.email, orphanageName: r.orphanage.profile?.display_name ?? null, delivery: r.delivery })) };
+}
+
+export async function donations(q: ListQuery) {
+  const where: Prisma.DonationWhereInput = { ...(q.search ? { OR: [{ description: { contains: q.search, mode: 'insensitive' } }, { donor: { email: { contains: q.search, mode: 'insensitive' } } }] } : {}), ...(q.status ? { status: q.status as Prisma.DonationWhereInput['status'] } : {}) };
+  const [rows, total] = await Promise.all([db().donation.findMany({ where, orderBy: { created_at: 'desc' }, ...paging(q), select: donationSelect }), db().donation.count({ where })]);
+  return { data: rows.map(donationDto), total, page: q.page, pages: Math.ceil(total / q.limit) };
+}
+export async function requests(q: ListQuery) {
+  const where: Prisma.FoodRequestWhereInput = { ...(q.search ? { OR: [{ orphanage: { email: { contains: q.search, mode: 'insensitive' } } }, { donation: { description: { contains: q.search, mode: 'insensitive' } } }] } : {}), ...(q.status ? { status: q.status as Prisma.FoodRequestWhereInput['status'] } : {}) };
+  const [rows, total] = await Promise.all([db().foodRequest.findMany({ where, orderBy: { created_at: 'desc' }, ...paging(q), select: { id: true, status: true, created_at: true, orphanage: { select: { id: true, email: true, profile: { select: { display_name: true } } } }, donation: { select: { id: true, description: true, category: true, quantity: true, unit: true, status: true } }, delivery: { select: { id: true, status: true, volunteer: { select: { email: true } } } } } }), db().foodRequest.count({ where })]);
+  return { data: rows.map(r => ({ id: r.id, status: r.status, createdAt: r.created_at, orphanage: { id: r.orphanage.id, email: r.orphanage.email, displayName: r.orphanage.profile?.display_name ?? null }, donation: { ...r.donation, quantity: r.donation.quantity.toString() }, delivery: r.delivery })), total, page: q.page, pages: Math.ceil(total / q.limit) };
+}
+export async function deliveries(q: ListQuery) {
+  const where: Prisma.DeliveryWhereInput = { ...(q.search ? { OR: [{ donation: { description: { contains: q.search, mode: 'insensitive' } } }, { volunteer: { email: { contains: q.search, mode: 'insensitive' } } }] } : {}), ...(q.status ? { status: q.status as Prisma.DeliveryWhereInput['status'] } : {}) };
+  const [rows, total] = await Promise.all([db().delivery.findMany({ where, orderBy: { request: { created_at: 'desc' } }, ...paging(q), select: { id: true, status: true, pickup_at: true, completed_at: true, request: { select: { created_at: true } }, donation: { select: { id: true, category: true, description: true, pickup_address: true } }, orphanage: { select: { id: true, email: true, profile: { select: { display_name: true, address: true } } } }, volunteer: { select: { id: true, email: true, profile: { select: { display_name: true } } } }, assignments: { orderBy: { start_at: 'desc' }, take: 1, select: { device: { select: { code: true, mode: true } }, start_at: true, end_at: true } } } }), db().delivery.count({ where })]);
+  return { data: rows.map(r => ({ id: r.id, status: r.status, createdAt: r.request.created_at, pickupAt: r.pickup_at, completedAt: r.completed_at, donation: { id: r.donation.id, category: r.donation.category, description: r.donation.description, pickupAddress: r.donation.pickup_address }, orphanage: { id: r.orphanage.id, email: r.orphanage.email, displayName: r.orphanage.profile?.display_name ?? null, address: r.orphanage.profile?.address ?? null }, volunteer: r.volunteer ? { id: r.volunteer.id, email: r.volunteer.email, displayName: r.volunteer.profile?.display_name ?? null } : null, assignment: r.assignments[0] ?? null })), total, page: q.page, pages: Math.ceil(total / q.limit) };
+}

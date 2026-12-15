@@ -1,23 +1,31 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { z } from 'zod';
-import { Radio, Users, UserRoundX } from 'lucide-react';
-import { accountClient, apiError } from '../auth/api';
+import { Box, CircleAlert, HandHeart, PackageCheck, Truck, Users, UserRoundX } from 'lucide-react';
+import { apiError } from '../auth/api';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/foundation';
+import { CategoryDonutChart, CountBarChart } from './Charts';
+import { adminApi } from './adminApi';
 import { DashboardPanel, StatCard, WelcomeBanner } from './Widgets';
 
-const page = z.object({ data: z.array(z.object({ id: z.uuid(), email: z.string(), role: z.string(), approval: z.string(), verified: z.boolean() })), nextCursor: z.string().nullable() });
+const date = (value: string) => new Date(value).toLocaleDateString();
 export function AdminDashboard() {
-  const users = useQuery({ queryKey: ['private', 'admin-users', null], queryFn: async () => page.parse((await accountClient.get('/admin/users', { params: { limit: 25 } })).data) });
-  const rows = users.data?.data ?? [];
+  const query = useQuery({ queryKey: ['private', 'admin-overview'], queryFn: adminApi.overview });
+  const data = query.data;
+  const t = data?.totals;
+  const cards = [
+    ['Registered users', t?.users, Users], ['Donors', t?.donors, HandHeart], ['Volunteers', t?.volunteers, Users], ['Orphanages', t?.orphanages, Users],
+    ['Food donations', t?.donations, Box], ['Available', t?.availableDonations, PackageCheck], ['Reserved', t?.reservedDonations, Box],
+    ['Active deliveries', t?.activeDeliveries, Truck], ['Completed', t?.completedDeliveries, PackageCheck], ['Cancelled or rejected', t?.cancelledOrRejectedDeliveries, UserRoundX],
+  ] as const;
   return <div className="fg-dashboard-page"><WelcomeBanner role="ADMIN" action={{ label: 'Manage accounts', to: '/admin/users' }} />
-    <div className="fg-metric-grid">
-      <StatCard label="Accounts on this page" value={rows.length} icon={Users} loading={users.isPending} error={users.isError} detail={users.data?.nextCursor ? 'More on user management page' : 'First page'} />
-      <StatCard label="Suspended on this page" value={rows.filter((row) => row.approval === 'SUSPENDED').length} icon={UserRoundX} tone="rose" loading={users.isPending} error={users.isError} />
-      <StatCard label="Device registry" value="Open" icon={Radio} tone="lime" detail="Review devices and assignments" />
-    </div>
-    <div className="fg-dashboard-columns"><DashboardPanel title="Participant accounts" to="/admin/users" linkLabel="View all accounts">
-      {users.isPending ? <Skeleton label="Loading accounts" /> : users.isError ? <ErrorState message={apiError(users.error).message} retry={() => void users.refetch()} /> : rows.length ? <ul className="fg-record-list">{rows.slice(0, 6).map((row) => <li key={row.id}><div><strong>{row.email}</strong><small>{row.role} · {row.approval === 'SUSPENDED' ? 'Suspended' : 'Active'} · {row.verified ? 'Verified' : 'Email unverified'}</small></div></li>)}</ul> : <EmptyState title="No participant accounts" />}
-    </DashboardPanel><DashboardPanel title="Operations"><p>Participant management and device registration are available in this workspace. Platform wide donation, delivery and alert totals need aggregate APIs.</p><div className="fg-quick-actions"><Link to="/admin/users">User management</Link><Link to="/admin/devices">Device registry</Link></div></DashboardPanel></div>
+    {query.isError && <ErrorState message={apiError(query.error).message} retry={() => void query.refetch()} />}
+    <div className="fg-metric-grid">{cards.map(([label, value, Icon]) => <StatCard key={label} label={label} value={value} icon={Icon} loading={query.isPending} error={query.isError} />)}</div>
+    <div className="fg-dashboard-columns"><DashboardPanel title="Donation activity">{query.isPending ? <Skeleton label="Loading donation activity" /> : data && <CountBarChart data={data.months.map(m => ({ name: m.month, count: m.donations }))} />}</DashboardPanel>
+      <DashboardPanel title="Completed deliveries by month">{query.isPending ? <Skeleton label="Loading delivery activity" /> : data && <CountBarChart data={data.months.map(m => ({ name: m.month, count: m.deliveries }))} color="#f97316" />}</DashboardPanel></div>
+    <div className="fg-dashboard-columns"><DashboardPanel title="User distribution">{query.isPending ? <Skeleton label="Loading user distribution" /> : data && <CategoryDonutChart data={data.distribution} unit="Users" />}</DashboardPanel>
+      <DashboardPanel title="Operational status"><ul className="fg-record-list"><li><CircleAlert size={18} /> Open alerts: {t?.openAlerts ?? (query.isPending ? 'Loading' : 'Unavailable')}</li><li><PackageCheck size={18} /> Enabled devices: {t?.enabledDevices ?? (query.isPending ? 'Loading' : 'Unavailable')}</li></ul><p>Telemetry connectivity and sensor readings are unavailable until IoT integration is implemented.</p><div className="fg-quick-actions"><Link to="/admin/donations">Donations</Link><Link to="/admin/requests">Requests</Link><Link to="/admin/deliveries">Deliveries</Link><Link to="/admin/devices">Devices</Link></div></DashboardPanel></div>
+    <div className="fg-dashboard-columns"><DashboardPanel title="Recent donations" to="/admin/donations">{query.isPending ? <Skeleton label="Loading recent donations" /> : data?.recentDonations.length ? <ul className="fg-record-list">{data.recentDonations.map(d => <li key={d.id}><Link to={`/admin/donations/${d.id}`}><strong>{d.category} · {d.quantity} {d.unit}</strong><small>{d.donorName || d.donorEmail} · {d.status} · {date(d.createdAt)}</small></Link></li>)}</ul> : <EmptyState title="No donations" />}</DashboardPanel>
+      <DashboardPanel title="Recent deliveries" to="/admin/deliveries">{query.isPending ? <Skeleton label="Loading recent deliveries" /> : data?.recentDeliveries.length ? <ul className="fg-record-list">{data.recentDeliveries.map(d => <li key={d.id}><div><strong>{d.category} · {d.status}</strong><small>{d.orphanage || 'Recipient unavailable'} · {date(d.createdAt)}</small></div></li>)}</ul> : <EmptyState title="No deliveries" />}</DashboardPanel></div>
+    <DashboardPanel title="Recent registrations" to="/admin/users">{query.isPending ? <Skeleton label="Loading recent users" /> : data?.recentUsers.length ? <ul className="fg-record-list">{data.recentUsers.map(u => <li key={u.id}><Link to={`/admin/users/${u.id}`}><strong>{u.displayName || u.email}</strong><small>{u.role} · {date(u.createdAt)}</small></Link></li>)}</ul> : <EmptyState title="No registrations" />}</DashboardPanel>
   </div>;
 }

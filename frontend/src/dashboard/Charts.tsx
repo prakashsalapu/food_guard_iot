@@ -19,14 +19,14 @@ export function CountBarChart({ data, color = colors[0] }: { data: ChartDatum[];
   </div>;
 }
 
-export function CategoryDonutChart({ data }: { data: ChartDatum[] }) {
+export function CategoryDonutChart({ data, unit = 'Donations' }: { data: ChartDatum[]; unit?: string }) {
   const available = data.filter((row) => row.count > 0);
   if (!available.length) return <EmptyState title="No category insights yet" description="Received food categories will appear here." />;
   return <div className="fg-chart fg-chart--donut" role="img" aria-label={available.map((row) => `${row.name}: ${row.count}`).join(', ')}>
     <ResponsiveContainer width="100%" height={260}>
       <PieChart><Pie data={available} dataKey="count" nameKey="name" innerRadius={58} outerRadius={82} paddingAngle={3} isAnimationActive={false}>
         {available.map((row, i) => <Cell key={row.name} fill={colors[i % colors.length]} />)}
-      </Pie><Tooltip formatter={(value) => [value, 'Donations']} /><Legend wrapperStyle={{ fontSize: 12 }} /></PieChart>
+      </Pie><Tooltip formatter={(value) => [value, unit]} /><Legend wrapperStyle={{ fontSize: 12 }} /></PieChart>
     </ResponsiveContainer>
   </div>;
 }

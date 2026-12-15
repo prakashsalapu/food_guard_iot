@@ -1,0 +1,16 @@
+.fg-admin-login-mark { display: inline-flex; gap: .5rem; align-items: center; color: #14532d; font-weight: 700; margin-bottom: 1.5rem; }
+.fg-admin-filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-bottom: 1.5rem; }
+.fg-admin-filters label, .fg-admin-confirm label { display: grid; gap: .4rem; font-size: .82rem; font-weight: 700; color: #334735; }
+.fg-admin-filters input, .fg-admin-filters select, .fg-admin-confirm input { min-height: 2.6rem; border: 1px solid #cbd5c3; border-radius: .65rem; background: #fff; color: #18251b; padding: .5rem .75rem; }
+.fg-admin-filters input { min-width: min(20rem, 75vw); }
+.fg-admin-pagination, .fg-admin-confirm-actions { display: flex; gap: .75rem; align-items: center; justify-content: flex-end; margin-top: 1rem; }
+.fg-admin-pagination span { margin-right: auto; }
+.fg-admin-pagination button { border: 1px solid #cbd5c3; border-radius: .5rem; padding: .5rem .85rem; background: #fff; }
+.fg-admin-pagination button:disabled { opacity: .45; }
+.fg-admin-detail { display: grid; grid-template-columns: minmax(7rem, 12rem) 1fr; gap: .65rem 1rem; }
+.fg-admin-detail dt { font-weight: 700; color: #526452; }
+.fg-admin-detail dd { margin: 0; overflow-wrap: anywhere; }
+.fg-admin-confirm { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem; background: #0c211bb0; }
+.fg-admin-confirm > * { width: min(100%, 30rem); }
+.fg-admin-photo { display: block; max-width: min(100%, 34rem); max-height: 22rem; object-fit: contain; margin: 1.25rem 0; border-radius: .75rem; }
+@media (max-width: 600px) { .fg-admin-detail { grid-template-columns: 1fr; } .fg-admin-detail dd { margin-bottom: .4rem; } }

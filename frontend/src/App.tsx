@@ -2,6 +2,7 @@ import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import LandingPage from './LandingPage';
 import { GoogleOnboarding } from './auth/GoogleOnboarding';
+import { AdminLogin } from './auth/AdminLogin';
 import {
   AccountSelectionPage,
   LoginPage,
@@ -23,6 +24,8 @@ import {
 import type { Role } from './auth/contracts';
 import { PlaceholderPage } from './dashboard/Pages';
 import { AdminDashboard } from './dashboard/AdminDashboard';
+import { AdminRecords, AdminRecordDetail, AdminNotifications } from './dashboard/AdminRecords';
+import { AdminUsers } from './dashboard/AdminUsers';
 import { DonationEditor } from './food/DonationForm';
 import { LotList, Requests } from './food/Lists';
 import { DonationDetails, RequestDetails } from './food/Details';
@@ -37,6 +40,7 @@ import { Registry, DeviceDetail } from './deliveries/Registry';
 import './food/food.css';
 import './volunteer/volunteer.css';
 import './dashboard/dashboard.css';
+import './dashboard/admin.css';
 
 function RouteFocus() {
   const { pathname } = useLocation();
@@ -57,6 +61,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/register" element={<AccountSelectionPage />} />
         <Route path="/register/:role" element={<RegistrationPage />} />
         <Route path="/register/google" element={<GoogleOnboarding />} />
@@ -186,6 +191,15 @@ export default function App() {
                   )}
                   {role === 'ADMIN' && (
                     <>
+                      <Route path="/admin/donations" element={<AdminRecords kind="donations" />} />
+                      <Route path="/admin/donations/:id" element={<AdminRecordDetail kind="donations" />} />
+                      <Route path="/admin/requests" element={<AdminRecords kind="requests" />} />
+                      <Route path="/admin/deliveries" element={<AdminRecords kind="deliveries" />} />
+                      <Route path="/admin/deliveries/:id" element={<AdminRecordDetail kind="deliveries" />} />
+                      <Route path="/admin/users/:id" element={<AdminRecordDetail kind="users" />} />
+                      <Route path="/admin/volunteers" element={<AdminUsers volunteers />} />
+                      <Route path="/admin/notifications" element={<AdminNotifications />} />
+                      <Route path="/admin/settings" element={<ProfilePage />} />
                       <Route path="/admin/devices" element={<Registry />} />
                       <Route
                         path="/admin/devices/:id"

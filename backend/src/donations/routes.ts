@@ -10,7 +10,7 @@ import * as allocation from '../allocation/controller.js';
 export const donationRouter = Router();
 export const photoRouter = Router();
 donationRouter.use(authenticate, requireOperational);
-photoRouter.use(authenticate, requireRole('DONOR'), requireOperational);
+photoRouter.use(authenticate, requireOperational);
 function limiter(limit: number) {
   return rateLimit({ windowMs: 15 * 60_000, limit, standardHeaders: 'draft-8', legacyHeaders: false,
     keyGenerator: (_req, res) => res.locals.principal!.id,
@@ -42,6 +42,6 @@ const upload: RequestHandler = (req, res, next) => {
     next(error);
   });
 };
-photoRouter.post('/', limiter(10), upload, controller.uploadPhoto);
-photoRouter.get('/:id', controller.readPhoto);
-photoRouter.delete('/:id', limiter(30), controller.deletePhoto);
+photoRouter.post('/', requireRole('DONOR'), limiter(10), upload, controller.uploadPhoto);
+photoRouter.get('/:id', requireRole('DONOR', 'ADMIN'), controller.readPhoto);
+photoRouter.delete('/:id', requireRole('DONOR'), limiter(30), controller.deletePhoto);

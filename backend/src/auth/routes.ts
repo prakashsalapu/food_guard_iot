@@ -8,6 +8,7 @@ import { operationalEligibility } from './eligibility.js';
 import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie } from './security.js';
 import { db } from './repository.js';
 import * as google from './google-controller.js';
+import { adminReadRouter } from '../admin/routes.js';
 
 export const authRouter = Router();
 export const meRouter = Router();
@@ -102,8 +103,9 @@ meRouter.delete('/sessions/:id', wrap(async (req, res) => {
   res.status(204).end();
 }));
 adminRouter.use(authenticate, requireOperational, requireRole('ADMIN'));
+adminRouter.use(adminReadRouter);
 adminRouter.get('/users', wrap(async (req, res) => {
-  const query = z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: z.string().optional() }).parse(req.query);
+  const query = z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: z.string().optional(), search: z.string().trim().max(160).optional(), role: z.enum(['ADMIN','DONOR','ORPHANAGE','VOLUNTEER']).optional(), approval: z.enum(['PENDING','APPROVED','SUSPENDED']).optional() }).parse(req.query);
   let cursor: { createdAt: Date; id: string } | undefined;
   if (query.cursor) {
     try {
@@ -112,20 +114,28 @@ adminRouter.get('/users', wrap(async (req, res) => {
     } catch { throw new AuthError(400, 'VALIDATION_ERROR', 'Invalid cursor.'); }
   }
   const users = await db().user.findMany({ orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: query.limit + 1,
-    ...(cursor ? { where: { OR: [{ created_at: { lt: cursor.createdAt } }, { created_at: cursor.createdAt, id: { lt: cursor.id } }] } } : {}),
-    select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true } });
+    where: { ...(query.search ? { OR: [{ email: { contains: query.search, mode: 'insensitive' } }, { profile: { is: { display_name: { contains: query.search, mode: 'insensitive' } } } }] } : {}), ...(query.role ? { role: query.role } : {}), ...(query.approval ? { approval: query.approval } : {}), ...(cursor ? { AND: [{ OR: [{ created_at: { lt: cursor.createdAt } }, { created_at: cursor.createdAt, id: { lt: cursor.id } }] }] } : {}) },
+    select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true, profile: { select: { display_name: true, available: true } } } });
   const page = users.slice(0, query.limit);
   const last = page.at(-1);
   const nextCursor = users.length > query.limit && last ? Buffer.from(JSON.stringify({ createdAt: last.created_at.toISOString(), id: last.id })).toString('base64url') : null;
-  res.json({ data: page.map((u) => ({ id: u.id, email: u.email, role: u.role, approval: u.approval, verified: !!u.verified_at, createdAt: u.created_at.toISOString() })), nextCursor });
+  res.json({ data: page.map((u) => ({ id: u.id, email: u.email, role: u.role, approval: u.approval, verified: !!u.verified_at, createdAt: u.created_at.toISOString(), displayName: u.profile?.display_name ?? null, available: u.profile?.available ?? false })), nextCursor });
+}));
+adminRouter.get('/users/:id', wrap(async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  const user = await db().user.findUnique({ where: { id }, select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true, profile: { select: { display_name: true, adult_contact: true, address: true, available: true } }, audit_logs: { orderBy: { timestamp: 'desc' }, take: 15, select: { id: true, entity_type: true, from_state: true, to_state: true, reason: true, timestamp: true } }, _count: { select: { donations: true, requests: true, received: true, volunteered: true } } } });
+  if (!user) throw new AuthError(404, 'NOT_FOUND', 'User not found.');
+  res.json({ data: { id: user.id, email: user.email, role: user.role, approval: user.approval, verified: !!user.verified_at, createdAt: user.created_at, profile: user.profile ? { displayName: user.profile.display_name, adultContact: user.profile.adult_contact, address: user.profile.address, available: user.profile.available } : null, activity: user.audit_logs, counts: user._count } });
 }));
 adminRouter.patch('/users/:id', wrap(async (req, res) => {
   const id = z.uuid().parse(req.params.id);
   const input = z.strictObject({ approval: z.enum(['APPROVED', 'SUSPENDED']), reason: z.string().trim().min(1).max(500) }).parse(req.body);
   if (id === res.locals.principal!.id) throw new AuthError(403, 'FORBIDDEN', 'Cannot change own approval.');
   const user = await db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(46016742003::bigint)`;
     const before = await tx.user.findUnique({ where: { id } });
     if (!before) throw new AuthError(404, 'NOT_FOUND', 'User not found.');
+    if (before.role === 'ADMIN' && input.approval === 'SUSPENDED' && before.approval !== 'SUSPENDED' && await tx.user.count({ where: { role: 'ADMIN', approval: 'APPROVED', verified_at: { not: null } } }) <= 1) throw new AuthError(409, 'STATE_CONFLICT', 'Cannot suspend the last active administrator.');
     const updated = await tx.user.update({ where: { id }, data: { approval: input.approval } });
     if (before.approval !== input.approval) {
       await tx.session.updateMany({ where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date() } });

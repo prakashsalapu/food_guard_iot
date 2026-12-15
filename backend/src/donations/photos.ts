@@ -121,10 +121,10 @@ export function photoService(provider: ImageProvider = cloudinaryProvider) {
     },
     async read(principal: Principal, id: string) {
       const photo = await transaction(async (tx) => {
-        await eligibleDonor(tx, principal);
+        if (principal.role !== 'ADMIN') await eligibleDonor(tx, principal);
         const found = await tx.photo.findUnique({ where: { id }, include: { _count: { select: { donations: true } } } });
         if (!found) throw new AuthError(404, 'NOT_FOUND', 'Photo not found.');
-        assertOwner(found.donor_id, principal);
+        if (principal.role !== 'ADMIN') assertOwner(found.donor_id, principal);
         if (!found._count.donations) throw new AuthError(403, 'FORBIDDEN', 'Photo must be linked to an owned donation.');
         return found;
       });
