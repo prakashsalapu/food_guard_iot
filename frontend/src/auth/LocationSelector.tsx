@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { pointSchema, Role } from './contracts';
 
 export type ServiceLocation = z.infer<typeof pointSchema>;
+const DEVICE_ACCURACY_TARGET_M = 5;
 const LocationMap = lazy(() => import('./LocationMap'));
 const purpose: Record<'DONOR' | 'ORPHANAGE' | 'VOLUNTEER', string> = {
   DONOR: 'Choose your usual food pickup location.',
@@ -51,25 +52,30 @@ export function LocationSelector({ value, onChange, error, role }: {
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
         setMessage('The browser returned an invalid location. Choose a location on the map.'); return;
       }
+      if (!Number.isFinite(accuracy) || accuracy < 0) {
+        setMessage('The browser did not provide a usable accuracy estimate. Choose a location on the map.'); return;
+      }
       setDraft({ lat: latitude, lng: longitude });
       setAccuracy(accuracy);
       setOpen(true);
-      setMessage('Location detected. Adjust the point if needed, then confirm it.');
+      setMessage(accuracy <= DEVICE_ACCURACY_TARGET_M
+        ? 'Location detected. Check the point, then confirm it.'
+        : 'Device location is less precise than 5 metres. Try again or choose the point manually on the map.');
     }, failure => {
       setBusy(false);
       if (failure.code === 1) setDenied(true);
       setMessage(failure.code === 1 ? 'Location permission was denied. Choose a location on the map.' :
         failure.code === 3 ? 'Location request timed out. Try again or choose a location on the map.' :
           'Your location is unavailable. Try again or choose a location on the map.');
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   }
   return <div className="auth-location-picker">
     <LocationPermission role={role} busy={busy} onLocate={locate} onMap={() => { setDraft(value); setAccuracy(undefined); setOpen(true); }} />
     {message && <p role="status" className="auth-location-feedback">{message}</p>}
-    {open && <div id="auth-location-map"><Suspense fallback={<p role="status">Loading location map…</p>}><LocationMap value={draft} onChange={setDraft} /></Suspense></div>}
+    {open && <div id="auth-location-map"><Suspense fallback={<p role="status">Loading location map…</p>}><LocationMap value={draft} onChange={point => { setDraft(point); setAccuracy(undefined); }} /></Suspense></div>}
     {open && draft && <div className="auth-location-actions">
-      {accuracy !== undefined && <p>Device accuracy approximately {Math.round(accuracy)} metres. Check the map before confirming.</p>}
-      <button className="primary-button" type="button" onClick={() => { onChange(draft); setOpen(false); setMessage('Service location confirmed.'); }}>Confirm Location</button>
+      {accuracy !== undefined && <p>Device accuracy approximately {Math.round(accuracy)} metres. The target is 5 metres or better.</p>}
+      <button className="primary-button" type="button" disabled={accuracy !== undefined && accuracy > DEVICE_ACCURACY_TARGET_M} onClick={() => { onChange(draft); setOpen(false); setMessage('Service location confirmed.'); }}>Confirm Location</button>
       <button className="auth-step-back" type="button" onClick={() => { setDraft(undefined); setAccuracy(undefined); }}>Change Location</button>
     </div>}
     {open && <button className="auth-step-back" type="button" onClick={() => { setOpen(false); setDraft(value); setAccuracy(undefined); }}>Close map</button>}

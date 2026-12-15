@@ -2,7 +2,7 @@
     "info":  {
                  "name":  "FoodGuard Authentication",
                  "_postman_id":  "3ea202f8-860e-4b0a-96d5-dde2a6d40c9e",
-                 "description":  "Import the local environment and set synthetic credentials in local values. Postman cookie jar is required; log in again when switching roles. Requests mutate the configured database; use a suitable development target. Pending or unverified accounts cannot access operational admin endpoints. Run destructive account actions intentionally. Select FoodGuard Local and enter password and role email as local current values before sending. The password must be the actual account password, at least 12 characters and at most 72 UTF-8 bytes. Never commit credentials.\n\nDevelopment account logins use role-specific secret variables adminPassword, donorPassword, orphanagePassword and volunteerPassword. Login requests clear the previous refresh cookie and capture per-role access tokens and CSRF values. The session lifecycle folder is volunteer-only; do not interleave role logins with refresh/logout. Registration alone does not verify or approve accounts; use the development seed for operationally eligible fixtures.",
+                 "description":  "Import the local environment and set synthetic credentials in local values. Postman cookie jar is required; log in again when switching roles. Requests mutate the configured database; use a suitable development target. Pending or unverified accounts cannot access operational admin endpoints. Run destructive account actions intentionally. Select FoodGuard Local and enter password and role email as local current values before sending. The password must be the actual account password, at least 8 characters and at most 72 UTF-8 bytes. Never commit credentials.\n\nDevelopment account logins use role-specific secret variables adminPassword, donorPassword, orphanagePassword and volunteerPassword. Login requests clear the previous refresh cookie and capture per-role access tokens and CSRF values. The session lifecycle folder is volunteer-only; do not interleave role logins with refresh/logout. Registration alone does not verify or approve accounts; use the development seed for operationally eligible fixtures.",
                  "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
              },
     "auth":  {
@@ -130,7 +130,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\"email\":\"{{donorEmail}}\",\"password\":\"{{donorPassword}}\",\"role\":\"DONOR\",\"displayName\":\"Synthetic DONOR\",\"adultContact\":\"Synthetic adult contact\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
+                                                                   "raw":  "{\"email\":\"{{donorEmail}}\",\"password\":\"{{donorPassword}}\",\"role\":\"DONOR\",\"displayName\":\"Synthetic DONOR\",\"adultContact\":\"9876543210\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -144,7 +144,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password=pm.environment.get(\"donorPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set donorPassword as a Postman secret current value before sending.\");"
+                                                                                    "const password=pm.environment.get(\"donorPassword\");if(typeof password!==\"string\"||password.length\u003c8)throw new Error(\"Set donorPassword as a Postman secret current value before sending.\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -153,7 +153,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"HTTP 202\",()=\u003epm.response.to.have.status(202));"
+                                                                                    "pm.test(\"HTTP 201 or 202\",()=\u003epm.expect([201,202]).to.include(pm.response.code));"
                                                                                 ]
                                                                    }
                                                     }
@@ -191,7 +191,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\"email\":\"{{orphanageEmail}}\",\"password\":\"{{orphanagePassword}}\",\"role\":\"ORPHANAGE\",\"displayName\":\"Synthetic ORPHANAGE\",\"adultContact\":\"Synthetic adult contact\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
+                                                                   "raw":  "{\"email\":\"{{orphanageEmail}}\",\"password\":\"{{orphanagePassword}}\",\"role\":\"ORPHANAGE\",\"displayName\":\"Synthetic ORPHANAGE\",\"adultContact\":\"9876543210\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -205,7 +205,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password=pm.environment.get(\"orphanagePassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set orphanagePassword as a Postman secret current value before sending.\");"
+                                                                                    "const password=pm.environment.get(\"orphanagePassword\");if(typeof password!==\"string\"||password.length\u003c8)throw new Error(\"Set orphanagePassword as a Postman secret current value before sending.\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -214,7 +214,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"HTTP 202\",()=\u003epm.response.to.have.status(202));"
+                                                                                    "pm.test(\"HTTP 201 or 202\",()=\u003epm.expect([201,202]).to.include(pm.response.code));"
                                                                                 ]
                                                                    }
                                                     }
@@ -252,7 +252,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\"email\":\"{{volunteerEmail}}\",\"password\":\"{{volunteerPassword}}\",\"role\":\"VOLUNTEER\",\"displayName\":\"Synthetic VOLUNTEER\",\"adultContact\":\"Synthetic adult contact\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
+                                                                   "raw":  "{\"email\":\"{{volunteerEmail}}\",\"password\":\"{{volunteerPassword}}\",\"role\":\"VOLUNTEER\",\"displayName\":\"Synthetic VOLUNTEER\",\"adultContact\":\"9876543210\",\"servicePoint\":{\"lat\":{{latitude}},\"lng\":{{longitude}}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -266,7 +266,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password=pm.environment.get(\"volunteerPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set volunteerPassword as a Postman secret current value before sending.\");"
+                                                                                    "const password=pm.environment.get(\"volunteerPassword\");if(typeof password!==\"string\"||password.length\u003c8)throw new Error(\"Set volunteerPassword as a Postman secret current value before sending.\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -275,7 +275,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\"HTTP 202\",()=\u003epm.response.to.have.status(202));"
+                                                                                    "pm.test(\"HTTP 201 or 202\",()=\u003epm.expect([201,202]).to.include(pm.response.code));"
                                                                                 ]
                                                                    }
                                                     }
@@ -332,7 +332,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password=pm.environment.get(\"adminPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set adminPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
+                                                                                    "const password=pm.environment.get(\"adminPassword\");if(typeof password!==\"string\"||password.length\u003c8)throw new Error(\"Set adminPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
                                                                                 ]
                                                                    }
                                                     },
@@ -393,7 +393,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password=pm.environment.get(\"donorPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set donorPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
+                                                                                    "const password=pm.environment.get(\"donorPassword\");if(typeof password!==\"string\"||password.length\u003c8)throw new Error(\"Set donorPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
                                                                                 ]
                                                                    }
                                                     },
@@ -454,7 +454,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password=pm.environment.get(\"orphanagePassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set orphanagePassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
+                                                                                    "const password=pm.environment.get(\"orphanagePassword\");if(typeof password!==\"string\"||password.length\u003c8)throw new Error(\"Set orphanagePassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
                                                                                 ]
                                                                    }
                                                     },
@@ -515,7 +515,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const password=pm.environment.get(\"volunteerPassword\");if(typeof password!==\"string\"||password.length\u003c12)throw new Error(\"Set volunteerPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
+                                                                                    "const password=pm.environment.get(\"volunteerPassword\");if(typeof password!==\"string\"||password.length\u003c8)throw new Error(\"Set volunteerPassword as a Postman secret current value before sending.\");pm.cookies.jar().clear(pm.environment.get(\"baseUrl\"),(error)=\u003e{if(error)throw error;});"
                                                                                 ]
                                                                    }
                                                     },
@@ -832,7 +832,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const p=pm.environment.get(\"volunteerPassword\");const n=pm.environment.get(\"newPassword\");if(typeof p!==\"string\"||p.length\u003c12)throw new Error(\"Set volunteerPassword as a Postman secret current value.\");if(typeof n!==\"string\"||n.length\u003c12)throw new Error(\"Set newPassword as a Postman secret current value.\");"
+                                                                                    "const p=pm.environment.get(\"volunteerPassword\");const n=pm.environment.get(\"newPassword\");if(typeof p!==\"string\"||p.length\u003c8)throw new Error(\"Set volunteerPassword as a Postman secret current value.\");if(typeof n!==\"string\"||n.length\u003c8)throw new Error(\"Set newPassword as a Postman secret current value.\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -1215,7 +1215,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"invalid\",\n  \"password\": \"{{password}}\",\n  \"role\": \"DONOR\",\n  \"displayName\": \"Test\",\n  \"adultContact\": \"Adult\",\n  \"servicePoint\": {\n    \"lat\": 12,\n    \"lng\": 77\n  }\n}",
+                                                                   "raw":  "{\n  \"email\": \"invalid\",\n  \"password\": \"{{password}}\",\n  \"role\": \"DONOR\",\n  \"displayName\": \"Test\",\n  \"adultContact\": \"9876543210\",\n  \"servicePoint\": {\n    \"lat\": 12,\n    \"lng\": 77\n  }\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1231,7 +1231,7 @@
                                                                        "exec":  [
                                                                                     "const password = pm.variables.get(\"password\");",
                                                                                     "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
+                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 8 characters).\");",
                                                                                     "}"
                                                                                 ]
                                                                    }
@@ -1279,7 +1279,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"invalid-test@example.invalid\",\n  \"password\": \"short\",\n  \"role\": \"DONOR\",\n  \"displayName\": \"Test\",\n  \"adultContact\": \"Adult\",\n  \"servicePoint\": {\n    \"lat\": 12,\n    \"lng\": 77\n  }\n}",
+                                                                   "raw":  "{\n  \"email\": \"invalid-test@example.invalid\",\n  \"password\": \"short\",\n  \"role\": \"DONOR\",\n  \"displayName\": \"Test\",\n  \"adultContact\": \"9876543210\",\n  \"servicePoint\": {\n    \"lat\": 12,\n    \"lng\": 77\n  }\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1331,7 +1331,7 @@
                                                                },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"email\": \"invalid-admin@example.invalid\",\n  \"password\": \"{{password}}\",\n  \"role\": \"ADMIN\",\n  \"displayName\": \"Test\",\n  \"adultContact\": \"Adult\",\n  \"servicePoint\": {\n    \"lat\": 12,\n    \"lng\": 77\n  }\n}",
+                                                                   "raw":  "{\n  \"email\": \"invalid-admin@example.invalid\",\n  \"password\": \"{{password}}\",\n  \"role\": \"ADMIN\",\n  \"displayName\": \"Test\",\n  \"adultContact\": \"9876543210\",\n  \"servicePoint\": {\n    \"lat\": 12,\n    \"lng\": 77\n  }\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1347,7 +1347,7 @@
                                                                        "exec":  [
                                                                                     "const password = pm.variables.get(\"password\");",
                                                                                     "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
+                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 8 characters).\");",
                                                                                     "}"
                                                                                 ]
                                                                    }
@@ -1411,7 +1411,7 @@
                                                                        "exec":  [
                                                                                     "const password = pm.variables.get(\"password\");",
                                                                                     "if (typeof password !== \"string\" || password.length \u003c 12 || password.startsWith(\"{{\")) {",
-                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 12 characters).\");",
+                                                                                    "  throw new Error(\"Set the password current value in the selected FoodGuard Local environment before sending this request (minimum 8 characters).\");",
                                                                                     "}"
                                                                                 ]
                                                                    }

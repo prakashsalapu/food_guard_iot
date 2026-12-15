@@ -8,14 +8,14 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('requests one position only after consent and confirms its real coordinates', async () => {
   vi.stubGlobal('isSecureContext', true);
-  const getCurrentPosition = vi.fn((success: PositionCallback) => success({ coords: { latitude: 11, longitude: 76, accuracy: 18 } } as GeolocationPosition));
+  const getCurrentPosition = vi.fn((success: PositionCallback) => success({ coords: { latitude: 11, longitude: 76, accuracy: 4 } } as GeolocationPosition));
   vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
   const onChange = vi.fn();
   render(<LocationSelector role="DONOR" onChange={onChange} />);
   expect(getCurrentPosition).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
   expect(getCurrentPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function),
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   expect(onChange).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm Location' }));
   expect(onChange).toHaveBeenCalledWith({ lat: 11, lng: 76 });
@@ -46,6 +46,9 @@ it('discards device accuracy when switching to manual selection and can reopen t
   render(<LocationSelector onChange={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
   expect(screen.getByText(/Device accuracy approximately 18 metres/)).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Confirm Location' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose test point' }));
+  expect((screen.getByRole('button', { name: 'Confirm Location' }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Close map' }));
   fireEvent.click(screen.getByRole('button', { name: 'CHOOSE LOCATION ON MAP' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Choose test point' }));

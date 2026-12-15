@@ -44,7 +44,7 @@ test('Google popup cancellation, role preservation, reload and session acceptanc
     }
     if (path === '/auth/google/context') return route.fulfill({ json: { data: next } });
     if (path === '/auth/google/register') {
-      expect(req.postDataJSON()).toEqual({ role: 'ORPHANAGE', displayName: next.displayName, adultContact: 'Synthetic contact',
+      expect(req.postDataJSON()).toEqual({ role: 'ORPHANAGE', displayName: next.displayName, adultContact: '9876543210',
         servicePoint: { lat: expect.any(Number), lng: expect.any(Number) } });
       issued = true;
       return route.fulfill({ json: { data: { step: 'authenticated', user, accessToken: 'foodguard-test-access', csrfToken: 'test-csrf' } } });
@@ -60,14 +60,14 @@ test('Google popup cancellation, role preservation, reload and session acceptanc
   await page.getByRole('button', { name: 'Close test chooser' }).click();
   await expect(page.getByText(/Google did not return a sign-in response/)).toBeVisible({ timeout: 20000 });
   expect(credentials).toBe(0);
-  await page.getByRole('button', { name: 'Restart Google sign-in' }).click();
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
   await expect.poll(() => starts).toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Choose test identity' }).click();
   await expect(page).toHaveURL('/register/google');
   await page.reload();
   await expect(page.getByLabel('Organization name')).toHaveValue(next.displayName);
   await expect(page.getByText(next.email)).toBeVisible();
-  await page.getByLabel('Adult contact').fill('Synthetic contact');
+  await page.getByLabel('Phone Number').fill('9876543210');
   await selectRegistrationPoint(page);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/orphanage/dashboard');

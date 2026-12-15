@@ -1,4 +1,7 @@
-import { Router, type Request, type Response, type NextFunction } from 'express';
+import { Router, type Request, type Response, type NextFunction, type RequestHandler } from 'express';
+import multer from 'multer';
+import { MAX_IMAGE_BYTES } from '../donations/photos.js';
+import { readProfileImage, removeProfileImage, replaceProfileImage } from './profile-image.js';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { ZodError, z } from 'zod';
 import { authenticate, requireOperational, requireRole } from './middleware.js';
@@ -43,8 +46,10 @@ authRouter.post('/google/link', limiter, wrap(google.link));
 authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
   requireOrigin(req);
   const input = registerSchema.parse(req.body);
-  await register(input);
-  res.status(202).json({ data: { message: 'If eligible, account registration has been received.' } });
+  const result = await register(input);
+  if (!result) { res.status(202).json({ data: { message: 'If eligible, account registration has been received.' } }); return; }
+  setRefreshCookie(res, result.token);
+  res.status(201).json({ data: result.data });
 }));
 authRouter.post('/login', limiter, accountLimiter, wrap(async (req, res) => {
   requireOrigin(req);
@@ -88,6 +93,15 @@ meRouter.get('/', wrap(async (_req, res) => {
     operational: operationalEligibility(principal) } });
 }));
 meRouter.get('/profile', wrap(async (_req, res) => { res.json({ data: await getProfile(res.locals.principal!.id) }); }));
+const imageMultipart = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 0, parts: 1 }, fileFilter: (_req, file, done) => ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype) ? done(null, true) : done(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Choose a JPEG, PNG or WebP image.')) }).single('image');
+const imageUpload: RequestHandler = (req, res, next) => {
+  if (!req.is('multipart/form-data')) return next(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected multipart/form-data.'));
+  imageMultipart(req, res, error => { if (error instanceof multer.MulterError) return next(new AuthError(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400, 'VALIDATION_ERROR', 'Image upload exceeds the allowed limits.')); next(error); });
+};
+meRouter.get('/profile/image', wrap(async (_req, res) => { const image = await readProfileImage(res.locals.principal!.id); res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).send(image); }));
+meRouter.post('/profile/image', limiter, imageUpload, wrap(async (req, res) => { if (!req.file) throw new AuthError(400, 'VALIDATION_ERROR', 'Choose an image.'); await replaceProfileImage(res.locals.principal!.id, req.file.buffer, req.file.mimetype); res.json({ data: await getProfile(res.locals.principal!.id) }); }));
+meRouter.delete('/profile/image', limiter, wrap(async (_req, res) => { await removeProfileImage(res.locals.principal!.id); res.json({ data: await getProfile(res.locals.principal!.id) }); }));
+
 meRouter.patch('/profile', wrap(async (req, res) => {
   const input = profileSchema.parse(req.body);
   res.json({ data: await updateProfile(res.locals.principal!.id, res.locals.principal!.role, input) });
@@ -111,6 +125,7 @@ meRouter.delete('/sessions/:id', wrap(async (req, res) => {
 }));
 adminRouter.use(authenticate, requireOperational, requireRole('ADMIN'));
 adminRouter.use(adminReadRouter);
+adminRouter.get('/users/:id/profile-image', wrap(async (req, res) => { const image = await readProfileImage(z.uuid().parse(req.params.id)); res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).send(image); }));
 adminRouter.get('/users', wrap(async (req, res) => {
   const query = z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: z.string().optional(), search: z.string().trim().max(160).optional(), role: z.enum(['ADMIN','DONOR','ORPHANAGE','VOLUNTEER']).optional(), approval: z.enum(['PENDING','APPROVED','SUSPENDED']).optional() }).parse(req.query);
   let cursor: { createdAt: Date; id: string } | undefined;
@@ -122,11 +137,11 @@ adminRouter.get('/users', wrap(async (req, res) => {
   }
   const users = await db().user.findMany({ orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: query.limit + 1,
     where: { ...(query.search ? { OR: [{ email: { contains: query.search, mode: 'insensitive' } }, { profile: { is: { display_name: { contains: query.search, mode: 'insensitive' } } } }] } : {}), ...(query.role ? { role: query.role } : {}), ...(query.approval ? { approval: query.approval } : {}), ...(cursor ? { AND: [{ OR: [{ created_at: { lt: cursor.createdAt } }, { created_at: cursor.createdAt, id: { lt: cursor.id } }] }] } : {}) },
-    select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true, profile: { select: { display_name: true, available: true } } } });
+    select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true, profile: { select: { display_name: true, available: true, image_url: true } } } });
   const page = users.slice(0, query.limit);
   const last = page.at(-1);
   const nextCursor = users.length > query.limit && last ? Buffer.from(JSON.stringify({ createdAt: last.created_at.toISOString(), id: last.id })).toString('base64url') : null;
-  res.json({ data: page.map((u) => ({ id: u.id, email: u.email, role: u.role, approval: u.approval, verified: !!u.verified_at, createdAt: u.created_at.toISOString(), displayName: u.profile?.display_name ?? null, available: u.profile?.available ?? false })), nextCursor });
+  res.json({ data: page.map((u) => ({ id: u.id, email: u.email, role: u.role, approval: u.approval, verified: !!u.verified_at, createdAt: u.created_at.toISOString(), displayName: u.profile?.display_name ?? null, hasImage: !!u.profile?.image_url, available: u.profile?.available ?? false })), nextCursor });
 }));
 adminRouter.get('/users/:id', wrap(async (req, res) => {
   const id = z.uuid().parse(req.params.id);

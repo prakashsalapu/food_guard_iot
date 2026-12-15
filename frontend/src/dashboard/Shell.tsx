@@ -14,12 +14,16 @@ import {
   Home,
   Menu,
   PlusCircle,
+  Box,
+  Radio,
   Search,
   Settings,
   Truck,
+  Users,
   X,
 } from 'lucide-react';
 import { authApi } from '../auth/api';
+import { ProfileAvatar } from '../auth/ProfileAvatar';
 import { homePath, isOperational, roleNames } from '../auth/contracts';
 import type { User } from '../auth/contracts';
 import { foodAssets } from './assets/foodAssets';
@@ -29,14 +33,6 @@ import {
   navigation,
   overviewIcon as OverviewIcon,
 } from './navigation';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return (parts[0]?.slice(0, 2) || 'U').toUpperCase();
-}
 
 export function DashboardShell({ user }: { user: User }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -49,14 +45,17 @@ export function DashboardShell({ user }: { user: User }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const operational = isOperational(user);
   const isDonor = user.role === 'DONOR';
+  const isRoleDashboard = operational;
   const items = operational ? navigation[user.role] : [];
+  const roleBottomLinks = user.role === 'VOLUNTEER'
+    ? [{ to: '/volunteer/tasks', label: 'Tasks', icon: ClipboardList }, { to: '/volunteer/delivery', label: 'Delivery', icon: Truck }, { to: '/volunteer/monitoring', label: 'Devices', icon: Radio }]
+    : [{ to: '/orphanage/requests', label: 'Requests', icon: ClipboardList }, { to: '/orphanage/received', label: 'Donations', icon: Box }, { to: '/orphanage/deliveries', label: 'Deliveries', icon: Truck }];
   const profile = useQuery({
     queryKey: ['private', 'profile'],
     queryFn: authApi.profile,
   });
 
-  const displayName = profile.data?.displayName || roleNames[user.role];
-  const avatarInitials = getInitials(displayName);
+  const displayName = profile.data?.displayName ?? (profile.isError ? 'Profile unavailable' : 'Loading profile?');
 
   const active = items.find(
     (item) => location.pathname.split('/')[2] === item.slug,
@@ -80,10 +79,10 @@ export function DashboardShell({ user }: { user: User }) {
             : location.pathname === '/account/password'
               ? 'Change password'
               : onSettingsRoute
-                ? 'Settings'
+                ? 'Profile'
                 : location.pathname === '/account/status'
                   ? 'Account status'
-                  : 'Overview');
+                  : isRoleDashboard ? 'Dashboard' : 'Overview');
 
   useEffect(() => {
     if (open) dialog.current?.showModal();
@@ -99,15 +98,15 @@ export function DashboardShell({ user }: { user: User }) {
       <div className="fg-nav-label">WORKSPACE</div>
       <NavLink
         to={homePath(user)}
-        aria-label={operational ? 'Overview' : 'Account status'}
-        title={operational ? 'Overview' : 'Account status'}
+        aria-label={operational ? (isRoleDashboard ? 'Dashboard' : 'Overview') : 'Account status'}
+        title={operational ? (isRoleDashboard ? 'Dashboard' : 'Overview') : 'Account status'}
         end
         className={({ isActive }) =>
           `fg-nav-item ${isActive ? 'is-active' : ''}`
         }
       >
         <OverviewIcon size={18} />
-        <span>{operational ? 'Overview' : 'Account status'}</span>
+        <span>{operational ? (isRoleDashboard ? 'Dashboard' : 'Overview') : 'Account status'}</span>
       </NavLink>
       {items.map(({ label, slug, icon: Icon }) => (
         <NavLink
@@ -126,19 +125,19 @@ export function DashboardShell({ user }: { user: User }) {
       <div className="fg-nav-label fg-account-label">ACCOUNT</div>
       <NavLink
         to="/account/profile"
-        aria-label="Settings"
-        title="Settings"
+        aria-label="Profile"
+        title="Profile"
         className={`fg-nav-item ${onSettingsRoute ? 'is-active' : ''}`}
       >
         <Settings size={18} />
-        <span>Settings</span>
+        <span>Profile</span>
       </NavLink>
     </>
   );
 
   return (
     <div
-      className={`fg-shell ${collapsed ? 'is-collapsed' : ''} ${isDonor ? 'fg-shell--donor' : ''}`}
+      className={`fg-shell ${collapsed ? 'is-collapsed' : ''} ${isDonor ? 'fg-shell--donor' : operational && user.role !== 'ADMIN' ? 'fg-shell--role' : user.role === 'ADMIN' ? 'fg-shell--admin' : ''}`}
       key={user.id}
     >
       <a className="skip-link" href="#main-content">
@@ -248,9 +247,9 @@ export function DashboardShell({ user }: { user: User }) {
               <ChevronsLeft size={19} />
             </button>
             <nav aria-label="Breadcrumb" className="fg-breadcrumb">
-              <span>{roleNames[user.role]}</span>
+              {isRoleDashboard && operational ? <Link to={homePath(user)}>{roleNames[user.role]}</Link> : <span>{roleNames[user.role]}</span>}
               <span aria-hidden="true">/</span>
-              <strong>{title}</strong>
+              {user.role === 'ADMIN' && active ? <Link to={itemPath(user.role, active.slug)}><strong>{title}</strong></Link> : <strong>{title}</strong>}
             </nav>
             <Link to={homePath(user)} className="fg-mobile-brand">
               <span className="fg-logo-mark">
@@ -308,7 +307,7 @@ export function DashboardShell({ user }: { user: User }) {
                   {items.map((item) => (
                     <option value={item.label} key={item.slug} />
                   ))}
-                  <option value="Settings" />
+                  <option value="Profile" />
                 </datalist>
                 <span className="sr-only" role="status">
                   {searchError}
@@ -321,9 +320,7 @@ export function DashboardShell({ user }: { user: User }) {
               aria-label={`Account settings for ${displayName}`}
               title={displayName}
             >
-              <span className="fg-avatar" aria-hidden="true">
-                {avatarInitials}
-              </span>
+              <ProfileAvatar className="fg-avatar" name={displayName} imageUrl={profile.data?.imageUrl} />
               <span className="fg-user-name">{displayName}</span>
             </Link>
           </div>
@@ -331,6 +328,18 @@ export function DashboardShell({ user }: { user: User }) {
         <main id="main-content" className="fg-content">
           <Outlet />
         </main>
+        {operational && user.role === 'ADMIN' && (
+          <nav className="fg-bottom-nav" aria-label="Mobile quick navigation">
+            {[{ to: '/admin/dashboard', label: 'Home', icon: Home }, { to: '/admin/users', label: 'Users', icon: Users }, { to: '/admin/donations', label: 'Donations', icon: Box }, { to: '/admin/deliveries', label: 'Deliveries', icon: Truck }, { to: '/account/profile', label: 'Profile', icon: Settings }].map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === '/admin/dashboard'} className={({ isActive }) => `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`}><Icon size={20} /><span>{label}</span></NavLink>)}
+          </nav>
+        )}
+        {operational && !isDonor && user.role !== 'ADMIN' && (
+          <nav className="fg-bottom-nav" aria-label="Mobile quick navigation">
+            <NavLink to={homePath(user)} end className={({ isActive }) => `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`}><Home size={20} /><span>Home</span></NavLink>
+            {roleBottomLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`}><Icon size={20} /><span>{label}</span></NavLink>)}
+            <NavLink to="/account/profile" className={`fg-bottom-nav-item ${onSettingsRoute ? 'is-active' : ''}`}><Settings size={20} /><span>Profile</span></NavLink>
+          </nav>
+        )}
         {operational && isDonor && (
           <nav className="fg-bottom-nav" aria-label="Mobile quick navigation">
             <NavLink
@@ -375,7 +384,7 @@ export function DashboardShell({ user }: { user: User }) {
               className={`fg-bottom-nav-item ${onSettingsRoute ? 'is-active' : ''}`}
             >
               <Settings size={20} />
-              <span>Settings</span>
+              <span>Profile</span>
             </NavLink>
           </nav>
         )}

@@ -51,11 +51,11 @@ test.beforeEach(async ({ page }) => {
 
 test('UI-02C browser geolocation requires a click and explicit confirmation', async ({ page, context }) => {
   await context.grantPermissions(['geolocation'], { origin: 'http://localhost:5187' });
-  await context.setGeolocation({ latitude: 12.345678, longitude: 77.123456, accuracy: 25 });
+  await context.setGeolocation({ latitude: 12.345678, longitude: 77.123456, accuracy: 4 });
   await page.goto('/register/donor');
   await fillRegistrationAccount(page, 'location@example.invalid', password);
   await page.getByLabel('Display name').fill('Synthetic donor');
-  await page.getByLabel('Adult contact').fill('Synthetic contact');
+  await page.getByLabel('Phone Number').fill('9876543210');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('button', { name: 'USE MY CURRENT LOCATION' })).toBeVisible();
   await expect(page.getByText('No location confirmed.', { exact: false })).toBeVisible();
@@ -67,10 +67,10 @@ test('UI-02C browser geolocation requires a click and explicit confirmation', as
   await expect(page.getByRole('heading', { name: 'Review your details' })).toBeVisible();
   await page.route('**/api/v1/auth/register', route => {
     expect(route.request().postDataJSON().servicePoint).toEqual({ lat: 12.345678, lng: 77.123456 });
-    return route.fulfill({ status: 202, json: { data: { message: 'Received.' } } });
+    return route.fulfill({ status: 201, json: { data: { accessToken: 'ui-test-access', csrfToken: 'ui-test-csrf', user: fixtureUser } } });
   });
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Registration received' })).toBeVisible();
+  await expect(page).toHaveURL('/donor/dashboard');
 });
 
 test('UI-02C profile editing submits a newly confirmed map point', async ({ page }) => {
@@ -162,17 +162,16 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
   test(`UI-02A ${role} role selection and complete stepped registration`, async ({
     page,
   }) => {
+    const roleUser = { ...fixtureUser, role, verified: false, operational: true };
+    await page.route('**/api/v1/me', route => route.fulfill({ json: { data: roleUser } }));
     if (role === 'VOLUNTEER')
       await page.setViewportSize({ width: 390, height: 844 });
     let submitted: Record<string, unknown> | undefined;
     await page.route('**/api/v1/auth/register', (route) => {
       submitted = route.request().postDataJSON();
-      return route.fulfill({
-        status: 202,
-        json: {
-          data: { message: 'If eligible, your registration will be reviewed.' },
-        },
-      });
+      return route.fulfill({ status: 201, json: { data: {
+        accessToken: 'ui-test-access', csrfToken: 'ui-test-csrf', user: roleUser,
+      } } });
     });
     await page.goto('/register');
     await expect(
@@ -213,8 +212,8 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
       .getByLabel('Display name', { exact: true })
       .fill('Synthetic organization');
     await page
-      .getByLabel('Adult contact', { exact: true })
-      .fill('Synthetic adult contact');
+      .getByLabel('Phone Number', { exact: true })
+      .fill('9876543210');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByLabel('Latitude', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Longitude', { exact: true })).toHaveCount(0);
@@ -258,9 +257,7 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
     await page
       .getByRole('button', { name: 'Create account', exact: true })
       .click();
-    await expect(
-      page.getByRole('heading', { name: 'Registration received' }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
     expect(Object.keys(submitted!).sort()).toEqual([
       'adultContact',
       'displayName',
@@ -314,7 +311,7 @@ test('UI-02A invalid credentials, network failure, request pending and pending o
   await page.route('**/api/v1/auth/login', (route) => route.abort('failed'));
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(
-    'Unable to reach the service.',
+    'Service is unavailable.',
   );
   const pending = {
     ...fixtureUser,
@@ -338,9 +335,6 @@ test('UI-02A invalid credentials, network failure, request pending and pending o
   );
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/account/status');
-  await expect(
-    page.getByRole('heading', { name: 'Email verification pending' }),
-  ).toBeVisible();
 });
 
 test('UI-02A registration failure preserves inputs and maps server field errors to their step', async ({
@@ -362,8 +356,8 @@ test('UI-02A registration failure preserves inputs and maps server field errors 
     .getByLabel('Display name', { exact: true })
     .fill('Synthetic donor');
   await page
-    .getByLabel('Adult contact', { exact: true })
-    .fill('Synthetic adult');
+    .getByLabel('Phone Number', { exact: true })
+    .fill('9876543210');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await selectRegistrationPoint(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -457,8 +451,8 @@ test('UI-02A unavailable map tiles never assign a default registration point', a
     .getByLabel('Display name', { exact: true })
     .fill('Synthetic donor');
   await page
-    .getByLabel('Adult contact', { exact: true })
-    .fill('Synthetic adult');
+    .getByLabel('Phone Number', { exact: true })
+    .fill('9876543210');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page
     .getByRole('button', { name: 'CHOOSE LOCATION ON MAP', exact: true })

@@ -10,14 +10,13 @@ import {
   Button,
   Card,
   EmptyState,
-  MetricCard,
   PageHeader,
   Skeleton,
 } from '../components/ui/foundation';
 import { Dialog } from '../components/ui/feedback';
 import { amount, label, localTime } from '../food/api';
 import { Failure, More, usePages } from '../food/shared';
-import { DashboardPanel, WelcomeBanner } from '../dashboard/Widgets';
+import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
 import { DeliveryActivityChart } from '../dashboard/Charts';
 import { allDeliveries } from '../dashboard/data';
 const MapCanvas = lazy(() => import('../food/MapCanvas'));
@@ -133,7 +132,7 @@ export function VolunteerDashboard() {
     <div className="fg-dashboard-page">
       <WelcomeBanner role="VOLUNTEER" action={{ label: current.data?.data.length ? 'Open active delivery' : 'Find tasks', to: current.data?.data.length ? '/volunteer/delivery' : '/volunteer/tasks' }} />
       <div className="fg-metric-grid">
-        <MetricCard
+        <StatCard
           label="Nearby tasks"
           icon={Box}
           value={tasks.isError ? 'Unavailable' :
@@ -145,7 +144,8 @@ export function VolunteerDashboard() {
           }
           detail="Claimable at your service point"
         />
-        <MetricCard
+        <StatCard
+          tone="lime"
           label="Active delivery"
           icon={Truck}
           value={current.isError ? 'Unavailable' : current.data ? String(current.data.data.length) : undefined}
@@ -155,13 +155,15 @@ export function VolunteerDashboard() {
               : 'Current assignments'
           }
         />
-        <MetricCard
+        <StatCard
+          tone="orange"
           label="Completed deliveries"
           icon={PackageCheck}
           value={completed.isError ? 'Unavailable' : completed.data?.toString()}
           detail="Confirmed by the recipient"
         />
-        <MetricCard
+        <StatCard
+          tone="rose"
           label="Assigned device"
           icon={Radio}
           value={delivery.isError ? 'Unavailable' : delivery.data?.assignment?.code}
@@ -205,10 +207,10 @@ export function VolunteerDashboard() {
         <a className="fg-button fg-button--secondary" href="#availability">Update Availability</a>
       </div>
       <div className="fg-dashboard-grid">
-        <div className="fg-span-7"><DashboardPanel title="Today's tasks" to="/volunteer/tasks" linkLabel="Find tasks">
+        <div className="fg-span-7"><DashboardPanel title="Nearby food requests" icon={Box} subtitle="Available tasks near your service point" to="/volunteer/tasks" linkLabel="Find tasks">
           {tasks.isPending ? <Skeleton label="Loading tasks" /> : tasks.isError ? <Failure error={tasks.error} retry={tasks.refetch} /> : tasks.data.data.length ? <ul className="fg-record-list">{tasks.data.data.slice(0, 4).map((job) => <li key={job.id}><div><strong>{label(job.category)} · {amount(job.quantity, job.unit)}</strong><small>{label(job.status)} · Use by {localTime(job.useBy)}{job.distanceM !== null ? ` · About ${job.distanceM.toLocaleString()} m away` : ''}</small></div><Link to="/volunteer/tasks">Review task</Link></li>)}</ul> : <EmptyState title="No claimable tasks nearby" description="New opportunities will appear when food is reserved near your service point." />}
         </DashboardPanel></div>
-        <div className="fg-span-5"><DashboardPanel title="Your progress">
+        <div className="fg-span-5"><DashboardPanel title="Your progress" icon={Truck} subtitle="Current delivery activity">
           {current.isPending ? <Skeleton label="Loading progress" /> : current.isError ? <Failure error={current.error} retry={current.refetch} /> : current.data.data[0] ? <ol className="fg-lifecycle"><li className="is-done">Delivery claimed</li><li className={['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(current.data.data[0].status) ? 'is-done' : ''}>Pickup confirmed</li><li>Recipient outcome pending</li></ol> : <EmptyState title="No active delivery" description="Your next delivery progress will appear here." />}
         </DashboardPanel></div>
         <div className="fg-span-8"><DashboardPanel title="Active route and map" to="/volunteer/delivery" linkLabel="Open delivery">

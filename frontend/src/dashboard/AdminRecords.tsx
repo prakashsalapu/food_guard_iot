@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { accountClient, apiError } from '../auth/api';
 import { Badge, Card, DataTable, EmptyState, ErrorState, PageHeader, Skeleton } from '../components/ui/foundation';
@@ -18,11 +18,15 @@ export function AdminRecords({ kind }: { kind: Kind }) {
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusParam = searchParams.get('status') ?? '';
+  const allowedStatuses = kind === 'deliveries' ? [...states[kind], 'ACTIVE', 'CANCELLED_OR_REJECTED'] : states[kind];
+  const status = allowedStatuses.includes(statusParam) ? statusParam : '';
+  const setStatus = (value: string) => setSearchParams(current => { const next = new URLSearchParams(current); if (value) next.set('status', value); else next.delete('status'); return next; });
   const params = { page, limit: 20, ...(search ? { search } : {}), ...(status ? { status } : {}) };
   const query = useQuery({ queryKey: ['private', 'admin', kind, params], queryFn: async (): Promise<RecordPage> => kind === 'donations' ? await adminApi.donations(params) : kind === 'requests' ? await adminApi.requests(params) : await adminApi.deliveries(params) });
   return <><PageHeader eyebrow="Administrator workspace" title={labels[kind]} description="Platform records and current lifecycle state." />
-    <Card><form className="fg-admin-filters" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(draft.trim()); }}><label>Search<input value={draft} maxLength={160} onChange={event => setDraft(event.target.value)} placeholder="Description or account email" /></label><label>Status<select value={status} onChange={event => { setPage(1); setStatus(event.target.value); }}><option value="">All statuses</option>{states[kind].map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}</select></label><button type="submit" className="fg-button fg-button--primary">Search</button></form>
+    <Card><form className="fg-admin-filters" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(draft.trim()); }}><label>Search<input value={draft} maxLength={160} onChange={event => setDraft(event.target.value)} placeholder="Description or account email" /></label><label>Status<select value={status} onChange={event => { setPage(1); setStatus(event.target.value); }}><option value="">All statuses</option>{kind === 'deliveries' && <><option value="ACTIVE">Active deliveries</option><option value="CANCELLED_OR_REJECTED">Cancelled or rejected</option></>}{states[kind].map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}</select></label><button type="submit" className="fg-button fg-button--primary">Search</button></form>
     {query.isPending ? <Skeleton label={`Loading ${labels[kind]}`} /> : query.isError ? <ErrorState message={apiError(query.error).message} retry={() => void query.refetch()} /> : !query.data?.data.length ? <EmptyState title="No records found" /> : <><DataTable headers={kind === 'donations' ? ['Food', 'Donor', 'Quantity', 'Use by', 'Status'] : kind === 'requests' ? ['Food', 'Orphanage', 'Reserved', 'Delivery', 'Status'] : ['Food', 'Destination', 'Volunteer', 'Created', 'Status']}>
       {kind === 'donations' ? query.data.data.map(row => 'donorEmail' in row ? <tr key={row.id}><td><Link to={`/admin/donations/${row.id}`}>{row.category} · {row.description}</Link></td><td>{row.donorName || row.donorEmail}</td><td>{row.quantity} {row.unit}</td><td>{date(row.useBy)}</td><td><Badge>{row.status}</Badge></td></tr> : null) : kind === 'requests' ? query.data.data.map(row => 'orphanage' in row && 'delivery' in row ? <tr key={row.id}><td><Link to={`/admin/donations/${row.donation.id}`}>{row.donation.description}</Link></td><td>{row.orphanage.displayName || row.orphanage.email}</td><td>{date(row.createdAt)}</td><td>{row.delivery ? <Link to={`/admin/deliveries/${row.delivery.id}`}>{row.delivery.status}</Link> : 'Unassigned'}</td><td><Badge>{row.status}</Badge></td></tr> : null) : query.data.data.map(row => 'volunteer' in row && 'pickupAt' in row ? <tr key={row.id}><td><Link to={`/admin/deliveries/${row.id}`}>{row.donation.description}</Link></td><td>{row.orphanage.displayName || row.orphanage.email}</td><td>{row.volunteer?.displayName || row.volunteer?.email || 'Unassigned'}</td><td>{date(row.createdAt)}</td><td><Badge>{row.status}</Badge></td></tr> : null)}
     </DataTable><div className="fg-admin-pagination"><span>Page {query.data.page} of {Math.max(1, query.data.pages)} · {query.data.total} records</span><button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><button disabled={page >= query.data.pages} onClick={() => setPage(page + 1)}>Next</button></div></>}

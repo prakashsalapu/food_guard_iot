@@ -471,26 +471,6 @@
 .fg-welcome--admin {
   background: linear-gradient(110deg, #e8f6e5, #f7f3dd);
 }
-.fg-welcome-ribbon {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 60px;
-  height: 60px;
-  background: linear-gradient(
-    135deg,
-    #f97316 0%,
-    #f97316 15%,
-    #ffffff 15%,
-    #ffffff 30%,
-    #15803d 30%,
-    #15803d 45%,
-    transparent 45%
-  );
-  opacity: 0.92;
-  pointer-events: none;
-  z-index: 2;
-}
 .fg-welcome-skyline {
   position: absolute;
   left: 24%;
@@ -526,6 +506,22 @@
 .fg-welcome-name {
   color: #d97706;
   font-style: italic;
+}
+
+.fg-welcome--volunteer .fg-welcome-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.3em;
+}
+
+.fg-welcome--volunteer .fg-welcome-greeting {
+  font-size: 0.68em;
+}
+
+.fg-welcome--volunteer .fg-welcome-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .fg-welcome p {
@@ -1598,41 +1594,45 @@
     padding: 0 12px;
   }
 
-  .fg-shell--donor .fg-topbar {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-topbar {
     background: linear-gradient(135deg, #1b6535 0%, #0b4b32 100%);
     border-bottom-color: rgba(255, 255, 255, 0.14);
     color: #fff;
   }
 
-  .fg-shell--donor .fg-topbar .fg-icon-button,
-  .fg-shell--donor .fg-topbar .fg-mobile-menu {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-topbar .fg-icon-button,
+  :is(.fg-shell--donor, .fg-shell--role) .fg-topbar .fg-mobile-menu {
     color: #fff;
   }
 
-  .fg-shell--donor .fg-topbar .fg-icon-button:hover {
-    background: rgba(255, 255, 255, 0.12);
-  }
-
-  .fg-shell--donor .fg-breadcrumb,
-  .fg-shell--donor .fg-user-name {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-topbar .fg-mobile-menu {
     display: none;
   }
 
-  .fg-shell--donor .fg-mobile-brand {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-topbar .fg-icon-button:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  :is(.fg-shell--donor, .fg-shell--role) .fg-breadcrumb,
+  :is(.fg-shell--donor, .fg-shell--role) .fg-user-name {
+    display: none;
+  }
+
+  :is(.fg-shell--donor, .fg-shell--role) .fg-mobile-brand {
     display: inline-flex;
   }
 
-  .fg-shell--donor .fg-mobile-brand .fg-logo-mark {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-mobile-brand .fg-logo-mark {
     width: 32px;
     height: 32px;
     border-radius: 10px;
   }
 
-  .fg-shell--donor .fg-mobile-brand .fg-logo-copy strong {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-mobile-brand .fg-logo-copy strong {
     font-size: 16px;
   }
 
-  .fg-shell--donor .fg-mobile-brand .fg-logo-copy small {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-mobile-brand .fg-logo-copy small {
     font-size: 9px;
   }
 
@@ -1649,7 +1649,7 @@
     padding: 16px 12px 48px;
   }
 
-  .fg-shell--donor .fg-content {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-content {
     padding: 14px 12px calc(84px + env(safe-area-inset-bottom));
   }
 
@@ -1700,23 +1700,37 @@
 
   .fg-welcome-food-gallery {
     position: absolute;
-    right: -36px;
-    bottom: -14px;
-    width: 170px;
-    height: 132px;
+    right: 8px;
+    bottom: 8px;
+    width: 176px;
+    height: 84px;
     opacity: 0.92;
   }
 
   .fg-welcome-dish--secondary,
   .fg-welcome-dish--accent {
-    display: none;
+    display: block;
   }
 
   .fg-welcome-dish--primary {
-    width: 126px;
-    height: 126px;
-    right: 14px;
-    top: 4px;
+    width: 80px;
+    height: 80px;
+    right: 0;
+    top: 0;
+  }
+
+  .fg-welcome-dish--secondary {
+    width: 66px;
+    height: 66px;
+    right: 62px;
+    top: 14px;
+  }
+
+  .fg-welcome-dish--accent {
+    width: 54px;
+    height: 54px;
+    right: 116px;
+    bottom: 4px;
   }
 
   .fg-welcome-art {
@@ -1804,7 +1818,7 @@
   }
   .fg-welcome-food-gallery {
     opacity: 0.24;
-    right: -46px;
+    right: 8px;
   }
   .fg-welcome-art {
     display: block;
@@ -1832,7 +1846,7 @@
   .fg-record-list a {
     min-height: 28px;
   }
-  .fg-shell--donor .fg-mobile-brand .fg-logo-copy small {
+  :is(.fg-shell--donor, .fg-shell--role) .fg-mobile-brand .fg-logo-copy small {
     display: none;
   }
 }
@@ -1848,4 +1862,8 @@
   .fg-button:active {
     transform: scale(0.98);
   }
+}
+
+.fg-content h1[tabindex="-1"]:focus {
+  outline: none;
 }

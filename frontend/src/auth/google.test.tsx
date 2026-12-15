@@ -111,8 +111,8 @@ it('completes passwordless onboarding from login after explicit role, contact an
       .value,
   ).toBe(next.displayName);
   expect(screen.queryByLabelText('Password')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Adult contact'), {
-    target: { value: 'Adult contact' },
+  fireEvent.change(screen.getByLabelText('Phone Number'), {
+    target: { value: '9876543210' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
   await screen.findByText('Choose a service location before submitting.');
@@ -125,7 +125,7 @@ it('completes passwordless onboarding from login after explicit role, contact an
   expect(register).toHaveBeenCalledWith(flowId, {
     role: 'ORPHANAGE',
     displayName: next.displayName,
-    adultContact: 'Adult contact',
+    adultContact: '9876543210',
     servicePoint: { lat: 12, lng: 77 },
   });
 });
@@ -167,7 +167,7 @@ it('offers a new attempt when the credential exchange fails', async () => {
   vi.mocked(googleApi.exchange).mockRejectedValue(new Error('network'));
   visit('/login');
   await chooseGoogle();
-  await screen.findByText(/Unable to reach the service/);
-  expect(screen.getByRole('button', { name: 'Restart Google sign-in' })).not.toBeNull();
+  await screen.findByText(/Google sign-in could not finish/);
+  expect(screen.getByRole('button', { name: 'Continue with Google' })).not.toBeNull();
   expect(googleApi.start).toHaveBeenCalledTimes(1);
 });

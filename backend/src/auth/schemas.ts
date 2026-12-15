@@ -1,18 +1,19 @@
 import { z } from 'zod';
 
 export const email = z.preprocess((value) => typeof value === 'string' ? value.trim().toLowerCase() : value, z.email().max(320));
-export const password = z.string().min(12).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password exceeds 72 UTF-8 bytes.');
+export const password = z.string().min(8).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password exceeds 72 UTF-8 bytes.');
 export const point = z.strictObject({ lat: z.number().finite().min(-90).max(90), lng: z.number().finite().min(-180).max(180) });
+const phone = z.string().regex(/^\d{7,15}$/, 'Enter a phone number with 7 to 15 digits.');
 export const registerSchema = z.strictObject({
   email, password, role: z.enum(['DONOR', 'ORPHANAGE', 'VOLUNTEER']),
   displayName: z.string().trim().min(1).max(160),
-  adultContact: z.string().trim().min(1).max(160),
+  adultContact: phone,
   servicePoint: point,
 });
 export const loginSchema = z.strictObject({ email, password: z.string() });
 export const profileSchema = z.strictObject({
   displayName: z.string().trim().min(1).max(160).optional(),
-  adultContact: z.string().trim().min(1).max(160).optional(),
+  adultContact: phone.optional(),
   address: z.string().trim().max(500).nullable().optional(),
   servicePoint: point.optional(),
   available: z.boolean().optional(),

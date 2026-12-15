@@ -19,6 +19,13 @@ import {
   Submit,
 } from './form';
 import { LocationSelector } from './LocationSelector';
+import { isOperational } from './contracts';
+import { allDeliveries, allDonations } from '../dashboard/data';
+import { amount, label } from '../food/api';
+import { UserRound, MapPin, ShieldCheck, Activity, Pencil } from 'lucide-react';
+import './profile.css';
+import { ProfileAvatar } from './ProfileAvatar';
+import { ProfilePictureEditor } from './ProfilePictureEditor';
 
 const profileKey = ['private', 'profile'] as const;
 function QueryFailure({ error, retry }: { error: unknown; retry: () => void }) {
@@ -31,6 +38,25 @@ function QueryFailure({ error, retry }: { error: unknown; retry: () => void }) {
     </div>
   );
 }
+function ProfileActivity({ role, enabled }: { role: 'DONOR' | 'VOLUNTEER' | 'ORPHANAGE'; enabled: boolean }) {
+  const donations = useQuery({ queryKey: ['private', 'profile-donations'], queryFn: allDonations, enabled: enabled && role === 'DONOR' });
+  const deliveries = useQuery({ queryKey: ['private', role, 'profile-history'], queryFn: () => allDeliveries('history'), enabled: enabled && role !== 'DONOR' });
+  if (!enabled) return null;
+  const heading = role === 'DONOR' ? 'Donation history' : role === 'VOLUNTEER' ? 'Delivery history' : 'Received donations';
+  const path = role === 'DONOR' ? '/donor/history' : role === 'VOLUNTEER' ? '/volunteer/history' : '/orphanage/received';
+  return <section className="account-card fg-profile-card fg-profile-activity">
+    <div className="fg-profile-card-heading"><Activity size={21} /><h2>{heading}</h2><Link to={path}>View all</Link></div>
+    {role === 'DONOR' ? donations.isPending ? <p role="status">Loading donation history?</p> : donations.isError ? <QueryFailure error={donations.error} retry={() => void donations.refetch()} /> : <>
+      <div className="fg-profile-impact"><div><strong>{donations.data.length}</strong><span>Donations posted</span></div><div><strong>{donations.data.filter(row => row.status === 'DISTRIBUTED').length}</strong><span>Distributed lots</span></div></div>
+      {donations.data.length ? <ul className="fg-profile-history">{donations.data.slice(0, 3).map(row => <li key={row.id}><span>{row.description}</span><small>{amount(row.quantity, row.unit)} ? {label(row.status)}</small></li>)}</ul> : <p>No donations yet.</p>}
+    </> : deliveries.isPending ? <p role="status">Loading delivery history?</p> : deliveries.isError ? <QueryFailure error={deliveries.error} retry={() => void deliveries.refetch()} /> : (() => {
+      const completed = deliveries.data.filter(row => row.status === 'DELIVERED');
+      const rows = role === 'ORPHANAGE' ? completed : deliveries.data;
+      return <><div className="fg-profile-impact"><div><strong>{completed.length}</strong><span>{role === 'VOLUNTEER' ? 'Completed deliveries' : 'Received donations'}</span></div></div>{rows.length ? <ul className="fg-profile-history">{rows.slice(0, 3).map(row => <li key={row.id}><span>{label(row.category)} ? {amount(row.quantity, row.unit)}</span><small>{label(row.status)}</small></li>)}</ul> : <p>No completed activity yet.</p>}</>;
+    })()}
+  </section>;
+}
+
 export function ProfilePage() {
   const user = useAuth((state) => state.user)!;
   const loading = useAuth((state) => state.loading);
@@ -38,111 +64,32 @@ export function ProfilePage() {
   const profile = useQuery({ queryKey: profileKey, queryFn: authApi.profile });
   const signOut = () => {
     setSignOutError(undefined);
-    void authApi
-      .logout()
-      .catch((err: unknown) => setSignOutError(apiError(err).message));
+    void authApi.logout().catch((err: unknown) => setSignOutError(apiError(err).message));
   };
-  return (
-    <div className="fg-settings-stack">
-      <div className="fg-page-header">
-        <p className="fg-eyebrow">Account</p>
-        <h1>Settings</h1>
-        <p>Manage your FoodGuard profile, security, sessions and sign-out.</p>
+  return <div className="fg-profile-page">
+    <header className="fg-profile-heading"><h1>My profile</h1><p>Manage your details and account settings.</p></header>
+    {profile.isPending ? <p role="status">Loading profile?</p> : profile.isError ? <QueryFailure error={profile.error} retry={() => void profile.refetch()} /> : <>
+      <section className="account-card fg-profile-hero">
+        <ProfileAvatar className="fg-profile-avatar" name={profile.data.displayName} imageUrl={profile.data.imageUrl} />
+        <div className="fg-profile-identity"><div className="fg-profile-name"><h2>{profile.data.displayName}</h2><span>{roleNames[user.role]}</span></div><p><MapPin size={16} />{profile.data.address || 'Address not provided'}</p><p>{profile.data.adultContact}</p></div>
+        <Link className="primary-button fg-profile-edit" to="/account/profile/edit"><Pencil size={16} /> Edit profile</Link>
+      </section>
+      <div className="fg-profile-grid">
+        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><UserRound size={21} /><h2>{user.role === 'ORPHANAGE' ? 'Organization information' : 'Personal information'}</h2></div><dl className="fg-profile-details"><div><dt>{user.role === 'ORPHANAGE' ? 'Organization name' : 'Display name'}</dt><dd>{profile.data.displayName}</dd></div><div><dt>{user.role === 'ORPHANAGE' ? 'Contact phone' : 'Phone number'}</dt><dd>{profile.data.adultContact}</dd></div><div><dt>Role</dt><dd>{roleNames[user.role]}</dd></div></dl></section>
+        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><MapPin size={21} /><h2>{user.role === 'DONOR' ? 'Pickup location' : user.role === 'VOLUNTEER' ? 'Address & service area' : 'Address & location'}</h2></div><dl className="fg-profile-details"><div><dt>Address</dt><dd>{profile.data.address || 'Not provided'}</dd></div><div><dt>Service point</dt><dd>{profile.data.servicePoint.lat}, {profile.data.servicePoint.lng}</dd></div>{user.role === 'VOLUNTEER' && <div><dt>Availability</dt><dd>{profile.data.available ? 'Available' : 'Unavailable'}</dd></div>}{user.role === 'ORPHANAGE' && <div><dt>Receiving capacity</dt><dd>{profile.data.capacities.length ? profile.data.capacities.map(capacity => <div key={capacity.unit}>{capacity.maximum} {capacity.unit.toLowerCase()} ({capacity.reserved} reserved)</div>) : 'Not configured'}</dd></div>}</dl></section>
+        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><ShieldCheck size={21} /><h2>Account & security</h2></div><dl className="fg-profile-details"><div><dt>Account status</dt><dd>{label(user.approval)}</dd></div><div><dt>Email verification</dt><dd>{user.verified ? 'Verified' : 'Pending'}</dd></div><div><dt>Password</dt><dd><Link to="/account/password">Change password</Link></dd></div>{user.role === 'ADMIN' && <div><dt>Access</dt><dd>Administrator</dd></div>}</dl></section>
+        {user.role !== 'ADMIN' && <ProfileActivity role={user.role} enabled={isOperational(user)} />}
       </div>
-      <section className="account-card">
-        <h2>Your profile</h2>
-        <p className="intro">Your account details are private.</p>
-        {profile.isPending ? (
-          <p role="status">Loading profile…</p>
-        ) : profile.isError ? (
-          <QueryFailure
-            error={profile.error}
-            retry={() => void profile.refetch()}
-          />
-        ) : (
-          <>
-            <dl className="profile-details">
-              <dt>Display name</dt>
-              <dd>{profile.data.displayName}</dd>
-              <dt>Role</dt>
-              <dd>{roleNames[user.role]}</dd>
-              <dt>Adult contact</dt>
-              <dd>{profile.data.adultContact}</dd>
-              <dt>Address</dt>
-              <dd>{profile.data.address || 'Not provided'}</dd>
-              <dt>Service point</dt>
-              <dd>
-                {profile.data.servicePoint.lat}, {profile.data.servicePoint.lng}
-              </dd>
-              <dt>Email verification</dt>
-              <dd>{user.verified ? 'Verified' : 'Pending'}</dd>
-              <dt>Account</dt>
-              <dd>{user.approval === 'SUSPENDED' ? 'Suspended' : 'Active'}</dd>
-              {user.role === 'VOLUNTEER' && (
-                <>
-                  <dt>Availability</dt>
-                  <dd>
-                    {profile.data.available ? 'Available' : 'Unavailable'}
-                  </dd>
-                </>
-              )}
-              {user.role === 'ORPHANAGE' && (
-                <>
-                  <dt>Receiving capacity</dt>
-                  <dd>
-                    {profile.data.capacities.length
-                      ? profile.data.capacities.map((capacity) => (
-                          <div key={capacity.unit}>
-                            {capacity.maximum} {capacity.unit.toLowerCase()} (
-                            {capacity.reserved} reserved)
-                          </div>
-                        ))
-                      : 'Not configured'}
-                  </dd>
-                </>
-              )}
-            </dl>
-            <div className="action-row">
-              <Link className="primary-button" to="/account/profile/edit">
-                Edit profile
-              </Link>
-              <Link className="secondary-button" to="/account/password">
-                Change password
-              </Link>
-            </div>
-          </>
-        )}
-      </section>
-      <SessionList />
-      <section className="account-card fg-settings-signout">
-        <h2>Account session</h2>
-        <p className="intro">
-          Sign out of your current FoodGuard session on this browser.
-        </p>
-        <div className="action-row">
-          <button
-            type="button"
-            className="danger-button"
-            disabled={loading}
-            onClick={signOut}
-          >
-            {loading ? 'Signing out…' : 'Sign out'}
-          </button>
-        </div>
-        {signOutError && (
-          <p role="alert" className="error-notice">
-            Sign out failed: {signOutError}
-          </p>
-        )}
-      </section>
-    </div>
-  );
+    </>}
+    <div className="fg-profile-grid fg-profile-security"><SessionList /><section className="account-card fg-profile-card"><h2>Account session</h2><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button" disabled={loading} onClick={signOut}>{loading ? 'Signing out?' : 'Sign out'}</button>{signOutError && <p role="alert" className="error-notice">Sign out failed: {signOutError}</p>}</section></div>
+  </div>;
 }
 export function EditProfilePage() {
   const profile = useQuery({ queryKey: profileKey, queryFn: authApi.profile });
   return (
-    <section className="account-card">
+    <section className="account-card fg-profile-page fg-profile-edit-page">
       <h1>Edit profile</h1>
+      <p>Update your profile details and service location.</p>
       {profile.isPending ? (
         <p role="status">Loading profile…</p>
       ) : profile.isError ? (
@@ -178,11 +125,13 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   return (
     <FormProvider {...form}>
       <form
+        className="fg-profile-form"
         noValidate
         onSubmit={form.handleSubmit(async (input) => {
           try {
             const updated = await authApi.updateProfile(input);
             queryClient.setQueryData(profileKey, updated);
+            await queryClient.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' });
             navigate('/account/profile', { replace: true });
           } catch (error) {
             showFormError(form, error, [
@@ -197,6 +146,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           }
         })}
       >
+        <ProfilePictureEditor profile={profile} />
         <Field
           name="displayName"
           label="Display name"
@@ -205,8 +155,12 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         />
         <Field
           name="adultContact"
-          label="Adult contact"
-          maxLength={160}
+          label="Phone Number"
+          type="tel"
+          inputMode="numeric"
+          pattern="[0-9]{7,15}"
+          autoComplete="tel"
+          maxLength={15}
           required
         />
         <Field
@@ -290,7 +244,7 @@ export function ChangePasswordPage() {
             label="New password"
             type="password"
             autoComplete="new-password"
-            hint="At least 12 characters; at most 72 UTF-8 bytes."
+            hint="At least 8 characters."
             required
           />
           <FormError message={form.formState.errors.root?.message} />

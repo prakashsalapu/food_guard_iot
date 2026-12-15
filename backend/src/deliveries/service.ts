@@ -7,6 +7,7 @@ import { cursorSchema } from '../donations/schemas.js';
 import type { Tx } from '../donations/repository.js';
 import { actions } from './lifecycle.js';
 import { enforceHold } from './monitoring.js';
+import { notifyAvailableTasks } from '../notifications/matching.js';
 import {
   conflict,
   denied,
@@ -34,6 +35,7 @@ export function availability(
       ${input.servicePoint ? Prisma.sql`,service_point=${geographyPoint(input.servicePoint)}` : Prisma.empty}
       WHERE user_id=${p.id}::uuid RETURNING available,ST_Y(service_point::geometry) AS lat,ST_X(service_point::geometry) AS lng`);
     if (!row) throw missing();
+    if (row.available) await notifyAvailableTasks(tx, p.id);
     return {
       available: row.available,
       servicePoint: { lat: row.lat, lng: row.lng },

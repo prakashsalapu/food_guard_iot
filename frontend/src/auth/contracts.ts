@@ -9,7 +9,7 @@ const email = z
   .transform((value) => value.toLowerCase());
 export const passwordSchema = z
   .string()
-  .min(12, 'Use at least 12 characters.')
+  .min(8, 'Use at least 8 characters.')
   .refine(
     (value) => new TextEncoder().encode(value).length <= 72,
     'Use at most 72 UTF-8 bytes.',
@@ -19,11 +19,7 @@ export const pointSchema = z.strictObject({
   lng: z.number('Enter a longitude.').finite().min(-180).max(180),
 });
 const displayName = z.string().trim().min(1, 'Enter a display name.').max(160);
-const adultContact = z
-  .string()
-  .trim()
-  .min(1, 'Enter an adult contact.')
-  .max(160);
+const adultContact = z.string().regex(/^\d{7,15}$/, 'Enter a phone number with 7 to 15 digits.');
 export const loginSchema = z.strictObject({
   email: z.string().trim().pipe(email),
   password: z.string().min(1, 'Enter your password.'),
@@ -74,6 +70,7 @@ export const sessionResultSchema = z.object({
   user: userSchema,
 });
 export const profileSchema = z.object({
+  imageUrl: z.string().nullable().optional(),
   displayName: z.string(),
   adultContact: z.string(),
   address: z.string().nullable(),
@@ -105,6 +102,8 @@ export const roleNames: Record<Role, string> = {
 };
 export const dashboardPath = (role: Role) => `/${role.toLowerCase()}/dashboard`;
 export const isOperational = (user: User) =>
-  user.verified && user.approval !== 'SUSPENDED' && (user.operational ?? (user.role !== 'ADMIN' || user.approval === 'APPROVED'));
+  user.approval !== 'SUSPENDED' && (user.operational ?? (user.role === 'ADMIN'
+    ? user.verified && user.approval === 'APPROVED'
+    : user.approval === 'APPROVED' || (user.approval === 'PENDING' && user.verified)));
 export const homePath = (user: User) =>
   isOperational(user) ? dashboardPath(user.role) : '/account/status';

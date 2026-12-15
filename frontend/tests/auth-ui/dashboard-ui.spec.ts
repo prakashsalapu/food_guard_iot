@@ -227,9 +227,7 @@ test('unverified volunteer remains on account status and can refresh verificatio
     .fill('Synthetic-passphrase-2026');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/account/status');
-  await expect(
-    page.getByRole('heading', { name: 'Email verification pending' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Email verification pending' })).toBeVisible();
   await page.goto('/volunteer/dashboard');
   await expect(page).toHaveURL('/account/status');
   verified = true;

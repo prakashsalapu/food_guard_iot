@@ -32,7 +32,7 @@ export function nearbyProfilesQuery(input: unknown): Prisma.Sql {
   return Prisma.sql`
     SELECT p.user_id, (round(ST_Distance(p.service_point, ${point}) / 100) * 100)::integer AS distance_m
     FROM profiles p JOIN users u ON u.id = p.user_id
-    WHERE u.role = ${query.role}::"Role" AND u.approval IN ('APPROVED','PENDING') AND u.verified_at IS NOT NULL
+    WHERE u.role = ${query.role}::"Role" AND (u.approval='APPROVED' OR (u.approval='PENDING' AND u.verified_at IS NOT NULL))
       AND p.service_point IS NOT NULL AND ${eligible}
       AND ST_DWithin(p.service_point, ${point}, ${query.radiusM})
     ORDER BY ST_Distance(p.service_point, ${point}), p.user_id LIMIT ${query.limit}`;

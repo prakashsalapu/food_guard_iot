@@ -19,7 +19,7 @@ adminReadRouter.get('/donations/:id', wrap(async (req, res) => {
   res.json({ data: { ...service.donationDto(row), history } });
 }));
 adminReadRouter.get('/requests', wrap(async (req, res) => { res.json(await service.requests(listSchema(['ACCEPTED','CANCELLED'] as const).parse(req.query))); }));
-adminReadRouter.get('/deliveries', wrap(async (req, res) => { res.json(await service.deliveries(listSchema(['AWAITING_CLAIM','ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD','DELIVERED','REJECTED','CANCELLED'] as const).parse(req.query))); }));
+adminReadRouter.get('/deliveries', wrap(async (req, res) => { res.json(await service.deliveries(listSchema(['AWAITING_CLAIM','ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD','DELIVERED','REJECTED','CANCELLED','ACTIVE','CANCELLED_OR_REJECTED'] as const).parse(req.query))); }));
 adminReadRouter.get('/deliveries/:id', wrap(async (req, res) => {
   const id = z.uuid().parse(req.params.id);
   const row = await adminDb().delivery.findUnique({ where: { id }, select: { id: true, status: true, pickup_at: true, completed_at: true, request: { select: { id: true, created_at: true } }, donation: { select: { id: true, category: true, description: true, pickup_address: true, use_by: true } }, orphanage: { select: { id: true, email: true, profile: { select: { display_name: true, address: true } } } }, volunteer: { select: { id: true, email: true, profile: { select: { display_name: true } } } }, assignments: { orderBy: { start_at: 'desc' }, select: { device: { select: { code: true, mode: true } }, start_at: true, end_at: true } }, alerts: { orderBy: { created_at: 'desc' }, take: 30, select: { id: true, severity: true, status: true, cause: true, created_at: true } } } });

@@ -4,7 +4,7 @@ All paths below use /api/v1 except /health/live and /health/ready. JSON, camelCa
 
 Legacy `/api/auth/*` requests receive a 307 redirect to `/api/v1/auth/*`, preserving the HTTP method and request body. New clients should use `/api/v1/auth/*` directly.
 
-Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refresh cookie, Secure, HttpOnly. Deploy same-site custom origins by preference; for cross-site cookies require SameSite=None; Secure and test browser restrictions. Cookie-bearing commands require approved Origin and session-bound CSRF token via X-CSRF-Token (provided at login/refresh; session bootstrap via GET /auth/csrf with credentialed allowlisted origin). Pin signing algorithm, issuer and audience. Check active session, verification, suspension and role on operational calls and socket joins. Public participants do not require account review. Hash passwords with bcrypt, reject inputs exceeding 72 UTF-8 bytes, minimum 12 characters. Verify and reset tokens are random, expiring and single-use. Rate-limit auth and email challenges by account and source. Allowlist origins explicitly.
+Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refresh cookie, Secure, HttpOnly. Deploy same-site custom origins by preference; for cross-site cookies require SameSite=None; Secure and test browser restrictions. Cookie-bearing commands require approved Origin and session-bound CSRF token via X-CSRF-Token (provided at login/refresh; session bootstrap via GET /auth/csrf with credentialed allowlisted origin). Pin signing algorithm, issuer and audience. Check active session, suspension and role on operational calls and socket joins; new APPROVED public participants may operate before email verification; legacy PENDING participants still require verified email. Public participants do not require account review. Hash passwords with bcrypt, reject inputs exceeding 72 UTF-8 bytes, minimum 8 characters. Verify and reset tokens are random, expiring and single-use. Rate-limit auth and email challenges by account and source. Allowlist origins explicitly.
 
 | Routes | Caller, input → successful result |
 |---|---|
@@ -12,7 +12,7 @@ Authentication uses bearer access JWT (15 min proposed) and rotating 7-day refre
 | GET /auth/google/context | Restore the verified continuation for this browser and flow ID. |
 | POST /auth/google/register, /auth/google/link | Complete the public profile or confirm the existing FoodGuard password and issue a session. Exact inputs, cookies, headers and responses are in [Google authentication](GOOGLE_AUTH.md). |
 | POST /me/change-password for a Google-only account | Returns 409 PASSWORD_UNAVAILABLE when the signed-in user has no existing FoodGuard password. |
-| POST /auth/register | Public {email,password,role,displayName,adultContact,servicePoint:{lat,lng}}; public roles only → 202 generic notice, including existing accounts. Adult contact and service point are required to create the profile atomically. |
+| POST /auth/register | Public {email,password,role,displayName,adultContact,servicePoint:{lat,lng}}; public roles only → 201 session for a new account, 202 generic notice for an existing email. Phone number and service point are required to create the profile atomically. |
 | POST /auth/verify-email, /auth/forgot-password, /auth/reset-password | Public {token}, {email}, {token,newPassword}; respectively verify (204), generic 202, reset and revoke sessions (204). |
 | POST /auth/login, /auth/refresh, /auth/logout | {email,password}, cookie, cookie; login/refresh → {accessToken,csrfToken,user:{id,role,approval,verified}} and cookie; logout revokes session and clears cookie. |
 | GET /auth/csrf | Credentialed allowed origin and active refresh cookie → {csrfToken}. |
@@ -53,7 +53,7 @@ Require Idempotency-Key on reservation, claim, pickup, receipt and reject. Repla
 
 Error shape: {"code":"STATE_CONFLICT","message":"Delivery is on hold.","requestId":"opaque-id"}. 400 VALIDATION_ERROR or INVALID_OTP, 401 UNAUTHENTICATED, 403 FORBIDDEN for known inaccessible objects, 404 NOT_FOUND for missing IDs, 409 STATE_CONFLICT/EXPIRED/CAPACITY_CONFLICT, 429 RATE_LIMITED plus Retry-After, 503 TEMPORARILY_UNAVAILABLE. No stack traces, credentials or sensitive fields.
 
-Zod validation failures include `details:[{field,message}]` in the 400 response. `field` uses camelCase request paths such as `servicePoint.lat`; unknown fields are identified without echoing their values. Passwords and submitted values are never returned. Registration requires `email` (valid email, at most 320 characters; normalized to lowercase), `password` (at least 12 characters and at most 72 UTF-8 bytes), `role` (DONOR, ORPHANAGE or VOLUNTEER), `displayName` and `adultContact` (nonempty strings, at most 160 characters each), and `servicePoint` with finite numeric `lat` in [-90,90] and `lng` in [-180,180]. Unknown fields are rejected. Orphanage capacities and volunteer availability are managed later through `PATCH /me/profile`.
+Zod validation failures include `details:[{field,message}]` in the 400 response. `field` uses camelCase request paths such as `servicePoint.lat`; unknown fields are identified without echoing their values. Passwords and submitted values are never returned. Registration requires `email` (valid email, at most 320 characters; normalized to lowercase), `password` (at least 8 characters and at most 72 UTF-8 bytes), `role` (DONOR, ORPHANAGE or VOLUNTEER), `displayName` (nonempty, at most 160 characters) and `adultContact` (7 to 15 digits, labelled Phone Number in the UI), and `servicePoint` with finite numeric `lat` in [-90,90] and `lng` in [-180,180]. Unknown fields are rejected. Orphanage capacities and volunteer availability are managed later through `PATCH /me/profile`.
 
 ## Socket.IO
 
@@ -124,7 +124,7 @@ At receipt the assigned orphanage submits {"otp":"064215","inspection":"Packagin
 
 ## Participant access without account review � 14 December 2026
 
-Verified donors, volunteers and orphanages can use operational routes without administrator review, including legacy accounts stored as PENDING. Unverified and suspended accounts remain restricted; administrators require separate provisioning and active status.
+Donors, volunteers and orphanages can use operational routes without administrator review, including legacy accounts stored as PENDING. Suspended accounts remain restricted; unverified APPROVED public participant accounts may operate while email delivery is unavailable; administrators require separate provisioning and active status.
 
 Login, refresh and `GET /me` retain the stored `approval` value and add `user.operational: boolean`. The client uses this server value for routing; when absent in older test fixtures it allows verified, active public participants and requires approved administrators. Backend middleware, transactional participant checks, discovery and claim queries apply the same rule.
 

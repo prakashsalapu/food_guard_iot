@@ -96,6 +96,7 @@ export function LotList({
   history?: boolean;
 }) {
   const nearby = role === 'orphanage';
+  const profile = useQuery({ queryKey: ['private', 'profile'], queryFn: authApi.profile, enabled: nearby });
   const [params, setParams] = useSearchParams();
   const filters: Filters = {};
   const allowed = nearby
@@ -145,6 +146,10 @@ export function LotList({
               : 'Manage your published food lots.'
         }
       />
+      {nearby && profile.data && !profile.data.capacities.some(c => Number(c.maximum) > Number(c.reserved)) && (
+        <Card><p>Set receiving capacity to discover food and receive nearby donation notifications.</p>
+          <Link to="/account/profile/edit">Set receiving capacity</Link></Card>
+      )}
       {!nearby && (
         <Link
           className="fg-button fg-button--primary"

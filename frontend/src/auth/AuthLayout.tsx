@@ -183,9 +183,6 @@ export function AuthLayout({
               animate={{ opacity: 1 }}
               transition={{ duration: 0.55, delay: 0.12 }}
             >
-              <p className="auth-overline">
-                <span /> EVERY CONNECTION COUNTS
-              </p>
               <p className="auth-display">
                 CONNECTING <em>FOOD.</em>
                 <br />
@@ -214,10 +211,6 @@ export function AuthLayout({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.08 }}
             >
-              <div className="auth-title-row">
-                <span className="auth-title-line" />
-                <span>FOODGUARD / PLATFORM ACCESS</span>
-              </div>
               <h1>{title}</h1>
               <p className="auth-introduction">{description}</p>
               {children}

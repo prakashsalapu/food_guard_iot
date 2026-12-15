@@ -149,6 +149,8 @@ model Profile {
   user_id       String                                @id @db.Uuid
   display_name  String
   adult_contact String
+  image_url     String?
+  image_public_id String?
   address       String?
   service_point Unsupported("geography(Point,4326)")
   available     Boolean                               @default(false)
@@ -157,6 +159,15 @@ model Profile {
 
   @@map("profiles")
   @@index([service_point], type: Gist, map: "profiles_service_point_gist")
+}
+
+model ProfileImageCleanup {
+  asset_key String @id
+  owner_id String @db.Uuid
+  attempts Int @default(0)
+  next_attempt_at DateTime @default(now()) @db.Timestamptz(6)
+  @@index([next_attempt_at])
+  @@map("profile_image_cleanup")
 }
 
 model Capacity {

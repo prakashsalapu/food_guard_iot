@@ -98,8 +98,7 @@ export function AccountStatusPage() {
         <li>{user.verified ? <CheckCircle2 /> : <Clock3 />} Email: {user.verified ? 'Verified' : 'Verification pending'}</li>
       </ul>
       <p>
-        Dashboard access requires a verified email and an active account. You can manage
-        your profile while waiting.
+        This account cannot access its dashboard. Check its status or contact an administrator.
       </p>
       {!user.verified && (
         <p className="field-hint">

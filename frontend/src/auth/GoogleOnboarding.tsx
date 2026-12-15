@@ -151,9 +151,12 @@ function DetailsForm({
         />
         <Field
           name="adultContact"
-          label="Adult contact"
-          hint="Enter an adult contact name and phone number or email."
-          maxLength={160}
+          label="Phone Number"
+          type="tel"
+          inputMode="numeric"
+          pattern="[0-9]{7,15}"
+          autoComplete="tel"
+          maxLength={15}
           required
         />
         <Controller
@@ -172,9 +175,6 @@ function DetailsForm({
             />
           )}
         />
-        <p className="auth-registration-notice">
-          A verified email is required for dashboard access.
-        </p>
         <FormError message={form.formState.errors.root?.message} />
         <Submit pending={form.formState.isSubmitting}>Create account</Submit>
       </form>

@@ -63,7 +63,7 @@ export function apiError(error: unknown) {
   return {
     code: 'UNAVAILABLE',
     message:
-      'Unable to reach the service. Check your connection and try again.',
+      'Service is unavailable. Try again.',
     details: undefined,
   };
 }
@@ -273,17 +273,14 @@ export const googleApi = {
     googleCommand('register', flowId, googleDetails.parse(details)),
 };
 export const authApi = {
-  register: async (input: RegistrationInput) =>
-    z
-      .object({ message: z.string() })
-      .parse(
-        (
-          await authTransport.post(
-            '/auth/register',
-            registrationSchema.parse(input),
-          )
-        ).data.data,
-      ),
+  register: async (input: RegistrationInput) => cookieLock(async () => {
+    const response = await authTransport.post('/auth/register', registrationSchema.parse(input));
+    if (response.status === 202) return null;
+    const result = sessionResultSchema.parse(response.data.data);
+    forget(null, true);
+    acceptSession(result);
+    return result;
+  }),
   login: async (input: LoginInput) => {
     useAuth.setState({ loading: true, error: null });
     try {

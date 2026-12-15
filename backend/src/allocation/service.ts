@@ -96,7 +96,7 @@ export function reserve(
     const donors = await tx.$queryRaw<
       Array<{ id: string }>
     >`SELECT id FROM users WHERE id=${lot.donor_id}::uuid
-      AND approval IN ('APPROVED','PENDING') AND verified_at IS NOT NULL FOR SHARE`;
+      AND (approval='APPROVED' OR (approval='PENDING' AND verified_at IS NOT NULL)) FOR SHARE`;
     if (!donors.length) throw conflict();
     const profile = await tx.$queryRaw<
       Array<{ near: boolean }>
@@ -165,7 +165,7 @@ export function reserve(
     await tx.$executeRaw`INSERT INTO notifications(owner_id,event_id,kind,resource_id)
       SELECT p.user_id,${event.id}::uuid,'DELIVERY_AVAILABLE',${job.id}::uuid FROM profiles p
       JOIN users u ON u.id=p.user_id JOIN donations d ON d.id=${id}::uuid
-      WHERE p.available AND u.role='VOLUNTEER' AND u.verified_at IS NOT NULL AND u.approval IN ('APPROVED','PENDING')
+      WHERE p.available AND u.role='VOLUNTEER' AND (u.approval='APPROVED' OR (u.approval='PENDING' AND u.verified_at IS NOT NULL))
         AND ST_DWithin(p.service_point,d.pickup_point,${env.MATCH_RADIUS_M})
         AND NOT EXISTS (SELECT 1 FROM deliveries busy WHERE busy.volunteer_id=p.user_id AND busy.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD'))
       ON CONFLICT(owner_id,event_id) DO NOTHING`;

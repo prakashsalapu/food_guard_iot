@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiError, googleApi } from './api';
+import { googleApi } from './api';
 import { GoogleUnavailable } from './AuthLayout';
 import { homePath, type RegistrationInput } from './contracts';
 
@@ -79,6 +79,7 @@ export function GoogleButton({
   const navigate = useNavigate();
   const [message, setMessage] = useState('');
   const [retry, setRetry] = useState(false);
+  const [buttonReady, setButtonReady] = useState(false);
   useEffect(() => {
     const element = container.current;
     if (!clientId || !element) return;
@@ -98,6 +99,7 @@ export function GoogleButton({
     async function initialize() {
       setMessage('Loading Google sign-in…');
       setRetry(false);
+      setButtonReady(false);
       const sdk = await loadGoogle();
       if (!active) return;
       const flow = await googleApi.start();
@@ -121,6 +123,7 @@ export function GoogleButton({
           }
           exchanging = true;
           element.replaceChildren();
+          setButtonReady(false);
           setRetry(false);
           setMessage('Verifying your Google account…');
           void googleApi
@@ -139,7 +142,7 @@ export function GoogleButton({
                 );
               }
             })
-            .catch((error: unknown) => report(apiError(error).message));
+            .catch(() => report('Google sign-in could not finish. Try again.'));
         },
       });
       sdk.renderButton(element, {
@@ -154,21 +157,15 @@ export function GoogleButton({
           setRetry(false);
           chooserTimer = window.setTimeout(() => {
             if (!exchanging)
-              report('Google did not return a sign-in response. Close the chooser if it is open, then restart Google sign-in.');
+              report('Google did not return a sign-in response. Try again.');
           }, 15000);
         },
       });
+      setButtonReady(true);
       setMessage('');
       setRetry(false);
     }
-    void initialize().catch((error: unknown) =>
-      report(
-        error instanceof Error &&
-          error.message.startsWith('Google could not load')
-          ? error.message
-          : apiError(error).message,
-      ),
-    );
+    void initialize().catch(() => report('Google sign-in could not start. Try again.'));
     return () => {
       active = false;
       stopWaiting();
@@ -183,17 +180,14 @@ export function GoogleButton({
         OR CONTINUE WITH
         <span />
       </div>
-      <div ref={container} className="gis-button" />
-      {message && <p role="status">{message}</p>}
-      {retry && (
-        <button
-          type="button"
-          className="auth-step-back"
-          onClick={() => window.location.reload()}
-        >
-          Restart Google sign-in
+      <div ref={container} className="gis-button" style={retry ? { display: 'none' } : undefined} />
+      {(!buttonReady || retry) && (
+        <button type="button" className="auth-google-button" disabled={!retry}
+          onClick={() => window.location.reload()}>
+          Continue with Google
         </button>
       )}
+      {message && <p role="status">{message}</p>}
     </div>
   );
 }

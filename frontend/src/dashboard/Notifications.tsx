@@ -73,13 +73,14 @@ export function Notifications() {
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
   } });
   useEffect(() => {
-    // Vercel's REST rewrite cannot carry the WebSocket upgrade. Use the
-    // configured public backend origin in production; polling remains a fallback.
-    if (!token || !userId || (!import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL)) return;
+    // Same-origin production rewrites support Socket.IO HTTP polling. An explicit
+    // backend origin also permits a direct WebSocket upgrade.
+    if (!token || !userId) return;
     const socketOrigin = import.meta.env.VITE_SOCKET_URL || new URL(
       accountClient.defaults.baseURL!, window.location.origin,
     ).origin;
-    const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token }, transports: ['websocket'] });
+    const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token },
+      transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     const refresh = () => { void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' }); };
     socket.on('connect', refresh);
     socket.on('notification-created', () => { showToast('New FoodGuard update'); refresh(); });

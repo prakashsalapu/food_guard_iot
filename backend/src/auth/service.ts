@@ -6,6 +6,7 @@ import { csrfFor, digest, newRefresh, refreshLifetimeMs, signAccess } from './se
 import type { z } from 'zod';
 import type { registerSchema, profileSchema } from './schemas.js';
 import { operationalEligibility } from './eligibility.js';
+import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
 
 export class AuthError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -17,12 +18,13 @@ export const publicUser = (user: { id: string; role: string; approval: string; v
 export async function register(input: z.output<typeof registerSchema>) {
   const passwordHash = await bcrypt.hash(input.password, 12);
   try {
-    await db().$transaction(async (tx) => {
+    return await db().$transaction(async (tx) => {
       const user = await tx.user.create({ data: { email: input.email, password_hash: passwordHash, role: input.role, approval: 'APPROVED' } });
       await createProfile(tx, user.id, input.displayName, input.adultContact, input.servicePoint);
+      return issueSession(user, tx);
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null;
     throw error;
   }
 }
@@ -84,7 +86,7 @@ export async function getProfile(userId: string) {
   const profile = await readProfile(userId);
   if (!profile) throw new AuthError(404, 'NOT_FOUND', 'Profile not found.');
   const capacities = await db().capacity.findMany({ where: { orphanage_id: userId }, select: { unit: true, maximum: true, reserved: true } });
-  return { displayName: profile.display_name, adultContact: profile.adult_contact, address: profile.address,
+  return { displayName: profile.display_name, adultContact: profile.adult_contact, imageUrl: profile.image_url, address: profile.address,
     servicePoint: { lat: profile.lat, lng: profile.lng }, available: profile.available,
     capacities: capacities.map((c) => ({ unit: c.unit, maximum: c.maximum.toString(), reserved: c.reserved.toString() })) };
 }
@@ -107,6 +109,8 @@ export async function updateProfile(userId: string, role: string, patch: z.outpu
         create: { orphanage_id: userId, unit: capacity.unit, maximum: capacity.maximum, reserved: '0' },
         update: { maximum: capacity.maximum } });
     }
+    if (role === 'ORPHANAGE' && (patch.capacities || patch.servicePoint)) await notifyAvailableFood(tx, userId);
+    if (role === 'VOLUNTEER' && (patch.available || patch.servicePoint)) await notifyAvailableTasks(tx, userId);
   });
   return getProfile(userId);
 }

@@ -1,35 +1,26 @@
-# FoodGuard — Development Instructions
+Update the existing AGENTS.md with the following mandatory execution rules. Do not modify any other file.
 
-## Role
-Act as a senior full-stack software engineer responsible for implementing FoodGuard according to its approved specifications.
+## Strict Scope and Token Efficiency
 
-## Mandatory Rules
-- Read all relevant files inside docs/ before implementing a feature.
-- Follow the approved technology stack.
-- Use TypeScript with strict type checking.
-- Follow modular architecture and SOLID principles where appropriate.
-- Maintain separation between routes, controllers, services and repositories.
-- Validate external inputs using Zod.
-- Enforce authorization on the backend.
-- Never hardcode credentials or expose secrets.
-- Never implement public admin registration.
-- Do not use mock data in production workflows.
-- Clearly identify simulated IoT readings.
-- Do not claim that sensors guarantee food safety.
-- Do not modify unrelated working modules.
-- Do not silently change database or API contracts.
-- Do not use destructive database commands without approval.
+- Execute only the explicitly requested task.
+- Do not expand the task scope independently.
+- Inspect only directly relevant files.
+- Do not repeatedly scan the repository.
+- Reuse existing working implementations.
+- Do not refactor unrelated code.
+- Do not fix unrelated issues without permission.
+- Do not install dependencies unless essential.
+- Do not create unnecessary files, scripts or documentation.
+- Do not repeatedly execute successful tests.
+- Run only relevant tests unless a full regression is requested.
+- Do not start pending milestones automatically.
+- Do not modify database schemas unless required and authorized.
+- Preserve existing functionality, security and safety rules.
+- Keep reasoning, progress updates and final responses concise.
+- Report unrelated issues in one line instead of fixing them.
+- Ask for permission before expanding the scope.
+- Stop immediately when the requested task is completed.
 
-## Implementation Process
-1. Inspect the existing codebase.
-2. Read the relevant specifications.
-3. Create an implementation plan.
-4. Implement one approved milestone.
-5. Run linting, type checking, tests and builds.
-6. Fix failures.
-7. Update technical documentation and PROGRESS.md.
-8. Report changed files, test results and remaining issues.
+IoT integration (F5) is deferred until explicitly requested.
 
-Do not proceed to the next milestone without approval.
-
-Never claim that an unexecuted test has passed.
+Do not execute tests or perform a project audit for this instruction update.

@@ -14,3 +14,26 @@
 .fg-admin-confirm > * { width: min(100%, 30rem); }
 .fg-admin-photo { display: block; max-width: min(100%, 34rem); max-height: 22rem; object-fit: contain; margin: 1.25rem 0; border-radius: .75rem; }
 @media (max-width: 600px) { .fg-admin-detail { grid-template-columns: 1fr; } .fg-admin-detail dd { margin-bottom: .4rem; } }
+.fg-admin-dashboard, .fg-admin-dashboard > *, .fg-admin-dashboard .fg-panel { min-width: 0; }
+.fg-admin-dashboard .fg-quick-actions a { min-height: 44px; }
+.fg-shell--admin .fg-admin-filters label { min-width: 0; }
+.fg-shell--admin .fg-admin-pagination { flex-wrap: wrap; }
+.fg-shell--admin .fg-admin-pagination button, .fg-shell--admin .fg-admin-filters button { min-height: 44px; }
+@media (max-width: 767px) {
+  .fg-shell--admin .fg-topbar { background: linear-gradient(135deg, #1b6535, #0b4b32); border-bottom-color: rgba(255,255,255,.14); color: #fff; }
+  .fg-shell--admin .fg-topbar .fg-icon-button { color: #fff; }
+  .fg-shell--admin .fg-topbar .fg-mobile-menu { display: none; }
+  .fg-shell--admin .fg-mobile-brand { display: inline-flex; }
+  .fg-shell--admin .fg-mobile-brand .fg-logo-mark { color: #fff; }
+  .fg-shell--admin .fg-mobile-brand .fg-logo-copy strong, .fg-shell--admin .fg-mobile-brand .fg-logo-copy small { color: #fff; }
+  .fg-shell--admin .fg-breadcrumb, .fg-shell--admin .fg-user-name { display: none; }
+  .fg-shell--admin .fg-content { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  .fg-shell--admin .fg-admin-filters { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .fg-shell--admin .fg-admin-filters input, .fg-shell--admin .fg-admin-filters select { width: 100%; min-width: 0; min-height: 44px; }
+}
+.fg-admin-kpi-link { display: block; position: relative; min-width: 0; border-radius: 16px; color: inherit; text-decoration: none; cursor: pointer; }
+.fg-admin-kpi-link .fg-stat { height: 100%; padding-right: 32px; transition: box-shadow .16s ease, transform .16s ease; }
+.fg-admin-kpi-link:hover .fg-stat { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(20,83,45,.16); }
+.fg-admin-kpi-link:focus-visible { outline: 3px solid #15803d; outline-offset: 3px; }
+.fg-admin-kpi-arrow { position: absolute; top: 12px; right: 12px; color: #16743b; }
+@media (prefers-reduced-motion: reduce) { .fg-admin-kpi-link .fg-stat { transition: none; } }

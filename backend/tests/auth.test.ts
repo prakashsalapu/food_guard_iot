@@ -11,11 +11,13 @@ const { registerSchema, password } = await import('../src/auth/schemas.js');
 const { requireOwner } = await import('../src/auth/middleware.js');
 
 test('public registration excludes admin and rejects mass assignment', () => {
-  const input = { email: '  PERSON@Example.Org ', password: 'a secure password', role: 'DONOR', displayName: 'Person', adultContact: 'Adult Contact', servicePoint: { lat: 12, lng: 77 } };
+  const input = { email: '  PERSON@Example.Org ', password: 'a secure password', role: 'DONOR', displayName: 'Person', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
   const parsed = registerSchema.parse(input);
   assert.equal(parsed.email, 'person@example.org');
   assert.equal(registerSchema.safeParse({ ...input, role: 'ADMIN' }).success, false);
   assert.equal(registerSchema.safeParse({ ...input, approval: 'APPROVED' }).success, false);
+  assert.equal(password.safeParse('12345678').success, true);
+  assert.equal(password.safeParse('1234567').success, false);
   assert.equal(password.safeParse('😀'.repeat(20)).success, false);
 });
 
@@ -72,7 +74,7 @@ test('HTTP rejects unauthorized access, invalid registration and excessive login
     const sampleBody = await sample.json() as { details: Array<{ field: string; message: string }> };
     assert.deepEqual(new Set(sampleBody.details.map((issue) => issue.field)), new Set(['name', 'displayName', 'adultContact', 'servicePoint']));
     assert.equal(JSON.stringify(sampleBody).includes('DevOnly@12345'), false);
-    const validRegistration = { email: 'new@example.org', password: 'secure password', role: 'DONOR', displayName: 'Adult', adultContact: 'Adult contact', servicePoint: { lat: 12, lng: 77 } };
+    const validRegistration = { email: 'new@example.org', password: 'secure password', role: 'DONOR', displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
     for (const [body, field] of [
       [{ ...validRegistration, email: 'invalid-email' }, 'email'],
       [{ ...validRegistration, password: 'short' }, 'password'],

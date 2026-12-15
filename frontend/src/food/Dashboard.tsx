@@ -62,10 +62,10 @@ function OrphanageDashboard() {
         {allFood.isPending ? <Skeleton label="Loading food types" /> : allFood.isError ? <ErrorState message="Food types unavailable" retry={() => void allFood.refetch()} /> : <div className="fg-category-grid">{categories.map((category) => <div className="fg-category" key={category}><span className={`fg-food-art fg-food-art--${category.toLowerCase()}`} aria-hidden="true" /><strong>{category === 'COOKED' ? 'Cooked meals' : category === 'BAKERY' ? 'Bakery products' : category === 'PRODUCE' ? 'Fresh produce' : 'Other food'}</strong><small>{allFood.data.filter((row) => row.category === category).length} lots</small></div>)}</div>}
       </DashboardPanel></div>
     </div> : <div className="fg-dashboard-grid">
-      <div className="fg-span-6"><DashboardPanel title="Received donations" to="/orphanage/received">
+      <div className="fg-span-6"><DashboardPanel title="Received donations" icon={PackageCheck} subtitle="Recent food donations for your orphanage" to="/orphanage/received">
         {allHistoryRows.isPending ? <Skeleton label="Loading received donations" /> : allHistoryRows.isError ? <ErrorState message="Received donations unavailable" retry={() => void allHistoryRows.refetch()} /> : allHistoryRows.data.filter((row) => row.status === 'DELIVERED').length ? <ul className="fg-record-list">{allHistoryRows.data.filter((row) => row.status === 'DELIVERED').slice(0, 5).map((row) => <li key={row.id}><div><strong>{label(row.category)} · {amount(row.quantity, row.unit)}</strong><small>Delivered</small></div><Link to={`/orphanage/deliveries/${row.id}`}>Details</Link></li>)}</ul> : <EmptyState title="No received donations" description="Completed deliveries will appear here." />}
       </DashboardPanel></div>
-      <div className="fg-span-6"><DashboardPanel title="Food category insights">
+      <div className="fg-span-6"><DashboardPanel title="Food category insights" icon={Box} subtitle="Types of food received">
         {allHistoryRows.isPending ? <Skeleton label="Loading category insights" /> : allHistoryRows.isError ? <ErrorState message="Insights unavailable" retry={() => void allHistoryRows.refetch()} /> : <CategoryDonutChart data={categories.map((category) => ({ name: label(category), count: allHistoryRows.data.filter((row) => row.status === 'DELIVERED' && row.category === category).length }))} />}
       </DashboardPanel></div>
     </div>}
@@ -78,10 +78,10 @@ function OrphanageDashboard() {
           {summary.isPending ? <Skeleton label="Loading donation totals" /> : summary.isError ? <ErrorState message="Totals unavailable" retry={() => void summary.refetch()} /> : totals?.length ? <ul className="fg-record-list">{totals.map((row) => <li key={row.status + row.unit}><div><strong>{label(row.status)} · {row.unit === 'KG' ? 'Kilograms' : 'Servings'}</strong><small>{row.lots} lots</small></div><b>{amount(row.quantity, row.unit)}</b></li>)}</ul> : <EmptyState title="No totals yet" />}
         </DashboardPanel>
       </> : <>
-        <DashboardPanel title="Food requests" to="/orphanage/requests">
+        <DashboardPanel title="Food requests" icon={ClipboardList} subtitle="Your food requirements and requests" to="/orphanage/requests">
           {requests.isPending ? <Skeleton label="Loading requests" /> : requests.isError ? <ErrorState message="Requests unavailable" retry={() => void requests.refetch()} /> : requestRows.length ? <ul className="fg-record-list">{requestRows.slice(0, 5).map((row) => <li key={row.id}><div><strong>{amount(row.quantity, row.unit)}</strong><small>{label(row.donationStatus)} · {localTime(row.createdAt)}</small></div><Link to={`/orphanage/requests/${row.id}`}>View request</Link></li>)}</ul> : <EmptyState title="No requests yet" description="Explore eligible food nearby to request a full lot." />}
         </DashboardPanel>
-        <DashboardPanel title="Receiving capacity" to="/account/profile/edit" linkLabel="Edit capacity">
+        <DashboardPanel title="Receiving capacity" icon={HandHeart} subtitle="Current food acceptance capacity" to="/account/profile/edit" linkLabel="Edit capacity">
           {profile.isPending ? <Skeleton label="Loading capacity" /> : profile.isError ? <ErrorState message="Capacity unavailable" retry={() => void profile.refetch()} /> : profile.data.capacities.length ? <ul className="fg-record-list">{profile.data.capacities.map((row) => <li key={row.unit}><div><strong>{row.unit === 'KG' ? 'Kilograms' : 'Servings'}</strong><small>Reserved {amount(row.reserved, row.unit)}</small></div><b>Max {amount(row.maximum, row.unit)}</b></li>)}</ul> : <EmptyState title="Set receiving capacity" description="Add your capacity to discover eligible lots." />}
         </DashboardPanel>
       </>}

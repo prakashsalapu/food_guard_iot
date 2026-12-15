@@ -72,6 +72,23 @@ afterEach(() => {
 });
 
 describe('session transport', () => {
+  it('accepts the new-account session from registration without another login', async () => {
+    authTransport.defaults.adapter = async (config) => response(config, { data: {
+      ...session, user: { ...user, verified: false, operational: true },
+    } }, 201);
+    const result = await authApi.register({ email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
+      displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } });
+    expect(result?.user.verified).toBe(false);
+    expect(useAuth.getState().user?.id).toBe(user.id);
+    expect(homePath(result!.user)).toBe('/donor/dashboard');
+  });
+  it('does not open a session when an existing email gets the generic receipt', async () => {
+    authTransport.defaults.adapter = async (config) => response(config, { data: { message: 'Received.' } }, 202);
+    const result = await authApi.register({ email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
+      displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } });
+    expect(result).toBeNull();
+    expect(useAuth.getState().user).toBeNull();
+  });
   it('fails closed when cross-tab cookie locking is unavailable', async () => {
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
@@ -226,7 +243,7 @@ describe('session transport', () => {
     };
     await initializeSession();
     expect(useAuth.getState().initialized).toBe(false);
-    expect(useAuth.getState().error).toContain('Unable to reach');
+    expect(useAuth.getState().error).toContain('Service is unavailable');
     authTransport.defaults.adapter = async (config) => {
       throw denied(config);
     };
@@ -396,7 +413,6 @@ describe('routing and validation', () => {
     expect(screen.getByText('Unauthorized page')).toBeTruthy();
   });
   it.each([
-    { verified: false },
     { approval: 'SUSPENDED' as const },
   ])('blocks an ineligible account: %j', (patch) => {
     acceptSession({ ...session, user: { ...user, ...patch } });
@@ -405,6 +421,11 @@ describe('routing and validation', () => {
   });
   it('allows a verified pending donor without administrator review', () => {
     acceptSession({ ...session, user: { ...user, approval: 'PENDING' } });
+    guards('/protected');
+    expect(screen.getByText('Protected dashboard')).toBeTruthy();
+  });
+  it('allows an unverified public participant into the dashboard', () => {
+    acceptSession({ ...session, user: { ...user, verified: false } });
     guards('/protected');
     expect(screen.getByText('Protected dashboard')).toBeTruthy();
   });
@@ -423,7 +444,8 @@ describe('routing and validation', () => {
       expect(homePath({ ...user, role })).toBe(
         `/${role.toLowerCase()}/dashboard`,
       );
-    expect(homePath({ ...user, verified: false })).toBe('/account/status');
+    expect(homePath({ ...user, verified: false })).toBe('/donor/dashboard');
+    expect(homePath({ ...user, role: 'ADMIN', verified: false })).toBe('/account/status');
   });
   it('rejects admin registration, blank coordinates, missing contact and excessive UTF-8 password bytes', () => {
     const valid = {
@@ -431,16 +453,19 @@ describe('routing and validation', () => {
       password: 'test-password-long',
       role: 'DONOR',
       displayName: 'Test',
-      adultContact: 'Adult contact',
+      adultContact: '9876543210',
       servicePoint: { lat: 12, lng: 77 },
     };
     expect(registrationSchema.safeParse(valid).success).toBe(true);
+    expect(registrationSchema.safeParse({ ...valid, password: '12345678' }).success).toBe(true);
+    expect(registrationSchema.safeParse({ ...valid, password: '1234567' }).success).toBe(false);
     expect(
       registrationSchema.safeParse({ ...valid, role: 'ADMIN' }).success,
     ).toBe(false);
     expect(
       registrationSchema.safeParse({ ...valid, adultContact: '' }).success,
     ).toBe(false);
+    expect(registrationSchema.safeParse({ ...valid, adultContact: 'adult name' }).success).toBe(false);
     expect(
       registrationSchema.safeParse({
         ...valid,

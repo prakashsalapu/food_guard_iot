@@ -58,7 +58,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const p=pm.environment.get(\"donorPassword\");if(typeof p!==\"string\"||p.length<12)throw new Error(\"Set donorPassword as a Postman secret current value.\");"
+                  "const p=pm.environment.get(\"donorPassword\");if(typeof p!==\"string\"||p.length<8)throw new Error(\"Set donorPassword as a Postman secret current value.\");"
                 ]
               }
             }
@@ -113,7 +113,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const p=pm.environment.get(\"secondDonorPassword\");if(typeof p!==\"string\"||p.length<12)throw new Error(\"Set secondDonorPassword as a Postman secret current value.\");"
+                  "const p=pm.environment.get(\"secondDonorPassword\");if(typeof p!==\"string\"||p.length<8)throw new Error(\"Set secondDonorPassword as a Postman secret current value.\");"
                 ]
               }
             }
@@ -168,7 +168,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const p=pm.environment.get(\"orphanagePassword\");if(typeof p!==\"string\"||p.length<12)throw new Error(\"Set orphanagePassword as a Postman secret current value.\");"
+                  "const p=pm.environment.get(\"orphanagePassword\");if(typeof p!==\"string\"||p.length<8)throw new Error(\"Set orphanagePassword as a Postman secret current value.\");"
                 ]
               }
             }

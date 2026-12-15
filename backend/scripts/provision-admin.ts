@@ -8,7 +8,7 @@ const input = z.object({
   PROVISION_DATABASE_HOST: z.string().min(1),
   PROVISION_DATABASE_NAME: z.string().min(1),
   ADMIN_EMAIL: z.email().max(320),
-  ADMIN_PASSWORD: z.string().min(12).refine((v) => Buffer.byteLength(v, 'utf8') <= 72),
+  ADMIN_PASSWORD: z.string().min(8).refine((v) => Buffer.byteLength(v, 'utf8') <= 72),
   ADMIN_DISPLAY_NAME: z.string().min(1),
   ADMIN_ADULT_CONTACT: z.string().min(1),
   ADMIN_LAT: z.coerce.number().finite().min(-90).max(90),

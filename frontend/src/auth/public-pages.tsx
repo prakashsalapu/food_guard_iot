@@ -111,10 +111,6 @@ export function LoginPage() {
           Create an account <ArrowRight size={13} aria-hidden="true" />
         </Link>
       </p>
-      <p className="auth-availability">
-        Email verification and password recovery aren’t available yet. Email
-        verification is required before operational access.
-      </p>
     </AuthFrame>
   );
 }
@@ -225,25 +221,6 @@ const stepFields: FieldPath<RegistrationFormInput>[][] = [
   ['servicePoint'],
 ];
 
-function PasswordGuidance() {
-  const password: string = useWatch({ name: 'password' }) || '';
-  const enough = password.length >= 12;
-  const fits = new TextEncoder().encode(password).length <= 72;
-  return (
-    <div className="auth-password-guidance" aria-live="polite">
-      <span className={enough && fits ? 'is-met' : ''}>
-        <Check size={12} aria-hidden="true" />
-        {enough && fits
-          ? 'Meets the password length requirements.'
-          : 'Use a unique passphrase with at least 12 characters.'}
-      </span>
-      <small>
-        Up to 72 UTF-8 bytes. Your password is never shown publicly.
-      </small>
-    </div>
-  );
-}
-
 function RegistrationLocation() {
   const { control, setValue, formState } =
     useFormContext<RegistrationFormInput>();
@@ -269,6 +246,7 @@ function RegistrationLocation() {
 }
 
 function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
+  const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -321,8 +299,11 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
     });
     try {
       const result = await authApi.register(payload);
-      setNotice(result.message);
-      form.reset();
+      if (result) navigate(homePath(result.user), { replace: true });
+      else {
+        setNotice('An account with this email may already exist. Sign in if it is yours.');
+        form.reset();
+      }
     } catch (error) {
       showFormError(form, error, [
         'email',
@@ -368,10 +349,6 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
           </span>
           <h2>Registration received</h2>
           <p>{notice}</p>
-          <div className="auth-completion-next">
-            <strong>What happens next?</strong>
-            <p>Email verification is required before operational access. Verification delivery is not yet available.</p>
-          </div>
           <Link className="primary-button" to="/login">
             <span>Go to sign in</span>
             {submitArrow}
@@ -452,7 +429,6 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                       icon={<LockKeyhole size={17} />}
                       required
                     />
-                    <PasswordGuidance />
                     <Field
                       name="confirmPassword"
                       label="Confirm password"
@@ -467,8 +443,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                 {step === 1 && (
                   <>
                     <p className="auth-step-explanation">
-                      Use an adult contact and your own or your organization’s
-                      details. Do not enter children’s personal information.
+                      Use your own or your organization’s details. Do not enter children’s personal information.
                     </p>
                     <Field
                       name="displayName"
@@ -491,11 +466,13 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                     />
                     <Field
                       name="adultContact"
-                      label="Adult contact"
-                      placeholder="Contact name and phone or email"
-                      autoComplete="off"
-                      hint="An adult contact name and phone number or email."
-                      maxLength={160}
+                      label="Phone Number"
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]{7,15}"
+                      placeholder="Phone number"
+                      autoComplete="tel"
+                      maxLength={15}
                       required
                     />
                   </>
@@ -520,7 +497,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                         <dd>{form.getValues('displayName')}</dd>
                       </div>
                       <div>
-                        <dt>Adult contact</dt>
+                        <dt>Phone Number</dt>
                         <dd>{form.getValues('adultContact')}</dd>
                       </div>
                       <div>
@@ -530,7 +507,6 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                         </dd>
                       </div>
                     </dl>
-                    <p className="auth-registration-notice">Email verification is required for dashboard access. Verification delivery is not yet available.</p>
                   </>
                 )}
               </div>

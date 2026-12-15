@@ -10,7 +10,7 @@ The Monitoring and Alerts navigation opens an explicit unavailable state until t
 
 ## Provisioning
 
-`npm run admin:provision` requires an exact configured database host and name, a new administrator email, a 12–72 byte password, and profile/contact/service-point inputs. The command hashes the password, creates an APPROVED verified ADMIN account and audit record in one transaction, and rejects an email belonging to any other role or an inactive account. Repeating it for the same active administrator succeeds without changing the stored password. It does not reset the database or promote existing participants.
+`npm run admin:provision` requires an exact configured database host and name, a new administrator email, a 8–72 byte password, and profile/contact/service-point inputs. The command hashes the password, creates an APPROVED verified ADMIN account and audit record in one transaction, and rejects an email belonging to any other role or an inactive account. Repeating it for the same active administrator succeeds without changing the stored password. It does not reset the database or promote existing participants.
 
 In PowerShell, from the project root, after checking that `backend/.env` points to the confirmed development database:
 

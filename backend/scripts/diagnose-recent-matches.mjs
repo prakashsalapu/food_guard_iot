@@ -1,3 +1,5 @@
+import console from 'node:console';
+import process from 'node:process';
 import { getPrisma, disconnectDatabase } from '../dist/database/client.js';
 import { env } from '../dist/config/env.js';
 
@@ -21,7 +23,7 @@ try {
     FROM donations d ORDER BY d.created_at DESC LIMIT 20`;
   for (const row of rows) console.log(JSON.stringify({ ...row, createdAt: row.createdAt.toISOString() }));
 } catch (error) {
-  console.error('Read-only matching diagnosis failed:', error instanceof Error ? error.name : 'unknown');
+  console.error('Read-only matching diagnosis failed:', error instanceof Error ? error.name : 'unknown', typeof error?.code === 'string' ? error.code : '');
   process.exitCode = 1;
 } finally {
   await disconnectDatabase();

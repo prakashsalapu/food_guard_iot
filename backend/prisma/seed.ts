@@ -8,7 +8,7 @@ import { getPrisma, disconnectDatabase } from '../src/database/client.js';
 // This is a development fixture, never an application workflow or admin registration path.
 const seedEnvSchema = z.object({
   NODE_ENV: z.literal('development'),
-  DEV_SEED_PASSWORD: z.string().min(12).refine((value) => Buffer.byteLength(value, 'utf8') <= 72),
+  DEV_SEED_PASSWORD: z.string().min(8).refine((value) => Buffer.byteLength(value, 'utf8') <= 72),
   DEV_SEED_DATABASE_HOST: z.string().min(1),
   DEV_SEED_DATABASE_NAME: z.string().min(1),
   DATABASE_URL: z.string().url(),
