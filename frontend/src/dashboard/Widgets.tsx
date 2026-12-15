@@ -50,10 +50,10 @@ export function WelcomeBanner({
         </svg>
         <div className="fg-welcome-copy">
           <span className="fg-kicker">{roleNames[role]} workspace</span>
-          <h1>
-            {greeting},{' '}
-            <span className="fg-welcome-name">{name}</span>!
-          </h1>
+          <h1 className="fg-welcome-heading">
+          <span className="fg-welcome-greeting">{greeting},</span>
+          <span className="fg-welcome-name">{name}!</span>
+        </h1>
           <p>{copy[role]}</p>
           {profile.isError && <small>Profile name unavailable.</small>}
           {action && (

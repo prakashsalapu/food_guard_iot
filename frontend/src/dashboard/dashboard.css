@@ -471,28 +471,26 @@
 .fg-welcome--admin {
   background: linear-gradient(110deg, #e8f6e5, #f7f3dd);
 }
-
 .fg-welcome-ribbon {
   position: absolute;
   top: 0;
   left: 0;
-  width: 56px;
-  height: 36px;
+  width: 60px;
+  height: 60px;
   background: linear-gradient(
     135deg,
     #f97316 0%,
-    #f97316 24%,
-    #ffffff 24%,
-    #ffffff 38%,
-    #15803d 38%,
-    #15803d 52%,
-    transparent 52%
+    #f97316 15%,
+    #ffffff 15%,
+    #ffffff 30%,
+    #15803d 30%,
+    #15803d 45%,
+    transparent 45%
   );
   opacity: 0.92;
   pointer-events: none;
   z-index: 2;
 }
-
 .fg-welcome-skyline {
   position: absolute;
   left: 24%;
