@@ -20,7 +20,7 @@ All routes below require a bearer session, the DONOR role, APPROVED account and 
 | GET /donations/:id/history | Own immutable donation audit events; limit/cursor. Events include ID, before/after states, reason and UTC occurredAt. |
 | GET /donations/summary | Own posted quantity/lots grouped by unit and effective status. These are posted totals, not confirmed distribution/waste reports. Empty account returns an empty array. |
 | POST /photos | Multipart field `image`, exactly one JPEG/PNG, at most 5 MiB, no other fields; 201 `{data:{id}}`. |
-| GET /photos/:id | Backend-mediated image bytes for a photo linked to an owned donation; `private, no-store`. |
+| GET /photos/:id | Backend-mediated image bytes for a photo linked to a donation visible to its donor, an eligible nearby orphanage, or an administrator; `private, no-store`. |
 | DELETE /photos/:id | Delete an owned, unlinked upload; 204. A linked historical photo returns 409. |
 
 Summary/history and photo GET/DELETE are explicit additive routes for the user's Phase 6A request, recorded in API.md. Lists/history default to 25, maximum 100, ordered by time and UUID descending. Every page reapplies owner and filters; malformed cursors and unknown query fields return 400. History accepts only limit/cursor. Cursors are opaque position markers, not authorization credentials.

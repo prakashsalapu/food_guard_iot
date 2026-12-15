@@ -8,7 +8,7 @@ const raw = process.env.DATABASE_URL;
 if (!raw || process.env.NODE_ENV !== 'development') throw new Error('F4 fixture requires development mode.');
 const url = new URL(raw);
 if (url.hostname !== 'aws-0-ap-northeast-1.pooler.supabase.com' || url.pathname !== '/postgres' || !url.username.endsWith('.azpwhfvzhtzfntdenclp')) throw new Error('F4 target mismatch.');
-const output = new URL('../.env.f4.local', import.meta.url);
+const output = new URL(process.env.FG_FIXTURE_FILE === 'final' ? '../.env.final.local' : '../.env.f4.local', import.meta.url);
 try { await access(output); throw new Error('F4 fixture already exists.'); } catch (error) { if (error instanceof Error && error.message === 'F4 fixture already exists.') throw error; }
 const password = randomBytes(24).toString('base64url');
 const hash = await bcrypt.hash(password, 12);
@@ -29,6 +29,6 @@ try {
   }
   await db.query('COMMIT');
   await writeFile(output, `FG_TEST_PASSWORD=${password}\nFG_TEST_ACCOUNTS=${JSON.stringify(accounts)}\n`, { mode: 0o600, flag: 'wx' });
-  console.log('Created five verified F4 synthetic accounts; access saved in ignored backend/.env.f4.local.');
+  console.log(`Created five verified synthetic accounts; access saved in ignored ${output.pathname.split('/').at(-1)}.`);
 } catch (error) { await db.query('ROLLBACK').catch(() => undefined); throw error; }
 finally { await db.end(); }

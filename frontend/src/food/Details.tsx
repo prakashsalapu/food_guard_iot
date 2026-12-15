@@ -292,7 +292,7 @@ export function DonationDetails({ role }: { role: Workspace }) {
             </>
           )}
         </dl>
-        {role === 'donor' && lot.photoId && <PrivatePhoto id={lot.photoId} />}
+        {lot.photoId && <PrivatePhoto id={lot.photoId} />}
         <ConnectionNotice ready={online} updated={q.dataUpdatedAt} />
         <LotActions key={id} role={role} lot={lot} expired={expired} />
       </Card>

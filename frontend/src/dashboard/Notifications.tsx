@@ -10,8 +10,12 @@ import { useAuth } from '../auth/store';
 const notification = z.object({ id: z.string(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
 const inbox = z.object({ data: z.object({ items: z.array(notification), unread: z.number() }) });
 type Item = z.infer<typeof notification>;
-const title = (kind: string) => ({ DONATION_AVAILABLE: 'Food available nearby', DONATION_RESERVED: 'Food reserved', DELIVERY_AVAILABLE: 'Delivery task nearby', delivery_claimed: 'Volunteer assigned', pickup: 'Food picked up', receipt: 'Delivery completed', reject: 'Delivery rejected' })[kind] ?? kind.replaceAll('_', ' ').replaceAll('-', ' ');
+const title = (kind: string) => ({ DONATION_AVAILABLE: 'Food available nearby', DONATION_RESERVED: 'Food reserved', DELIVERY_AVAILABLE: 'Delivery task nearby', 'delivery-updated': 'Delivery updated', delivery_claimed: 'Volunteer assigned', pickup: 'Food picked up', receipt: 'Delivery completed', reject: 'Delivery rejected' })[kind] ?? kind.replaceAll('_', ' ').replaceAll('-', ' ');
 function path(item: Item, role: string) {
+  if (role === 'ADMIN') {
+    if (item.kind === 'DONATION_RESERVED' || item.kind === 'DONATION_AVAILABLE') return `/admin/donations/${item.resourceId}`;
+    return `/admin/deliveries/${item.resourceId}`;
+  }
   if (item.kind === 'DONATION_AVAILABLE') return `/orphanage/donations/${item.resourceId}`;
   if (item.kind === 'DELIVERY_AVAILABLE') return '/volunteer/tasks';
   if (item.kind === 'DONATION_RESERVED') return role === 'DONOR' ? `/donor/donations/${item.resourceId}` : `/orphanage/donations/${item.resourceId}`;
@@ -37,13 +41,11 @@ export function Notifications() {
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
   } });
   useEffect(() => {
-    // Vercel rewrites REST requests but does not proxy Socket.IO upgrades.
-    // Production therefore uses the 30-second REST poll and focus refresh;
-    // realtime sockets are limited to local Vite development.
-    if (!import.meta.env.DEV || !token || !userId) return;
-    const socketOrigin = new URL(
-      accountClient.defaults.baseURL!,
-      window.location.origin,
+    // Vercel's REST rewrite cannot carry the WebSocket upgrade. Use the
+    // configured public backend origin in production; polling remains a fallback.
+    if (!token || !userId || (!import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL)) return;
+    const socketOrigin = import.meta.env.VITE_SOCKET_URL || new URL(
+      accountClient.defaults.baseURL!, window.location.origin,
     ).origin;
     const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token }, transports: ['websocket'] });
     const refresh = () => { void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' }); };

@@ -4,7 +4,13 @@ Phase 4B is the separate browser authentication client described in [FRONTEND_AU
 
 The authentication module is in `backend/src/auth/`. It uses bcrypt cost 12, HS256 access JWTs with a 15-minute expiry and pinned issuer/audience, and 7-day opaque refresh tokens stored only as SHA-256 digests in `sessions`. Rotation consumes the old row, creates a new row in one transaction, and revokes the family when a consumed token is reused. Every bearer request rechecks its session and current database role, suspension and verification state. Password changes and admin suspension or reactivation revoke sessions. Refresh cookies are HttpOnly and Secure in HTTPS/production; cookie commands require the configured origin and a session-bound CSRF header. The app accepts only the configured frontend CORS origin.
 
-`JWT_SECRET` must be an independently generated secret of at least 32 characters. Local development has a secret in the ignored backend environment file. Never commit it. `COOKIE_SAME_SITE=none` requires an HTTPS frontend origin. Initial admin provisioning is an out-of-band one-time CLI using `npm run admin:provision`. It requires explicit target host/name, email, password, adult contact and service point in private environment variables; it refuses to add an admin if one exists. No public admin registration exists.
+`JWT_SECRET` must be an independently generated secret of at least 32 characters. Local development has a secret in the ignored backend environment file. Never commit it. `COOKIE_SAME_SITE=none` requires an HTTPS frontend origin. Admin provisioning is an out-of-band CLI using `npm run admin:provision`. It requires an approved development target, email, password, adult contact and service point in private environment variables; it never overwrites an existing account or promotes a participant. No public admin registration exists.
+
+Google ID-token verification uses the official signing-certificate, signature, audience and nonce checks. If a configured HTTP proxy cannot retrieve Google's public signing certificates, the verifier retries that certificate request directly. Local Vite serves `Cross-Origin-Opener-Policy: same-origin-allow-popups` for the Google popup; the sign-in button reports a missing callback after 15 seconds and offers a new attempt.
+
+The backend disables ETags and sends `Cache-Control: private, no-store` for versioned API responses. Authenticated inbox and dashboard requests therefore return fresh JSON instead of conditional 304 responses, and browsers do not retain private API data in their HTTP cache.
+
+`GET /api/v1/auth/csrf` returns 204 with no body and clears a stale refresh cookie when the browser has no usable session. It returns 200 with a session-bound CSRF token for a valid refresh cookie. An untrusted Origin still receives 403. Refresh, logout and protected resource guards retain their existing authorization checks.
 
 ## Registration contract decision
 

@@ -11,6 +11,7 @@ type IdentityClient = {
     callback: (response: { credential?: string }) => void;
     ux_mode: 'popup';
     auto_select: false;
+    button_auto_select: false;
   }): void;
   renderButton(
     element: HTMLElement,
@@ -76,7 +77,6 @@ export function GoogleButton({
     selected.current = role;
   }, [role]);
   const navigate = useNavigate();
-  const [attempt, setAttempt] = useState(0);
   const [message, setMessage] = useState('');
   const [retry, setRetry] = useState(false);
   useEffect(() => {
@@ -84,6 +84,11 @@ export function GoogleButton({
     if (!clientId || !element) return;
     let active = true;
     let exchanging = false;
+    let chooserTimer: number | undefined;
+    const stopWaiting = () => {
+      if (chooserTimer !== undefined) window.clearTimeout(chooserTimer);
+      chooserTimer = undefined;
+    };
     const report = (message: string) => {
       if (active) {
         setMessage(message);
@@ -106,8 +111,10 @@ export function GoogleButton({
         nonce: flow.nonce,
         ux_mode: 'popup',
         auto_select: false,
+        button_auto_select: false,
         callback: ({ credential }) => {
           if (!active || exchanging) return;
+          stopWaiting();
           if (!credential) {
             report('Google sign-in was not completed. Try again.');
             return;
@@ -141,13 +148,18 @@ export function GoogleButton({
         size: 'large',
         text: 'continue_with',
         width: Math.min(400, element.clientWidth || 240),
-        click_listener: () =>
-          report(
-            'Finish in the Google account chooser. If it closed or was blocked, allow popups and try again.',
-          ),
+        click_listener: () => {
+          stopWaiting();
+          setMessage('Waiting for your Google account selection…');
+          setRetry(false);
+          chooserTimer = window.setTimeout(() => {
+            if (!exchanging)
+              report('Google did not return a sign-in response. Close the chooser if it is open, then restart Google sign-in.');
+          }, 15000);
+        },
       });
       setMessage('');
-      setRetry(true);
+      setRetry(false);
     }
     void initialize().catch((error: unknown) =>
       report(
@@ -159,9 +171,10 @@ export function GoogleButton({
     );
     return () => {
       active = false;
+      stopWaiting();
       element.replaceChildren();
     };
-  }, [attempt, clientId, navigate]);
+  }, [clientId, navigate]);
   if (!clientId) return <GoogleUnavailable signup={signup} />;
   return (
     <div className="auth-social">
@@ -176,7 +189,7 @@ export function GoogleButton({
         <button
           type="button"
           className="auth-step-back"
-          onClick={() => setAttempt((value) => value + 1)}
+          onClick={() => window.location.reload()}
         >
           Restart Google sign-in
         </button>

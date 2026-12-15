@@ -14,10 +14,10 @@ const active = { view: 'active' } as const;
 export function FoodDashboard({ role }: { role: Workspace }) {
   const donor = role === 'donor';
   const summary = useQuery({ queryKey: foodKeys.summary, queryFn: foodApi.summary, enabled: donor });
-  const donations = useQuery({ queryKey: foodKeys.list('donor', {}), queryFn: () => foodApi.list({}), enabled: donor });
+  const donations = useQuery({ queryKey: [...foodKeys.list('donor', {}), 'preview'], queryFn: () => foodApi.list({}), enabled: donor });
   const profile = useQuery({ queryKey: ['private', 'profile'], queryFn: authApi.profile, enabled: !donor });
-  const requests = useQuery({ queryKey: foodKeys.requests('orphanage', {}), queryFn: () => foodApi.requests({}), enabled: !donor });
-  const nearby = useQuery({ queryKey: foodKeys.list('orphanage', {}), queryFn: () => foodApi.list({}), enabled: !donor });
+  const requests = useQuery({ queryKey: [...foodKeys.requests('orphanage', {}), 'preview'], queryFn: () => foodApi.requests({}), enabled: !donor });
+  const nearby = useQuery({ queryKey: [...foodKeys.list('orphanage', {}), 'preview'], queryFn: () => foodApi.list({}), enabled: !donor });
   const deliveries = useQuery({ queryKey: [...keys.list(active), role], queryFn: () => deliveryApi.list(active), refetchInterval: 15000 });
   const allFood = useQuery({ queryKey: [...foodKeys.root, 'dashboard-all'], queryFn: allDonations, enabled: donor });
   const allRequestRows = useQuery({ queryKey: [...foodKeys.root, 'dashboard-requests'], queryFn: allRequests, enabled: !donor });

@@ -19,6 +19,7 @@ type Food = {
   useBy: Date;
   storageHistory: string;
   version: number;
+  photoId: string | null;
 };
 export async function discover(
   tx: Tx,
@@ -35,7 +36,7 @@ export async function discover(
     z.strictObject({ distanceM: z.number().int().nonnegative(), id: z.uuid() }),
   );
   const rows = await tx.$queryRaw<Food[]>(Prisma.sql`
-    WITH nearby AS (SELECT d.id,d.category,d.description,d.quantity::text,d.unit,d.status,d.version,d.allergens,
+    WITH nearby AS (SELECT d.id,d.category,d.description,d.quantity::text,d.unit,d.status,d.version,d.allergens,d.photo_id AS "photoId",
       d.prepared_at AS "preparedAt",d.use_by AS "useBy",d.storage_history AS "storageHistory",
       (round(ST_Distance(d.pickup_point,p.service_point)/100)*100)::int AS "distanceM"
     FROM profiles p JOIN capacities c ON c.orphanage_id=p.user_id JOIN donations d ON d.unit=c.unit

@@ -6,6 +6,7 @@ import { env } from '../config/env.js';
 import { AuthError } from '../auth/service.js';
 import type { Principal } from '../auth/middleware.js';
 import { eligibleDonor, assertOwner } from './service.js';
+import { detail as orphanageDonationDetail } from '../allocation/service.js';
 import { db, transaction } from './repository.js';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -121,11 +122,19 @@ export function photoService(provider: ImageProvider = cloudinaryProvider) {
     },
     async read(principal: Principal, id: string) {
       const photo = await transaction(async (tx) => {
-        if (principal.role !== 'ADMIN') await eligibleDonor(tx, principal);
-        const found = await tx.photo.findUnique({ where: { id }, include: { _count: { select: { donations: true } } } });
+        if (principal.role === 'DONOR') await eligibleDonor(tx, principal);
+        const found = await tx.photo.findUnique({ where: { id }, include: { donations: { select: { id: true } } } });
         if (!found) throw new AuthError(404, 'NOT_FOUND', 'Photo not found.');
-        if (principal.role !== 'ADMIN') assertOwner(found.donor_id, principal);
-        if (!found._count.donations) throw new AuthError(403, 'FORBIDDEN', 'Photo must be linked to an owned donation.');
+        if (principal.role === 'DONOR') assertOwner(found.donor_id, principal);
+        if (!found.donations.length) throw new AuthError(403, 'FORBIDDEN', 'Photo must be linked to an accessible donation.');
+        if (principal.role === 'ORPHANAGE') {
+          let accessible = false;
+          for (const donation of found.donations) {
+            try { await orphanageDonationDetail(principal, donation.id); accessible = true; break; }
+            catch (error) { if (!(error instanceof AuthError) || ![403, 404].includes(error.status)) throw error; }
+          }
+          if (!accessible) throw new AuthError(403, 'FORBIDDEN', 'Photo is not accessible.');
+        }
         return found;
       });
       try { return { buffer: await provider.download(photo.private_asset_key, photo.verified_type), mime: photo.verified_type }; }

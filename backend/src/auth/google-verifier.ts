@@ -4,6 +4,12 @@ import { AuthError } from './service.js';
 import { email } from './schemas.js';
 
 const client = new OAuth2Client();
+const directClient = new OAuth2Client();
+// Some local environments set a broken HTTP(S)_PROXY. Retry Google's public
+// certificate endpoint directly; the official verifier still checks signatures.
+directClient.transporter.defaults.noProxy = ['www.googleapis.com'];
+const certificateFetchFailed = (error: unknown) =>
+  error instanceof Error && error.message.startsWith('Failed to retrieve verification certificates:');
 const claims = z.object({
   iss: z.enum(['accounts.google.com', 'https://accounts.google.com']),
   aud: z.string(),
@@ -23,10 +29,13 @@ export async function verifyGoogle(
   nonce: string,
 ) {
   try {
-    const ticket = await client.verifyIdToken({
-      idToken: credential,
-      audience,
-    });
+    let ticket;
+    try {
+      ticket = await client.verifyIdToken({ idToken: credential, audience });
+    } catch (error) {
+      if (!certificateFetchFailed(error)) throw error;
+      ticket = await directClient.verifyIdToken({ idToken: credential, audience });
+    }
     const payload = claims.parse(ticket.getPayload());
     if (
       payload.aud !== audience ||
@@ -44,10 +53,7 @@ export async function verifyGoogle(
     };
   } catch (error) {
     // Library verification errors can contain the complete credential.
-    if (
-      error instanceof Error &&
-      error.message.startsWith('Failed to retrieve verification certificates:')
-    )
+    if (certificateFetchFailed(error))
       throw new AuthError(
         503,
         'GOOGLE_UNAVAILABLE',

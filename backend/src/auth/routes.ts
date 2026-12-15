@@ -55,7 +55,14 @@ authRouter.post('/login', limiter, accountLimiter, wrap(async (req, res) => {
 }));
 authRouter.get('/csrf', wrap(async (req, res) => {
   requireOrigin(req);
-  const { session } = await cookieSession(req);
+  let session;
+  try { ({ session } = await cookieSession(req)); }
+  catch (error) {
+    if (!(error instanceof AuthError) || error.status !== 401) throw error;
+    clearRefreshCookie(res);
+    res.status(204).end();
+    return;
+  }
   res.json({ data: { csrfToken: csrfFor(session.id, session.refresh_digest) } });
 }));
 authRouter.post('/refresh', limiter, wrap(async (req, res) => {

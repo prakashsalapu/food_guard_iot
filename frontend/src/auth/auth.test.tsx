@@ -142,6 +142,16 @@ describe('session transport', () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
+  it('treats a 204 CSRF bootstrap as an anonymous browser without a failed request', async () => {
+    const calls: string[] = [];
+    authTransport.defaults.adapter = async (config) => {
+      calls.push(config.url!);
+      return response(config, null, 204);
+    };
+    await initializeSession();
+    expect(calls).toEqual(['/auth/csrf']);
+    expect(useAuth.getState()).toMatchObject({ initialized: true, user: null, error: null });
+  });
   it('shares one refresh across concurrent 401s and retries with the rotated bearer token', async () => {
     acceptSession(session);
     let rotations = 0;

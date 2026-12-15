@@ -58,6 +58,9 @@ test('HTTP rejects unauthorized access, invalid registration and excessive login
   assert.ok(address && typeof address !== 'string');
   const base = `http://127.0.0.1:${address.port}`;
   try {
+    const anonymousBootstrap = await fetch(base + '/api/v1/auth/csrf', { headers: { Origin: env.FRONTEND_ORIGIN } });
+    assert.equal(anonymousBootstrap.status, 204);
+    assert.equal(await anonymousBootstrap.text(), '');
     const unauthenticated = await fetch(base + '/api/v1/me');
     assert.equal(unauthenticated.status, 401);
     const invalid = await fetch(base + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: env.FRONTEND_ORIGIN },

@@ -4,20 +4,26 @@ import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 
 export const testAudience = 'ui02b-test.apps.googleusercontent.com';
-export function googleFixture() {
+export function googleFixture(failFirstCertificateRequest = false) {
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  let certificateRequests = 0;
   // Replace only Google's certificate download. The official verifier still checks RSA signatures.
   const certificates = mock.method(
     OAuth2Client.prototype,
     'getFederatedSignonCertsAsync',
-    async () => ({
-      certs: {
-        fixture: keys.publicKey
-          .export({ format: 'pem', type: 'spki' })
-          .toString(),
-      },
-      format: 'PEM',
-    }),
+    async () => {
+      certificateRequests += 1;
+      if (failFirstCertificateRequest && certificateRequests === 1)
+        throw new Error('Failed to retrieve verification certificates: proxy unavailable');
+      return {
+        certs: {
+          fixture: keys.publicKey
+            .export({ format: 'pem', type: 'spki' })
+            .toString(),
+        },
+        format: 'PEM' as const,
+      };
+    },
   );
   return {
     token: (nonce: string, overrides: Record<string, unknown> = {}) =>

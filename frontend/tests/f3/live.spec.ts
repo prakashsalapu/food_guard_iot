@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { config } from 'dotenv';
+import { fileURLToPath } from 'node:url';
 config({ path: process.env.FG_TEST_CREDENTIAL_PATH || new URL('../../../backend/.env.f3b.local', import.meta.url).pathname.replace(/^\/(?:[A-Z]:)/, m => m.slice(1)), quiet: true });
+config({ path: new URL('../../../backend/.env', import.meta.url).pathname.replace(/^\/(?:[A-Z]:)/, m => m.slice(1)), quiet: true });
 const accounts = JSON.parse(process.env.FG_TEST_ACCOUNTS || '{}') as Record<string,string>;
 const password = process.env.FG_TEST_PASSWORD || '';
 async function login(page: Page, role: string) {
@@ -10,11 +12,16 @@ async function login(page: Page, role: string) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
 }
-test('F3 live three-role notifications', async ({ browser }) => {
-  const contexts = await Promise.all([0,1,2].map(() => browser.newContext({ baseURL: 'http://localhost:5173' })));
-  const [donor, volunteer, orphanage] = await Promise.all(contexts.map(c => c.newPage()));
+test('F3 live four-role workflow through device prerequisite', async ({ browser }) => {
+  const contexts = await Promise.all([0,1,2,3].map(() => browser.newContext({ baseURL: 'http://localhost:5173' })));
+  const [donor, volunteer, orphanage, admin] = await Promise.all(contexts.map(c => c.newPage()));
   try {
     await login(donor,'DONOR'); await login(volunteer,'VOLUNTEER'); await login(orphanage,'ORPHANAGE');
+    await admin.goto('/admin/login');
+    await admin.getByLabel('Admin email').fill(process.env.ADMIN_EMAIL || '');
+    await admin.getByLabel('Password', { exact: true }).fill(process.env.ADMIN_PASSWORD || '');
+    await admin.getByRole('button', { name: 'Sign in to administration' }).click();
+    await expect(admin).toHaveURL('/admin/dashboard');
     async function unread(page: Page) {
       const response = page.waitForResponse(r => r.url().endsWith('/api/v1/notifications') && r.request().method() === 'GET');
       await page.reload();
@@ -35,17 +42,23 @@ test('F3 live three-role notifications', async ({ browser }) => {
     await donor.getByLabel('Storage history').fill('Synthetic refrigerated storage');
     await donor.getByLabel('Pickup address').fill('F4 synthetic pickup');
     await donor.getByRole('button', { name: 'Use registered location' }).click();
+    await donor.locator('input[type=file]').setInputFiles(fileURLToPath(new URL('../../src/auth/assets/community-donations.jpg', import.meta.url)));
+    const uploaded = donor.waitForResponse(r => r.url().endsWith('/api/v1/photos') && r.request().method() === 'POST');
     const published = donor.waitForResponse(r => r.url().endsWith('/api/v1/donations') && r.request().method() === 'POST');
     await donor.getByRole('button', { name: 'Publish donation' }).click();
+    expect((await uploaded).status()).toBe(201);
     const response = await published;
     expect(response.status()).toBe(201);
-    const lot = (await response.json()).data.id as string;
+    const created = (await response.json()).data as { id: string; photoId: string | null };
+    expect(created.photoId).toBeTruthy();
+    const lot = created.id;
     await expect(orphanage.getByRole('button', { name: `Notifications, ${initialUnread + 1} unread` })).toBeVisible({ timeout: 20000 });
     await orphanage.getByRole('button', { name: /Notifications/ }).click();
     await expect(orphanage.getByRole('button', { name: /Food available nearby/ }).first()).toBeVisible();
     await orphanage.getByRole('button', { name: /Notifications/ }).click();
     await orphanage.goto('/orphanage/nearby');
     const discovered = orphanage.locator(`a[href="/orphanage/donations/${lot}"]`);
+    await expect(orphanage.locator('a[href^="/orphanage/donations/"]').first()).toBeVisible({ timeout: 20000 });
     for (let page = 0; page < 20 && await discovered.count() === 0; page++) {
       const more = orphanage.getByRole('button', { name: 'Load more' });
       if (!await more.isVisible()) break;
@@ -58,6 +71,8 @@ test('F3 live three-role notifications', async ({ browser }) => {
     await expect(discovered).toBeVisible();
     await discovered.click();
     await expect(orphanage).toHaveURL(`/orphanage/donations/${lot}`);
+    await expect(orphanage.locator('img.food-photo')).toBeVisible({ timeout: 30000 });
+    await expect.poll(() => orphanage.locator('img.food-photo').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await orphanage.getByRole('button', { name: 'Request full lot' }).click();
     const reserved = orphanage.waitForResponse(r => r.url().endsWith(`/api/v1/donations/${lot}/requests`) && r.request().method() === 'POST');
     await orphanage.getByRole('button', { name: 'Confirm request full lot' }).click();
@@ -85,5 +100,10 @@ test('F3 live three-role notifications', async ({ browser }) => {
     expect(claimResponse.status()).toBe(200);
     expect(claimResponse.url()).toContain(`/deliveries/${deliveryId}/claim`);
     await expect(donor.getByRole('button', { name: /Notifications, 1 unread/ })).toBeVisible({ timeout: 20000 });
+    await admin.goto(`/admin/donations/${lot}`);
+    await expect(admin.getByRole('heading', { name: 'Donation details' })).toBeVisible();
+    await expect(admin.locator('img.fg-admin-photo')).toBeVisible({ timeout: 30000 });
+    await admin.goto(`/admin/deliveries/${deliveryId}`);
+    await expect(admin.getByRole('heading', { name: 'Delivery details' })).toBeVisible();
   } finally { await Promise.all(contexts.map(c => c.close())); }
 });

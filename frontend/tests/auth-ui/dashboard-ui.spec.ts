@@ -22,7 +22,7 @@ for (const role of roles) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Synthetic participant');
-    await expect(page.locator('.fg-stat, .fg-metric')).toHaveCount(role === 'ADMIN' ? 3 : 4);
+    await expect(page.locator('.fg-stat, .fg-metric')).toHaveCount(role === 'ADMIN' ? 10 : 4);
     if (role === 'DONOR') {
       await expect(page.getByRole('heading', { name: 'Donation overview' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Food types donated' })).toBeVisible();
@@ -53,6 +53,19 @@ for (const role of roles) {
       await page.getByRole('combobox', { name: 'Find a workspace page' }).fill('My donations');
       await page.getByRole('combobox', { name: 'Find a workspace page' }).press('Enter');
       await expect(page).toHaveURL('/donor/donations');
+      await expect(page.getByRole('heading', { name: 'My donations' })).toBeVisible();
+      await expect(page.getByText('No matching donations')).toBeVisible();
+      expect(pageErrors).toEqual([]);
+    }
+    if (role === 'ORPHANAGE') {
+      await page.setViewportSize({ width: 1280, height: 844 });
+      await page.locator('a[href="/orphanage/nearby"]:visible').first().click();
+      await expect(page.getByRole('heading', { name: 'Available nearby food' })).toBeVisible();
+      await expect(page.getByText('No matching donations')).toBeVisible();
+      await page.locator('a[href="/orphanage/requests"]:visible').first().click();
+      await expect(page.getByRole('heading', { name: 'My requests' })).toBeVisible();
+      await expect(page.getByText('No matching requests')).toBeVisible();
+      expect(pageErrors).toEqual([]);
     }
   });
 }

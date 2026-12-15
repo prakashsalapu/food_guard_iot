@@ -14,21 +14,22 @@ export function startRealtime(server: HttpServer) {
       const session = await getPrisma().session.findUnique({ where: { id: sessionId }, include: { user: true } });
       if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() ||
           !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })) return null;
-      return userId;
+      return { id: userId, role: session.user.role };
     } catch { return null; }
   };
   io.use(async (socket, next) => {
     const userId = await valid(socket.handshake.auth.accessToken);
     if (!userId) return next(new Error('UNAUTHENTICATED'));
-    socket.data.userId = userId;
+    socket.data.userId = userId.id;
     next();
   });
   io.on('connection', socket => {
     socket.join(`user:${socket.data.userId as string}`);
     socket.on('join-delivery', async (id: unknown, ack?: (result: object) => void) => {
-      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) || !await valid(socket.handshake.auth.accessToken)) { ack?.({ ok: false, status: 403 }); return; }
+      const principal = await valid(socket.handshake.auth.accessToken);
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) || !principal) { ack?.({ ok: false, status: 403 }); return; }
       const delivery = await getPrisma().delivery.findUnique({ where: { id }, select: { donation: { select: { donor_id: true } }, orphanage_id: true, volunteer_id: true } });
-      if (!delivery || ![delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id].includes(socket.data.userId as string)) { ack?.({ ok: false, status: 403 }); return; }
+      if (!delivery || (principal.role !== 'ADMIN' && ![delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id].includes(principal.id))) { ack?.({ ok: false, status: 403 }); return; }
       socket.join(`delivery:${id}`);
       ack?.({ ok: true });
     });
@@ -55,7 +56,8 @@ export function startRealtime(server: HttpServer) {
         if (!room) continue;
         for (const socketId of room) {
           const socket = io.sockets.sockets.get(socketId);
-          if (socket && await valid(socket.handshake.auth.accessToken)) socket.emit('notification-created', { id: row.id, eventId: row.event_id });
+          const principal = socket && await valid(socket.handshake.auth.accessToken);
+          if (socket && principal?.id === row.owner_id) socket.emit('notification-created', { id: row.id, eventId: row.event_id });
           else socket?.disconnect(true);
         }
       }
@@ -74,8 +76,9 @@ export function startRealtime(server: HttpServer) {
         if (!delivery) continue;
         const recipients = [delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id];
         for (const socket of io.sockets.sockets.values()) {
-          if (!recipients.includes(socket.data.userId as string)) continue;
-          if (!await valid(socket.handshake.auth.accessToken)) { socket.disconnect(true); continue; }
+          const principal = await valid(socket.handshake.auth.accessToken);
+          if (!principal) { socket.disconnect(true); continue; }
+          if (principal.role !== 'ADMIN' && !recipients.includes(principal.id)) continue;
           const payload = row.payload as Record<string, unknown>;
           const event = typeof payload.type === 'string' ? payload.type : 'delivery-updated';
           socket.emit(event, { eventId: row.event_id, deliveryId, data: payload });

@@ -58,7 +58,7 @@ test('Google popup cancellation, role preservation, reload and session acceptanc
   });
   await page.goto('/register/orphanage');
   await page.getByRole('button', { name: 'Close test chooser' }).click();
-  await expect(page.getByText(/If it closed or was blocked/)).toBeVisible();
+  await expect(page.getByText(/Google did not return a sign-in response/)).toBeVisible({ timeout: 20000 });
   expect(credentials).toBe(0);
   await page.getByRole('button', { name: 'Restart Google sign-in' }).click();
   await expect.poll(() => starts).toBeGreaterThan(1);

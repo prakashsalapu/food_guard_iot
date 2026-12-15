@@ -53,3 +53,10 @@ test('official Google verifier with a local signing key and mocked certificates'
     });
   });
 });
+
+test('Google verification retries direct certificate retrieval after a proxy failure', async (t) => {
+  const fixture = googleFixture(true);
+  t.after(fixture.restore);
+  const identity = await verifyGoogle(fixture.token('retry-nonce'), testAudience, 'retry-nonce');
+  assert.equal(identity.subject, 'fixture-subject');
+});

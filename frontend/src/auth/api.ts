@@ -42,6 +42,7 @@ const errorSchema = z.object({
     .optional(),
 });
 class UnsupportedSessionContext extends Error {}
+class MissingSession extends Error {}
 export function apiError(error: unknown) {
   if (error instanceof UnsupportedSessionContext)
     return {
@@ -67,7 +68,7 @@ export function apiError(error: unknown) {
   };
 }
 function isExpired(error: unknown) {
-  return axios.isAxiosError(error) && error.response?.status === 401;
+  return error instanceof MissingSession || (axios.isAxiosError(error) && error.response?.status === 401);
 }
 let epoch = 0;
 let refreshing: Promise<void> | null = null;
@@ -111,9 +112,11 @@ export function refreshSession(): Promise<void> {
   refreshing = cookieLock(async () => {
     if (epoch !== started) return;
     // Always bootstrap inside the lock: another tab may have rotated the shared cookie.
+    const bootstrap = await authTransport.get('/auth/csrf');
+    if (bootstrap.status === 204) throw new MissingSession();
     const csrf = z
       .object({ csrfToken: z.string().min(1) })
-      .parse((await authTransport.get('/auth/csrf')).data.data);
+      .parse(bootstrap.data.data);
     const result = sessionResultSchema.parse(
       (
         await authTransport.post(
@@ -335,9 +338,11 @@ export const authApi = {
     useAuth.setState({ loading: true });
     try {
       await cookieLock(async () => {
+        const bootstrap = await authTransport.get('/auth/csrf');
+        if (bootstrap.status === 204) throw new MissingSession();
         const csrf = z
           .object({ csrfToken: z.string() })
-          .parse((await authTransport.get('/auth/csrf')).data.data);
+          .parse(bootstrap.data.data);
         await authTransport.post(
           '/auth/logout',
           {},

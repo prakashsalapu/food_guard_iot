@@ -14,6 +14,7 @@ import { deliveryRouter } from './deliveries/routes.js';
 import { notificationRouter } from './notifications/routes.js';
 export const logger = pino();
 export const app = express();
+app.disable('etag');
 app.use(helmet());
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === env.FRONTEND_ORIGIN), credentials: true }));
 app.use((req, res, next) => {
@@ -24,6 +25,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json());
 app.use(cookieParser());
+app.use('/api/v1', (_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next(); });
 // Preserve methods and bodies for clients using the pre-versioned auth prefix.
 app.use('/api/auth', (req, res) => { res.redirect(307, `/api/v1/auth${req.url}`); });
 app.use('/api/v1/auth', authRouter);
@@ -50,7 +52,7 @@ const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => 
     res.status(known.status).json(known.body); return;
   }
   const malformed = error instanceof SyntaxError && 'status' in error && error.status === 400;
-  logger.error({ requestId: res.locals.requestId }, 'request failed');
+  logger.error({ requestId: res.locals.requestId, errorType: error instanceof Error ? error.name : 'unknown', errorCode: typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? error.code : undefined }, 'request failed');
   res.status(malformed ? 400 : 500).json({ code: malformed ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR', message: malformed ? 'Invalid JSON.' : 'An unexpected error occurred.', requestId: res.locals.requestId });
 };
 app.use(errorHandler);

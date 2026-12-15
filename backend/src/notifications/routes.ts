@@ -2,21 +2,29 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requireOperational } from '../auth/middleware.js';
 import { getPrisma } from '../database/client.js';
+import { Prisma } from '../generated/prisma/client.js';
+
+async function readWithConnectionRetry<T>(read: () => Promise<T>): Promise<T> {
+  try { return await read(); }
+  catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !['P1001', 'P1002', 'P2039'].includes(error.code)) throw error;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    return read();
+  }
+}
 
 export const notificationRouter = Router();
 notificationRouter.use(authenticate, requireOperational);
 notificationRouter.get('/notifications', async (_req, res, next) => {
   try {
     const owner_id = res.locals.principal!.id;
-    const [items, unread] = await Promise.all([
-      getPrisma().notification.findMany({ where: { owner_id }, orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: 50 }),
-      getPrisma().notification.count({ where: { owner_id, read_at: null } }),
-    ]);
+    const items = await readWithConnectionRetry(() => getPrisma().notification.findMany({ where: { owner_id }, orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: 50 }));
+    const unread = await readWithConnectionRetry(() => getPrisma().notification.count({ where: { owner_id, read_at: null } }));
     res.json({ data: { items: items.map(n => ({ id: n.id, kind: n.kind, resourceId: n.resource_id, createdAt: n.created_at.toISOString(), readAt: n.read_at?.toISOString() ?? null })), unread } });
   } catch (error) { next(error); }
 });
 notificationRouter.get('/notifications/unread-count', async (_req, res, next) => {
-  try { res.json({ data: { unread: await getPrisma().notification.count({ where: { owner_id: res.locals.principal!.id, read_at: null } }) } }); }
+  try { res.json({ data: { unread: await readWithConnectionRetry(() => getPrisma().notification.count({ where: { owner_id: res.locals.principal!.id, read_at: null } })) } }); }
   catch (error) { next(error); }
 });
 notificationRouter.patch('/notifications/:id', async (req, res, next) => {
