@@ -45,3 +45,27 @@
 .fg-picture-crop label { display: grid; gap: 4px; }
 .fg-picture-crop input { width: 100%; }
 .fg-admin-user-identity { display: flex; align-items: center; gap: 8px; }
+
+.fg-settings-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:5px; background:#f0eadc; border-radius:12px; }
+.fg-settings-tabs button { border:0; border-radius:9px; background:transparent; color:#43594a; font:inherit; font-weight:700; cursor:pointer; }
+.fg-settings-tabs button[aria-current] { background:#fffaf2; color:#16542d; box-shadow:0 2px 6px #173b261a; }
+.fg-settings-switch { appearance:none; width:42px; height:24px; vertical-align:middle; border-radius:999px; background:#a8b5a8; cursor:pointer; position:relative; }
+.fg-settings-switch::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:white; transition:transform .15s; }
+.fg-settings-switch:checked { background:#227342; }
+.fg-settings-switch:checked::after { transform:translateX(18px); }
+.fg-settings-switch:focus-visible { outline:3px solid #227342; outline-offset:2px; }
+@media (min-width:600px) { .fg-settings-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
+.fg-settings-layout { display:grid; gap:18px; min-width:0; }
+.fg-settings-content { display:grid; align-content:start; gap:16px; min-width:0; }
+@media (max-width:599px) {
+  .fg-settings-layout { grid-template-columns:120px minmax(0, 1fr); gap:10px; align-items:start; }
+  .fg-settings-tabs { grid-template-columns:minmax(0,1fr); }
+  .fg-settings-tabs button { text-align:left; padding:8px 6px; font-size:13px; overflow-wrap:normal; }
+  .fg-settings-content .fg-profile-details > div { grid-template-columns:minmax(0,1fr); gap:4px; }
+  .fg-content .fg-settings-content .account-card { padding:14px; overflow-wrap:anywhere; }
+  .fg-settings-content .fg-profile-card-heading { align-items:flex-start; flex-wrap:wrap; }
+  .fg-settings-content .fg-profile-card-heading h2 { min-width:0; font-size:16px; }
+  .fg-settings-content .fg-profile-card-heading a { margin-left:0; }
+  .fg-settings-content .fg-profile-edit { max-width:100%; }
+}

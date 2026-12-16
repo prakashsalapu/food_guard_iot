@@ -125,12 +125,12 @@ export function DashboardShell({ user }: { user: User }) {
       <div className="fg-nav-label fg-account-label">ACCOUNT</div>
       <NavLink
         to="/account/profile"
-        aria-label="Profile"
-        title="Profile"
+        aria-label="Settings"
+        title="Settings"
         className={`fg-nav-item ${onSettingsRoute ? 'is-active' : ''}`}
       >
         <Settings size={18} />
-        <span>Profile</span>
+        <span>Settings</span>
       </NavLink>
     </>
   );

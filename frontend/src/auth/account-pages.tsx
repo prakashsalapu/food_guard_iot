@@ -62,14 +62,16 @@ export function ProfilePage() {
   const user = useAuth((state) => state.user)!;
   const loading = useAuth((state) => state.loading);
   const [signOutError, setSignOutError] = useState<string>();
+  const [tab, setTab] = useState<'Profile' | 'Notifications' | 'Privacy' | 'Security'>('Profile');
   const profile = useQuery({ queryKey: profileKey, queryFn: authApi.profile });
   const signOut = () => {
     setSignOutError(undefined);
     void authApi.logout().catch((err: unknown) => setSignOutError(apiError(err).message));
   };
   return <div className="fg-profile-page">
-    <header className="fg-profile-heading"><h1>My profile</h1><p>Manage your details and account settings.</p></header>
-    {profile.isPending ? <p role="status">Loading profile?</p> : profile.isError ? <QueryFailure error={profile.error} retry={() => void profile.refetch()} /> : <>
+    <header className="fg-profile-heading"><h1>Settings</h1><p>Manage your profile and account preferences.</p></header>
+    <div className="fg-settings-layout"><nav className="fg-settings-tabs" aria-label="Settings sections">{(['Profile', 'Notifications', 'Privacy', 'Security'] as const).map(item => <button type="button" key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => setTab(item)}>{item}</button>)}</nav>
+    <div className="fg-settings-content">{tab === 'Profile' && (profile.isPending ? <p role="status">Loading profile?</p> : profile.isError ? <QueryFailure error={profile.error} retry={() => void profile.refetch()} /> : <>
       <section className="account-card fg-profile-hero">
         <ProfileAvatar className="fg-profile-avatar" name={profile.data.displayName} imageUrl={profile.data.imageUrl} />
         <div className="fg-profile-identity"><div className="fg-profile-name"><h2>{profile.data.displayName}</h2><span>{roleNames[user.role]}</span></div><p><MapPin size={16} />{profile.data.address || 'Address not provided'}</p><p>{profile.data.adultContact}</p></div>
@@ -80,9 +82,13 @@ export function ProfilePage() {
         <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><MapPin size={21} /><h2>{user.role === 'DONOR' ? 'Pickup location' : user.role === 'VOLUNTEER' ? 'Address & service area' : 'Address & location'}</h2></div><dl className="fg-profile-details"><div><dt>Address</dt><dd>{profile.data.address || 'Not provided'}</dd></div><div><dt>Service point</dt><dd>{profile.data.servicePoint.lat}, {profile.data.servicePoint.lng}</dd></div>{user.role === 'VOLUNTEER' && <div><dt>Availability</dt><dd>{profile.data.available ? 'Available' : 'Unavailable'}</dd></div>}{user.role === 'ORPHANAGE' && <div><dt>Receiving capacity</dt><dd>{profile.data.capacities.length ? profile.data.capacities.map(capacity => <div key={capacity.unit}>{capacity.maximum} {capacity.unit.toLowerCase()} ({capacity.reserved} reserved)</div>) : 'Not configured'}</dd></div>}</dl></section>
         <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><ShieldCheck size={21} /><h2>Account & security</h2></div><dl className="fg-profile-details"><div><dt>Account status</dt><dd>{label(user.approval)}</dd></div><div><dt>Email verification</dt><dd>{user.verified ? 'Verified' : 'Pending'}</dd></div><div><dt>Password</dt><dd><Link to="/account/password">Change password</Link></dd></div>{user.role === 'ADMIN' && <div><dt>Access</dt><dd>Administrator</dd></div>}</dl></section>
         {user.role !== 'ADMIN' && <ProfileActivity role={user.role} enabled={isOperational(user)} />}
+        <section className="account-card fg-profile-card"><h2>Account session</h2><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button" disabled={loading} onClick={signOut}>{loading ? 'Signing out?' : 'Sign out'}</button>{signOutError && <p role="alert" className="error-notice">Sign out failed: {signOutError}</p>}</section>
       </div>
-    </>}
-    <div className="fg-profile-grid fg-profile-security"><SessionList /><AppSettings /><section className="account-card fg-profile-card"><h2>Account session</h2><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button" disabled={loading} onClick={signOut}>{loading ? 'Signing out?' : 'Sign out'}</button>{signOutError && <p role="alert" className="error-notice">Sign out failed: {signOutError}</p>}</section></div>
+    </>)}
+    {tab === 'Notifications' && <AppSettings section="notifications" />}
+    {tab === 'Privacy' && <AppSettings section="privacy" />}
+    {tab === 'Security' && <div className="fg-profile-grid fg-profile-security"><SessionList /><section className="account-card fg-profile-card"><h2>Password</h2><Link to="/account/password">Change password</Link></section></div>}
+    </div></div>
   </div>;
 }
 export function EditProfilePage() {

@@ -6,7 +6,7 @@ import { disablePush, enablePush, pushConfigured } from './push';
 interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
 let prompt: InstallPrompt | null = null;
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); prompt = event as InstallPrompt; window.dispatchEvent(new Event('foodguard-install-ready')); });
-export function AppSettings() {
+export function AppSettings({ section }: { section: 'notifications' | 'privacy' }) {
   const [available, setAvailable] = useState(!!prompt);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,15 +26,17 @@ export function AppSettings() {
     finally { setBusy(false); }
   };
   return <section className="account-card fg-profile-card">
-    <h2>App and delivery preferences</h2>
+    <h2>{section === 'notifications' ? 'Notifications' : 'Privacy'}</h2>
+    {section === 'notifications' && <>
     {available ? <button className="secondary-button" onClick={async () => { if (prompt) { await prompt.prompt(); await prompt.userChoice; prompt = null; setAvailable(false); } }}>Install FoodGuard</button>
       : <p>Install FoodGuard from your browser menu. On iPhone or iPad, use Safari: Share → Add to Home Screen. Availability depends on your browser.</p>}
     <p>Push notifications on this device</p>
     <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(true)}>Enable notifications</button>{' '}
     <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(false)}>Disable notifications</button>
     {!pushConfigured && <p>Push notifications are not configured. Your notification inbox remains available.</p>}
-    {consent.data && <p><label><input type="checkbox" checked={consent.data.consent} disabled={change.isPending} onChange={event => change.mutate(event.target.checked)} /> I agree to share my phone number for calls and WhatsApp with authorized participants during active deliveries.</label></p>}
-    {(consent.isError || change.isError) && <p role="alert">Unable to update contact sharing. Please try again.</p>}
+    </>}
+    {section === 'privacy' && consent.data && <p><label><input className="fg-settings-switch" type="checkbox" role="switch" checked={consent.data.consent} disabled={change.isPending} onChange={event => change.mutate(event.target.checked)} /> I agree to share my phone number for calls and WhatsApp with authorized participants during active deliveries.</label></p>}
+    {section === 'privacy' && (consent.isError || change.isError) && <p role="alert">Unable to update contact sharing. Please try again.</p>}
     {message && <p role="status">{message}</p>}
   </section>;
 }

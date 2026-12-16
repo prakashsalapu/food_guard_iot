@@ -24,40 +24,26 @@ import {
   type Food,
 } from './api';
 import { FoodMap } from './Map';
-import { Failure, More, usePages } from './shared';
+import { Failure, More, PrivatePhoto, usePages } from './shared';
 
 export type Workspace = 'donor' | 'orphanage';
 export function LotCard({ lot, role }: { lot: Food; role: Workspace }) {
   const { search } = useLocation();
   return (
-    <Card className="food-lot">
-      <div className="food-row">
-        <span className="fg-kicker">{label(lot.category)}</span>
-        <Badge>{label(lot.status)}</Badge>
-      </div>
-      <h2>
-        <Link
-          state={{ listSearch: search }}
-          to={'/' + role + '/donations/' + lot.id}
-        >
-          {lot.description}
-        </Link>
-      </h2>
-      <strong>{amount(lot.quantity, lot.unit)}</strong>
-      {lot.distanceM !== undefined && (
-        <span className="food-distance">
-          <MapPin size={15} />
-          About {lot.distanceM} m away
-        </span>
-      )}
+    <Card className="food-lot food-donation-card">
+      <div className="food-donation-photo">{lot.photoId ? <PrivatePhoto id={lot.photoId} /> : <span>No photo provided</span>}</div>
+      <div className="food-row"><span className="fg-kicker">{label(lot.category)}</span><Badge>{label(lot.status)}</Badge></div>
+      <h2><Link state={{ listSearch: search }} to={'/' + role + '/donations/' + lot.id}>{label(lot.category)}</Link></h2>
+      {lot.status === 'AVAILABLE' && Date.parse(lot.useBy) > Date.now() && Date.parse(lot.useBy) - Date.now() <= 7200000 && <span className="food-urgent">Expiring soon</span>}
+      <p>{lot.description}</p>
       <dl className="food-facts">
-        <dt>Declared use-by</dt>
-        <dd>{localTime(lot.useBy)} ? <ExpiryCountdown useBy={lot.useBy} /></dd>
-        <dt>Prepared</dt>
-        <dd>{localTime(lot.preparedAt)}</dd>
-        <dt>Allergens</dt>
-        <dd>{lot.allergens.join(', ')}</dd>
+        <dt>Quantity</dt><dd>{amount(lot.quantity, lot.unit)}</dd>
+        {(role === 'donor' && lot.pickupAddress) ? <><dt>Pickup</dt><dd>{lot.pickupAddress}</dd></> : lot.distanceM !== undefined ? <><dt>Distance</dt><dd><MapPin size={15} /> About {lot.distanceM} m away</dd></> : null}
+        <dt>Use by</dt><dd>{localTime(lot.useBy)} ? <ExpiryCountdown useBy={lot.useBy} /></dd>
+        <dt>Allergens</dt><dd>{lot.allergens.join(', ') || 'None declared'}</dd>
+        {lot.createdAt && <><dt>Posted</dt><dd>{localTime(lot.createdAt)}</dd></>}
       </dl>
+      <Link className="food-card-action" state={{ listSearch: search }} to={'/' + role + '/donations/' + lot.id}>View details <ArrowUpRight size={15} /></Link>
     </Card>
   );
 }
