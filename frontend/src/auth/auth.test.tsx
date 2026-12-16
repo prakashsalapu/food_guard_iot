@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { AxiosError, AxiosHeaders } from 'axios';
@@ -14,7 +14,7 @@ import {
 import { acceptSession, clearSession, useAuth } from './store';
 import { homePath, registrationSchema } from './contracts';
 import type { Role, SessionResult, User } from './contracts';
-import { RequireAuth, RequireRole } from './routes';
+import { RequireAuth, RequireRole, SessionBoundary } from './routes';
 import { LoginPage } from './public-pages';
 import { queryClient } from '../lib/query-client';
 
@@ -348,6 +348,49 @@ describe('session transport', () => {
 });
 
 describe('routing and validation', () => {
+  it('keeps the login form available while session bootstrap is pending', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    authTransport.defaults.adapter = async config => {
+      await gate;
+      return response(config, null, 204);
+    };
+    render(<MemoryRouter initialEntries={['/login']}>
+      <SessionBoundary><LoginPage /></SessionBoundary>
+    </MemoryRouter>);
+    try {
+      expect(screen.getByLabelText('Email address', { exact: true })).toBeTruthy();
+      expect(useAuth.getState().initialized).toBe(false);
+    } finally {
+      await act(async () => { release(); await initializeSession(); });
+    }
+  });
+  it('shows a bootstrap outage on the login form and allows sign-in after recovery', async () => {
+    authTransport.defaults.adapter = async () => { throw new AxiosError('offline'); };
+    render(<MemoryRouter initialEntries={['/login']}>
+      <SessionBoundary><LoginPage /></SessionBoundary>
+    </MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Service is unavailable. Try again.');
+    const keyboard = userEvent.setup();
+    await keyboard.type(screen.getByLabelText('Email address', { exact: true }), 'adult@example.invalid');
+    await keyboard.type(screen.getByLabelText('Password', { exact: true }), 'test-password');
+    const login = vi.fn(async (config: InternalAxiosRequestConfig) => response(config, { data: session }));
+    authTransport.defaults.adapter = login;
+    await keyboard.click(screen.getByRole('button', { name: /^Sign in$/ }));
+    expect(login).toHaveBeenCalledOnce();
+    expect(login.mock.calls[0]![0].url).toBe('/auth/login');
+    expect(useAuth.getState()).toMatchObject({ initialized: true, user, error: null });
+  });
+  it('keeps protected content blocked on bootstrap failure', async () => {
+    authTransport.defaults.adapter = async () => { throw new AxiosError('offline'); };
+    render(<MemoryRouter initialEntries={['/donor/dashboard']}>
+      <SessionBoundary><p>Private dashboard</p></SessionBoundary>
+    </MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Service is unavailable. Try again.');
+    expect(screen.queryByText('Private dashboard')).toBeNull();
+    expect(useAuth.getState().initialized).toBe(false);
+    expect(screen.getByRole('button', { name: 'Retry connection' })).toBeTruthy();
+  });
   it('exposes labelled login controls and an accessible password visibility toggle', async () => {
     clearSession();
     const keyboard = userEvent.setup();

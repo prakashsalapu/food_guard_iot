@@ -14,8 +14,9 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void initializeSession();
   }, []);
-  // Keep the public landing and its independent health check available during API outages.
-  if (pathname === '/') return children;
+  // Login must remain usable during bootstrap delays/outages. LoginPage displays
+  // the bootstrap error; protected routes still wait for an authenticated session.
+  if (pathname === '/' || pathname === '/login') return children;
   if (!initialized)
     return (
       <main className="session-screen" aria-busy={loading}>
@@ -31,7 +32,7 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
             </button>
           </>
         ) : (
-          <p role="status">Restoring your sessionâ€¦</p>
+          <p role="status">Restoring your session...</p>
         )}
       </main>
     );
@@ -40,7 +41,7 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
 export function RequireAuth() {
   const { user, initialized } = useAuth();
   const { pathname } = useLocation();
-  if (!initialized) return <p role="status">Restoring your sessionâ€¦</p>;
+  if (!initialized) return <p role="status">Restoring your session...</p>;
   return user ? <Outlet /> : <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
 }
 export function RequireRole({ role }: { role: Role }) {
@@ -61,7 +62,7 @@ export function AccountLayout() {
   if (current.isPending)
     return (
       <main className="session-screen">
-        <p role="status">Checking account accessâ€¦</p>
+        <p role="status">Checking account access...</p>
       </main>
     );
   if (current.isError)
@@ -121,7 +122,7 @@ export function AccountStatusPage() {
           }
         }}
       >
-        {checking ? 'Checkingâ€¦' : 'Check account status'}
+        {checking ? 'Checking...' : 'Check account status'}
       </button>
       {error && <p role="alert">{error}</p>}
       <div className="fg-approval-actions"><Link to="/account/profile/edit">Edit profile</Link><button type="button" onClick={() => { void authApi.logout().catch((err: unknown) => setError(apiError(err).message)); }}>Sign out</button></div>
