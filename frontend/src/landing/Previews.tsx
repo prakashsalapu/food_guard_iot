@@ -1,19 +1,21 @@
   import {
     ArrowRight,
     Bell,
-    Check,
-    CheckCheck,
-    ChevronRight,
-    Circle,
+    Box,
+    ClipboardList,
     HeartHandshake,
-    LayoutDashboard,
+    Home,
     MapPin,
     Package,
+    PackageCheck,
+    ChevronRight,
     Radio,
     ShieldCheck,
     Truck,
   } from 'lucide-react';
   import { previews } from './content';
+  import { DashboardPanel, StatCard } from '../dashboard/Widgets';
+  import { CategoryDonutChart, CountBarChart, DeliveryActivityChart } from '../dashboard/Charts';
 
   export function Brand() {
     return (
@@ -176,6 +178,17 @@
 
   export function DashboardPreview({ selected }: { selected: number }) {
     const preview = previews[selected];
+    const role = preview.role;
+    const stats = role === 'Donor'
+      ? [['Donations posted', '12', HeartHandshake], ['Available lots', '4', Box], ['Reserved lots', '5', ClipboardList], ['Distributed lots', '3', PackageCheck]]
+      : role === 'Orphanage'
+        ? [['Active requests', '3', ClipboardList], ['Nearby lots shown', '8', Box], ['Incoming deliveries', '2', Truck], ['Received donations', '14', PackageCheck]]
+        : [['Nearby tasks', '6', Box], ['Active delivery', '1', Truck], ['Completed deliveries', '18', PackageCheck], ['Assigned device', 'Paired', Radio]];
+    const navigation = role === 'Donor'
+      ? ['Dashboard', 'Incoming food requests', 'Create donation', 'My donations', 'Delivery tracking', 'Donation history']
+      : role === 'Orphanage'
+        ? ['Dashboard', 'Allocated donations', 'Nearby food', 'Food requests', 'Incoming deliveries', 'Received donations']
+        : ['Dashboard', 'Available tasks', 'Active delivery', 'Device monitoring', 'Delivery history'];
     return (
       <div
         className="home-dashboard"
@@ -194,92 +207,24 @@
           <span>Illustrative product preview</span>
         </div>
         <div className="home-dashboard-body">
-          <aside
-            className="home-demo-sidebar"
-            aria-label="Illustrative workspace navigation"
-          >
+          <aside className="home-demo-sidebar" aria-label={`${role} workspace navigation`}>
             <Brand />
-            <span className="home-demo-sidebar-label">
-              {preview.role.toUpperCase()} WORKSPACE
-            </span>
-            <span className="home-demo-active">
-              <LayoutDashboard size={15} /> Overview
-            </span>
-            <span>
-              <Package size={15} /> {preview.label}
-            </span>
-            <span>
-              <Truck size={15} /> Deliveries
-            </span>
-            <span>
-              <CheckCheck size={15} /> History
-            </span>
-            <div className="home-demo-sidebar-bottom">
-              <ShieldCheck size={16} /> Permission-based access
-            </div>
+            <span className="home-demo-sidebar-label">{role.toUpperCase()} WORKSPACE</span>
+            {navigation.map((item, index) => <span className={index === 0 ? 'home-demo-active' : ''} key={item}>{index === 0 ? <Home size={15} /> : role === 'Volunteer' ? <Truck size={15} /> : <Box size={15} />} {item}</span>)}
           </aside>
-          <div className="home-demo-content" key={selected}>
+          <div className="home-demo-content home-demo-real-layout" key={selected}>
             <div className="home-demo-topline">
-              <span>{preview.role} / Overview</span>
+              <span>{role} / Dashboard</span>
               <Bell size={16} aria-hidden="true" />
             </div>
-            <h3>{preview.title}</h3>
-            <p>{preview.subtitle}</p>
-            <div className="home-demo-summary">
-              <div>
-                <HeartHandshake size={30} strokeWidth={1.5} aria-hidden="true" />
-                <strong>
-                  A shared purpose.
-                  <br />A clear next step.
-                </strong>
-              </div>
-              <span>
-                Coordinate every
-                <br />
-                part of the journey.
-              </span>
-            </div>
-            <div className="home-demo-columns">
-              <div className="home-demo-table">
-                <h4>
-                  {preview.label}
-                  <span>EXAMPLE</span>
-                </h4>
-                {preview.items.map((item, index) => (
-                  <div className="home-demo-row" key={item}>
-                    <span className="home-demo-package">
-                      <Package size={17} />
-                    </span>
-                    <span>
-                      {item}
-                      <small>Illustrative record</small>
-                    </span>
-                    <span className="home-demo-state">
-                      {preview.states[index]}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="home-demo-activity">
-                <h4>A connected workflow</h4>
-                {[
-                  'Donation published',
-                  'Full lot reserved',
-                  'Volunteer assigned',
-                ].map((item) => (
-                  <p key={item}>
-                    <Check size={13} />
-                    {item}
-                  </p>
-                ))}
-                <small>
-                  <Circle size={10} /> Recipient review at handover
-                </small>
-              </div>
+            <h3>{role} dashboard</h3><p>{preview.subtitle}</p>
+            <div className="fg-metric-grid home-demo-metrics">{stats.map(([label, value, Icon], index) => <StatCard key={label as string} label={label as string} value={value as string} icon={Icon as typeof Box} tone={(['green', 'lime', 'orange', 'rose'] as const)[index]} />)}</div>
+            <div className="fg-dashboard-grid home-demo-panels">
+              <div className="fg-span-7"><DashboardPanel title={role === 'Volunteer' ? 'Pickup and delivery overview' : role === 'Orphanage' ? 'Food category insights' : 'Donation overview'}>{role === 'Orphanage' ? <CategoryDonutChart data={[{ name: 'Cooked meals', count: 8 }, { name: 'Bakery', count: 4 }, { name: 'Produce', count: 2 }]} /> : role === 'Volunteer' ? <DeliveryActivityChart data={[{ name: 'Oct', pickups: 3, deliveries: 2 }, { name: 'Nov', pickups: 5, deliveries: 4 }, { name: 'Dec', pickups: 4, deliveries: 4 }]} /> : <CountBarChart showLabels data={[{ name: 'Available', count: 4 }, { name: 'Reserved', count: 5 }, { name: 'In delivery', count: 2 }, { name: 'Distributed', count: 3 }]} />}</DashboardPanel></div>
+              <div className="fg-span-5"><DashboardPanel title={role === 'Volunteer' ? 'Recent activity' : role === 'Orphanage' ? 'Received donations' : 'Recent donations'}><ul className="fg-record-list">{preview.items.map((item, index) => <li key={item}><div><strong>{item}</strong><small>{preview.states[index]} · Demonstration record</small></div><span>View</span></li>)}</ul></DashboardPanel></div>
             </div>
             <p className="home-demo-disclaimer">
-              Demonstration only. No account data, real locations or live sensor
-              readings.
+              Public demonstration with sanitized data. No account data, real locations, live readings or actions.
             </p>
           </div>
         </div>

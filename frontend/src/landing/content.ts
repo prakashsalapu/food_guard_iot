@@ -98,15 +98,6 @@ export const previews = [
     items: ['Delivery task', 'Pickup checklist', 'Device assignment'],
     states: ['Assigned', 'Review required', 'Paired'],
   },
-  {
-    role: 'Administrator',
-    title: 'A clearer view of the whole network.',
-    subtitle:
-      'Oversee participant accounts, deliveries and registered devices.',
-    label: 'Device registry',
-    items: ['Registered device', 'Delivery assignment', 'Connectivity'],
-    states: ['Enabled', 'Assigned', 'Unavailable'],
-  },
 ] as const;
 
 export const faqs = [

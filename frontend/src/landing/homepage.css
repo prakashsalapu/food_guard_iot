@@ -1423,7 +1423,9 @@
   flex-shrink: 0;
   border-right: 1px solid #e0e7e1;
   padding: 28px 20px;
-  background: white;
+  background: linear-gradient(172deg, #246b3d 0%, #195c34 64%, #0f4228 100%);
+  color: #f6fff2;
+  box-shadow: 5px 0 22px rgba(12, 48, 28, 0.12);
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1431,6 +1433,11 @@
 .home-demo-sidebar .home-brand {
   font-size: 18px;
   gap: 4px;
+  color: #fff;
+}
+.home-demo-sidebar .home-brand-icon,
+.home-demo-sidebar .home-brand-period {
+  color: #a3e66f;
 }
 .home-demo-sidebar .home-brand-icon {
   width: 25px;
@@ -1449,12 +1456,12 @@
   align-items: center;
   gap: 10px;
   font-size: 10px;
-  color: #6b7d70;
+  color: rgba(246, 255, 242, 0.76);
   padding-left: 8px;
 }
 .home-demo-sidebar > .home-demo-active {
-  color: #16724d !important;
-  background: #eaf5ed;
+  color: #f6fff2 !important;
+  background: rgba(255, 255, 255, 0.14);
   margin: 0 -8px;
   padding: 10px 16px !important;
   border-radius: 4px;
@@ -1472,6 +1479,27 @@
   flex: 1;
   min-width: 0;
   animation: home-in 0.3s ease;
+}
+.home-demo-real-layout .fg-metric-grid,
+.home-demo-real-layout .fg-dashboard-grid {
+  min-width: 0;
+}
+.home-demo-real-layout .fg-stat,
+.home-demo-real-layout .fg-panel {
+  min-width: 0;
+  overflow: hidden;
+}
+.home-demo-real-layout .fg-record-list {
+  margin: 0;
+}
+.home-demo-real-layout .fg-record-list li > div {
+  min-width: 0;
+}
+.home-demo-real-layout .fg-record-list strong,
+.home-demo-real-layout .fg-record-list small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home-demo-topline {
   display: flex;
@@ -3267,18 +3295,18 @@
   opacity: 0.25;
   pointer-events: none;
 }
-.home-footer-top { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 36px; padding-bottom: 0; }
-.home-footer-about { min-width: 0; padding: 0 24px 0 0; border-right: 1px solid #a3e66f66; }
-.home-footer .home-brand { font-size: clamp(24px, 2.5vw, 38px); }
-.home-footer .home-brand-icon { width: 42px; height: 42px; }
-.home-footer .home-brand-icon svg { width: 34px; height: 34px; }
+.home-footer-top { grid-template-columns: minmax(280px, 2fr) repeat(3, minmax(140px, 1fr)); gap: clamp(24px, 4vw, 56px); padding-bottom: 0; align-items: start; }
+.home-footer-about { min-width: 0; padding: 0 clamp(20px, 3vw, 40px) 0 0; border-right: 1px solid #a3e66f66; }
+.home-footer .home-brand { font-size: clamp(24px, 2.1vw, 34px); }
+.home-footer .home-brand-icon { width: 38px; height: 38px; }
+.home-footer .home-brand-icon svg { width: 31px; height: 31px; }
 .home-footer-top > .home-footer-about > p { color: #fff4d6; font-size: 14px; line-height: 1.7; max-width: 360px; }
 .home-footer-top > .home-footer-about > .home-footer-motto { display: inline-block; padding: 6px 12px; border-radius: 8px; background: #fff4d6; color: #0d281c; font-size: 12px; font-weight: 700; }
 .home-footer-motto span { color: #d97706; padding: 0 3px; }
-.home-footer-top nav { gap: 4px; }
-.home-footer-top nav strong { color: #fff4d6; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 12px; }
-.home-footer-top nav strong::after { content: ''; display: block; width: 36px; height: 3px; margin-top: 8px; border-radius: 2px; background: #d97706; }
-.home-footer-top nav a { min-height: 0; color: #fff4d6; line-height: 1.4; }
+.home-footer-top nav { gap: 6px; min-width: 0; }
+.home-footer-top nav strong { color: #96F503; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+.home-footer-top nav strong::after { display: none; }
+.home-footer-top nav a { min-height: 0; color: #fff4d6; line-height: 1.4; white-space: nowrap; }
 .home-footer-bottom { padding: 14px 0; border-color: #fff4d655; color: #fff4d6; font-size: 12px; }
 @media (max-width: 900px) {
   .home-footer-top { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
@@ -3289,6 +3317,6 @@
   .home-footer-top > .home-footer-about { grid-column: 1 / -1; padding-bottom: 12px; }
   .home-footer-top nav { gap: 0; }
   .home-footer-top nav strong { margin-bottom: 4px; }
-  .home-footer-top nav a { min-height: 32px; }
+  .home-footer-top nav a { min-height: 32px; white-space: normal; }
   .home-footer-bottom { line-height: 1.6; }
 }
