@@ -1,3 +1,5 @@
+import { DeliveryTimeline, DeliveryContact, NavigationButtons } from '../deliveries/Enhancements';
+import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -72,7 +74,6 @@ export function HistoryPage() {
           category={
             typeof state?.category === 'string' ? state.category : undefined
           }
-          history
         />
       )}
     </>
@@ -105,6 +106,7 @@ function DeliveryContent({
     <div className="volunteer-stack">
       <Card className="volunteer-panel">
         <Badge>{label(delivery.status)}</Badge>
+        <ExpiryCountdown useBy={delivery.useBy} />
         {delivery.mode === 'SIMULATED' && <Badge>Simulated delivery</Badge>}
         <h2>
           {category ? label(category) + ' food' : 'Food donation'} ·{' '}
@@ -134,43 +136,9 @@ function DeliveryContent({
           <div className="volunteer-grid">
             <Card className="volunteer-panel">
               <h2>Delivery progress</h2>
-              <ol className="volunteer-timeline">
-                <li>
-                  <strong>Assigned</strong>
-                </li>
-                <li>
-                  <strong>Pickup</strong>
-                  <p>
-                    {delivery.pickupAt ? (
-                      <time dateTime={delivery.pickupAt}>
-                        {localTime(delivery.pickupAt)}
-                      </time>
-                    ) : (
-                      'Pickup has not been recorded.'
-                    )}
-                  </p>
-                </li>
-                <li>
-                  <strong>
-                    {ended
-                      ? label(delivery.status)
-                      : delivery.status === 'HOLD'
-                        ? 'On hold'
-                        : delivery.pickupAt
-                          ? 'In transit'
-                          : 'Handover'}
-                  </strong>
-                  <p>
-                    {delivery.completedAt
-                      ? localTime(delivery.completedAt)
-                      : ended
-                        ? 'Completion time unavailable'
-                        : delivery.status === 'HOLD'
-                          ? 'Administrator review is required.'
-                          : 'The recipient records the outcome.'}
-                  </p>
-                </li>
-              </ol>
+          <DeliveryContact delivery={delivery} />
+          <NavigationButtons delivery={delivery} />
+              <DeliveryTimeline delivery={delivery} />
             </Card>
             {!ended && (
               <Card className="volunteer-panel">

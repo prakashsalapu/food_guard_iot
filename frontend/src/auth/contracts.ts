@@ -25,6 +25,7 @@ export const loginSchema = z.strictObject({
   password: z.string().min(1, 'Enter your password.'),
 });
 export const registrationSchema = z.strictObject({
+  policyAccepted: z.literal(true, { error: 'Please accept the Privacy Policy and Terms of Service.' }),
   email: z.string().trim().pipe(email),
   password: passwordSchema,
   role: publicRoleSchema,
@@ -63,6 +64,7 @@ export const userSchema = z.object({
   approval: z.enum(['PENDING', 'APPROVED', 'SUSPENDED']),
   verified: z.boolean(),
   operational: z.boolean().optional(),
+  policyAccepted: z.boolean().optional(),
 });
 export const sessionResultSchema = z.object({
   accessToken: z.string().min(1),

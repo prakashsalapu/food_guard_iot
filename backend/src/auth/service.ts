@@ -12,14 +12,14 @@ export class AuthError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 const invalid = () => new AuthError(401, 'UNAUTHENTICATED', 'Invalid credentials or session.');
-export const publicUser = (user: { id: string; role: string; approval: string; verified_at: Date | null }) =>
-  ({ id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null,
+export const publicUser = (user: { id: string; role: string; approval: string; verified_at: Date | null; policy_accepted_at?: Date | null }) =>
+  ({ policyAccepted: user.role === 'ADMIN' || !!user.policy_accepted_at, id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null,
     operational: operationalEligibility({ role: user.role, approval: user.approval, verified: user.verified_at !== null }) });
 export async function register(input: z.output<typeof registerSchema>) {
   const passwordHash = await bcrypt.hash(input.password, 12);
   try {
     return await db().$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { email: input.email, password_hash: passwordHash, role: input.role, approval: 'APPROVED' } });
+      const user = await tx.user.create({ data: { email: input.email, password_hash: passwordHash, role: input.role, approval: 'APPROVED', policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
       await createProfile(tx, user.id, input.displayName, input.adultContact, input.servicePoint);
       return issueSession(user, tx);
     });
@@ -28,7 +28,7 @@ export async function register(input: z.output<typeof registerSchema>) {
     throw error;
   }
 }
-export async function issueSession(user: { id: string; role: string; approval: string; verified_at: Date | null }, tx: Tx = db()) {
+export async function issueSession(user: { id: string; role: string; approval: string; verified_at: Date | null; policy_accepted_at?: Date | null }, tx: Tx = db()) {
   if (user.approval === 'SUSPENDED') throw invalid();
   const token = newRefresh();
   const refreshDigest = digest(token);

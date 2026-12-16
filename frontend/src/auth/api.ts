@@ -316,6 +316,11 @@ export const googleApi = {
     googleCommand('register', flowId, googleDetails.parse(details)),
 };
 export const authApi = {
+  acceptPolicy: async () => {
+    await accountClient.post('/me/policy-acceptance', { policyAccepted: true });
+    const user = useAuth.getState().user;
+    if (user) useAuth.setState({ user: { ...user, policyAccepted: true } });
+  },
   register: async (input: RegistrationInput) => cookieLock(async () => {
     const response = await authTransport.post('/auth/register', registrationSchema.parse(input));
     if (response.status === 202) return null;
@@ -378,6 +383,7 @@ export const authApi = {
   logout: async () => {
     useAuth.setState({ loading: true });
     try {
+      await (await import('../pwa/push')).disablePush();
       await cookieLock(async () => {
         const bootstrap = await authTransport.get('/auth/csrf');
         if (bootstrap.status === 204) throw new MissingSession();

@@ -1,3 +1,11 @@
+.auth-policy-consent { margin: 14px 0 12px; }
+.auth-policy-consent-label { display: flex; align-items: flex-start; gap: 9px; color: #52665a; font: 400 13px/1.5 Inter, system-ui, sans-serif; cursor: pointer; }
+.auth-policy-consent-label input[type='checkbox'] { appearance: none; flex: 0 0 17px; width: 17px; height: 17px; min-width: 17px; margin: 1px 0 0; padding: 0; border: 1.5px solid #53745f; border-radius: 4px; background: #fff; cursor: pointer; }
+.auth-policy-consent-label input[type='checkbox']:checked { background: #15552f; border-color: #15552f; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3.2 3.2L13 4.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.auth-policy-consent-label input[type='checkbox']:focus-visible { outline: 3px solid #80b991; outline-offset: 3px; }
+.auth-policy-consent-label a, .auth-experience .auth-policy-consent-label a { color: #15552f; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.auth-policy-consent-label a:focus-visible { outline: 2px solid #15552f; outline-offset: 2px; }
+.auth-policy-consent-error { margin: 5px 0 0 26px; color: #a12b24; font-size: 12px; }
 .auth-experience {
   --auth-forest: #0d281c;
   --auth-deep: #102a1d;

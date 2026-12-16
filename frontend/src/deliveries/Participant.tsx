@@ -1,3 +1,5 @@
+import { DeliveryTimeline, DeliveryContact } from './Enhancements';
+import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -159,6 +161,7 @@ function DeliveryContent({
       <Card className="volunteer-panel">
         <div className="food-row">
           <Badge>{label(d.status)}</Badge>
+        <ExpiryCountdown useBy={d.useBy} />
           {d.mode === 'SIMULATED' && <Badge>Simulated delivery</Badge>}
         </div>
         <h2>
@@ -190,28 +193,8 @@ function DeliveryContent({
       <div className="volunteer-grid">
         <Card className="volunteer-panel">
           <h2>Delivery progress</h2>
-          <ol className="volunteer-timeline">
-            <li>Reservation created</li>
-            <li>
-              {d.status === 'AWAITING_CLAIM'
-                ? 'Awaiting a volunteer'
-                : 'Volunteer assignment'}
-            </li>
-            <li>
-              Pickup{' '}
-              {d.pickupAt ? (
-                <time dateTime={d.pickupAt}>{localTime(d.pickupAt)}</time>
-              ) : (
-                'pending or unrecorded'
-              )}
-            </li>
-            <li>
-              {label(d.status)}{' '}
-              {d.completedAt && (
-                <time dateTime={d.completedAt}>{localTime(d.completedAt)}</time>
-              )}
-            </li>
-          </ol>
+          <DeliveryContact delivery={d} />
+          <DeliveryTimeline delivery={d} />
           {d.outcome && (
             <dl className="volunteer-facts">
               <dt>Accepted</dt>

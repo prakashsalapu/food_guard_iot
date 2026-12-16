@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from 'vite';
+import { build, defineConfig, loadEnv, type Rollup } from 'vite';
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -9,8 +9,25 @@ export default defineConfig(({ mode }) => {
     rewrites: Array<{ source: string; destination: string }>;
   };
   const backend = deployment.rewrites.find(rewrite => rewrite.source === '/api/:path*')!;
+  const workerCode = async () => {
+    const config = Object.fromEntries(['API_KEY', 'AUTH_DOMAIN', 'PROJECT_ID', 'STORAGE_BUCKET', 'MESSAGING_SENDER_ID', 'APP_ID'].map((key, i) => [
+      ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'][i], environment['VITE_FIREBASE_' + key] || '',
+    ]));
+    const result = await build({ configFile: false, publicDir: false, logLevel: 'error', define: { __FIREBASE_CONFIG__: JSON.stringify(config) },
+      build: { write: false, lib: { entry: fileURLToPath(new URL('./src/pwa/sw.ts', import.meta.url)), name: 'FoodGuardWorker', formats: ['iife'] }, minify: true } });
+    return (result as Rollup.RollupOutput[])[0].output.find(chunk => chunk.type === 'chunk')!.code;
+  };
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), {
+      name: 'foodguard-worker',
+      async generateBundle() { this.emitFile({ type: 'asset', fileName: 'sw.js', source: await workerCode() }); },
+      configureServer(server) {
+        server.middlewares.use('/sw.js', async (_req, res, next) => {
+          try { res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-store'); res.end(await workerCode()); }
+          catch (error) { next(error); }
+        });
+      },
+    }],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     // Vercel's deployed socket path can serve the SPA fallback. Use the same
     // Render destination as the API rewrite; keep HTTP auth cookies first-party.

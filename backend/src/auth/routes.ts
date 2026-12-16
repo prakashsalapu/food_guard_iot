@@ -101,6 +101,12 @@ authRouter.post('/logout', wrap(async (req, res) => {
   res.status(204).end();
 }));
 meRouter.use(authenticate);
+meRouter.post('/policy-acceptance', wrap(async (req, res) => {
+  requireOrigin(req);
+  z.strictObject({ policyAccepted: z.literal(true) }).parse(req.body);
+  await db().user.updateMany({ where: { id: res.locals.principal!.id, role: { not: 'ADMIN' }, policy_accepted_at: null }, data: { policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
+  res.status(204).end();
+}));
 meRouter.get('/', wrap(async (_req, res) => {
   const principal = res.locals.principal!;
   res.json({ data: { id: principal.id, role: principal.role, approval: principal.approval, verified: principal.verified,

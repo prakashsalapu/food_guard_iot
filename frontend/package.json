@@ -25,6 +25,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^18.0.10",
+    "firebase": "12.6.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.548.0",
     "motion": "^15.0.2",

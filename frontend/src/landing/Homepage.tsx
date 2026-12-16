@@ -976,6 +976,8 @@ export default function Homepage() {
               </nav>
               <nav aria-label="Footer account links">
                 <strong>FoodGuard</strong>
+                <Link to="/privacy">Privacy</Link>
+                <Link to="/terms">Terms</Link>
                 <Link to="/login">
                   Sign In <ArrowUpRight size={13} />
                 </Link>

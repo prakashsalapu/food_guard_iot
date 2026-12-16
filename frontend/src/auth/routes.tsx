@@ -1,3 +1,4 @@
+import { PolicyConsent } from './PolicyConsent';
 ﻿import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -10,14 +11,18 @@ import { CheckCircle2, Clock3, MailCheck, ShieldCheck } from 'lucide-react';
 import { StartupScreen } from './StartupScreen';
 
 export function SessionBoundary({ children }: { children: React.ReactNode }) {
-  const { initialized, error, reconnecting } = useAuth();
+  const { initialized, error, reconnecting, user } = useAuth();
+  const [accepted, setAccepted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [policyError, setPolicyError] = useState('');
   const { pathname } = useLocation();
   useEffect(() => {
     void initializeSession();
   }, []);
+  if (user && user.role !== 'ADMIN' && user.policyAccepted === false && !['/privacy', '/terms'].includes(pathname)) return <main className="session-screen"><section className="account-card"><h1>Privacy Policy and Terms of Service</h1><PolicyConsent checked={accepted} onChange={event => setAccepted(event.target.checked)} /><p><button className="primary-button" disabled={!accepted || saving} onClick={async () => { setSaving(true); setPolicyError(''); try { await authApi.acceptPolicy(); } catch (error) { setPolicyError(apiError(error).message); } finally { setSaving(false); } }}>Continue</button></p>{policyError && <p role="alert">{policyError}</p>}<button type="button" onClick={() => void authApi.logout()}>Sign out</button></section></main>;
   // Login must remain usable during bootstrap delays/outages. LoginPage displays
   // the bootstrap error; protected routes still wait for an authenticated session.
-  if (pathname === '/' || pathname === '/login' || pathname === '/admin/login' || pathname === '/register' || pathname.startsWith('/register/')) return children;
+  if (pathname === '/' || pathname === '/privacy' || pathname === '/terms' || pathname === '/login' || pathname === '/admin/login' || pathname === '/register' || pathname.startsWith('/register/')) return children;
   if (!initialized)
     return (
       <StartupScreen error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />

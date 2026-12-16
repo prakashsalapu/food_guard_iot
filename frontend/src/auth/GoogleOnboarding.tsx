@@ -1,3 +1,4 @@
+import { PolicyConsent } from './PolicyConsent';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Controller, FormProvider, useForm } from 'react-hook-form';
@@ -175,8 +176,9 @@ function DetailsForm({
             />
           )}
         />
+        <PolicyConsent {...form.register('policyAccepted')} error={form.formState.errors.policyAccepted?.message} />
         <FormError message={form.formState.errors.root?.message} />
-        <Submit pending={form.formState.isSubmitting}>Create account</Submit>
+        <Submit pending={form.formState.isSubmitting} disabled={!form.watch('policyAccepted')}>Create account</Submit>
       </form>
     </FormProvider>
   );

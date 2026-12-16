@@ -119,13 +119,15 @@ export function FormError({ message }: { message?: string }) {
 }
 export function Submit({
   pending,
+  disabled = false,
   children,
 }: {
   pending: boolean;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
-    <button className="primary-button" type="submit" disabled={pending}>
+    <button className="primary-button" type="submit" disabled={pending || disabled}>
       {pending ? 'Please wait…' : children}
     </button>
   );

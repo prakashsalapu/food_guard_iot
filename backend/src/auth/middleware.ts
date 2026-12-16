@@ -17,6 +17,7 @@ export const authenticate: RequestHandler = async (req, res, next) => {
     const { userId, sessionId } = identity;
     const session = await db().session.findUnique({ where: { id: sessionId }, include: { user: true } });
     if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED') throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
+    if (session.user.role !== 'ADMIN' && !session.user.policy_accepted_at && !(req.baseUrl === '/api/v1/me' && req.path === '/policy-acceptance')) throw new AuthError(403, 'POLICY_ACCEPTANCE_REQUIRED', 'Please accept the Privacy Policy and Terms of Service.');
     res.locals.principal = { id: session.user.id, sessionId, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
     next();
   } catch (error) {

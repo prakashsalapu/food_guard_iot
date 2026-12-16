@@ -1,3 +1,4 @@
+import { PolicyConsent } from './PolicyConsent';
 import { useEffect, useRef, useState } from 'react';
 import {
   FormProvider,
@@ -296,6 +297,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
       displayName: input.displayName,
       adultContact: input.adultContact,
       servicePoint: input.servicePoint,
+      policyAccepted: input.policyAccepted,
     });
     try {
       const result = await authApi.register(payload);
@@ -507,6 +509,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                         </dd>
                       </div>
                     </dl>
+                    <PolicyConsent {...form.register('policyAccepted')} error={form.formState.errors.policyAccepted?.message} />
                   </>
                 )}
               </div>
@@ -533,7 +536,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                     {submitArrow}
                   </button>
                 ) : (
-                  <Submit pending={form.formState.isSubmitting}>
+                  <Submit pending={form.formState.isSubmitting} disabled={!form.watch('policyAccepted')}>
                     <span>Create account</span>
                     {submitArrow}
                   </Submit>

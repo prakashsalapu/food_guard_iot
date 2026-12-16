@@ -77,7 +77,7 @@ describe('session transport', () => {
     authTransport.defaults.adapter = async (config) => response(config, { data: {
       ...session, user: { ...user, verified: false, operational: true },
     } }, 201);
-    const result = await authApi.register({ email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
+    const result = await authApi.register({ policyAccepted: true, email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
       displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } });
     expect(result?.user.verified).toBe(false);
     expect(useAuth.getState().user?.id).toBe(user.id);
@@ -85,7 +85,7 @@ describe('session transport', () => {
   });
   it('does not open a session when an existing email gets the generic receipt', async () => {
     authTransport.defaults.adapter = async (config) => response(config, { data: { message: 'Received.' } }, 202);
-    const result = await authApi.register({ email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
+    const result = await authApi.register({ policyAccepted: true, email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
       displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } });
     expect(result).toBeNull();
     expect(useAuth.getState().user).toBeNull();

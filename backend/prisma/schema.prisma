@@ -85,6 +85,9 @@ enum AlertStatus {
 }
 
 model User {
+  policy_accepted_at DateTime? @db.Timestamptz(6)
+  privacy_version String?
+  terms_version String?
   id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email            String             @unique
   password_hash    String?
@@ -149,6 +152,7 @@ model Profile {
   user_id       String                                @id @db.Uuid
   display_name  String
   adult_contact String
+  contact_consent Boolean @default(false)
   image_url     String?
   image_public_id String?
   address       String?

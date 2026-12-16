@@ -17,6 +17,7 @@ type Food = {
   allergens: string[];
   preparedAt: Date;
   useBy: Date;
+  expiryCursor: string;
   storageHistory: string;
   version: number;
   photoId: string | null;
@@ -33,11 +34,12 @@ export async function discover(
       : geographyPoint({ lat: q.lat, lng: q.lng });
   const cursor = unpack(
     q.cursor,
-    z.strictObject({ distanceM: z.number().int().nonnegative(), id: z.uuid() }),
+    z.strictObject({ useBy: z.iso.datetime({ offset: true }), distanceM: z.number().int().nonnegative(), id: z.uuid() }),
   );
   const rows = await tx.$queryRaw<Food[]>(Prisma.sql`
     WITH nearby AS (SELECT d.id,d.category,d.description,d.quantity::text,d.unit,d.status,d.version,d.allergens,d.photo_id AS "photoId",
       d.prepared_at AS "preparedAt",d.use_by AS "useBy",d.storage_history AS "storageHistory",
+      to_char(d.use_by AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "expiryCursor",
       (round(ST_Distance(d.pickup_point,p.service_point)/100)*100)::int AS "distanceM"
     FROM profiles p JOIN capacities c ON c.orphanage_id=p.user_id JOIN donations d ON d.unit=c.unit
     JOIN users u ON u.id=d.donor_id
@@ -51,15 +53,15 @@ export async function discover(
       ${q.minQuantity ? Prisma.sql`AND d.quantity>=${q.minQuantity}::numeric` : Prisma.empty}
       ${q.maxQuantity ? Prisma.sql`AND d.quantity<=${q.maxQuantity}::numeric` : Prisma.empty}
       ${q.useByAfter ? Prisma.sql`AND d.use_by>${q.useByAfter}::timestamptz` : Prisma.empty})
-    SELECT * FROM nearby ${cursor ? Prisma.sql`WHERE ("distanceM",id)>(${cursor.distanceM}::int,${cursor.id}::uuid)` : Prisma.empty}
-    ORDER BY "distanceM",id LIMIT ${q.limit + 1}`);
+    SELECT * FROM nearby ${cursor ? Prisma.sql`WHERE ("useBy","distanceM",id)>(${cursor.useBy}::timestamptz,${cursor.distanceM}::int,${cursor.id}::uuid)` : Prisma.empty}
+    ORDER BY "useBy","distanceM",id LIMIT ${q.limit + 1}`);
   const data = rows.slice(0, q.limit),
     last = data.at(-1);
   return {
-    data,
+    data: data.map(({ expiryCursor: _cursor, ...food }) => food),
     nextCursor:
       rows.length > q.limit && last
-        ? pack({ distanceM: last.distanceM, id: last.id })
+        ? pack({ useBy: last.expiryCursor, distanceM: last.distanceM, id: last.id })
         : null,
   };
 }

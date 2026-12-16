@@ -26,6 +26,7 @@ import { UserRound, MapPin, ShieldCheck, Activity, Pencil } from 'lucide-react';
 import './profile.css';
 import { ProfileAvatar } from './ProfileAvatar';
 import { ProfilePictureEditor } from './ProfilePictureEditor';
+import { AppSettings } from '../pwa/Settings';
 
 const profileKey = ['private', 'profile'] as const;
 function QueryFailure({ error, retry }: { error: unknown; retry: () => void }) {
@@ -81,7 +82,7 @@ export function ProfilePage() {
         {user.role !== 'ADMIN' && <ProfileActivity role={user.role} enabled={isOperational(user)} />}
       </div>
     </>}
-    <div className="fg-profile-grid fg-profile-security"><SessionList /><section className="account-card fg-profile-card"><h2>Account session</h2><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button" disabled={loading} onClick={signOut}>{loading ? 'Signing out?' : 'Sign out'}</button>{signOutError && <p role="alert" className="error-notice">Sign out failed: {signOutError}</p>}</section></div>
+    <div className="fg-profile-grid fg-profile-security"><SessionList /><AppSettings /><section className="account-card fg-profile-card"><h2>Account session</h2><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button" disabled={loading} onClick={signOut}>{loading ? 'Signing out?' : 'Sign out'}</button>{signOutError && <p role="alert" className="error-notice">Sign out failed: {signOutError}</p>}</section></div>
   </div>;
 }
 export function EditProfilePage() {

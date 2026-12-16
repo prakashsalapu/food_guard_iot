@@ -168,6 +168,7 @@ export async function completeGoogle(binding: FlowBinding, input: Completion) {
             email: flow.email,
             role,
             approval: 'APPROVED',
+            policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16',
             verified_at: flow.authoritative_email ? new Date() : null,
           },
         });

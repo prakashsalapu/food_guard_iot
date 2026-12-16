@@ -1,3 +1,4 @@
+import { ExpiryCountdown } from './ExpiryCountdown';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -375,7 +376,7 @@ export function DonorDashboard() {
                             {label(lot.status)}
                           </span>
                         </td>
-                        <td className="fg-table-date">{lotDate(lot)}</td>
+                        <td className="fg-table-date">{lotDate(lot)}<br /><ExpiryCountdown useBy={lot.useBy} /></td>
                         <td>
                           <Link
                             to={`/donor/donations/${lot.id}`}
@@ -419,7 +420,7 @@ export function DonorDashboard() {
                         <div className="fg-donation-card-meta">
                           <span>{amount(lot.quantity, lot.unit)}</span>
                           <span aria-hidden="true">·</span>
-                          <span>{lotDate(lot)}</span>
+                          <span>{lotDate(lot)} ? <ExpiryCountdown useBy={lot.useBy} /></span>
                         </div>
                       </div>
                       <ChevronRight
@@ -491,7 +492,7 @@ export function DonorDashboard() {
                       {label(row.category)} · {amount(row.quantity, row.unit)}
                     </strong>
                     <small>
-                      {label(row.status)} · Use by {localTime(row.useBy)}
+                      {label(row.status)} · Use by {localTime(row.useBy)} ? <ExpiryCountdown useBy={row.useBy} />
                     </small>
                   </div>
                   <Link to={`/donor/deliveries/${row.id}`}>Track</Link>

@@ -14,7 +14,7 @@ const { getPrisma, disconnectDatabase } = await import('../src/database/client.j
 test('database outages return 503 without misclassifying a valid bearer as expired', async () => {
   const session = env.DATABASE_URL ? getPrisma().session : null;
   const lookup = session?.findUnique;
-  if (session) session.findUnique = (() => Promise.reject(new Error('Database unavailable'))) as typeof session.findUnique;
+  if (session) session.findUnique = () => { throw new Error('Database unavailable'); };
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
@@ -33,7 +33,9 @@ test('database outages return 503 without misclassifying a valid bearer as expir
 });
 
 test('public registration excludes admin and rejects mass assignment', () => {
-  const input = { email: '  PERSON@Example.Org ', password: 'a secure password', role: 'DONOR', displayName: 'Person', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
+  const input = { policyAccepted: true, email: '  PERSON@Example.Org ', password: 'a secure password', role: 'DONOR', displayName: 'Person', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
+  assert.equal(registerSchema.safeParse({ ...input, policyAccepted: false }).success, false);
+  assert.equal(registerSchema.safeParse({ ...input, policyAccepted: undefined }).success, false);
   const parsed = registerSchema.parse(input);
   assert.equal(parsed.email, 'person@example.org');
   assert.equal(registerSchema.safeParse({ ...input, role: 'ADMIN' }).success, false);

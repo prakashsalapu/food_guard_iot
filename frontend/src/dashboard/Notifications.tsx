@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { accountClient, apiError, refreshSession } from '../auth/api';
 import { useAuth } from '../auth/store';
+import { enablePush, listenPush, pushConfigured } from '../pwa/push';
 
 const notification = z.object({ id: z.string(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
 const inbox = z.object({ data: z.object({ items: z.array(notification), unread: z.number() }) });
@@ -19,7 +20,7 @@ function path(item: Item, role: string) {
   if (item.kind === 'DONATION_AVAILABLE') return `/orphanage/donations/${item.resourceId}`;
   if (item.kind === 'DELIVERY_AVAILABLE') return '/volunteer/tasks';
   if (item.kind === 'DONATION_RESERVED') return role === 'DONOR' ? `/donor/donations/${item.resourceId}` : `/orphanage/donations/${item.resourceId}`;
-  return role === 'DONOR' ? `/donor/deliveries/${item.resourceId}` : role === 'ORPHANAGE' ? `/orphanage/deliveries/${item.resourceId}` : '/volunteer/delivery';
+  return role === 'DONOR' ? `/donor/deliveries/${item.resourceId}` : role === 'ORPHANAGE' ? `/orphanage/deliveries/${item.resourceId}` : `/volunteer/history/${item.resourceId}`;
 }
 export function Notifications() {
   const user = useAuth(s => s.user);
@@ -37,6 +38,17 @@ export function Notifications() {
   const known = useRef<{ userId: string; ids: Set<string> } | null>(null);
   const socketAuthRetries = useRef(0);
   useEffect(() => { socketAuthRetries.current = 0; }, [userId]);
+  useEffect(() => {
+    if (!userId || !pushConfigured) return;
+    let stopped = false;
+    let unsubscribe = () => {};
+    const refresh = () => { void cache.invalidateQueries({ queryKey: ['private'] }); };
+    const sync = () => { if ('Notification' in window && Notification.permission === 'granted') void enablePush(false).catch(() => {}); };
+    sync();
+    void listenPush(refresh).then(stop => { if (stopped) stop(); else unsubscribe = stop; }).catch(() => {});
+    window.addEventListener('focus', sync);
+    return () => { stopped = true; unsubscribe(); window.removeEventListener('focus', sync); };
+  }, [userId, cache]);
   useEffect(() => { setOpen(false); }, [location.key, userId]);
   useEffect(() => {
     if (!open) return;

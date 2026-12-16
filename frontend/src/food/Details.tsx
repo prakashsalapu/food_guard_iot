@@ -1,3 +1,4 @@
+import { ExpiryCountdown } from './ExpiryCountdown';
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -268,7 +269,7 @@ export function DonationDetails({ role }: { role: Workspace }) {
         </div>
         <dl className="food-facts">
           <dt>Declared use-by</dt>
-          <dd>{localTime(lot.useBy)}</dd>
+          <dd>{localTime(lot.useBy)} ? <ExpiryCountdown useBy={lot.useBy} /></dd>
           <dt>Prepared</dt>
           <dd>{localTime(lot.preparedAt)}</dd>
           <dt>Allergens</dt>

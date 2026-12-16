@@ -76,7 +76,8 @@ export function detail(p: Principal, id: string, trace: string) {
       ? await tx.$queryRaw<object[]>`SELECT d.pickup_address AS "pickupAddress",
      ST_Y(d.pickup_point::geometry) AS "pickupLat",ST_X(d.pickup_point::geometry) AS "pickupLng",
      o.address AS "dropoffAddress", ST_Y(o.service_point::geometry) AS "dropoffLat",ST_X(o.service_point::geometry) AS "dropoffLng",
-     o.adult_contact AS "recipientContact",donor.adult_contact AS "donorContact"
+     CASE WHEN o.contact_consent THEN o.adult_contact END AS "recipientContact",
+     CASE WHEN donor.contact_consent THEN donor.adult_contact END AS "donorContact"
      FROM donations d JOIN profiles donor ON donor.user_id=d.donor_id JOIN profiles o ON o.user_id=${j.orphanage_id}::uuid WHERE d.id=${j.donation_id}::uuid`
       : [];
     const volunteer =
@@ -85,7 +86,7 @@ export function detail(p: Principal, id: string, trace: string) {
       ['DONOR', 'ORPHANAGE', 'ADMIN'].includes(p.role)
         ? await tx.profile.findUnique({
             where: { user_id: j.volunteer_id },
-            select: { display_name: true },
+            select: { display_name: true, adult_contact: true, contact_consent: true },
           })
         : null;
     const outcome = ['DELIVERED', 'REJECTED'].includes(j.status)
@@ -106,6 +107,13 @@ export function detail(p: Principal, id: string, trace: string) {
       version: j.version,
       donationId: j.donation_id,
       category: j.donation.category,
+      timeline: [
+        ...(await tx.auditLog.findMany({ where: { entity_type: 'DONATION', entity_id: j.donation_id, from_state: null, to_state: 'AVAILABLE', timestamp: { lte: j.request.created_at } }, select: { id: true, to_state: true, timestamp: true }, orderBy: [{ timestamp: 'asc' }, { id: 'asc' }], take: 1 })),
+        { id: j.request_id, to_state: 'RESERVED', timestamp: j.request.created_at },
+        ...(await tx.auditLog.findMany({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: { not: null } },
+          select: { id: true, from_state: true, to_state: true, timestamp: true }, orderBy: [{ timestamp: 'asc' }, { id: 'asc' }] })).filter(e => e.to_state !== e.from_state),
+      ],
+      volunteerContact: volunteer?.contact_consent ? volunteer.adult_contact : null,
       volunteer: volunteer ? { displayName: volunteer.display_name } : null,
       outcome: outcome
         ? {

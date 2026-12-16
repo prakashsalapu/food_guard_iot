@@ -49,8 +49,10 @@ const detail = base.extend({
   pickupLng: z.number().optional(),
   dropoffLat: z.number().optional(),
   dropoffLng: z.number().optional(),
-  donorContact: z.string().optional(),
-  recipientContact: z.string().optional(),
+  donorContact: z.string().nullish(),
+  recipientContact: z.string().nullish(),
+  volunteerContact: z.string().nullish(),
+  timeline: z.array(z.object({ id: z.string(), to_state: z.string().nullable(), timestamp: z.string() })).optional(),
   mode: mode.nullish(),
   assignment: z
     .object({

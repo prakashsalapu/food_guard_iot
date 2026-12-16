@@ -1,6 +1,7 @@
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import LandingPage from './LandingPage';
+import { PolicyPage } from './landing/Policies';
 import { GoogleOnboarding } from './auth/GoogleOnboarding';
 import { AdminLogin } from './auth/AdminLogin';
 import {
@@ -60,6 +61,8 @@ export default function App() {
       <RouteFocus />
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/privacy" element={<PolicyPage kind="privacy" />} />
+        <Route path="/terms" element={<PolicyPage kind="terms" />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/register" element={<AccountSelectionPage />} />

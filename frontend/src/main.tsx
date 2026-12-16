@@ -9,12 +9,16 @@ import { queryClient } from './lib/query-client';
 import App from './App';
 import { AppErrorBoundary } from './auth/StartupScreen';
 import './index.css';
+import { registerWorker } from './pwa/push';
+import { OfflineNotice } from './pwa/Settings';
+void registerWorker()?.catch(() => {});
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <App />
+          <OfflineNotice />
         </BrowserRouter>
       </QueryClientProvider>
     </AppErrorBoundary>

@@ -1,0 +1,49 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { accountClient } from '../auth/api';
+import { disablePush, enablePush, pushConfigured } from './push';
+
+interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
+let prompt: InstallPrompt | null = null;
+window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); prompt = event as InstallPrompt; window.dispatchEvent(new Event('foodguard-install-ready')); });
+export function AppSettings() {
+  const [available, setAvailable] = useState(!!prompt);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const ready = () => setAvailable(!!prompt);
+    const installed = () => { prompt = null; setAvailable(false); setMessage('FoodGuard is installed.'); };
+    window.addEventListener('foodguard-install-ready', ready);
+    window.addEventListener('appinstalled', installed);
+    return () => { window.removeEventListener('foodguard-install-ready', ready); window.removeEventListener('appinstalled', installed); };
+  }, []);
+  const consent = useQuery({ queryKey: ['private', 'contact-consent'], queryFn: async () => (await accountClient.get('/me/contact-consent')).data.data as { consent: boolean } });
+  const change = useMutation({ mutationFn: (value: boolean) => accountClient.patch('/me/contact-consent', { consent: value }), onSuccess: () => consent.refetch() });
+  const push = async (enabled: boolean) => {
+    setBusy(true);
+    try { if (enabled) await enablePush(); else await disablePush(); setMessage(enabled ? 'Push notifications enabled on this device.' : 'Push notifications disabled on this device.'); }
+    catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to update notifications.'); }
+    finally { setBusy(false); }
+  };
+  return <section className="account-card fg-profile-card">
+    <h2>App and delivery preferences</h2>
+    {available ? <button className="secondary-button" onClick={async () => { if (prompt) { await prompt.prompt(); await prompt.userChoice; prompt = null; setAvailable(false); } }}>Install FoodGuard</button>
+      : <p>Install FoodGuard from your browser menu. On iPhone or iPad, use Safari: Share → Add to Home Screen. Availability depends on your browser.</p>}
+    <p>Push notifications on this device</p>
+    <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(true)}>Enable notifications</button>{' '}
+    <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(false)}>Disable notifications</button>
+    {!pushConfigured && <p>Push notifications are not configured. Your notification inbox remains available.</p>}
+    {consent.data && <p><label><input type="checkbox" checked={consent.data.consent} disabled={change.isPending} onChange={event => change.mutate(event.target.checked)} /> I agree to share my phone number for calls and WhatsApp with authorized participants during active deliveries.</label></p>}
+    {(consent.isError || change.isError) && <p role="alert">Unable to update contact sharing. Please try again.</p>}
+    {message && <p role="status">{message}</p>}
+  </section>;
+}
+export function OfflineNotice() {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update); window.addEventListener('offline', update);
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, []);
+  return online ? null : <p role="status" style={{ padding: 12, background: '#faf8ef', color: '#15552f', margin: 0 }}>You are offline. Displayed information may be out of date. Reconnect before making changes.</p>;
+}

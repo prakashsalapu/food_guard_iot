@@ -13,7 +13,7 @@ export function startRealtime(server: HttpServer) {
       const { userId, sessionId } = verifyAccess(token);
       const session = await getPrisma().session.findUnique({ where: { id: sessionId }, include: { user: true } });
       if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() ||
-          !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })) return null;
+          (session.user.role !== 'ADMIN' && !session.user.policy_accepted_at) || !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })) return null;
       return { id: userId, role: session.user.role };
     } catch { return null; }
   };

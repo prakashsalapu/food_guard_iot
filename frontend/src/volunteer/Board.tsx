@@ -1,3 +1,4 @@
+import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -99,7 +100,7 @@ function JobCard({ job, children }: { job: Job; children?: React.ReactNode }) {
       )}
       <p>
         <strong>Use by</strong>{' '}
-        <time dateTime={job.useBy}>{localTime(job.useBy)}</time>
+        <time dateTime={job.useBy}>{localTime(job.useBy)} ? <ExpiryCountdown useBy={job.useBy} /></time>
       </p>
       {children}
     </Card>
@@ -208,7 +209,7 @@ export function VolunteerDashboard() {
       </div>
       <div className="fg-dashboard-grid">
         <div className="fg-span-7"><DashboardPanel title="Nearby food requests" icon={Box} subtitle="Available tasks near your service point" to="/volunteer/tasks" linkLabel="Find tasks">
-          {tasks.isPending ? <Skeleton label="Loading tasks" /> : tasks.isError ? <Failure error={tasks.error} retry={tasks.refetch} /> : tasks.data.data.length ? <ul className="fg-record-list">{tasks.data.data.slice(0, 4).map((job) => <li key={job.id}><div><strong>{label(job.category)} · {amount(job.quantity, job.unit)}</strong><small>{label(job.status)} · Use by {localTime(job.useBy)}{job.distanceM !== null ? ` · About ${job.distanceM.toLocaleString()} m away` : ''}</small></div><Link to="/volunteer/tasks">Review task</Link></li>)}</ul> : <EmptyState title="No claimable tasks nearby" description="New opportunities will appear when food is reserved near your service point." />}
+          {tasks.isPending ? <Skeleton label="Loading tasks" /> : tasks.isError ? <Failure error={tasks.error} retry={tasks.refetch} /> : tasks.data.data.length ? <ul className="fg-record-list">{tasks.data.data.slice(0, 4).map((job) => <li key={job.id}><div><strong>{label(job.category)} · {amount(job.quantity, job.unit)}</strong><small>{label(job.status)} · Use by {localTime(job.useBy)} ? <ExpiryCountdown useBy={job.useBy} />{job.distanceM !== null ? ` · About ${job.distanceM.toLocaleString()} m away` : ''}</small></div><Link to="/volunteer/tasks">Review task</Link></li>)}</ul> : <EmptyState title="No claimable tasks nearby" description="New opportunities will appear when food is reserved near your service point." />}
         </DashboardPanel></div>
         <div className="fg-span-5"><DashboardPanel title="Your progress" icon={Truck} subtitle="Current delivery activity">
           {current.isPending ? <Skeleton label="Loading progress" /> : current.isError ? <Failure error={current.error} retry={current.refetch} /> : current.data.data[0] ? <ol className="fg-lifecycle"><li className="is-done">Delivery claimed</li><li className={['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(current.data.data[0].status) ? 'is-done' : ''}>Pickup confirmed</li><li>Recipient outcome pending</li></ol> : <EmptyState title="No active delivery" description="Your next delivery progress will appear here." />}

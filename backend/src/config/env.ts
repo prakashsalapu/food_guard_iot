@@ -8,6 +8,8 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32).optional(),
   JWT_ISSUER: z.string().min(1).default('foodguard'),
   GOOGLE_CLIENT_ID: z.string().trim().transform(value => value || undefined).optional(),
+  FCM_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
   JWT_AUDIENCE: z.string().min(1).default('foodguard-api'),
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   CLOUDINARY_CLOUD_NAME: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
