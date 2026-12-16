@@ -26,16 +26,16 @@ export function AppSettings({ section }: { section: 'notifications' | 'privacy' 
     finally { setBusy(false); }
   };
   return <section className="account-card fg-profile-card">
-    <h2>{section === 'notifications' ? 'Notifications' : 'Privacy'}</h2>
+    <div className="fg-settings-card-heading"><h2>{section === 'notifications' ? 'Notification preferences' : 'Privacy settings'}</h2><p>{section === 'notifications' ? 'Manage notifications on this device.' : 'Manage how your contact information is shared.'}</p></div>
     {section === 'notifications' && <>
     {available ? <button className="secondary-button" onClick={async () => { if (prompt) { await prompt.prompt(); await prompt.userChoice; prompt = null; setAvailable(false); } }}>Install FoodGuard</button>
       : <p>Install FoodGuard from your browser menu. On iPhone or iPad, use Safari: Share → Add to Home Screen. Availability depends on your browser.</p>}
-    <p>Push notifications on this device</p>
+    <div className="fg-settings-row"><strong>Push notifications on this device</strong><div className="fg-settings-actions">
     <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(true)}>Enable notifications</button>{' '}
-    <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(false)}>Disable notifications</button>
+    <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(false)}>Disable notifications</button></div></div>
     {!pushConfigured && <p>Push notifications are not configured. Your notification inbox remains available.</p>}
     </>}
-    {section === 'privacy' && consent.data && <p><label><input className="fg-settings-switch" type="checkbox" role="switch" checked={consent.data.consent} disabled={change.isPending} onChange={event => change.mutate(event.target.checked)} /> I agree to share my phone number for calls and WhatsApp with authorized participants during active deliveries.</label></p>}
+    {section === 'privacy' && consent.data && <label className="fg-settings-row"><span>I agree to share my phone number for calls and WhatsApp with authorized participants during active deliveries.</span><input className="fg-settings-switch" type="checkbox" role="switch" checked={consent.data.consent} disabled={change.isPending} onChange={event => change.mutate(event.target.checked)} /></label>}
     {section === 'privacy' && (consent.isError || change.isError) && <p role="alert">Unable to update contact sharing. Please try again.</p>}
     {message && <p role="status">{message}</p>}
   </section>;
