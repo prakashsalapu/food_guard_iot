@@ -383,7 +383,13 @@ export const authApi = {
   logout: async () => {
     useAuth.setState({ loading: true });
     try {
-      await (await import('../pwa/push')).disablePush();
+      // Push cleanup must not prevent the session itself from being revoked.
+      // The device token is disposable; logout is the security-critical action.
+      try {
+        await (await import('../pwa/push')).disablePush();
+      } catch (error) {
+        console.warn('[FoodGuard auth] Push cleanup failed during logout', error);
+      }
       await cookieLock(async () => {
         const bootstrap = await authTransport.get('/auth/csrf');
         if (bootstrap.status === 204) throw new MissingSession();
