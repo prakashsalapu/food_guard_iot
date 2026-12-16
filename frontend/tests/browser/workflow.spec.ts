@@ -41,6 +41,12 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
     const lot = await command(donor, '/donations', 'POST', input);
     expect(lot.status).toBe(201);
     expect(lot.data.pickupPoint).toEqual(input.pickupPoint);
+    // Fresh signup has no implicit receiving capacity or volunteer availability.
+    expect((await command(org, '/donations')).data).toEqual([]);
+    expect((await command(org, '/notifications')).data.unread).toBe(0);
+    expect((await command(volunteer, '/deliveries?view=nearby')).data).toEqual([]);
+    await expect(org.getByRole('link', { name: 'Set receiving capacity', exact: true })).toBeVisible();
+    expect((await command(org, '/me/profile', 'PATCH', { capacities: [{ unit: 'SERVING', maximum: '100' }] })).status).toBe(200);
     await expect.poll(() => received(org), { timeout: 15000 }).toBe(1);
     await expect(org.getByRole('button', { name: 'Notifications, 1 unread', exact: true })).toBeVisible();
     await expect(org.getByText('New FoodGuard update', { exact: true })).toBeVisible();
@@ -58,6 +64,20 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
     expect(oversized.status).toBe(201);
     const eligible = (await command(org, '/donations')).data.map((d: { id: string }) => d.id);
     expect(eligible).toEqual([lot.data.id]);
+    const persistentInbox = (await command(org, '/notifications')).data;
+    await org.reload();
+    await expect(org.getByRole('button', { name: 'Notifications, 1 unread', exact: true })).toBeVisible();
+    await expect(org.locator(`a[href="/orphanage/donations/${lot.data.id}"]`)).toBeVisible();
+    // End the real session, then authenticate again rather than retaining a bearer token.
+    await org.goto('/account/profile');
+    await org.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await org.goto('/login');
+    await org.getByLabel('Email address', { exact: true }).fill(accounts.ORPHANAGE);
+    await org.getByLabel('Password', { exact: true }).fill(process.env.FG_TEST_PASSWORD!);
+    await org.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(org).toHaveURL('/orphanage/dashboard');
+    await expect(org.locator(`a[href="/orphanage/donations/${lot.data.id}"]`)).toBeVisible();
+    expect((await command(org, '/notifications')).data).toEqual(persistentInbox);
     const key = crypto.randomUUID();
     const reservation = await command(org, `/donations/${lot.data.id}/requests`, 'POST', {}, key);
     expect(reservation.status).toBe(201);
@@ -67,6 +87,10 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
     await expect.poll(() => received(donor), { timeout: 15000 }).toBe(1);
     await expect.poll(() => received(volunteer), { timeout: 15000 }).toBe(1);
     await expect(volunteer.getByRole('link', { name: 'Review task', exact: true })).toBeVisible();
+    expect((await command(volunteer, '/me/profile', 'PATCH', { servicePoint: { lat: 13, lng: 78 } })).status).toBe(200);
+    expect((await command(volunteer, '/deliveries?view=nearby')).data).toEqual([]);
+    expect((await command(volunteer, '/me/profile', 'PATCH', { servicePoint: { lat: 12, lng: 77 } })).status).toBe(200);
+    expect((await command(volunteer, '/deliveries?view=nearby')).data.map((j: { id: string }) => j.id)).toEqual([reservation.data.deliveryId]);
     expect((await command(volunteer, '/volunteers/me/availability', 'PATCH', { available: false })).status).toBe(200);
     expect((await command(volunteer, '/deliveries?view=nearby')).data).toEqual([]);
     expect((await command(volunteer, '/volunteers/me/availability', 'PATCH', { available: true })).status).toBe(200);
@@ -105,4 +129,38 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }
+});
+
+test('Realtime workflow: approval backfills eligible persistent notifications', async ({ request }) => {
+  test.setTimeout(120000);
+  const base = 'http://localhost:5084/api/v1';
+  async function login(role: string) {
+    const r = await request.post(base + '/auth/login', { headers: { Origin: 'http://localhost:5184' }, data: { email: accounts[role], password: process.env.FG_TEST_PASSWORD! } });
+    expect(r.status()).toBe(200);
+    return (await r.json()).data as { accessToken: string; user: { id: string } };
+  }
+  async function api(token: string, path: string, method = 'GET', data?: object) {
+    const r = await request.fetch(base + path, { method, headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': crypto.randomUUID() }, data });
+    expect(r.status(), `${method} ${path}`).toBe(method === 'POST' ? 201 : 200);
+    return (await r.json()).data;
+  }
+  const admin = await login('ADMIN'), donor = await login('DONOR');
+  let org = await login('ORPHANAGE'), volunteer = await login('VOLUNTEER');
+  await api(org.accessToken, '/me/profile', 'PATCH', { capacities: [{ unit: 'SERVING', maximum: '100' }] });
+  await api(volunteer.accessToken, '/volunteers/me/availability', 'PATCH', { available: true });
+  await api(admin.accessToken, `/admin/users/${org.user.id}`, 'PATCH', { approval: 'SUSPENDED', reason: 'Isolated approval recovery test' });
+  const lot = await api(donor.accessToken, '/donations', 'POST', {
+    category: 'COOKED', description: 'Isolated approval recovery lot', quantity: '5', unit: 'SERVING', allergens: ['UNKNOWN'], storageHistory: 'Synthetic test fixture',
+    preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Synthetic test pickup',
+  });
+  await api(admin.accessToken, `/admin/users/${org.user.id}`, 'PATCH', { approval: 'APPROVED', reason: 'Isolated approval recovery test' });
+  org = await login('ORPHANAGE');
+  expect((await api(org.accessToken, '/notifications')).items.filter((n: { resourceId: string; kind: string }) => n.resourceId === lot.id && n.kind === 'DONATION_AVAILABLE')).toHaveLength(1);
+  expect((await api(org.accessToken, '/donations')).some((d: { id: string }) => d.id === lot.id)).toBe(true);
+  await api(admin.accessToken, `/admin/users/${volunteer.user.id}`, 'PATCH', { approval: 'SUSPENDED', reason: 'Isolated approval recovery test' });
+  const reservation = await api(org.accessToken, `/donations/${lot.id}/requests`, 'POST', {});
+  await api(admin.accessToken, `/admin/users/${volunteer.user.id}`, 'PATCH', { approval: 'APPROVED', reason: 'Isolated approval recovery test' });
+  volunteer = await login('VOLUNTEER');
+  expect((await api(volunteer.accessToken, '/notifications')).items.filter((n: { resourceId: string; kind: string }) => n.resourceId === reservation.deliveryId && n.kind === 'DELIVERY_AVAILABLE')).toHaveLength(1);
+  expect((await api(volunteer.accessToken, '/deliveries?view=nearby')).some((j: { id: string }) => j.id === reservation.deliveryId)).toBe(true);
 });

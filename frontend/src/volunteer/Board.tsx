@@ -265,7 +265,7 @@ export function Tasks() {
     <>
       <PageHeader
         title="Available tasks"
-        description="Find a reserved food lot you can collect near your service point."
+        description="Tasks appear after an orphanage reserves nearby food. Be available to receive task notifications."
       />
       <Availability />
       <Card>

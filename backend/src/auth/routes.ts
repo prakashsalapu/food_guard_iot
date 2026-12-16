@@ -12,6 +12,7 @@ import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH
 import { db } from './repository.js';
 import * as google from './google-controller.js';
 import { adminReadRouter } from '../admin/routes.js';
+import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
 
 export const authRouter = Router();
 export const meRouter = Router();
@@ -183,6 +184,10 @@ adminRouter.patch('/users/:id', wrap(async (req, res) => {
       await tx.session.updateMany({ where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date() } });
       await tx.auditLog.create({ data: { actor_id: res.locals.principal!.id, entity_type: 'USER_APPROVAL', entity_id: id,
         from_state: before.approval, to_state: input.approval, reason: input.reason, request_id: res.locals.requestId! } });
+      if (input.approval === 'APPROVED') {
+        if (updated.role === 'ORPHANAGE') await notifyAvailableFood(tx, id);
+        if (updated.role === 'VOLUNTEER') await notifyAvailableTasks(tx, id);
+      }
     }
     return updated;
   });

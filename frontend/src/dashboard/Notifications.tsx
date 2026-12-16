@@ -80,6 +80,10 @@ export function Notifications() {
   useEffect(() => {
     if (!userId || !q.data) return;
     const previous = known.current;
+    if (previous?.userId === userId && q.data.items.some(item => !previous.ids.has(item.id))) {
+      // REST inbox polling must also recover discovery when live transport is down.
+      void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && !['notifications', 'current-user'].includes(String(query.queryKey[1])) });
+    }
     if (previous?.userId === userId && q.data.items.some(item => !item.readAt && !previous.ids.has(item.id)))
       showToast('New FoodGuard update');
     // Reconcile the durable inbox after live events, reconnects and fallback
@@ -87,7 +91,7 @@ export function Notifications() {
     const ids = previous?.userId === userId ? previous.ids : new Set<string>();
     for (const item of q.data.items) ids.add(item.id);
     known.current = { userId, ids };
-  }, [q.data, userId, showToast]);
+  }, [q.data, userId, showToast, cache]);
   const mark = useMutation({ onError: (error) => showToast(apiError(error).message), mutationFn: (id: string) => accountClient.patch(`/notifications/${id}`, { read: true }), onSuccess: async (_response, id) => {
     await cache.cancelQueries({ queryKey: ['private', 'notifications'] });
     cache.setQueryData<z.infer<typeof inbox>['data']>(['private', 'notifications'], old => old && ({ items: old.items.map(item => item.id === id ? { ...item, readAt: new Date().toISOString() } : item), unread: Math.max(0, old.unread - (old.items.some(item => item.id === id && !item.readAt) ? 1 : 0)) }));

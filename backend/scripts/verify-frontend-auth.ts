@@ -126,7 +126,7 @@ try {
     const email = `${role.toLowerCase()}.${randomUUID()}@example.invalid`;
     accounts[label] = email;
     await admin.query(
-      `INSERT INTO "${schema}".users(id,email,password_hash,role,approval,verified_at) VALUES ($1,$2,$3,$4,$5,now())`,
+      `INSERT INTO "${schema}".users(id,email,password_hash,role,approval,verified_at,policy_accepted_at) VALUES ($1,$2,$3,$4,$5,now(),now())`,
       [
         id,
         email,
@@ -140,13 +140,17 @@ try {
       [id, `Synthetic ${role}`],
     );
   }
+  if (process.env.FG_TEST_GREP?.includes('Realtime workflow')) {
+    // Match newly registered approved public accounts without pretending email is verified.
+    await admin.query("UPDATE users SET verified_at=NULL WHERE role<>'ADMIN'");
+  }
   if (crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
     process.env.DEVICE_ENVIRONMENT = 'SIMULATED';
     await admin.query(
       "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('COOKED','DEMO-1','{}',true,now())",
     );
   }
-  if (crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B') || process.env.FG_TEST_GREP?.includes('Realtime workflow')) {
+  if (crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
     await admin.query(
       "INSERT INTO capacities(orphanage_id,unit,maximum) SELECT id,'SERVING',100 FROM users WHERE email=$1",
       [accounts.ORPHANAGE],

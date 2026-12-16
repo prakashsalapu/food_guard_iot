@@ -37,6 +37,7 @@ function OrphanageDashboard() {
   const deliveryRows = deliveries.data?.data ?? [];
   return <div className="fg-dashboard-page">
     <WelcomeBanner role={donor ? 'DONOR' : 'ORPHANAGE'} action={donor ? { label: 'Donate food', to: '/donor/create-donation' } : { label: 'Discover food', to: '/orphanage/nearby' }} />
+    {profile.data && !profile.data.capacities.some(c => Number(c.maximum) > Number(c.reserved)) && <DashboardPanel title="Receiving capacity"><p>Set receiving capacity to discover food and receive nearby donation notifications.</p><Link to="/account/profile/edit">Set receiving capacity</Link></DashboardPanel>}
     <div className="fg-metric-grid">
       {donor ? <>
         <StatCard label="Donations posted" value={totals?.reduce((sum, row) => sum + row.lots, 0)} icon={HandHeart} loading={summary.isPending} error={summary.isError} />
