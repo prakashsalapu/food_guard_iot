@@ -1867,3 +1867,13 @@
 .fg-content h1[tabindex="-1"]:focus {
   outline: none;
 }
+
+.fg-donor-layout .fg-donor-recent { order: 2; }
+.fg-donor-layout .fg-donor-kpis { order: 3; }
+.fg-donor-layout .fg-donor-analytics { order: 4; }
+@media (max-width: 767px) {
+  .fg-donor-layout .fg-donor-quick-mobile { order: 2; }
+  .fg-donor-layout .fg-donor-recent { order: 3; }
+  .fg-donor-layout .fg-donor-kpis { order: 4; }
+  .fg-donor-layout .fg-donor-analytics { order: 6; }
+}

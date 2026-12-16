@@ -20,7 +20,7 @@ import {
   SensorCard,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog } from '../components/ui/feedback';
+import { Dialog, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime } from '../food/api';
 import { Failure, More, usePages } from '../food/shared';
 import { queryClient } from '../lib/query-client';
@@ -300,7 +300,8 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
       action: keyof typeof actionLabels;
       reason?: string;
     }) => deliveryApi.command(d.id, action, key.current, reason),
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
+      if (variables.action === 'pickup') notifySuccess(`pickup:${d.id}`, 'Pickup confirmed successfully');
       setAction(undefined);
       await refreshDeliveries();
     },

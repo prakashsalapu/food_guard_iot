@@ -14,7 +14,7 @@ import {
   PageHeader,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog } from '../components/ui/feedback';
+import { Dialog, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime } from '../food/api';
 import { Failure, More, usePages } from '../food/shared';
 import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
@@ -243,7 +243,8 @@ export function Tasks() {
   const key = useRef('');
   const claim = useMutation({
     mutationFn: (id: string) => deliveryApi.command(id, 'claim', key.current),
-    onSuccess: async () => {
+    onSuccess: async (_result, id) => {
+      notifySuccess(`claim:${id}`, 'Delivery accepted successfully');
       await refreshDeliveries();
       navigate('/volunteer/delivery');
     },

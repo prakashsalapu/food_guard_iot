@@ -1,3 +1,4 @@
+import { SuccessToastHost } from './components/ui/feedback';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import LandingPage from './LandingPage';
@@ -59,6 +60,7 @@ export default function App() {
   return (
     <SessionBoundary>
       <RouteFocus />
+      <SuccessToastHost />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/privacy" element={<PolicyPage kind="privacy" />} />

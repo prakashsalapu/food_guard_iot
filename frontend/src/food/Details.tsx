@@ -10,7 +10,7 @@ import {
   PageHeader,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog } from '../components/ui/feedback';
+import { Dialog, notifySuccess } from '../components/ui/feedback';
 import {
   amount,
   foodApi,
@@ -216,6 +216,7 @@ function LotActions({
       }
       perform={async () => {
         const result = await foodApi.reserve(lot.id, key);
+        notifySuccess(`accepted:${result.requestId}`, 'Donation accepted successfully');
         navigate('/orphanage/requests/' + result.requestId);
       }}
     />

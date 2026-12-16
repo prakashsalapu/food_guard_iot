@@ -12,7 +12,7 @@ import {
   PageHeader,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog } from '../components/ui/feedback';
+import { Dialog, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime, refreshFood } from '../food/api';
 import { Failure, More, usePages, useConnection } from '../food/shared';
 import {
@@ -339,7 +339,8 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
         saved.current = { digest, key: crypto.randomUUID() };
       return deliveryApi.handover(d.id, kind, saved.current.key, body);
     },
-    onSuccess: () => {
+    onSuccess: (_result, kind) => {
+      if (kind === 'receipt') notifySuccess(`receipt:${d.id}`, 'Delivery completed. Receipt confirmed');
       saved.current = { digest: '', key: '' };
       setAction(undefined);
       setForm({ inspection: '', otp: '', reason: '', disposalOutcome: '' });

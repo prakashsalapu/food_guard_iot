@@ -4,11 +4,9 @@ import { Link } from 'react-router-dom';
 import {
   Box,
   CalendarCheck2,
-  ChevronRight,
   ClipboardList,
   HandHeart,
   Leaf,
-  MapPin,
   PackageCheck,
   PlusCircle,
   Sprout,
@@ -16,76 +14,16 @@ import {
   Users,
   Utensils,
 } from 'lucide-react';
-import { authApi } from '../auth/api';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/foundation';
 import { CountBarChart } from '../dashboard/Charts';
-import {
-  categoryFoodImage,
-  foodAssets,
-} from '../dashboard/assets/foodAssets';
+import { categoryFoodImage, foodAssets } from '../dashboard/assets/foodAssets';
 import { allDonations } from '../dashboard/data';
-import {
-  DashboardPanel,
-  StatCard,
-  WelcomeBanner,
-} from '../dashboard/Widgets';
+import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
 import { deliveryApi, keys } from '../volunteer/api';
-import {
-  amount,
-  categories,
-  foodApi,
-  foodKeys,
-  label,
-  localTime,
-  shortDateTime,
-  type Food,
-} from './api';
-import { useBlobUrl } from './shared';
+import { amount, categories, foodApi, foodKeys, label, localTime } from './api';
+import { LotCard } from './Lists';
 
 const active = { view: 'active' } as const;
-
-function statusClass(status: string): string {
-  switch (status) {
-    case 'AVAILABLE':
-      return 'is-available';
-    case 'RESERVED':
-      return 'is-reserved';
-    case 'IN_DELIVERY':
-      return 'is-delivery';
-    case 'DISTRIBUTED':
-      return 'is-distributed';
-    default:
-      return 'is-closed';
-  }
-}
-
-function DonationThumb({
-  photoId,
-  category,
-  description,
-}: {
-  photoId?: string | null;
-  category: string;
-  description: string;
-}) {
-  const photo = useQuery({
-    queryKey: ['private', 'food', 'photo', photoId],
-    queryFn: () => foodApi.photo(photoId!),
-    enabled: !!photoId,
-    retry: false,
-    gcTime: 0,
-  });
-  const blobUrl = useBlobUrl(photo.data);
-  const src = blobUrl || categoryFoodImage(category);
-  return (
-    <img
-      src={src}
-      alt={blobUrl ? description : ''}
-      className="fg-donation-thumb"
-      loading="lazy"
-    />
-  );
-}
 
 function categoryTitle(category: (typeof categories)[number]): string {
   switch (category) {
@@ -109,10 +47,6 @@ export function DonorDashboard() {
     queryKey: [...foodKeys.list('donor', {}), 'preview'],
     queryFn: () => foodApi.list({}),
   });
-  const profile = useQuery({
-    queryKey: ['private', 'profile'],
-    queryFn: authApi.profile,
-  });
   const deliveries = useQuery({
     queryKey: [...keys.list(active), 'donor'],
     queryFn: () => deliveryApi.list(active),
@@ -123,7 +57,7 @@ export function DonorDashboard() {
     queryFn: allDonations,
   });
 
-  const recentRows = donations.data?.data.slice(0, 5) ?? [];
+  const recentRows = donations.data?.data.slice(0, 4) ?? [];
 
   const detailQueries = useQueries({
     queries: recentRows.map((lot) => ({
@@ -148,15 +82,6 @@ export function DonorDashboard() {
       .reduce((sum, row) => sum + row.lots, 0);
   const totalPosted = totals?.reduce((sum, row) => sum + row.lots, 0);
   const deliveryRows = deliveries.data?.data ?? [];
-
-  const lotLocation = (lot: Food) =>
-    addressById.get(lot.id) ||
-    lot.pickupAddress ||
-    profile.data?.address ||
-    label(lot.category);
-
-  const lotDate = (lot: Food) =>
-    shortDateTime(lot.createdAt ?? lot.preparedAt);
 
   return (
     <div className="fg-dashboard-page fg-donor-layout">
@@ -249,12 +174,15 @@ export function DonorDashboard() {
               <div className="fg-chart-with-accent">
                 <CountBarChart
                   showLabels
-                  data={['AVAILABLE', 'RESERVED', 'IN_DELIVERY', 'DISTRIBUTED'].map(
-                    (status) => ({
-                      name: label(status),
-                      count: lots(status) ?? 0,
-                    }),
-                  )}
+                  data={[
+                    'AVAILABLE',
+                    'RESERVED',
+                    'IN_DELIVERY',
+                    'DISTRIBUTED',
+                  ].map((status) => ({
+                    name: label(status),
+                    count: lots(status) ?? 0,
+                  }))}
                 />
                 <img
                   src={foodAssets.other}
@@ -332,107 +260,18 @@ export function DonorDashboard() {
               retry={() => void donations.refetch()}
             />
           ) : recentRows.length ? (
-            <>
-              <div className="fg-donation-table-wrap">
-                <table className="fg-donation-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">#</th>
-                      <th scope="col">Food Item</th>
-                      <th scope="col">Quantity</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Posted On</th>
-                      <th scope="col">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentRows.map((lot, index) => (
-                      <tr key={lot.id}>
-                        <td className="fg-table-index">{index + 1}</td>
-                        <td>
-                          <div className="fg-donation-item">
-                            <DonationThumb
-                              photoId={lot.photoId}
-                              category={lot.category}
-                              description={lot.description}
-                            />
-                            <div className="fg-donation-meta">
-                              <strong>{lot.description}</strong>
-                              <span>
-                                <MapPin size={12} aria-hidden="true" />
-                                {lotLocation(lot)}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="fg-table-qty">
-                          {amount(lot.quantity, lot.unit)}
-                        </td>
-                        <td>
-                          <span
-                            className={`fg-status-pill ${statusClass(lot.status)}`}
-                          >
-                            <i aria-hidden="true" />
-                            {label(lot.status)}
-                          </span>
-                        </td>
-                        <td className="fg-table-date">{lotDate(lot)}<br /><ExpiryCountdown useBy={lot.useBy} /></td>
-                        <td>
-                          <Link
-                            to={`/donor/donations/${lot.id}`}
-                            className="fg-view-details-btn"
-                          >
-                            View Details
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <ul className="fg-donation-cards">
-                {recentRows.map((lot) => (
-                  <li key={lot.id} className="fg-donation-card">
-                    <Link
-                      to={`/donor/donations/${lot.id}`}
-                      className="fg-donation-card-link"
-                    >
-                      <DonationThumb
-                        photoId={lot.photoId}
-                        category={lot.category}
-                        description={lot.description}
-                      />
-                      <div className="fg-donation-card-body">
-                        <div className="fg-donation-card-top">
-                          <strong>{lot.description}</strong>
-                          <span
-                            className={`fg-status-pill ${statusClass(lot.status)}`}
-                          >
-                            <i aria-hidden="true" />
-                            {label(lot.status)}
-                          </span>
-                        </div>
-                        <span className="fg-donation-card-loc">
-                          <MapPin size={12} aria-hidden="true" />
-                          {lotLocation(lot)}
-                        </span>
-                        <div className="fg-donation-card-meta">
-                          <span>{amount(lot.quantity, lot.unit)}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{lotDate(lot)} ? <ExpiryCountdown useBy={lot.useBy} /></span>
-                        </div>
-                      </div>
-                      <ChevronRight
-                        size={18}
-                        className="fg-donation-card-arrow"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <div className="food-grid food-recent-grid">
+              {recentRows.map((lot) => (
+                <LotCard
+                  key={lot.id}
+                  lot={{
+                    ...lot,
+                    pickupAddress: addressById.get(lot.id) || lot.pickupAddress,
+                  }}
+                  role="donor"
+                />
+              ))}
+            </div>
           ) : (
             <EmptyState
               title="No donations yet"
@@ -464,7 +303,10 @@ export function DonorDashboard() {
                   />
                   <strong>{categoryTitle(category)}</strong>
                   <small>
-                    {allFood.data.filter((row) => row.category === category).length}{' '}
+                    {
+                      allFood.data.filter((row) => row.category === category)
+                        .length
+                    }{' '}
                     lots
                   </small>
                 </div>
@@ -492,7 +334,8 @@ export function DonorDashboard() {
                       {label(row.category)} · {amount(row.quantity, row.unit)}
                     </strong>
                     <small>
-                      {label(row.status)} · Use by {localTime(row.useBy)} ? <ExpiryCountdown useBy={row.useBy} />
+                      {label(row.status)} · Use by {localTime(row.useBy)} ?{' '}
+                      <ExpiryCountdown useBy={row.useBy} />
                     </small>
                   </div>
                   <Link to={`/donor/deliveries/${row.id}`}>Track</Link>
@@ -538,4 +381,3 @@ export function DonorDashboard() {
     </div>
   );
 }
-

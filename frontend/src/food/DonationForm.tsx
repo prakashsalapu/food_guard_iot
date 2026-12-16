@@ -1,3 +1,5 @@
+import { ChevronDown, Circle, CircleCheck } from 'lucide-react';
+import { Dialog, notifySuccess } from '../components/ui/feedback';
 import { useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -68,6 +70,7 @@ function Editor({ initial }: { initial?: Food }) {
   const [gps, setGps] = useState('');
   const [conflict, setConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [selection, setSelection] = useState<'category' | 'unit'>();
   const fileInput = useRef<HTMLInputElement>(null);
   const mounted = useRef(false);
   useEffect(() => {
@@ -162,6 +165,12 @@ function Editor({ initial }: { initial?: Food }) {
       }
     },
     onSuccess: async (lot) => {
+      notifySuccess(
+        `donation:${lot.id}:${lot.version}`,
+        base
+          ? 'Donation updated successfully'
+          : 'Donation created successfully',
+      );
       if (base?.photoId && lot.photoId !== base.photoId)
         await foodApi.removePhoto(base.photoId).catch(() => undefined);
       await refreshFood();
@@ -202,26 +211,36 @@ function Editor({ initial }: { initial?: Food }) {
                 maxLength={5000}
               />
               <div className="form-grid">
-                <label>
-                  Category
-                  <select {...form.register('category')}>
-                    {categories.map((c) => (
-                      <option key={c} value={c}>
-                        {label(c)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Unit
-                  <select {...form.register('unit')}>
-                    {units.map((u) => (
-                      <option key={u} value={u}>
-                        {u === 'KG' ? 'Kilograms' : 'Servings'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="food-selection-field">
+                  <span id="food-category-label">Food category</span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-labelledby="food-category-label food-category-value"
+                    aria-haspopup="dialog"
+                    onClick={() => setSelection('category')}
+                  >
+                    <span id="food-category-value">
+                      {label(form.watch('category'))}
+                    </span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </Button>
+                </div>
+                <div className="food-selection-field">
+                  <span id="food-unit-label">Quantity unit</span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-labelledby="food-unit-label food-unit-value"
+                    aria-haspopup="dialog"
+                    onClick={() => setSelection('unit')}
+                  >
+                    <span id="food-unit-value">
+                      {form.watch('unit') === 'KG' ? 'Kilograms' : 'Servings'}
+                    </span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
               <Field
                 name="quantity"
@@ -251,6 +270,57 @@ function Editor({ initial }: { initial?: Food }) {
                 hint="Separate allergens with commas. Enter UNKNOWN if unknown."
                 required
               />
+              <fieldset className="food-chip-field">
+                <legend>Allergen tags</legend>
+                <p className="field-hint">
+                  Select known allergens or enter them above. Use UNKNOWN when
+                  uncertain.
+                </p>
+                <div className="food-tags">
+                  {[
+                    'Milk',
+                    'Eggs',
+                    'Wheat',
+                    'Soy',
+                    'Peanuts',
+                    'Tree nuts',
+                    'Sesame',
+                    'Fish',
+                    'Shellfish',
+                  ].map((tag) => {
+                    const values = form
+                      .watch('allergens')
+                      .split(',')
+                      .map((value) => value.trim())
+                      .filter(Boolean);
+                    const selected = values.some(
+                      (value) => value.toLowerCase() === tag.toLowerCase(),
+                    );
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        className="food-tag-chip"
+                        aria-pressed={selected}
+                        onClick={() => {
+                          const next = selected
+                            ? values.filter(
+                                (value) =>
+                                  value.toLowerCase() !== tag.toLowerCase(),
+                              )
+                            : [...values, tag];
+                          form.setValue('allergens', next.join(', '), {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                        }}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
               <Field
                 name="storageHistory"
                 label="Storage history"
@@ -404,6 +474,61 @@ function Editor({ initial }: { initial?: Food }) {
           </div>
         </form>
       </FormProvider>
+      <Dialog
+        open={!!selection}
+        title={
+          selection === 'unit' ? 'Select quantity unit' : 'Select food category'
+        }
+        onClose={() => setSelection(undefined)}
+      >
+        <div className="food-selection-options">
+          {selection === 'category'
+            ? categories.map((value) => (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  key={value}
+                  aria-pressed={form.watch('category') === value}
+                  onClick={() => {
+                    form.setValue('category', value, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                    setSelection(undefined);
+                  }}
+                >
+                  {label(value)}
+                  {form.watch('category') === value ? (
+                    <CircleCheck size={20} aria-hidden="true" />
+                  ) : (
+                    <Circle size={20} aria-hidden="true" />
+                  )}
+                </Button>
+              ))
+            : units.map((value) => (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  key={value}
+                  aria-pressed={form.watch('unit') === value}
+                  onClick={() => {
+                    form.setValue('unit', value, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                    setSelection(undefined);
+                  }}
+                >
+                  {value === 'KG' ? 'Kilograms' : 'Servings'}
+                  {form.watch('unit') === value ? (
+                    <CircleCheck size={20} aria-hidden="true" />
+                  ) : (
+                    <Circle size={20} aria-hidden="true" />
+                  )}
+                </Button>
+              ))}
+        </div>
+      </Dialog>
     </>
   );
 }

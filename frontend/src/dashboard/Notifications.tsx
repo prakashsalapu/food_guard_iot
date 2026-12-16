@@ -1,3 +1,4 @@
+import { successToastVisible, useSuccessToast } from '../components/ui/feedback';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Bell, BellOff, CheckCheck, X, RefreshCw } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -29,6 +30,8 @@ export function Notifications() {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [toast, setToast] = useState('');
+  const successMessage = useSuccessToast(state => state.message);
+  useEffect(() => { if (successMessage) setToast(''); }, [successMessage]);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -72,6 +75,8 @@ export function Notifications() {
   }, [open]);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   const showToast = useCallback((message: string) => {
+    if (message === 'New FoodGuard update' && successToastVisible()) return;
+    if (message !== 'New FoodGuard update') useSuccessToast.getState().dismiss();
     window.clearTimeout(toastTimer.current);
     setToast(message);
     toastTimer.current = window.setTimeout(() => setToast(''), 4500);
@@ -172,7 +177,7 @@ export function Notifications() {
           </div>
         </section>
       )}
-      {toast && <div className="fg-notification-toast"><span role="status">{toast}</span><button type="button" aria-label="Dismiss notification" onClick={() => setToast('')}><X size={16} /></button></div>}
+      {toast && !successMessage && <div className="fg-notification-toast"><span role="status">{toast}</span><button type="button" aria-label="Dismiss notification" onClick={() => setToast('')}><X size={16} /></button></div>}
     </div>
   );
 }

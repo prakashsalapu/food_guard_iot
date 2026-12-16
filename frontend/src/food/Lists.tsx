@@ -27,23 +27,92 @@ import { FoodMap } from './Map';
 import { Failure, More, PrivatePhoto, usePages } from './shared';
 
 export type Workspace = 'donor' | 'orphanage';
-export function LotCard({ lot, role }: { lot: Food; role: Workspace }) {
+const cardDate = (value: string) => {
+  const date = new Date(value);
+  return `${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(date)}, ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(date)}`;
+};
+export function LotCard({
+  lot,
+  role,
+  donorName,
+}: {
+  lot: Food;
+  role: Workspace;
+  donorName?: string;
+}) {
   const { search } = useLocation();
   return (
     <Card className="food-lot food-donation-card">
-      <div className="food-donation-photo">{lot.photoId ? <PrivatePhoto id={lot.photoId} /> : <span>No photo provided</span>}</div>
-      <div className="food-row"><span className="fg-kicker">{label(lot.category)}</span><Badge>{label(lot.status)}</Badge></div>
-      <h2><Link state={{ listSearch: search }} to={'/' + role + '/donations/' + lot.id}>{label(lot.category)}</Link></h2>
-      {lot.status === 'AVAILABLE' && Date.parse(lot.useBy) > Date.now() && Date.parse(lot.useBy) - Date.now() <= 7200000 && <span className="food-urgent">Expiring soon</span>}
-      <p>{lot.description}</p>
+      <div className="food-donation-photo">
+        {lot.photoId ? (
+          <PrivatePhoto id={lot.photoId} />
+        ) : (
+          <span>No photo provided</span>
+        )}
+        <span
+          className={`food-photo-status food-status--${lot.status.toLowerCase()}`}
+        >
+          <Badge>{label(lot.status)}</Badge>
+        </span>
+      </div>
+      <h2>
+        <Link
+          state={{ listSearch: search }}
+          to={'/' + role + '/donations/' + lot.id}
+        >
+          {lot.description}
+        </Link>
+      </h2>
+      <div className="food-tags">
+        <Badge>{label(lot.category)}</Badge>
+        {lot.status === 'AVAILABLE' &&
+          Date.parse(lot.useBy) > Date.now() &&
+          Date.parse(lot.useBy) - Date.now() <= 7200000 && (
+            <span className="food-urgent">Expiring soon</span>
+          )}
+      </div>
       <dl className="food-facts">
-        <dt>Quantity</dt><dd>{amount(lot.quantity, lot.unit)}</dd>
-        {(role === 'donor' && lot.pickupAddress) ? <><dt>Pickup</dt><dd>{lot.pickupAddress}</dd></> : lot.distanceM !== undefined ? <><dt>Distance</dt><dd><MapPin size={15} /> About {lot.distanceM} m away</dd></> : null}
-        <dt>Use by</dt><dd>{localTime(lot.useBy)} ? <ExpiryCountdown useBy={lot.useBy} /></dd>
-        <dt>Allergens</dt><dd>{lot.allergens.join(', ') || 'None declared'}</dd>
-        {lot.createdAt && <><dt>Posted</dt><dd>{localTime(lot.createdAt)}</dd></>}
+        <dt>Quantity</dt>
+        <dd>{amount(lot.quantity, lot.unit)}</dd>
+        {role === 'donor' && lot.pickupAddress ? (
+          <>
+            <dt>Pickup</dt>
+            <dd className="food-card-location">{lot.pickupAddress}</dd>
+          </>
+        ) : lot.distanceM !== undefined ? (
+          <>
+            <dt>Distance</dt>
+            <dd>
+              <MapPin size={15} /> About {lot.distanceM} m away
+            </dd>
+          </>
+        ) : null}
+        <dt>Use by</dt>
+        <dd>
+          <time dateTime={lot.useBy}>{cardDate(lot.useBy)}</time>
+          <ExpiryCountdown useBy={lot.useBy} compact />
+        </dd>
+        <dt>Allergens</dt>
+        <dd>{lot.allergens.join(', ') || 'None declared'}</dd>
+        {role !== 'donor' && donorName && (
+          <>
+            <dt>Donor</dt>
+            <dd>{donorName}</dd>
+          </>
+        )}
       </dl>
-      <Link className="food-card-action" state={{ listSearch: search }} to={'/' + role + '/donations/' + lot.id}>View details <ArrowUpRight size={15} /></Link>
+      {lot.createdAt && (
+        <time className="food-card-timestamp" dateTime={lot.createdAt}>
+          {cardDate(lot.createdAt)}
+        </time>
+      )}
+      <Link
+        className="food-card-action"
+        state={{ listSearch: search }}
+        to={'/' + role + '/donations/' + lot.id}
+      >
+        View details <ArrowUpRight size={15} />
+      </Link>
     </Card>
   );
 }
@@ -83,7 +152,11 @@ export function LotList({
   history?: boolean;
 }) {
   const nearby = role === 'orphanage';
-  const profile = useQuery({ queryKey: ['private', 'profile'], queryFn: authApi.profile, enabled: nearby });
+  const profile = useQuery({
+    queryKey: ['private', 'profile'],
+    queryFn: authApi.profile,
+    enabled: nearby,
+  });
   const [params, setParams] = useSearchParams();
   const filters: Filters = {};
   const allowed = nearby
@@ -133,10 +206,19 @@ export function LotList({
               : 'Manage your published food lots.'
         }
       />
-      {nearby && profile.data && !profile.data.capacities.some(c => Number(c.maximum) > Number(c.reserved)) && (
-        <Card><p>Set receiving capacity to discover food and receive nearby donation notifications.</p>
-          <Link to="/account/profile/edit">Set receiving capacity</Link></Card>
-      )}
+      {nearby &&
+        profile.data &&
+        !profile.data.capacities.some(
+          (c) => Number(c.maximum) > Number(c.reserved),
+        ) && (
+          <Card>
+            <p>
+              Set receiving capacity to discover food and receive nearby
+              donation notifications.
+            </p>
+            <Link to="/account/profile/edit">Set receiving capacity</Link>
+          </Card>
+        )}
       {!nearby && (
         <Link
           className="fg-button fg-button--primary"
@@ -403,7 +485,9 @@ export function Requests({
                   <Link to={'/' + role + '/requests/' + r.id}>
                     View request <ArrowUpRight size={15} />
                   </Link>
-                  <Link to={'/' + role + '/deliveries/' + r.deliveryId}>View delivery</Link>
+                  <Link to={'/' + role + '/deliveries/' + r.deliveryId}>
+                    View delivery
+                  </Link>
                 </Card>
               ))}
             </div>
