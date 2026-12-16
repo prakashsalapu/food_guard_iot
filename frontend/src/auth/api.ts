@@ -67,6 +67,13 @@ export function apiError(error: unknown) {
     details: undefined,
   };
 }
+function diagnoseAuthFailure(stage: string, error: unknown) {
+  console.warn('[FoodGuard auth]', stage, {
+    kind: axios.isAxiosError(error) ? 'http' : error instanceof z.ZodError ? 'validation' : 'browser',
+    status: axios.isAxiosError(error) ? error.response?.status ?? null : null,
+    code: axios.isAxiosError(error) && ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT', 'ERR_CANCELED'].includes(error.code ?? '') ? error.code : undefined,
+  });
+}
 function isExpired(error: unknown) {
   return error instanceof MissingSession || (axios.isAxiosError(error) && error.response?.status === 401);
 }
@@ -78,14 +85,22 @@ async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 75000);
+    let acquired = false;
     try {
       return await navigator.locks.request('foodguard-auth-cookie', { signal: controller.signal }, async () => {
+        acquired = true;
         clearTimeout(timer);
         return action();
       });
+    } catch (error) {
+      if (!acquired) console.warn('[FoodGuard auth] Browser session lock failed before request', {
+        reason: error instanceof DOMException && ['AbortError', 'SecurityError', 'NotSupportedError'].includes(error.name) ? error.name : 'other',
+      });
+      throw error;
     } finally { clearTimeout(timer); }
   }
   // Do not silently drop cross-tab serialization on insecure or unsupported browsers.
+  console.warn('[FoodGuard auth] Browser session lock unavailable');
   throw new UnsupportedSessionContext(
     'Use an up-to-date browser on HTTPS or localhost to access secure sessions.',
   );
@@ -183,6 +198,7 @@ export function initializeSession(): Promise<void> {
           forget(hadSession ? 'Your session has expired. Please sign in again.' : null);
         return;
       }
+      diagnoseAuthFailure('session initialization failed', error);
       if (!useAuth.getState().initialized)
         useAuth.setState({ error: apiError(error).message });
     })
@@ -320,6 +336,7 @@ export const authApi = {
         acceptSession(result);
       });
     } catch (error) {
+      diagnoseAuthFailure('login failed', error);
       useAuth.setState({ error: apiError(error).message });
       throw error;
     } finally {

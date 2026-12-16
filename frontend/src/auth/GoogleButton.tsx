@@ -85,6 +85,7 @@ export function GoogleButton({
     if (!clientId || !element) return;
     let active = true;
     let exchanging = false;
+    let initializationStage = 'sdk';
     let chooserTimer: number | undefined;
     const stopWaiting = () => {
       if (chooserTimer !== undefined) window.clearTimeout(chooserTimer);
@@ -102,12 +103,14 @@ export function GoogleButton({
       setButtonReady(false);
       const sdk = await loadGoogle();
       if (!active) return;
+      initializationStage = 'start';
       const flow = await googleApi.start();
       if (!active || !element) return;
       if (flow.clientId !== clientId) {
         report('Google sign-in configuration does not match this service.');
         return;
       }
+      initializationStage = 'render';
       sdk.initialize({
         client_id: clientId,
         nonce: flow.nonce,
@@ -165,7 +168,10 @@ export function GoogleButton({
       setMessage('');
       setRetry(false);
     }
-    void initialize().catch(() => report('Google sign-in could not start. Try again.'));
+    void initialize().catch(() => {
+      if (active) console.warn('[FoodGuard auth] Google initialization failed', { stage: initializationStage });
+      report('Google sign-in could not start. Try again.');
+    });
     return () => {
       active = false;
       stopWaiting();
