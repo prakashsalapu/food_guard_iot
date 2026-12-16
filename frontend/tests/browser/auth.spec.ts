@@ -24,6 +24,108 @@ async function signIn(page: Page, role: string) {
   await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
 }
 
+test('Startup reliability: fresh mobile access, inline loader and anonymous redirect', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.clock.install();
+  await page.route('**/src/main.tsx', async route => { await gate; await route.continue(); });
+  try {
+    await page.goto('/donor/dashboard', { waitUntil: 'commit' });
+    await expect(page.getByRole('status')).toHaveText('Connecting to FoodGuard...');
+    expect(await page.locator('.fg-startup-card').evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(250, 248, 239)');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.clock.fastForward(30000);
+    await expect(page.getByRole('alert')).toHaveText('Unable to connect. Please try again.');
+  } finally { release(); }
+  await expect(page).toHaveURL('/login');
+  await expect(page.getByLabel('Email address', { exact: true })).toBeVisible();
+  expect(await page.locator('body').innerText()).not.toMatch(/â€¦|Ã|�/);
+});
+
+test('Startup reliability: independent simultaneous accounts and same-account devices', async ({ browser }) => {
+  const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()]);
+  try {
+    const pages = await Promise.all(contexts.map(context => context.newPage()));
+    await Promise.all(pages.map((page, index) => signIn(page, index === 1 ? 'ORPHANAGE' : 'DONOR')));
+    await Promise.all(pages.map(page => page.reload()));
+    for (const page of pages) await expect(page.getByRole('navigation', { name: 'Workspace navigation' })).toBeVisible();
+    await pages[0]!.goto('/account/profile');
+    await pages[0]!.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(pages[0]!).toHaveURL('/login');
+    for (const page of pages.slice(1)) {
+      await page.reload();
+      await expect(page.getByRole('navigation', { name: 'Workspace navigation' })).toBeVisible();
+    }
+  } finally { await Promise.all(contexts.map(context => context.close())); }
+});
+
+test('Startup reliability: slow bootstrap, bounded outage recovery and single refresh', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await signIn(page, 'DONOR');
+  let calls = 0;
+  let rotations = 0;
+  page.on('request', request => { if (request.url().endsWith('/auth/refresh')) rotations += 1; });
+  await page.route('**/auth/csrf', async route => {
+    calls += 1;
+    if (calls <= 2) await route.fulfill({ status: 503, json: { code: 'TEMPORARILY_UNAVAILABLE', message: 'Temporary failure.' } });
+    else {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      await route.continue();
+    }
+  });
+  await page.reload();
+  await expect(page.getByRole('status')).toContainText('Reconnecting');
+  await expect(page.getByRole('navigation', { name: 'Workspace navigation' })).toBeVisible();
+  expect(calls).toBe(3);
+  expect(rotations).toBe(1);
+  await page.unroute('**/auth/csrf');
+  calls = 0;
+  await page.route('**/auth/csrf', async route => { calls += 1; await route.abort('timedout'); });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+  expect(calls).toBe(3);
+  await page.unroute('**/auth/csrf');
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Workspace navigation' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Startup reliability: logout network failure preserves session until successful retry', async ({ page }) => {
+  await signIn(page, 'DONOR');
+  await page.goto('/account/profile');
+  await page.route('**/auth/logout', route => route.abort('failed'));
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Service is unavailable');
+  await expect(page).toHaveURL('/account/profile');
+  await page.unroute('**/auth/logout');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL('/login');
+});
+
+test('Startup reliability: refresh limits preserve other browsers login budget', async ({ page, browser }) => {
+  test.setTimeout(90000);
+  await signIn(page, 'DONOR');
+  const statuses = await page.evaluate(async () => navigator.locks.request('foodguard-auth-cookie', async () => {
+    const root = 'http://localhost:5084/api/v1/auth';
+    const results: number[] = [];
+    for (let attempt = 0; attempt < 21; attempt += 1) {
+      const bootstrap = await fetch(`${root}/csrf`, { credentials: 'include' });
+      const csrf = await bootstrap.json();
+      const response = await fetch(`${root}/refresh`, { method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf.data.csrfToken }, body: '{}' });
+      results.push(response.status);
+    }
+    return results;
+  }));
+  expect(statuses.slice(0, 20)).toEqual(Array(20).fill(200));
+  expect(statuses[20]).toBe(429);
+  const other = await browser.newContext();
+  try { await signIn(await other.newPage(), 'ORPHANAGE'); }
+  finally { await other.close(); }
+});
+
 for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
   test(`${role} registration, pending status and reload restoration`, async ({
     page,
@@ -200,25 +302,21 @@ test('actual cookie CSRF and concurrent old-session 401 recovery across profile 
     }),
   ).toEqual([403, 200]);
   const before = rotations;
-  await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Profile', exact: true }).first().click();
   await expect(
-    page.getByText('Synthetic DONOR', { exact: true }),
+    page.getByRole('heading', { name: 'My profile' }),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Active sessions' }),
   ).toBeVisible();
-  expect(rotations - before).toBe(1);
+  await expect.poll(() => rotations - before).toBe(1);
   expect(csrfRequests).toBeGreaterThan(0);
   expect(
     await page.evaluate(() => document.cookie.includes('fg_refresh')),
   ).toBe(false);
-  // Revoke the only remaining current session through the real UI.
-  await page
-    .getByRole('button', { name: 'Revoke session 1', exact: true })
-    .click();
-  await page
-    .getByRole('button', { name: 'Confirm revoke', exact: true })
-    .click();
+  // Expired/missing cookies must lead back to login without restoration loops.
+  await page.context().clearCookies({ name: 'fg_refresh' });
+  await page.reload();
   await expect(page).toHaveURL('/login');
 });
 test('multiple tabs serialize cookie rotation and propagate logout', async ({
@@ -229,16 +327,16 @@ test('multiple tabs serialize cookie rotation and propagate logout', async ({
   const other = await context.newPage();
   await other.goto('/orphanage/dashboard');
   await expect(
-    other.getByRole('heading', { name: 'Orphanage dashboard' }),
+    other.getByRole('navigation', { name: 'Workspace navigation' }),
   ).toBeVisible();
   await Promise.all([page.reload(), other.reload()]);
   await expect(
-    page.getByRole('heading', { name: 'Orphanage dashboard' }),
+    page.getByRole('navigation', { name: 'Workspace navigation' }),
   ).toBeVisible();
   await expect(
-    other.getByRole('heading', { name: 'Orphanage dashboard' }),
+    other.getByRole('navigation', { name: 'Workspace navigation' }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Profile', exact: true }).first().click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL('/login');
   await expect(other).toHaveURL('/login');

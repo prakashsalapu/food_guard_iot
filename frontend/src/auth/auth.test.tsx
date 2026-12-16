@@ -17,6 +17,7 @@ import type { Role, SessionResult, User } from './contracts';
 import { RequireAuth, RequireRole, SessionBoundary } from './routes';
 import { LoginPage } from './public-pages';
 import { queryClient } from '../lib/query-client';
+import { AppErrorBoundary } from './StartupScreen';
 
 const user: User = {
   id: 'a0000000-0000-4000-8000-000000000001',
@@ -56,7 +57,7 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
     value: {
-      request: async (_name: string, action: () => Promise<unknown>) =>
+      request: async (_name: string, _options: unknown, action: () => Promise<unknown>) =>
         action(),
     },
   });
@@ -219,7 +220,7 @@ describe('session transport', () => {
     ]);
     expect(rotations).toBe(1);
   });
-  it('clears private state on expiration and never loops on a retried 401', async () => {
+  it('does not mistake another tab rotation for expiration or loop on a retried 401', async () => {
     acceptSession(session);
     queryClient.setQueryData(['private', 'profile'], { contact: 'test' });
     let rotations = 0;
@@ -234,8 +235,8 @@ describe('session transport', () => {
     };
     await expect(accountClient.get('/me')).rejects.toBeInstanceOf(AxiosError);
     expect(rotations).toBe(1);
-    expect(useAuth.getState().user).toBeNull();
-    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(useAuth.getState().user).toEqual(user);
+    expect(queryClient.getQueryData(['private', 'profile'])).toEqual({ contact: 'test' });
   });
   it('distinguishes an unavailable service from an anonymous session during bootstrap', async () => {
     authTransport.defaults.adapter = async () => {
@@ -250,6 +251,47 @@ describe('session transport', () => {
     await initializeSession();
     expect(useAuth.getState().initialized).toBe(true);
     expect(useAuth.getState().user).toBeNull();
+  });
+  it('bounds cold-start retries and shares them across initializers', async () => {
+    vi.useFakeTimers();
+    const adapter = vi.fn(async () => { throw new AxiosError('offline'); });
+    authTransport.defaults.adapter = adapter;
+    try {
+      const first = initializeSession();
+      const second = initializeSession();
+      expect(first).toBe(second);
+      await vi.runAllTimersAsync();
+      await first;
+      expect(adapter).toHaveBeenCalledTimes(3);
+      expect(useAuth.getState()).toMatchObject({ loading: false, reconnecting: false, initialized: false });
+    } finally { vi.useRealTimers(); }
+  });
+  it('preserves an authenticated session and never replays an ambiguous refresh POST', async () => {
+    acceptSession(session);
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/auth/csrf') return response(config, { data: { csrfToken: 'csrf' } });
+      throw new AxiosError('response lost');
+    });
+    authTransport.defaults.adapter = adapter;
+    await expect(refreshSession()).rejects.toBeInstanceOf(AxiosError);
+    expect(adapter).toHaveBeenCalledTimes(2);
+    expect(useAuth.getState().user).toEqual(user);
+    expect(useAuth.getState().accessToken).toBe(session.accessToken);
+  });
+  it('bounds the wait for another tab without bypassing cookie serialization', async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: {
+      request: (_name: string, options: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(new DOMException('Timed out', 'AbortError')));
+      }),
+    } });
+    try {
+      const result = initializeSession();
+      await vi.advanceTimersByTimeAsync(75000);
+      await result;
+      expect(useAuth.getState()).toMatchObject({ loading: false, initialized: false });
+      expect(useAuth.getState().error).toBeTruthy();
+    } finally { vi.useRealTimers(); }
   });
   it('does not install a refresh result that completes after logout', async () => {
     acceptSession(session);
@@ -348,6 +390,23 @@ describe('session transport', () => {
 });
 
 describe('routing and validation', () => {
+  it('renders a branded recovery action after a render failure', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    function BrokenPage(): never { throw new Error('Render failed'); }
+    render(<AppErrorBoundary><BrokenPage /></AppErrorBoundary>);
+    expect(screen.getByRole('heading', { name: 'FoodGuard' })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('could not open');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+  it.each(['/admin/login', '/register', '/register/donor', '/register/google'])(
+    'keeps public auth route %s available during backend failure', async path => {
+      authTransport.defaults.adapter = async config => { throw denied(config, 403); };
+      render(<MemoryRouter initialEntries={[path]}><SessionBoundary><p>Public form</p></SessionBoundary></MemoryRouter>);
+      expect(screen.getByText('Public form')).toBeTruthy();
+      await act(async () => { await initializeSession(); });
+      expect(screen.getByText('Public form')).toBeTruthy();
+    },
+  );
   it('keeps the login form available while session bootstrap is pending', async () => {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
@@ -370,7 +429,7 @@ describe('routing and validation', () => {
     render(<MemoryRouter initialEntries={['/login']}>
       <SessionBoundary><LoginPage /></SessionBoundary>
     </MemoryRouter>);
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Service is unavailable. Try again.');
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Service is unavailable. Try again.');
     const keyboard = userEvent.setup();
     await keyboard.type(screen.getByLabelText('Email address', { exact: true }), 'adult@example.invalid');
     await keyboard.type(screen.getByLabelText('Password', { exact: true }), 'test-password');
@@ -386,10 +445,10 @@ describe('routing and validation', () => {
     render(<MemoryRouter initialEntries={['/donor/dashboard']}>
       <SessionBoundary><p>Private dashboard</p></SessionBoundary>
     </MemoryRouter>);
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Service is unavailable. Try again.');
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Service is unavailable. Try again.');
     expect(screen.queryByText('Private dashboard')).toBeNull();
     expect(useAuth.getState().initialized).toBe(false);
-    expect(screen.getByRole('button', { name: 'Retry connection' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
   it('exposes labelled login controls and an accessible password visibility toggle', async () => {
     clearSession();

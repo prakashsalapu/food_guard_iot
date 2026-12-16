@@ -23,6 +23,13 @@ const limiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: '
 const accountLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false,
   keyGenerator: (req) => digest(typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : `source:${ipKeyGenerator(req.ip ?? 'unknown')}`),
   handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts.', requestId: res.locals.requestId }) });
+// Session restoration must not exhaust the shared credential-attempt budget.
+// Only validated cookies/CSRF reach this limiter; rotations retain the family key.
+const refreshLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: (_req, res) => res.locals.refreshContext!.familyId,
+  handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many session refreshes. Please wait and try again.', requestId: res.locals.requestId }) });
+const invalidRefreshLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts.', requestId: res.locals.requestId }) });
 const requireOrigin = (req: Request) => { if (!approvedOrigin(req)) throw new AuthError(403, 'FORBIDDEN', 'Origin is not allowed.'); };
 async function cookieSession(req: Request, allowConsumed = false) {
   const token = req.cookies?.[REFRESH_COOKIE] as string | undefined;
@@ -70,11 +77,18 @@ authRouter.get('/csrf', wrap(async (req, res) => {
   }
   res.json({ data: { csrfToken: csrfFor(session.id, session.refresh_digest) } });
 }));
-authRouter.post('/refresh', limiter, wrap(async (req, res) => {
-  requireOrigin(req);
-  const { token, session } = await cookieSession(req, true);
-  if (!csrfValid(req, session.id, session.refresh_digest)) throw new AuthError(403, 'FORBIDDEN', 'CSRF validation failed.');
-  const result = await refresh(token);
+authRouter.post('/refresh', async (req, res, next) => {
+  try {
+    requireOrigin(req);
+    const { token, session } = await cookieSession(req, true);
+    if (!csrfValid(req, session.id, session.refresh_digest)) throw new AuthError(403, 'FORBIDDEN', 'CSRF validation failed.');
+    res.locals.refreshContext = { token, familyId: session.family_id };
+    next();
+  } catch (error) {
+    await invalidRefreshLimiter(req, res, limitError => next(limitError || error));
+  }
+}, refreshLimiter, wrap(async (_req, res) => {
+  const result = await refresh(res.locals.refreshContext!.token);
   setRefreshCookie(res, result.token);
   res.json({ data: result.data });
 }));

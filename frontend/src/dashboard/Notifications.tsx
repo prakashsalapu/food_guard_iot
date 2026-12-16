@@ -35,6 +35,8 @@ export function Notifications() {
   const location = useLocation();
   const toastTimer = useRef<number | undefined>(undefined);
   const known = useRef<{ userId: string; ids: Set<string> } | null>(null);
+  const socketAuthRetries = useRef(0);
+  useEffect(() => { socketAuthRetries.current = 0; }, [userId]);
   useEffect(() => { setOpen(false); }, [location.key, userId]);
   useEffect(() => {
     if (!open) return;
@@ -93,7 +95,7 @@ export function Notifications() {
     const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token },
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     const refresh = () => { void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' }); };
-    socket.on('connect', refresh);
+    socket.on('connect', () => { socketAuthRetries.current = 0; refresh(); });
     socket.on('notification-created', refresh);
     // Socket.IO does not automatically reconnect after middleware rejection or
     // an explicit server disconnect (for example after access-token expiry).
@@ -101,10 +103,13 @@ export function Notifications() {
     let disposed = false;
     const authenticateAgain = () => {
       window.clearTimeout(retry);
+      if (disposed || socketAuthRetries.current >= 3) return;
+      const delay = 1000 * 2 ** socketAuthRetries.current;
+      socketAuthRetries.current += 1;
       retry = window.setTimeout(() => {
         void refreshSession().then(() => { if (!disposed) socket.connect(); })
           .catch(() => { if (!disposed && useAuth.getState().user?.id === userId) authenticateAgain(); });
-      }, 1000);
+      }, delay);
     };
     socket.on('connect_error', error => { if (error.message === 'UNAUTHENTICATED') authenticateAgain(); });
     socket.on('disconnect', reason => { if (reason === 'io server disconnect') authenticateAgain(); });

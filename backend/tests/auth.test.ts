@@ -9,6 +9,28 @@ const { env } = await import('../src/config/env.js');
 const { signAccess, verifyAccess, csrfFor, digest, approvedOrigin } = await import('../src/auth/security.js');
 const { registerSchema, password } = await import('../src/auth/schemas.js');
 const { requireOwner } = await import('../src/auth/middleware.js');
+const { getPrisma, disconnectDatabase } = await import('../src/database/client.js');
+
+test('database outages return 503 without misclassifying a valid bearer as expired', async () => {
+  const session = env.DATABASE_URL ? getPrisma().session : null;
+  const lookup = session?.findUnique;
+  if (session) session.findUnique = (() => Promise.reject(new Error('Database unavailable'))) as typeof session.findUnique;
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/me`, {
+      headers: { Authorization: `Bearer ${signAccess('user-id', 'session-id')}` },
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, 'TEMPORARILY_UNAVAILABLE');
+  } finally {
+    if (session && lookup) session.findUnique = lookup;
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    await disconnectDatabase();
+  }
+});
 
 test('public registration excludes admin and rejects mass assignment', () => {
   const input = { email: '  PERSON@Example.Org ', password: 'a secure password', role: 'DONOR', displayName: 'Person', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
@@ -19,6 +41,23 @@ test('public registration excludes admin and rejects mass assignment', () => {
   assert.equal(password.safeParse('12345678').success, true);
   assert.equal(password.safeParse('1234567').success, false);
   assert.equal(password.safeParse('😀'.repeat(20)).success, false);
+});
+
+test('invalid refresh attempts remain limited without exhausting login attempts', async () => {
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const root = `http://127.0.0.1:${address.port}/api/v1/auth`;
+  const headers = { Origin: env.FRONTEND_ORIGIN, 'Content-Type': 'application/json' };
+  try {
+    for (let attempt = 0; attempt < 21; attempt += 1) {
+      const response = await fetch(`${root}/refresh`, { method: 'POST', headers, body: '{}' });
+      assert.equal(response.status, attempt < 20 ? 401 : 429);
+    }
+    const login = await fetch(`${root}/login`, { method: 'POST', headers, body: '{}' });
+    assert.equal(login.status, 400);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
 });
 
 test('access tokens pin signature, audience, issuer and expiry', () => {

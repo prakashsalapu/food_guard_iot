@@ -7,41 +7,27 @@ import { useAuth } from './store';
 import { homePath, isOperational } from './contracts';
 import type { Role } from './contracts';
 import { CheckCircle2, Clock3, MailCheck, ShieldCheck } from 'lucide-react';
+import { StartupScreen } from './StartupScreen';
 
 export function SessionBoundary({ children }: { children: React.ReactNode }) {
-  const { initialized, loading, error } = useAuth();
+  const { initialized, error, reconnecting } = useAuth();
   const { pathname } = useLocation();
   useEffect(() => {
     void initializeSession();
   }, []);
   // Login must remain usable during bootstrap delays/outages. LoginPage displays
   // the bootstrap error; protected routes still wait for an authenticated session.
-  if (pathname === '/' || pathname === '/login') return children;
+  if (pathname === '/' || pathname === '/login' || pathname === '/admin/login' || pathname === '/register' || pathname.startsWith('/register/')) return children;
   if (!initialized)
     return (
-      <main className="session-screen" aria-busy={loading}>
-        <h1>FoodGuard</h1>
-        {error ? (
-          <>
-            <p role="alert">{error}</p>
-            <button
-              className="primary-button"
-              onClick={() => void initializeSession()}
-            >
-              Retry connection
-            </button>
-          </>
-        ) : (
-          <p role="status">Restoring your session...</p>
-        )}
-      </main>
+      <StartupScreen error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />
     );
   return children;
 }
 export function RequireAuth() {
   const { user, initialized } = useAuth();
   const { pathname } = useLocation();
-  if (!initialized) return <p role="status">Restoring your session...</p>;
+  if (!initialized) return <StartupScreen message="Restoring your session..." />;
   return user ? <Outlet /> : <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
 }
 export function RequireRole({ role }: { role: Role }) {
@@ -61,21 +47,11 @@ export function AccountLayout() {
   });
   if (current.isPending)
     return (
-      <main className="session-screen">
-        <p role="status">Checking account access...</p>
-      </main>
+      <StartupScreen message="Checking account access..." />
     );
-  if (current.isError)
+  if (current.isError && !current.data)
     return (
-      <main className="session-screen">
-        <p role="alert">{apiError(current.error).message}</p>
-        <button
-          className="primary-button"
-          onClick={() => void current.refetch()}
-        >
-          Retry
-        </button>
-      </main>
+      <StartupScreen error={apiError(current.error).message} retry={() => void current.refetch()} />
     );
   if (!user) return <Navigate to="/login" replace />;
   return <DashboardShell user={user} />;

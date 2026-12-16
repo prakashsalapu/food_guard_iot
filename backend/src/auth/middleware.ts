@@ -5,17 +5,23 @@ import { verifyAccess } from './security.js';
 import { operationalEligibility } from './eligibility.js';
 
 export type Principal = { id: string; sessionId?: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
-declare module 'express-serve-static-core' { interface Locals { principal?: Principal; requestId?: string } }
+declare module 'express-serve-static-core' { interface Locals { principal?: Principal; requestId?: string; refreshContext?: { token: string; familyId: string } } }
 export const authenticate: RequestHandler = async (req, res, next) => {
+  let identity: ReturnType<typeof verifyAccess>;
   try {
     const header = req.get('Authorization');
     if (!header?.startsWith('Bearer ') || header.slice(7).includes(' ')) throw new Error('Missing bearer token');
-    const { userId, sessionId } = verifyAccess(header.slice(7));
+    identity = verifyAccess(header.slice(7));
+  } catch { next(new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.')); return; }
+  try {
+    const { userId, sessionId } = identity;
     const session = await db().session.findUnique({ where: { id: sessionId }, include: { user: true } });
-    if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED') throw new Error('Inactive session');
+    if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED') throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
     res.locals.principal = { id: session.user.id, sessionId, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
     next();
-  } catch { next(new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.')); }
+  } catch (error) {
+    next(error instanceof AuthError ? error : new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Unable to connect. Please try again.'));
+  }
 };
 export const requireOperational: RequestHandler = (_req, res, next) => {
   const user = res.locals.principal;

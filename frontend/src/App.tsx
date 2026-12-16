@@ -45,7 +45,7 @@ import './dashboard/admin.css';
 function RouteFocus() {
   const { pathname } = useLocation();
   useEffect(() => {
-    document.title = `${pathname.split('/').filter(Boolean).join(' · ') || 'Welcome'} | FoodGuard`;
+    document.title = `${pathname.split('/').filter(Boolean).join(' \u00b7 ') || 'Welcome'} | FoodGuard`;
     const heading = document.querySelector('h1');
     if (heading) {
       heading.tabIndex = -1;

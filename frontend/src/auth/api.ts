@@ -75,8 +75,16 @@ let refreshing: Promise<void> | null = null;
 let initializing: Promise<void> | null = null;
 // Web Locks also serialize rotating-cookie commands across tabs. No token is persisted or broadcast.
 async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
-  if (typeof navigator !== 'undefined' && navigator.locks)
-    return navigator.locks.request('foodguard-auth-cookie', action);
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 75000);
+    try {
+      return await navigator.locks.request('foodguard-auth-cookie', { signal: controller.signal }, async () => {
+        clearTimeout(timer);
+        return action();
+      });
+    } finally { clearTimeout(timer); }
+  }
   // Do not silently drop cross-tab serialization on insecure or unsupported browsers.
   throw new UnsupportedSessionContext(
     'Use an up-to-date browser on HTTPS or localhost to access secure sessions.',
@@ -112,7 +120,8 @@ export function refreshSession(): Promise<void> {
   refreshing = cookieLock(async () => {
     if (epoch !== started) return;
     // Always bootstrap inside the lock: another tab may have rotated the shared cookie.
-    const bootstrap = await authTransport.get('/auth/csrf');
+    const bootstrap = await bootstrapSession(started);
+    if (epoch !== started) return;
     if (bootstrap.status === 204) throw new MissingSession();
     const csrf = z
       .object({ csrfToken: z.string().min(1) })
@@ -141,8 +150,24 @@ export function refreshSession(): Promise<void> {
     })
     .finally(() => {
       refreshing = null;
+      useAuth.setState({ reconnecting: false });
     });
   return refreshing;
+}
+// Retry only the read before rotation. Replaying a timed-out refresh POST can
+// reuse a consumed token and revoke its family when the first response was lost.
+async function bootstrapSession(started: number) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await authTransport.get('/auth/csrf', { timeout: 20000 });
+    } catch (error) {
+      const transient = axios.isAxiosError(error) && !axios.isCancel(error) &&
+        (!error.response || [408, 500, 502, 503, 504].includes(error.response.status));
+      if (!transient || attempt >= 2 || epoch !== started) throw error;
+      useAuth.setState({ reconnecting: true });
+      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
 }
 export function initializeSession(): Promise<void> {
   if (initializing) return initializing;
@@ -158,7 +183,8 @@ export function initializeSession(): Promise<void> {
           forget(hadSession ? 'Your session has expired. Please sign in again.' : null);
         return;
       }
-      useAuth.setState({ error: apiError(error).message });
+      if (!useAuth.getState().initialized)
+        useAuth.setState({ error: apiError(error).message });
     })
     .finally(() => {
       useAuth.setState({ loading: false });
@@ -196,10 +222,11 @@ accountClient.interceptors.response.use(
     // A wrong current password is a command failure, not an expired access token.
     if (config.url === '/me/change-password') throw error;
     if (config.authRetried) {
-      if (
-        config.headers.get('Authorization') ===
-        `Bearer ${useAuth.getState().accessToken}`
-      )
+      // Another tab can rotate again before this retry arrives. A rejected
+      // bearer alone does not prove the shared refresh session has expired.
+      const started = epoch;
+      const bootstrap = await cookieLock(() => authTransport.get('/auth/csrf'));
+      if (epoch === started && bootstrap.status === 204)
         forget('Your session has expired. Please sign in again.');
       throw error;
     }

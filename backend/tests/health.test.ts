@@ -15,6 +15,7 @@ test('Phase 2 health and error contracts survive database integration', async ()
     for (const path of ['/api/health', '/health/live']) {
       const response = await fetch(origin + path, { headers: { Origin: env.FRONTEND_ORIGIN } });
       assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
       assert.deepEqual(await response.json(), { data: { status: 'ok' } });
       assert.equal(response.headers.get('access-control-allow-origin'), env.FRONTEND_ORIGIN);
     }
