@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { accountClient, apiError } from '../auth/api';
+import { accountClient, apiError, refreshSession } from '../auth/api';
 import { useAuth } from '../auth/store';
 
 const notification = z.object({ id: z.string(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
@@ -34,6 +34,7 @@ export function Notifications() {
   const panelId = useId();
   const location = useLocation();
   const toastTimer = useRef<number | undefined>(undefined);
+  const known = useRef<{ userId: string; ids: Set<string> } | null>(null);
   useEffect(() => { setOpen(false); }, [location.key, userId]);
   useEffect(() => {
     if (!open) return;
@@ -62,6 +63,17 @@ export function Notifications() {
     toastTimer.current = window.setTimeout(() => setToast(''), 4500);
   }, []);
   const q = useQuery({ queryKey: ['private', 'notifications'], queryFn: async () => inbox.parse((await accountClient.get('/notifications')).data).data, enabled: !!user, refetchInterval: 30000 });
+  useEffect(() => {
+    if (!userId || !q.data) return;
+    const previous = known.current;
+    if (previous?.userId === userId && q.data.items.some(item => !item.readAt && !previous.ids.has(item.id)))
+      showToast('New FoodGuard update');
+    // Reconcile the durable inbox after live events, reconnects and fallback
+    // polling. Repeated socket events and read-state changes cannot repeat toasts.
+    const ids = previous?.userId === userId ? previous.ids : new Set<string>();
+    for (const item of q.data.items) ids.add(item.id);
+    known.current = { userId, ids };
+  }, [q.data, userId, showToast]);
   const mark = useMutation({ onError: (error) => showToast(apiError(error).message), mutationFn: (id: string) => accountClient.patch(`/notifications/${id}`, { read: true }), onSuccess: async (_response, id) => {
     await cache.cancelQueries({ queryKey: ['private', 'notifications'] });
     cache.setQueryData<z.infer<typeof inbox>['data']>(['private', 'notifications'], old => old && ({ items: old.items.map(item => item.id === id ? { ...item, readAt: new Date().toISOString() } : item), unread: Math.max(0, old.unread - (old.items.some(item => item.id === id && !item.readAt) ? 1 : 0)) }));
@@ -73,8 +85,7 @@ export function Notifications() {
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
   } });
   useEffect(() => {
-    // Same-origin production rewrites support Socket.IO HTTP polling. An explicit
-    // backend origin also permits a direct WebSocket upgrade.
+    // Production builds supply the API rewrite's backend origin for sockets.
     if (!token || !userId) return;
     const socketOrigin = import.meta.env.VITE_SOCKET_URL || new URL(
       accountClient.defaults.baseURL!, window.location.origin,
@@ -83,11 +94,24 @@ export function Notifications() {
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     const refresh = () => { void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' }); };
     socket.on('connect', refresh);
-    socket.on('notification-created', () => { showToast('New FoodGuard update'); refresh(); });
+    socket.on('notification-created', refresh);
+    // Socket.IO does not automatically reconnect after middleware rejection or
+    // an explicit server disconnect (for example after access-token expiry).
+    let retry: number | undefined;
+    let disposed = false;
+    const authenticateAgain = () => {
+      window.clearTimeout(retry);
+      retry = window.setTimeout(() => {
+        void refreshSession().then(() => { if (!disposed) socket.connect(); })
+          .catch(() => { if (!disposed && useAuth.getState().user?.id === userId) authenticateAgain(); });
+      }, 1000);
+    };
+    socket.on('connect_error', error => { if (error.message === 'UNAUTHENTICATED') authenticateAgain(); });
+    socket.on('disconnect', reason => { if (reason === 'io server disconnect') authenticateAgain(); });
     socket.on('delivery-updated', refresh);
     socket.on('location-updated', refresh);
     window.addEventListener('focus', refresh);
-    return () => { window.removeEventListener('focus', refresh); socket.disconnect(); };
+    return () => { disposed = true; window.clearTimeout(retry); window.removeEventListener('focus', refresh); socket.disconnect(); };
   }, [token, userId, cache, showToast]);
   if (!user) return null;
   const unread = q.data?.unread ?? 0;

@@ -37,36 +37,46 @@ export function startRealtime(server: HttpServer) {
   const databaseTime = () => getPrisma().$queryRaw<Array<{ time: Date }>>`SELECT clock_timestamp() AS time`;
   const overlapMs = 5 * 60_000;
   const seen = new Set<string>();
-  const ready = databaseTime().then(async rows => {
+  const initialize = async () => {
+    const rows = await databaseTime();
     const started = rows[0]!.time;
-    const existing = await getPrisma().notification.findMany({ where: { created_at: { gt: new Date(+started - overlapMs) } }, select: { id: true }, take: 5000 });
+    // Never mark events committed after startup as already delivered.
+    const existing = await getPrisma().notification.findMany({ where: { created_at: { gt: new Date(+started - overlapMs), lte: started } }, select: { id: true }, take: 5000 });
     for (const row of existing) seen.add(row.id);
     return started;
-  });
+  };
+  const ready = initialize().catch(() => undefined);
   let last: Date | undefined;
+  let polling = false;
   const timer = setInterval(async () => {
+    if (polling) return;
+    polling = true;
     try {
-      last ??= await ready;
+      // Retry initialization too if the database was unavailable at startup.
+      last ??= await ready ?? await initialize();
       const end = (await databaseTime())[0]!.time;
       const rows = await getPrisma().notification.findMany({ where: { created_at: { gt: new Date(+last - overlapMs), lte: end } }, orderBy: { created_at: 'asc' }, take: 5000 });
       for (const row of rows) {
         if (seen.has(row.id)) continue;
-        seen.add(row.id);
         const room = io.sockets.adapter.rooms.get(`user:${row.owner_id}`);
-        if (!room) continue;
-        for (const socketId of room) {
+        for (const socketId of room ?? []) {
           const socket = io.sockets.sockets.get(socketId);
           const principal = socket && await valid(socket.handshake.auth.accessToken);
           if (socket && principal?.id === row.owner_id) socket.emit('notification-created', { id: row.id, eventId: row.event_id });
           else socket?.disconnect(true);
         }
+        seen.add(row.id);
       }
       if (rows.length < 5000) last = end;
       else last = rows.at(-1)!.created_at;
       if (seen.size > 10000) { seen.clear(); for (const row of rows) seen.add(row.id); }
     } catch (error) { console.error('Notification polling failed:', error instanceof Error ? error.name : 'unknown error'); }
+    finally { polling = false; }
   }, 1500);
+  let dispatching = false;
   const events = setInterval(async () => {
+    if (dispatching) return;
+    dispatching = true;
     try {
       const rows = await getPrisma().outbox.findMany({ where: { channel: 'SOCKET', sent_at: null, next_attempt_at: { lte: new Date() } }, orderBy: { id: 'asc' }, take: 100 });
       for (const row of rows) {
@@ -86,6 +96,7 @@ export function startRealtime(server: HttpServer) {
         await getPrisma().outbox.updateMany({ where: { id: row.id, sent_at: null }, data: { sent_at: new Date() } });
       }
     } catch { /* Durable outbox is retried after recovery. */ }
+    finally { dispatching = false; }
   }, 1500);
   return async () => { clearInterval(timer); clearInterval(events); await io.close(); };
 }

@@ -71,6 +71,7 @@ let fixturesReady = false;
 let server:
   ReturnType<(typeof import('../src/app.js'))['app']['listen']> | undefined;
 let disconnect: (() => Promise<void>) | undefined;
+let stopRealtime: (() => Promise<void>) | undefined;
 let stage = 'connect';
 try {
   await admin.connect();
@@ -144,6 +145,8 @@ try {
     await admin.query(
       "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('COOKED','DEMO-1','{}',true,now())",
     );
+  }
+  if (crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B') || process.env.FG_TEST_GREP?.includes('Realtime workflow')) {
     await admin.query(
       "INSERT INTO capacities(orphanage_id,unit,maximum) SELECT id,'SERVING',100 FROM users WHERE email=$1",
       [accounts.ORPHANAGE],
@@ -164,6 +167,7 @@ try {
   fixturesReady = true;
   server = app.listen(5084, '127.0.0.1');
   await once(server, 'listening');
+  stopRealtime = (await import('../src/notifications/socket.js')).startRealtime(server);
   stage = 'real browser tests';
   await admin.end();
   setupClosed = true;
@@ -200,7 +204,8 @@ try {
   );
   process.exitCode = 1;
 } finally {
-  if (server)
+  if (stopRealtime) await stopRealtime();
+  if (server?.listening)
     await new Promise<void>((resolveClose, reject) =>
       server!.close((error) => (error ? reject(error) : resolveClose())),
     );
