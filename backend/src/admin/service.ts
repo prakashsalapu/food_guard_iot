@@ -1,3 +1,4 @@
+import { progressForJobs } from '../deliveries/progress.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { adminDb, donationSelect } from './repository.js';
 
@@ -18,9 +19,10 @@ export async function overview() {
   ]);
   const [recentDonations, recentDeliveries, recentUsers] = await Promise.all([
     db().donation.findMany({ take: 6, orderBy: { created_at: 'desc' }, select: donationSelect }),
-    db().delivery.findMany({ take: 6, orderBy: { request: { created_at: 'desc' } }, select: { id: true, status: true, request: { select: { created_at: true } }, donation: { select: { category: true } }, orphanage: { select: { profile: { select: { display_name: true } } } } } }),
+    db().delivery.findMany({ take: 6, orderBy: { request: { created_at: 'desc' } }, select: { id: true, status: true, checklist: true, pickup_at: true, completed_at: true, request: { select: { created_at: true } }, donation: { select: { category: true } }, orphanage: { select: { profile: { select: { display_name: true } } } } } }),
     db().user.findMany({ take: 6, orderBy: { created_at: 'desc' }, select: { id: true, email: true, role: true, created_at: true, profile: { select: { display_name: true } } } }),
   ]);
+  const progressById = await progressForJobs(db(), recentDeliveries);
   const [donationMonths, deliveryMonths] = await Promise.all([
     db().$queryRaw<Array<{ month: Date; count: bigint }>>(Prisma.sql`SELECT date_trunc('month', created_at) AS month, count(*)::bigint AS count FROM donations WHERE created_at >= ${start} GROUP BY 1 ORDER BY 1`),
     db().$queryRaw<Array<{ month: Date; count: bigint }>>(Prisma.sql`SELECT date_trunc('month', completed_at) AS month, count(*)::bigint AS count FROM deliveries WHERE completed_at >= ${start} AND status = 'DELIVERED' GROUP BY 1 ORDER BY 1`),
@@ -41,7 +43,7 @@ export async function overview() {
     totals: { users: roles.reduce((sum, r) => sum + r._count._all, 0), donors: roleCount.DONOR ?? 0, volunteers: roleCount.VOLUNTEER ?? 0, orphanages: roleCount.ORPHANAGE ?? 0, donations: donationStates.reduce((sum, r) => sum + r._count._all, 0), availableDonations: donationCount.AVAILABLE ?? 0, reservedDonations: donationCount.RESERVED ?? 0, activeDeliveries: deliveryStates.filter(r => !['DELIVERED', 'REJECTED', 'CANCELLED'].includes(r.status)).reduce((sum, r) => sum + r._count._all, 0), completedDeliveries: deliveryCount.DELIVERED ?? 0, cancelledOrRejectedDeliveries: (deliveryCount.CANCELLED ?? 0) + (deliveryCount.REJECTED ?? 0), openAlerts, enabledDevices },
     distribution: roles.map(r => ({ name: r.role, count: r._count._all })), months,
     recentDonations: recentDonations.map(donationDto),
-    recentDeliveries: recentDeliveries.map(d => ({ id: d.id, status: d.status, createdAt: d.request.created_at, category: d.donation.category, orphanage: d.orphanage.profile?.display_name ?? null })),
+    recentDeliveries: recentDeliveries.map(d => { const progress = progressById.get(d.id)!; return { id: d.id, status: d.status, progressStatus: progress.current, progress, createdAt: d.request.created_at, category: d.donation.category, orphanage: d.orphanage.profile?.display_name ?? null }; }),
     recentUsers: recentUsers.map(u => ({ id: u.id, email: u.email, role: u.role, createdAt: u.created_at, displayName: u.profile?.display_name ?? null })),
   };
 }

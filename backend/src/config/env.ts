@@ -19,10 +19,14 @@ const schema = z.object({
   GEOCODING_BASE_URL: z.url().refine(value => new URL(value).origin === 'https://api.geoapify.com', 'Use the HTTPS Geoapify API endpoint.').optional(),
   GEOCODING_API_KEY: z.string().min(1).optional(),
   MATCH_RADIUS_M: z.coerce.number().int().positive().max(100000).default(5000),
+  // Device checks remain the default; bypass is an explicit supervised local opt-in.
+  IOT_REQUIRED: z.enum(['true', 'false']).default('true').transform(value => value === 'true'),
+  SUPERVISED_DEMO: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   DEVICE_ENVIRONMENT: z.enum(['PHYSICAL', 'SIMULATED']).default('PHYSICAL'),
   RECEIPT_SMTP_URL: z.url().refine(value => new URL(value).protocol === 'smtps:', 'Use TLS SMTP.').optional(),
   RECEIPT_EMAIL_FROM: z.email().optional(),
 }).superRefine((value, ctx) => {
+  if (!value.IOT_REQUIRED && (!value.SUPERVISED_DEMO || value.NODE_ENV === 'production')) ctx.addIssue({ code: 'custom', path: ['IOT_REQUIRED'], message: 'Hardware bypass requires SUPERVISED_DEMO=true in development or test.' });
   if (value.NODE_ENV === 'production' && !value.JWT_SECRET) ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET is required in production.' });
   if (value.NODE_ENV === 'production' && !value.FRONTEND_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['FRONTEND_ORIGIN'], message: 'Production frontend origin requires HTTPS.' });
   if (value.COOKIE_SAME_SITE === 'none' && !value.FRONTEND_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['COOKIE_SAME_SITE'], message: 'Cross-site cookies require HTTPS.' });

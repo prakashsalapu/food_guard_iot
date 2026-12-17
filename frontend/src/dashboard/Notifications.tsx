@@ -9,7 +9,7 @@ import { accountClient, apiError, refreshSession } from '../auth/api';
 import { useAuth } from '../auth/store';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
 
-const notification = z.object({ id: z.string(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
+const notification = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
 const inbox = z.object({ data: z.object({ items: z.array(notification), unread: z.number() }) });
 type Item = z.infer<typeof notification>;
 const title = (kind: string) => (({ DONATION_AVAILABLE: 'Food available nearby', DONATION_RESERVED: 'Food reserved', DELIVERY_AVAILABLE: 'Delivery task nearby', 'delivery-updated': 'Delivery updated', delivery_claimed: 'Volunteer assigned', pickup: 'Food picked up', receipt: 'Delivery completed', reject: 'Delivery rejected' }) as Record<string, string>)[kind] ?? kind.replaceAll('_', ' ').replaceAll('-', ' ');
@@ -40,6 +40,8 @@ export function Notifications() {
   const toastTimer = useRef<number | undefined>(undefined);
   const known = useRef<{ userId: string; ids: Set<string> } | null>(null);
   const socketAuthRetries = useRef(0);
+  const liveEvents = useRef(new Set<string>());
+  useEffect(() => { liveEvents.current.clear(); }, [userId]);
   useEffect(() => { socketAuthRetries.current = 0; }, [userId]);
   useEffect(() => {
     if (!userId || !pushConfigured) return;
@@ -85,7 +87,7 @@ export function Notifications() {
   useEffect(() => {
     if (!userId || !q.data) return;
     const previous = known.current;
-    if (previous?.userId === userId && q.data.items.some(item => !previous.ids.has(item.id))) {
+    if (previous?.userId === userId && q.data.items.some(item => !previous.ids.has(item.id) && (!item.eventId || !liveEvents.current.has(item.eventId)))) {
       // REST inbox polling must also recover discovery when live transport is down.
       void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && !['notifications', 'current-user'].includes(String(query.queryKey[1])) });
     }
@@ -116,8 +118,16 @@ export function Notifications() {
     const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token },
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     const refresh = () => { void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' }); };
+    const deliveryEvent = (event?: { eventId?: string }) => {
+      if (event?.eventId) {
+        if (liveEvents.current.has(event.eventId)) return;
+        if (liveEvents.current.size >= 1000) liveEvents.current.clear();
+        liveEvents.current.add(event.eventId);
+      }
+      refresh();
+    };
     socket.on('connect', () => { socketAuthRetries.current = 0; refresh(); });
-    socket.on('notification-created', refresh);
+    socket.on('notification-created', deliveryEvent);
     // Socket.IO does not automatically reconnect after middleware rejection or
     // an explicit server disconnect (for example after access-token expiry).
     let retry: number | undefined;
@@ -134,8 +144,18 @@ export function Notifications() {
     };
     socket.on('connect_error', error => { if (error.message === 'UNAUTHENTICATED') authenticateAgain(); });
     socket.on('disconnect', reason => { if (reason === 'io server disconnect') authenticateAgain(); });
-    socket.on('delivery-updated', refresh);
-    socket.on('location-updated', refresh);
+    socket.onAny((eventName, event) => {
+      if (eventName !== 'location-updated' && eventName !== 'notification-created' && event?.deliveryId) deliveryEvent(event);
+    });
+    socket.on('location-updated', (event: { deliveryId?: string }) => {
+      if (!event?.deliveryId) return;
+      // GPS changes only the point and route. Reloading every dashboard query on
+      // each fix needlessly competes with delivery commands for database slots.
+      void cache.invalidateQueries({ queryKey: ['private', 'volunteer', 'location', event.deliveryId] });
+      const routeKey = ['private', 'delivery-road-route', event.deliveryId];
+      if (Date.now() - (cache.getQueryState(routeKey)?.dataUpdatedAt ?? 0) >= 15000)
+        void cache.invalidateQueries({ queryKey: routeKey });
+    });
     window.addEventListener('focus', refresh);
     return () => { disposed = true; window.clearTimeout(retry); window.removeEventListener('focus', refresh); socket.disconnect(); };
   }, [token, userId, cache, showToast]);

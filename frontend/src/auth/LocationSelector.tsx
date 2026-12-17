@@ -39,11 +39,9 @@ export function LocationSelector({ value, onChange, error, role }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [accuracy, setAccuracy] = useState<number>();
-  const [denied, setDenied] = useState(false);
   function locate() {
     if (!window.isSecureContext) { setMessage('Location requires HTTPS or localhost. Choose a location on the map.'); return; }
     if (!navigator.geolocation) { setMessage('This browser does not support location access. Choose a location on the map.'); return; }
-    if (denied) { setMessage('Location permission was denied. Change browser permissions or choose a location on the map.'); return; }
     setBusy(true);
     setMessage('Finding your location…');
     navigator.geolocation.getCurrentPosition(position => {
@@ -63,7 +61,6 @@ export function LocationSelector({ value, onChange, error, role }: {
         : 'Device location is less precise than 5 metres. Try again or choose the point manually on the map.');
     }, failure => {
       setBusy(false);
-      if (failure.code === 1) setDenied(true);
       setMessage(failure.code === 1 ? 'Location permission was denied. Choose a location on the map.' :
         failure.code === 3 ? 'Location request timed out. Try again or choose a location on the map.' :
           'Your location is unavailable. Try again or choose a location on the map.');

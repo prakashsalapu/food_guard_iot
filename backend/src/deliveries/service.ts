@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import type { z } from 'zod';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Principal } from '../auth/middleware.js';
@@ -5,6 +6,7 @@ import { geographyPoint } from '../database/geography.js';
 import { paging, unpack } from '../allocation/schemas.js';
 import { cursorSchema } from '../donations/schemas.js';
 import type { Tx } from '../donations/repository.js';
+import { deliveryProgress } from './progress.js';
 import { actions } from './lifecycle.js';
 import { enforceHold } from './monitoring.js';
 import { notifyAvailableTasks } from '../notifications/matching.js';
@@ -75,15 +77,14 @@ export function detail(p: Principal, id: string, trace: string) {
     const [addresses] = precise
       ? await tx.$queryRaw<object[]>`SELECT d.pickup_address AS "pickupAddress",
      ST_Y(d.pickup_point::geometry) AS "pickupLat",ST_X(d.pickup_point::geometry) AS "pickupLng",
+     donor.display_name AS "donorName", o.display_name AS "recipientName",
      o.address AS "dropoffAddress", ST_Y(o.service_point::geometry) AS "dropoffLat",ST_X(o.service_point::geometry) AS "dropoffLng",
      CASE WHEN o.contact_consent THEN o.adult_contact END AS "recipientContact",
      CASE WHEN donor.contact_consent THEN donor.adult_contact END AS "donorContact"
      FROM donations d JOIN profiles donor ON donor.user_id=d.donor_id JOIN profiles o ON o.user_id=${j.orphanage_id}::uuid WHERE d.id=${j.donation_id}::uuid`
       : [];
     const volunteer =
-      precise &&
-      j.volunteer_id &&
-      ['DONOR', 'ORPHANAGE', 'ADMIN'].includes(p.role)
+      j.volunteer_id
         ? await tx.profile.findUnique({
             where: { user_id: j.volunteer_id },
             select: { display_name: true, adult_contact: true, contact_consent: true },
@@ -101,19 +102,25 @@ export function detail(p: Principal, id: string, trace: string) {
           },
         })
       : null;
-    return {
-      id,
-      status: j.status,
-      version: j.version,
-      donationId: j.donation_id,
-      category: j.donation.category,
-      timeline: [
+    const timeline = [
         ...(await tx.auditLog.findMany({ where: { entity_type: 'DONATION', entity_id: j.donation_id, from_state: null, to_state: 'AVAILABLE', timestamp: { lte: j.request.created_at } }, select: { id: true, to_state: true, timestamp: true }, orderBy: [{ timestamp: 'asc' }, { id: 'asc' }], take: 1 })),
         { id: j.request_id, to_state: 'RESERVED', timestamp: j.request.created_at },
         ...(await tx.auditLog.findMany({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: { not: null } },
           select: { id: true, from_state: true, to_state: true, timestamp: true }, orderBy: [{ timestamp: 'asc' }, { id: 'asc' }] })).filter(e => e.to_state !== e.from_state),
-      ],
-      volunteerContact: volunteer?.contact_consent ? volunteer.adult_contact : null,
+      ];
+    const progress = deliveryProgress(j, timeline);
+    const hold = j.status === 'HOLD' ? await tx.auditLog.findFirst({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: 'HOLD' }, orderBy: [{ timestamp: 'desc' }, { id: 'desc' }], select: { reason: true } }) : null;
+    return {
+      id,
+      status: j.status,
+      progressStatus: progress.current,
+      holdReason: hold?.reason ?? null,
+      progress,
+      timeline,
+      version: j.version,
+      donationId: j.donation_id,
+      category: j.donation.category,
+      volunteerContact: precise && volunteer?.contact_consent ? volunteer.adult_contact : null,
       volunteer: volunteer ? { displayName: volunteer.display_name } : null,
       outcome: outcome
         ? {
@@ -142,22 +149,23 @@ export function detail(p: Principal, id: string, trace: string) {
               : {}),
           }
         : null,
-      latestCaptureAt: m.capturedAt,
-      quality: m.quality,
+      iotRequired: env.IOT_REQUIRED,
+      latestCaptureAt: env.IOT_REQUIRED ? m.capturedAt : null,
+      quality: env.IOT_REQUIRED ? m.quality : null,
       risk:
         j.status === 'HOLD'
           ? 'HOLD'
-          : m.cause || !m.quality
+          : !env.IOT_REQUIRED || m.cause || !m.quality
             ? 'UNKNOWN'
             : m.warning
               ? 'WARNING'
               : 'MONITORING',
       permittedActions: expiredBeforePickup
         ? []
-        : actions(p, j).filter(
+        : actions(p, j).filter(a => a !== 'heading' || !(j.checklist && typeof j.checklist === 'object' && !Array.isArray(j.checklist) && j.checklist.headingToPickupAt)).filter(
             (a) =>
-              !['resume', 'receipt'].includes(a) ||
-              (!m.critical && !m.cause && m.quality === 'COMPLETE'),
+              !['resume', 'receipt', 'demo-receipt'].includes(a) ||
+              (!m.critical && !m.cause && (!env.IOT_REQUIRED || m.quality === 'COMPLETE')),
           ),
       ...addresses,
     };
@@ -165,8 +173,8 @@ export function detail(p: Principal, id: string, trace: string) {
 }
 function gpsAccess(p: Principal, j: Job) {
   if (!related(p, j)) throw denied();
-  if (!['IN_TRANSIT', 'HOLD'].includes(j.status))
-    throw conflict('Location is available during custody.');
+  if (!['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(j.status))
+    throw conflict('Location is available during an assigned delivery.');
 }
 export function postLocation(
   p: Principal,
@@ -181,7 +189,9 @@ export function postLocation(
       { id: string; capturedAt: Date }[]
     >(Prisma.sql`INSERT INTO location_history
       (delivery_id,volunteer_id,captured_at,point,accuracy_m) SELECT j.id,${p.id}::uuid,${b.capturedAt}::timestamptz,${geographyPoint({ lat: b.lat, lng: b.lng })},${b.accuracyM}
-      FROM deliveries j WHERE j.id=${id}::uuid AND ${b.capturedAt}::timestamptz BETWEEN j.pickup_at AND clock_timestamp()
+      FROM deliveries j JOIN food_requests r ON r.id=j.request_id
+      WHERE j.id=${id}::uuid AND j.volunteer_id=${p.id}::uuid
+      AND ${b.capturedAt}::timestamptz BETWEEN GREATEST(r.created_at,COALESCE((j.checklist->>'headingToPickupAt')::timestamptz,j.pickup_at,clock_timestamp())) AND clock_timestamp()
       ON CONFLICT DO NOTHING RETURNING id,captured_at AS "capturedAt"`);
     if (!row)
       throw conflict(
@@ -206,7 +216,10 @@ export function locations(
   latest: boolean,
 ) {
   return operation(p, roles, async (tx) => {
-    gpsAccess(p, await lockedJob(tx, id));
+    const job = await lockedJob(tx, id);
+    gpsAccess(p, job);
+    const heading = job.checklist && typeof job.checklist === 'object' && !Array.isArray(job.checklist) ? job.checklist.headingToPickupAt : null;
+    const started = typeof heading === 'string' ? heading : job.pickup_at;
     const c = unpack(q.cursor, cursorSchema);
     const rows = await tx.$queryRaw<
       {
@@ -222,7 +235,8 @@ export function locations(
       SELECT id,captured_at AS "capturedAt",accuracy_m AS "accuracyM",ST_Y(point::geometry) AS lat,ST_X(point::geometry) AS lng,
       captured_at < clock_timestamp()-interval '60 seconds' AS stale,
       to_char(captured_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
-      FROM location_history WHERE delivery_id=${id}::uuid
+      FROM location_history WHERE delivery_id=${id}::uuid AND volunteer_id=${job.volunteer_id}::uuid
+      AND captured_at>=COALESCE(${started}::timestamptz,clock_timestamp())
       ${c ? Prisma.sql`AND (captured_at,id)<(${c.createdAt}::timestamptz,${c.id}::uuid)` : Prisma.empty}
       ORDER BY captured_at DESC,id DESC LIMIT ${latest ? 1 : q.limit + 1}`);
     return latest ? { data: rows[0] ?? null } : paginated(rows, q.limit);
@@ -243,7 +257,7 @@ export function alerts(p: Principal, id: string, q: z.output<typeof paging>) {
         ruleVersion: string;
       }[]
     >(Prisma.sql`
-      SELECT a.id,a.cause,a.severity,a.status,r.version AS "ruleVersion",
+      SELECT a.id,a.cause,CASE WHEN NOT ${env.IOT_REQUIRED} AND a.cause IN ('MONITORING_UNAVAILABLE','MONITORING_STALE') THEN 'INFO' ELSE a.severity::text END AS severity,a.status,r.version AS "ruleVersion",
         to_char(a.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
       FROM alerts a JOIN risk_rules r ON r.id=a.rule_id WHERE a.delivery_id=${id}::uuid
         ${c ? Prisma.sql`AND (a.created_at,a.id)<(${c.createdAt}::timestamptz,${c.id}::uuid)` : Prisma.empty}

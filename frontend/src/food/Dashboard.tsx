@@ -9,6 +9,8 @@ import { CategoryDonutChart, CountBarChart } from '../dashboard/Charts';
 import { allDeliveries, allDonations, allRequests } from '../dashboard/data';
 import { amount, categories, foodApi, foodKeys, label, localTime } from './api';
 import { deliveryApi, keys } from '../volunteer/api';
+import { DeliveryProgress } from '../deliveries/Enhancements';
+import { DemoRecipientDashboard } from '../deliveries/Participant';
 import { DonorDashboard } from './DonorDashboard';
 import type { Workspace } from './Lists';
 
@@ -90,7 +92,7 @@ function OrphanageDashboard() {
     </div>
     <div className="fg-dashboard-columns">
       <DashboardPanel title={donor ? 'Delivery tracking' : 'Incoming deliveries'} to={`/${role}/deliveries`}>
-        {deliveries.isPending ? <Skeleton label="Loading deliveries" /> : deliveries.isError ? <ErrorState message="Deliveries unavailable" retry={() => void deliveries.refetch()} /> : deliveryRows.length ? <ul className="fg-record-list">{deliveryRows.slice(0, 4).map((row) => <li key={row.id}><div><strong>{label(row.category)} · {amount(row.quantity, row.unit)}</strong><small>{label(row.status)} · Use by {localTime(row.useBy)} ? <ExpiryCountdown useBy={row.useBy} /></small></div><Link to={`/${role}/deliveries/${row.id}`}>Track</Link></li>)}</ul> : <EmptyState title="No active deliveries" description="Assigned deliveries will appear here." />}
+        {deliveries.isPending ? <Skeleton label="Loading deliveries" /> : deliveries.isError ? <ErrorState message="Deliveries unavailable" retry={() => void deliveries.refetch()} /> : deliveryRows.length ? <ul className="fg-record-list">{deliveryRows.slice(0, 4).map((row) => <li key={row.id}><div><strong>{label(row.category)} · {amount(row.quantity, row.unit)}</strong><small>{label(row.status)} · Use by {localTime(row.useBy)} ? <ExpiryCountdown useBy={row.useBy} /></small></div><DeliveryProgress delivery={row} />{!donor && row.status === 'IN_TRANSIT' && <DemoRecipientDashboard id={row.id} />}<Link to={`/${role}/deliveries/${row.id}`}>Track</Link></li>)}</ul> : <EmptyState title="No active deliveries" description="Assigned deliveries will appear here." />}
       </DashboardPanel>
       <DashboardPanel title={donor ? 'Quick actions' : 'Nearby food'} to={donor ? undefined : '/orphanage/nearby'}>
         {donor ? <div className="fg-quick-actions"><Link to="/donor/create-donation">Donate Food Now</Link><Link to="/donor/donations">View My Donations</Link><Link to="/donor/requests">View Requests</Link><Link to="/donor/deliveries">Track Deliveries</Link></div> : nearby.isPending ? <Skeleton label="Loading nearby food" /> : nearby.isError ? <ErrorState message="Nearby food unavailable" retry={() => void nearby.refetch()} /> : nearby.data.data.length ? <ul className="fg-record-list">{nearby.data.data.slice(0, 4).map((row) => <li key={row.id}><div><strong>{row.description}</strong><small>{amount(row.quantity, row.unit)} · Use by {localTime(row.useBy)} ? <ExpiryCountdown useBy={row.useBy} /></small></div><Link to={`/orphanage/donations/${row.id}`}>View food</Link></li>)}</ul> : <EmptyState title="No eligible food nearby" description="Check your capacity and return later." />}

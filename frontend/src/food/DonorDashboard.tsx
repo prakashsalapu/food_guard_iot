@@ -1,3 +1,4 @@
+import { DeliveryProgress } from '../deliveries/Enhancements';
 import { ExpiryCountdown } from './ExpiryCountdown';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -338,7 +339,7 @@ export function DonorDashboard() {
                       <ExpiryCountdown useBy={row.useBy} />
                     </small>
                   </div>
-                  <Link to={`/donor/deliveries/${row.id}`}>Track</Link>
+                  <DeliveryProgress delivery={row} /><Link to={`/donor/deliveries/${row.id}`}>Track</Link>
                 </li>
               ))}
             </ul>

@@ -19,7 +19,7 @@ export const pointSchema = z.strictObject({
   lng: z.number('Enter a longitude.').finite().min(-180).max(180),
 });
 const displayName = z.string().trim().min(1, 'Enter a display name.').max(160);
-const adultContact = z.string().regex(/^\d{7,15}$/, 'Enter a phone number with 7 to 15 digits.');
+const adultContact = z.string().trim().regex(/^(?:\+91)?[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number, optionally prefixed with +91.');
 export const loginSchema = z.strictObject({
   email: z.string().trim().pipe(email),
   password: z.string().min(1, 'Enter your password.'),

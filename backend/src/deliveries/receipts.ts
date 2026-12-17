@@ -18,6 +18,10 @@ import {
   type Job,
 } from './repository.js';
 import { enforceHold } from './monitoring.js';
+import { demoChallenge } from './schemas.js';
+import { event } from './repository.js';
+
+export const demoHandover = () => !env.IOT_REQUIRED && env.SUPERVISED_DEMO && env.NODE_ENV !== 'production';
 
 const unavailable = () =>
   new AuthError(
@@ -72,7 +76,9 @@ export async function issueCode(
   id: string,
   trace: string,
   send = receiptMail.send,
+  confirmation?: { manualSafetyConfirmed: true; inspection: string },
 ) {
+  if (demoHandover()) demoChallenge.parse(confirmation);
   const result = await operation(p, ['ORPHANAGE'], async (tx) => {
     const j = await lockedJob(tx, id);
     if (j.orphanage_id !== p.id) throw denied();
@@ -94,7 +100,7 @@ export async function issueCode(
       data: { invalidated_at: at },
     });
     const challenge = randomUUID(),
-      otp = randomInt(1000000).toString().padStart(6, '0');
+      otp = randomInt(demoHandover() ? 10000 : 1000000).toString().padStart(demoHandover() ? 4 : 6, '0');
     await tx.receiptChallenge.create({
       data: {
         id: challenge,
@@ -104,14 +110,17 @@ export async function issueCode(
         expires_at: new Date(+at + 600000),
       },
     });
+    if (demoHandover()) await event(tx, j, p.id, trace, 'delivery-updated', 'Recipient manual safety confirmation: ' + confirmation!.inspection);
     const { email } = await tx.user.findUniqueOrThrow({
       where: { id: p.id },
       select: { email: true },
     });
-    return { email, otp };
+    return { email, otp, expiresAt: new Date(+at + 600000).toISOString() };
   });
   if (!result) throw conflict();
+  if (demoHandover()) return { demoCode: result.otp, expiresAt: result.expiresAt };
   await send(result.email, result.otp);
+  return {};
 }
 export async function verifyCode(tx: Tx, j: Job, otp: string) {
   const at = await now(tx);

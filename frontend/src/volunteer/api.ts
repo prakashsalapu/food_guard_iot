@@ -5,6 +5,11 @@ import { categories, units } from '../food/api';
 import { queryClient } from '../lib/query-client';
 
 export const terminal = ['DELIVERED', 'REJECTED', 'CANCELLED'] as const;
+export const progressSchema = z.object({
+  current: z.string(), phase: z.string(), label: z.string(), timestamp: z.string().nullable(),
+  steps: z.array(z.object({ id: z.string(), label: z.string(), state: z.enum(['completed', 'active', 'pending', 'blocked']), timestamp: z.string().nullable() })),
+  events: z.array(z.object({ state: z.string(), timestamp: z.string().nullable() })),
+});
 const status = z.enum([
   'AWAITING_CLAIM',
   'ASSIGNED',
@@ -14,6 +19,7 @@ const status = z.enum([
   ...terminal,
 ]);
 const base = z.object({
+  progress: progressSchema.optional(),
   id: z.uuid(),
   status,
   version: z.number(),
@@ -22,16 +28,22 @@ const base = z.object({
   useBy: z.string(),
 });
 const job = base.extend({
+  progressStatus: z.string().optional(),
   category: z.enum(categories),
   distanceM: z.number().nullable(),
   createdAt: z.string(),
+  photoId: z.uuid().nullish(),
+  donorName: z.string().nullish(),
+  volunteerName: z.string().nullish(),
 });
 const mode = z.enum(['SIMULATED', 'PHYSICAL']);
 const detail = base.extend({
+  progressStatus: z.string().optional(),
+  holdReason: z.string().nullish(),
   category: job.shape.category.optional(),
   distanceM: job.shape.distanceM.optional(),
   donationId: z.uuid().optional(),
-  volunteer: z.object({ displayName: z.string() }).nullish(),
+  volunteer: z.object({ displayName: z.string().nullable() }).nullish(),
   outcome: z
     .object({
       acceptedQuantity: z.string(),
@@ -49,10 +61,13 @@ const detail = base.extend({
   pickupLng: z.number().optional(),
   dropoffLat: z.number().optional(),
   dropoffLng: z.number().optional(),
+  donorName: z.string().nullish(),
+  recipientName: z.string().nullish(),
   donorContact: z.string().nullish(),
   recipientContact: z.string().nullish(),
   volunteerContact: z.string().nullish(),
   timeline: z.array(z.object({ id: z.string(), to_state: z.string().nullable(), timestamp: z.string() })).optional(),
+  iotRequired: z.boolean().default(true),
   mode: mode.nullish(),
   assignment: z
     .object({
@@ -124,13 +139,15 @@ export const deliveryApi = {
           .data.data,
       ),
   unpair: (id: string) => accountClient.delete(path(id) + '/device-assignment'),
-  receiptCode: (id: string) =>
-    accountClient.post(path(id) + '/receipt-code', {}),
+  receiptCode: (id: string, confirmation?: { manualSafetyConfirmed: true; inspection: string }) =>
+    accountClient.post(path(id) + '/receipt-code', confirmation ?? {}),
+  resume: (id: string, key: string, body: { inspection: string; disposition: string }) =>
+    accountClient.post(path(id) + '/resume', body, { headers: { 'Idempotency-Key': key } }),
   handover: (
     id: string,
-    action: 'receipt' | 'reject',
+    action: 'receipt' | 'demo-receipt' | 'reject',
     key: string,
-    body: { inspection: string; quantity: string; unit: Delivery['unit'] } & (
+    body: { inspection: string; quantity: string; unit: Delivery['unit']; manualSafetyConfirmed?: boolean } & (
       { otp: string } | { reason: string; disposalOutcome: string }
     ),
   ) =>
@@ -139,9 +156,10 @@ export const deliveryApi = {
     }),
   command: (
     id: string,
-    action: 'claim' | 'pickup' | 'hold' | 'release',
+    action: 'claim' | 'heading' | 'transit' | 'pickup' | 'hold' | 'release',
     key: string,
     reason?: string,
+    manualSafetyConfirmed?: boolean,
   ) =>
     accountClient.post(
       path(id) + '/' + action,
@@ -149,6 +167,7 @@ export const deliveryApi = {
         ? {
             checklist: { identityChecked: true, packagingInspected: true },
             packagingCondition: 'INTACT',
+            ...(manualSafetyConfirmed ? { manualSafetyConfirmed } : {}),
           }
         : reason === undefined
           ? {}

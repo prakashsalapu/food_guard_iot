@@ -13,6 +13,46 @@ vi.mock('../pwa/push', () => ({ pushConfigured: false, enablePush: vi.fn(), list
 vi.mock('../auth/api', () => ({ accountClient: { defaults: { baseURL: 'http://localhost:5000/api/v1' }, get: async () => ({ data: { data: { items: [...live.items], unread: live.items.filter(item => !item.readAt).length } } }) }, apiError: () => ({ message: 'Unavailable' }), refreshSession: vi.fn() }));
 
 afterEach(() => { cleanup(); live.handlers.clear(); live.items = []; useAuth.setState({ user: null, accessToken: null }); });
+
+it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'] as const)('%s receives synchronized delivery progress without refreshing the page', async role => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  useAuth.setState({ user: { id: 'participant', role, approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  let status = 'Accepted';
+  const load = vi.fn(async () => status);
+  function Progress() {
+    const q = useQuery({ queryKey: ['private', role, 'delivery', 'id'], queryFn: load });
+    return <span>{q.data}</span>;
+  }
+  render(<QueryClientProvider client={client}><MemoryRouter><Notifications /><Progress /></MemoryRouter></QueryClientProvider>);
+  await screen.findByText('Accepted');
+  for (const next of ['Heading to Pickup', 'Picked Up', 'On Hold', 'Resumed', 'In Transit', 'Delivered']) {
+    status = next;
+    act(() => { live.handlers.get('delivery-updated')?.(); });
+    await screen.findByText(next);
+  }
+  expect(load).toHaveBeenCalledTimes(7);
+});
+
+it('GPS events refresh authorized location and route without reloading every dashboard query', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  useAuth.setState({ user: { id: 'participant', role: 'DONOR', approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  let point = 'First fix';
+  const location = vi.fn(async () => point), route = vi.fn(async () => point), dashboard = vi.fn(async () => 'Dashboard');
+  function Tracking() {
+    const gps = useQuery({ queryKey: keys.location('delivery'), queryFn: location });
+    const road = useQuery({ queryKey: ['private', 'delivery-road-route', 'delivery'], queryFn: route });
+    useQuery({ queryKey: ['private', 'donor', 'summary'], queryFn: dashboard });
+    return <><span>{gps.data}</span><span>{road.data}</span></>;
+  }
+  render(<QueryClientProvider client={client}><MemoryRouter><Notifications /><Tracking /></MemoryRouter></QueryClientProvider>);
+  await screen.findAllByText('First fix');
+  point = 'Updated GPS';
+  act(() => { (live.handlers.get('location-updated') as unknown as (event: object) => void)({ deliveryId: 'delivery' }); });
+  await screen.findByText('Updated GPS');
+  expect(location).toHaveBeenCalledTimes(2);
+  expect(route).toHaveBeenCalledTimes(1);
+  expect(dashboard).toHaveBeenCalledTimes(1);
+});
 it('a cancellation socket event refreshes active delivery and participant detail queries', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   useAuth.setState({ user: { id: 'user', role: 'VOLUNTEER', approval: 'APPROVED', verified: true }, accessToken: 'token' });

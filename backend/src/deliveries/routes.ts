@@ -24,24 +24,31 @@ const challengeLimit = rateLimit({
 deliveryRouter.patch('/volunteers/me/availability', ...guards, c.availability);
 deliveryRouter.get('/deliveries', ...guards, c.list);
 deliveryRouter.get('/deliveries/:id', ...guards, c.detail);
-deliveryRouter.get('/deliveries/:id/route', ...guards, challengeLimit, async (req, res) => {
+// Route refreshes must not consume the recipient's receipt-attempt budget.
+const routeLimit = rateLimit({ windowMs: 60000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });
+deliveryRouter.get('/deliveries/:id/route', ...guards, routeLimit, async (req, res) => {
   const delivery = await detail(res.locals.principal!, z.uuid().parse(req.params.id), res.locals.requestId!);
   const points = z.object({ pickupLat: z.number(), pickupLng: z.number(), dropoffLat: z.number(), dropoffLng: z.number() }).safeParse(delivery);
   if (!points.success) throw new AuthError(403, 'FORBIDDEN', 'Precise route is unavailable for this delivery.');
   const p = points.data;
   let origin = { lat: p.pickupLat, lng: p.pickupLng };
   let source = 'pickup';
-  if ('status' in delivery && ['IN_TRANSIT', 'HOLD'].includes(String(delivery.status))) {
+  const heading = 'progressStatus' in delivery && delivery.progressStatus === 'HEADING_TO_PICKUP';
+  if ('status' in delivery && ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(String(delivery.status))) {
     const latest = await locations(res.locals.principal!, z.uuid().parse(req.params.id), paging.parse({}), true);
     if (latest.data && !Array.isArray(latest.data) && !latest.data.stale) {
       origin = { lat: latest.data.lat, lng: latest.data.lng };
       source = 'volunteer';
     }
   }
-  res.json({ data: { ...await roadRoute(origin, { lat: p.dropoffLat, lng: p.dropoffLng }), source } });
+  const destination = heading ? { lat: p.pickupLat, lng: p.pickupLng } : { lat: p.dropoffLat, lng: p.dropoffLng };
+  if (heading && source !== 'volunteer') throw new AuthError(409, 'LOCATION_UNAVAILABLE', 'Share a current GPS location to calculate the pickup route.');
+  res.json({ data: { ...await roadRoute(origin, destination), source, destination: heading ? 'pickup' : 'dropoff', calculatedAt: new Date().toISOString() } });
 });
 for (const action of [
   'claim',
+  'heading',
+  'transit',
   'pickup',
   'reject',
   'hold',
@@ -59,6 +66,7 @@ deliveryRouter.post(
   challengeLimit,
   c.command('receipt'),
 );
+deliveryRouter.post('/deliveries/:id/demo-receipt', ...guards, challengeLimit, c.command('demo-receipt'));
 deliveryRouter.post(
   '/deliveries/:id/receipt-code',
   ...guards,

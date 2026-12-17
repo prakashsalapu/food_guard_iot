@@ -8,6 +8,7 @@ import { adminApi } from './adminApi';
 import type { AdminDonation, AdminRequest, AdminDelivery } from './adminApi';
 import { AdminPhoto } from './AdminPhoto';
 import { ExpiryCountdown } from '../food/ExpiryCountdown';
+import { ParticipantDetail } from '../deliveries/Participant';
 
 type Kind = 'donations' | 'requests' | 'deliveries';
 type RecordPage = { data: (AdminDonation | AdminRequest | AdminDelivery)[]; total: number; page: number; pages: number };
@@ -34,6 +35,10 @@ export function AdminRecords({ kind }: { kind: Kind }) {
     </Card></>;
 }
 export function AdminRecordDetail({ kind }: { kind: 'donations' | 'users' | 'deliveries' }) {
+  if (kind === 'deliveries') return <ParticipantDetail role="admin" />;
+  return <AdministrativeRecordDetail kind={kind} />;
+}
+function AdministrativeRecordDetail({ kind }: { kind: 'donations' | 'users' | 'deliveries' }) {
   const { id } = useParams();
   const query = useQuery({ queryKey: ['private', 'admin', kind, id], enabled: !!id, queryFn: async (): Promise<Detail> => kind === 'donations' ? await adminApi.donation(id!) : kind === 'deliveries' ? await adminApi.delivery(id!) : await adminApi.user(id!) });
   return <><PageHeader eyebrow="Administrator workspace" title={kind === 'donations' ? 'Donation details' : kind === 'deliveries' ? 'Delivery details' : 'Account details'} description="Record details and recent activity." />

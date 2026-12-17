@@ -967,3 +967,7 @@ Follow-up: after npm run dev restart, donor, orphanage, volunteer and admin each
 ## Volunteer upgrade continuation — current location
 
 Checklist: [x] inspect existing matching, atomic claim, notification and custody paths; [x] add user-requested foreground browser location display on the volunteer map with permission/error states and clear distinction that dispatch uses the saved service point; [ ] durable offers, expiry/decline and reassignment; [ ] arrival state; [ ] complete responsive rider workflow; [ ] native background architecture; [ ] multi-user and physical-device verification. No dispatch countdown or monitoring evidence was fabricated. Backend typecheck and focused lint passed; frontend checks pending. This does not meet the requested definition of done.
+
+## Volunteer upgrade continuation — dispatch assessment
+
+Reviewed the existing delivery transaction, matching, notifications and custody location paths for the requested upgrade. Atomic claim already locks the donation, delivery and volunteer profile and checks eligibility; current matching uses the saved service point, while location history is restricted to monitored custody. Persistent timed offers, pre-pickup fresh GPS, expiration/reassignment and the requested delivery partner workflow remain unimplemented. No application code, migrations or database records were changed in this continuation. No verification commands or multi-user tests were run; the upgrade is not complete.

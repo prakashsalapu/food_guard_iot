@@ -468,13 +468,13 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                     />
                     <Field
                       name="adultContact"
-                      label="Phone Number"
+                      label="Indian mobile number"
                       type="tel"
                       inputMode="numeric"
-                      pattern="[0-9]{7,15}"
-                      placeholder="Phone number"
+                      pattern="(\+91)?[6-9][0-9]{9}"
+                      placeholder="10-digit mobile number"
                       autoComplete="tel"
-                      maxLength={15}
+                      maxLength={13}
                       required
                     />
                   </>

@@ -1,5 +1,5 @@
-import { DeliveryTimeline, DeliveryContact, NavigationButtons } from './Enhancements';
-import { useRoadRoute } from './roadRoute';
+import { DeliveryProgress, DeliveryContact, NavigationButtons } from './Enhancements';
+import { RouteEstimate, useRoadRoute } from './roadRoute';
 import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -15,7 +15,7 @@ import {
 } from '../components/ui/foundation';
 import { Dialog, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime, refreshFood } from '../food/api';
-import { Failure, More, usePages, useConnection } from '../food/shared';
+import { Failure, More, PrivatePhoto, usePages, useConnection } from '../food/shared';
 import {
   deliveryApi,
   keys,
@@ -24,7 +24,7 @@ import {
 } from '../volunteer/api';
 import type { MapProps } from '../food/MapCanvas';
 
-type Role = 'donor' | 'orphanage';
+type Role = 'donor' | 'orphanage' | 'admin';
 const MapCanvas = lazy(() => import('../food/MapCanvas'));
 const back = (role: Role) => '/' + role + '/deliveries';
 export function ParticipantDeliveries({
@@ -54,20 +54,9 @@ export function ParticipantDeliveries({
         }
       />
       {!received && (
-        <Card>
-          <label>
-            Show deliveries{' '}
-            <select
-              value={view}
-              onChange={(e) =>
-                setView(e.target.value === 'history' ? 'history' : 'active')
-              }
-            >
-              <option value="active">Active</option>
-              <option value="history">History</option>
-            </select>
-          </label>
-        </Card>
+        <div className="delivery-tabs" role="tablist" aria-label="Delivery views">
+          {(['active', 'history'] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={view === tab} onClick={() => setView(tab)}>{tab === 'active' ? 'Active' : 'History'}</button>)}
+        </div>
       )}
       {q.isPending && <Skeleton label="Loading deliveries" />}
       {q.isError && <Failure error={q.error} retry={q.refetch} />}
@@ -80,12 +69,15 @@ export function ParticipantDeliveries({
       )}
       <div className="volunteer-grid">
         {rows?.map((row) => (
-          <Card className="volunteer-job" key={row.id}>
-            <Badge>{label(row.status)}</Badge>
-            <h2>{label(row.category)} food</h2>
-            <strong>{amount(row.quantity, row.unit)}</strong>
-            <p>Reserved {localTime(row.createdAt)}</p>
-            <Link to={back(role) + '/' + row.id}>View delivery</Link>
+          <Card className="delivery-card" key={row.id}>
+            <div className="delivery-card-photo">{row.photoId ? <PrivatePhoto id={row.photoId} /> : <span>No photo</span>}</div>
+            <div className="delivery-card-body">
+              <div className="food-row"><h2>{label(row.category)} food</h2><Badge>{row.progress?.label ?? label(row.status)}</Badge></div>
+              <p>{amount(row.quantity, row.unit)}</p>
+              <p>Donor: {row.donorName || 'Unavailable'}</p>
+              <p>Volunteer: {row.volunteerName || 'Awaiting assignment'}</p>
+              <Link to={back(role) + '/' + row.id}>Track delivery ?</Link>
+            </div>
           </Card>
         ))}
       </div>
@@ -128,7 +120,7 @@ function DeliveryContent({
   role: Role;
   delivery: Delivery;
 }) {
-  const custody = d.status === 'IN_TRANSIT' || d.status === 'HOLD';
+  const custody = ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status);
   const gps = useQuery({
     queryKey: keys.location(d.id),
     queryFn: () => deliveryApi.latest(d.id),
@@ -139,7 +131,7 @@ function DeliveryContent({
   const alerts = usePages(keys.alerts(d.id), (cursor) =>
     deliveryApi.alerts(d.id, cursor),
   );
-  const [map, setMap] = useState(false);
+  const [map, setMap] = useState(true);
   const route = useRoadRoute(d.id, map && d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
   const point = custody && !gps.isError ? gps.data : undefined;
   const markers: NonNullable<MapProps['markers']> = [];
@@ -161,8 +153,9 @@ function DeliveryContent({
   return (
     <div className="volunteer-stack">
       <Card className="volunteer-panel">
+        {!d.iotRequired && <p role="status">IoT monitoring unavailable — manual food safety verification required. Supervised demonstration/testing only.</p>}
         <div className="food-row">
-          <Badge>{label(d.status)}</Badge>
+          <Badge>{label(d.progressStatus ?? d.status)}</Badge>
         <ExpiryCountdown useBy={d.useBy} />
           {d.mode === 'SIMULATED' && <Badge>Simulated delivery</Badge>}
         </div>
@@ -173,7 +166,7 @@ function DeliveryContent({
         <p>Use by {localTime(d.useBy)}</p>
         {d.volunteer && (
           <p>
-            Assigned volunteer <strong>{d.volunteer.displayName}</strong>
+            Assigned volunteer <strong>{d.volunteer.displayName || 'Name unavailable'}</strong>
           </p>
         )}
         {d.status === 'AWAITING_CLAIM' && (
@@ -186,17 +179,17 @@ function DeliveryContent({
         )}
         {d.status === 'HOLD' && (
           <p role="status">
-            On hold. Administrator review is required before transport can
-            resume.
+            On hold{d.holdReason ? ': ' + d.holdReason : '.'} Administrator review is required before transport can resume.
           </p>
         )}
       </Card>
-      {role === 'orphanage' && <ReceiptActions delivery={d} />}
+      {role === 'orphanage' && <><DemoRecipientCode delivery={d} /><ReceiptActions delivery={d} /></>}
+      {role === 'admin' && d.status === 'HOLD' && <AdminReview delivery={d} />}
       <div className="volunteer-grid">
         <Card className="volunteer-panel">
           <h2>Delivery progress</h2>
           <DeliveryContact delivery={d} />
-          <DeliveryTimeline delivery={d} />
+          <DeliveryProgress delivery={d} />
           {d.outcome && (
             <dl className="volunteer-facts">
               <dt>Accepted</dt>
@@ -253,7 +246,7 @@ function DeliveryContent({
                 <MapCanvas markers={markers} routeLines={route.data?.lines} />
               </Suspense>
             )}
-            {route.data && <p>{(route.data.distanceM / 1000).toFixed(1)} km by road · Estimated driving time {Math.ceil(route.data.durationSeconds / 60)} min. <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Routing by Geoapify</a>. Traffic and stops may change arrival time.</p>}
+            {route.data && <RouteEstimate route={route.data} />}
             {route.isError && <p role="status">Road route is temporarily unavailable.</p>}
             <NavigationButtons delivery={d} />
           </Card>
@@ -282,9 +275,66 @@ function DeliveryContent({
   );
 }
 
+function AdminReview({ delivery: d }: { delivery: Delivery }) {
+  const [inspection, setInspection] = useState('');
+  const [disposition, setDisposition] = useState('');
+  const key = useRef(crypto.randomUUID());
+  const connected = useConnection();
+  const resume = useMutation({
+    mutationFn: () => deliveryApi.resume(d.id, key.current, { inspection: inspection.trim(), disposition: disposition.trim() }),
+    onSuccess: async () => { key.current = crypto.randomUUID(); await refreshDeliveries(); },
+    onError: () => refreshDeliveries(),
+  });
+  return <Card className="volunteer-panel"><h2>Review delivery hold</h2>
+    <p>Review the hold and inspect the food before resuming. Other unresolved safety concerns must be cleared first.</p>
+    {!d.permittedActions.includes('resume') && <p role="status">Resume is blocked by an unresolved safety or monitoring condition.</p>}
+    <form className="volunteer-stack" onSubmit={event => { event.preventDefault(); if (inspection.trim() && disposition.trim()) resume.mutate(); }}>
+      <label>Inspection<textarea required maxLength={1000} value={inspection} onChange={event => { setInspection(event.target.value); key.current = crypto.randomUUID(); }} /></label>
+      <label>Disposition<textarea required maxLength={1000} value={disposition} onChange={event => { setDisposition(event.target.value); key.current = crypto.randomUUID(); }} /></label>
+      {resume.isError && <Failure error={resume.error} />}
+      <Button type="submit" disabled={!connected || !d.permittedActions.includes('resume') || !inspection.trim() || !disposition.trim() || resume.isPending}>Resume delivery</Button>
+    </form></Card>;
+}
+
+export function DemoRecipientDashboard({ id }: { id: string }) {
+  const detail = useQuery({ queryKey: keys.detail(id), queryFn: () => deliveryApi.detail(id) });
+  return detail.data ? <DemoRecipientCode delivery={detail.data} /> : null;
+}
+
+export function DemoRecipientCode({ delivery: d }: { delivery: Delivery }) {
+  const [inspection, setInspection] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [code, setCode] = useState<{ value: string; expiresAt: string }>();
+  const [now, setNow] = useState(Date.now());
+  const [retryAt, setRetryAt] = useState(0);
+  const connected = useConnection();
+  useEffect(() => { if (!code && !retryAt) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [code, retryAt]);
+  const generate = useMutation({
+    mutationFn: () => deliveryApi.receiptCode(d.id, { manualSafetyConfirmed: true, inspection: inspection.trim() }),
+    onSuccess: response => {
+      const result = response.data.data;
+      if (/^\d{4}$/.test(result.demoCode) && typeof result.expiresAt === 'string') setCode({ value: result.demoCode, expiresAt: result.expiresAt });
+      setRetryAt(Date.now() + 60000);
+    },
+  });
+  if (d.iotRequired || d.status !== 'IN_TRANSIT') return null;
+  const expired = code && Date.parse(code.expiresAt) <= now;
+  return <Card className="volunteer-panel"><h2>Delivery OTP for the assigned Orphanage</h2>
+    <p>Supervised demo only. After receiving and inspecting the food, share this code with your assigned Volunteer to complete handover. No email is sent.</p>
+    <p>IoT monitoring unavailable — manual food safety verification required.</p>
+    <label>Recipient food safety inspection<textarea value={inspection} maxLength={1000} onChange={event => setInspection(event.target.value)} /></label>
+    <label className="volunteer-check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I received and manually inspected the food and packaging</label>
+    <Button disabled={!confirmed || !inspection.trim() || !connected || generate.isPending || now < retryAt} onClick={() => generate.mutate()}>Generate delivery OTP</Button>
+    {code && !expired && <p role="status">Delivery OTP <strong aria-label="Recipient delivery OTP">{code.value}</strong> · Expires <time dateTime={code.expiresAt}>{localTime(code.expiresAt)}</time>. Single use.</p>}
+    {expired && <p role="status">Delivery OTP expired. Generate a new code after checking the food.</p>}
+    {generate.isError && <Failure error={generate.error} />}
+  </Card>;
+}
+
 function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
   const connected = useConnection();
   const [action, setAction] = useState<'receipt' | 'reject'>();
+  const [safety, setSafety] = useState(false);
   const [codeMessage, setCodeMessage] = useState('');
   const [resendUntil, setResendUntil] = useState(0);
   const [resendSeconds, setResendSeconds] = useState(0);
@@ -299,8 +349,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
   const reject = d.permittedActions.includes('reject');
   const challenge = useMutation({
     mutationFn: () => deliveryApi.receiptCode(d.id),
-    onSuccess: () =>
-      setCodeMessage('Code requested. Check your verified email.'),
+    onSuccess: () => setCodeMessage('Code requested. Check your verified email.'),
     onSettled: (_data, error) => {
       if (
         !error ||
@@ -333,7 +382,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
       };
       const body =
         kind === 'receipt'
-          ? { ...base, otp: form.otp }
+          ? { ...base, otp: form.otp, ...(!d.iotRequired ? { manualSafetyConfirmed: safety } : {}) }
           : {
               ...base,
               reason: form.reason.trim(),
@@ -365,6 +414,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
   return (
     <Card className="volunteer-panel">
       <h2>Recipient handover</h2>
+      {!d.iotRequired && <p role="status">IoT monitoring unavailable — manual food safety verification required.</p>}
       {d.pickupAt && (
         <p>
           Monitoring {d.quality ? label(d.quality) : 'unavailable'}
@@ -376,7 +426,9 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
         <p role="status">
           {d.status === 'HOLD'
             ? 'Receipt is blocked while delivery is on hold.'
-            : !d.pickupAt
+            : !d.iotRequired
+              ? 'Verified handover becomes available after pickup and starting transit. Manual food safety inspection and a recipient code are required.'
+              : !d.pickupAt
               ? 'Receipt becomes available after pickup and monitoring checks.'
               : 'Receipt is blocked until the backend has current evaluated monitoring and clears the delivery for handover.'}
         </p>
@@ -420,6 +472,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
             <p>
               {amount(d.quantity, d.unit)} · Use by {localTime(d.useBy)}
             </p>
+            {!d.iotRequired && action === "receipt" && <label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} />I manually inspected the food and packaging and confirm the safety checks for receipt</label>}
             <label>
               Inspection
               <textarea
@@ -500,7 +553,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
                 command.isPending ||
                 !form.inspection.trim() ||
                 (action === 'receipt'
-                  ? !receipt || !/^\d{6}$/.test(form.otp)
+                  ? !receipt || (!d.iotRequired && !safety) || !/^\d{6}$/.test(form.otp)
                   : !reject ||
                     !form.reason.trim() ||
                     !form.disposalOutcome.trim())

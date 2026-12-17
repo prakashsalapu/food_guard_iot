@@ -52,7 +52,7 @@ notificationRouter.get('/notifications', async (_req, res, next) => {
     const owner_id = res.locals.principal!.id;
     const items = await readWithConnectionRetry(() => getPrisma().notification.findMany({ where: { owner_id }, orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: 50 }));
     const unread = await readWithConnectionRetry(() => getPrisma().notification.count({ where: { owner_id, read_at: null } }));
-    res.json({ data: { items: items.map(n => ({ id: n.id, kind: n.kind, resourceId: n.resource_id, createdAt: n.created_at.toISOString(), readAt: n.read_at?.toISOString() ?? null })), unread } });
+    res.json({ data: { items: items.map(n => ({ id: n.id, eventId: n.event_id, kind: n.kind, resourceId: n.resource_id, createdAt: n.created_at.toISOString(), readAt: n.read_at?.toISOString() ?? null })), unread } });
   } catch (error) { next(error); }
 });
 notificationRouter.get('/notifications/unread-count', async (_req, res, next) => {

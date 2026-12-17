@@ -8,6 +8,7 @@ import { transaction, type Tx } from '../donations/repository.js';
 import { pack, unpack } from '../allocation/schemas.js';
 import { cursorSchema } from '../donations/schemas.js';
 import type { List } from './schemas.js';
+import { deliveryProgress, progressForJobs } from './progress.js';
 
 export const denied = () => new AuthError(403, 'FORBIDDEN', 'Access denied.');
 export const missing = () =>
@@ -108,20 +109,33 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
       useBy: Date;
       distanceM: number | null;
       createdAt: string;
+      photoId: string | null;
+      donorName: string | null;
+      volunteerName: string | null;
+      checklist: Prisma.JsonValue;
+      pickup_at: Date | null;
+      completed_at: Date | null;
     }[]
   >(Prisma.sql`
     SELECT j.id,j.status,j.version,d.category,d.quantity::text,d.unit,d.use_by AS "useBy",
+    j.checklist,j.pickup_at,j.completed_at, CASE WHEN ${q.view === 'nearby'} THEN NULL ELSE d.photo_id END AS "photoId", CASE WHEN ${q.view === 'nearby'} THEN NULL ELSE donor.display_name END AS "donorName", volunteer.display_name AS "volunteerName",
     CASE WHEN j.status='AWAITING_CLAIM' AND ${p.role}='VOLUNTEER' THEN (round(ST_Distance(p.service_point,d.pickup_point)/100)*100)::int END AS "distanceM",
     to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
     FROM deliveries j JOIN food_requests r ON r.id=j.request_id JOIN donations d ON d.id=j.donation_id
-    LEFT JOIN profiles p ON p.user_id=${p.id}::uuid WHERE (${scope})
+    LEFT JOIN profiles p ON p.user_id=${p.id}::uuid
+    LEFT JOIN profiles donor ON donor.user_id=d.donor_id
+    LEFT JOIN profiles volunteer ON volunteer.user_id=j.volunteer_id WHERE (${scope})
     ${id ? Prisma.sql`AND j.id=${id}::uuid` : Prisma.empty}
     ${q.status ? Prisma.sql`AND j.status=${q.status}::"DeliveryStatus"` : Prisma.empty}
     ${q.view === 'history' ? Prisma.sql`AND j.status IN ('DELIVERED','REJECTED','CANCELLED')` : Prisma.empty}
     ${q.view === 'active' ? Prisma.sql`AND j.status NOT IN ('DELIVERED','REJECTED','CANCELLED')` : Prisma.empty}
     ${cursor ? Prisma.sql`AND (r.created_at,j.id)<(${cursor.createdAt}::timestamptz,${cursor.id}::uuid)` : Prisma.empty}
     ORDER BY r.created_at DESC,j.id DESC LIMIT ${q.limit + 1}`);
-  return paginated(rows, q.limit);
+  const progressById = await progressForJobs(tx, rows);
+  return paginated(rows.map(({ checklist: _checklist, pickup_at: _pickupAt, completed_at: _completedAt, ...row }) => {
+    const progress = progressById.get(row.id)!;
+    return { ...row, progressStatus: progress.current, progress };
+  }), q.limit);
 }
 export function paginated<T extends { id: string; createdAt: string }>(
   rows: T[],
@@ -146,7 +160,7 @@ export async function event(
   trace: string,
   kind: string,
   reason: string,
-  to = j.status,
+  to: string = j.status,
   from = j.status,
 ) {
   const audit = await tx.auditLog.create({
@@ -176,16 +190,16 @@ export async function event(
         resource_id: j.id,
       })),
     });
-  const { version } = await tx.delivery.findUniqueOrThrow({
+  const updated = await tx.delivery.findUniqueOrThrow({
     where: { id: j.id },
-    select: { version: true },
   });
+  const progress = deliveryProgress(updated);
   await tx.outbox.create({
     data: {
       event_id: audit.id,
       channel: 'SOCKET',
       destination: 'delivery:' + j.id,
-      payload: { type: kind, deliveryId: j.id, status: to, version },
+      payload: { type: kind, deliveryId: j.id, status: updated.status, progressStatus: progress.current, version: updated.version },
     },
   });
   if (to === 'AWAITING_CLAIM' && from === 'ASSIGNED') {

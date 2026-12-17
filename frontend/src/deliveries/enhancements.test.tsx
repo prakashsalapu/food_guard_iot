@@ -1,7 +1,8 @@
+import { deliveryProgress } from '../../../backend/src/deliveries/progress';
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, act, fireEvent } from '@testing-library/react';
-import { DeliveryTimeline, DeliveryContact, NavigationButtons } from './Enhancements';
+import { DeliveryProgress, DeliveryContact, NavigationButtons } from './Enhancements';
 import { contactLinks, navigationLink } from './links';
 import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import type { Delivery } from '../volunteer/api';
@@ -14,14 +15,12 @@ it('navigation uses exact saved coordinates including zero and rejects invalid p
   expect(screen.getByText('Navigate to delivery').getAttribute('href')).toContain('17.6868%2C83.2185');
   expect(navigationLink(undefined, 2)).toBeNull(); expect(navigationLink(91, 0)).toBeNull(); expect(navigationLink(NaN, 0)).toBeNull();
 });
-it('timeline displays recorded cancellation and never invents pickup, transit or receipt', () => {
-  render(<DeliveryTimeline delivery={{ ...delivery, status: 'CANCELLED', timeline: [
-    { id: 'a', to_state: 'AVAILABLE', timestamp: '2026-12-16T10:00:00Z' },
-    { id: 'b', to_state: 'CANCELLED', timestamp: '2026-12-16T11:00:00Z' },
-  ] }} />);
-  expect(screen.getByText('Published')).toBeTruthy(); expect(screen.getByText('Cancelled')).toBeTruthy();
-  expect(screen.queryByText('Picked up')).toBeNull(); expect(screen.queryByText('Receipt confirmed')).toBeNull(); expect(screen.queryByText('In transit')).toBeNull();
-  expect(document.querySelector('time')?.dateTime).toBe('2026-12-16T10:00:00Z');
+it('cancelled legacy records show blocked future steps without invented timestamps', () => {
+  const progress = deliveryProgress({ status: 'CANCELLED' });
+  render(<DeliveryProgress delivery={{ ...delivery, status: 'CANCELLED', progress }} />);
+  expect(screen.getByText('Cancelled')).toBeTruthy();
+  expect(document.querySelectorAll('[data-state="blocked"]')).toHaveLength(5);
+  expect(document.querySelector('time')).toBeNull();
 });
 it('contacts appear only when provided by the authorized server response and requested by the user', () => {
   useAuth.setState({ user: { role: 'VOLUNTEER' } as never });
@@ -43,4 +42,31 @@ it('countdown crosses expiry live without claiming safety', () => {
   expect(screen.getByText(/Urgent/).title).toContain('does not establish food safety');
   act(() => vi.advanceTimersByTime(1000));
   expect(screen.getByText('Declared use-by time passed')).toBeTruthy();
+});
+
+it('renders the backend projection for legacy transit, hold, resume and delivered states', () => {
+  const { rerender } = render(<DeliveryProgress delivery={{ ...delivery, progress: deliveryProgress({ status: 'IN_TRANSIT' }) }} />);
+  expect(document.querySelectorAll('[data-state="completed"]')).toHaveLength(3);
+  expect(document.querySelectorAll('[data-state="active"]')).toHaveLength(1);
+  expect(screen.getByText('Heading to Pickup').closest('li')?.dataset.state).toBe('completed');
+  expect(document.querySelector('time')).toBeNull();
+  rerender(<DeliveryProgress delivery={{ ...delivery, progress: deliveryProgress({ status: 'HOLD', checklist: { heldStage: 'PICKED_UP' } }) }} />);
+  expect(screen.getByText('On Hold')).toBeTruthy();
+  expect(screen.getByText('In Transit').closest('li')?.dataset.state).toBe('blocked');
+  rerender(<DeliveryProgress delivery={{ ...delivery, progress: deliveryProgress({ status: 'PICKED_UP', checklist: { resumedAt: '2026-12-17T10:00:00Z' } }) }} />);
+  expect(screen.getByText('Resumed')).toBeTruthy();
+  expect(screen.getByText('Picked Up').closest('li')?.getAttribute('aria-current')).toBe('step');
+  rerender(<DeliveryProgress delivery={{ ...delivery, progress: deliveryProgress({ status: 'DELIVERED' }) }} />);
+  expect(document.querySelectorAll('[data-state="completed"]')).toHaveLength(5);
+  expect(document.querySelectorAll('[aria-label="Delivery progress"]')).toHaveLength(1);
+});
+
+it('ETA uses a calculated road route from live GPS and does not invent arrival from pickup alone', async () => {
+  const { RouteEstimate } = await import('./roadRoute');
+  const route = { distanceM: 1200, durationSeconds: 300, lines: [], source: 'pickup' as const, destination: 'dropoff' as const, calculatedAt: '2026-12-17T10:00:00Z' };
+  const { rerender } = render(<RouteEstimate route={route} />);
+  expect(document.querySelector('time')).toBeNull();
+  rerender(<RouteEstimate route={{ ...route, source: 'volunteer', destination: 'pickup' }} />);
+  expect(document.querySelector('time')?.dateTime).toBe('2026-12-17T10:05:00.000Z');
+  expect(screen.getByText(/km to pickup/)).toBeTruthy();
 });

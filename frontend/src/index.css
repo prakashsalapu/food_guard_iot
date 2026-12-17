@@ -342,6 +342,10 @@ fieldset > .field-hint {
 .skip-link:focus {
   transform: translateY(0);
 }
+.fg-startup h1:focus {
+  outline: none;
+}
+
 :where(a, button, input):focus-visible {
   outline: 3px solid #047857;
   outline-offset: 3px;
