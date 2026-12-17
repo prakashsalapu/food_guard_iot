@@ -7,16 +7,16 @@ import { contactLinks, navigationLink } from './links';
 
 export function DeliveryContact({ delivery: d }: { delivery: Delivery }) {
   const role = useAuth(s => s.user?.role);
-  const [show, setShow] = useState(role === 'ORPHANAGE');
+  const [show, setShow] = useState(true);
   const contacts = [
     { name: d.donorName ? `Donor: ${d.donorName}` : 'Donor', phone: role === 'DONOR' ? undefined : d.donorContact },
     { name: d.recipientName ? `Recipient: ${d.recipientName}` : 'Recipient', phone: role === 'ORPHANAGE' ? undefined : d.recipientContact },
     { name: d.volunteer?.displayName ? `Volunteer: ${d.volunteer.displayName}` : 'Volunteer', phone: role === 'VOLUNTEER' ? undefined : d.volunteerContact },
   ].flatMap(contact => { const links = contactLinks(contact.phone); return links ? [{ ...contact, ...links }] : []; });
-  if (!contacts.length) return null;
+  if (!contacts.length) return <section><h3>Delivery contacts</h3><p>Contact numbers are unavailable or sharing has not been enabled.</p></section>;
   return <section><h3>Delivery contacts</h3><p>Use these contacts only to coordinate this delivery. WhatsApp opens an external service.</p>
     <button type="button" className="secondary-button" onClick={() => setShow(!show)}>{show ? 'Hide contact options' : 'Show contact options'}</button>
-    {show && contacts.map(contact => <p key={contact.name}>{contact.name}: {contact.phone} <Phone size={14} aria-hidden="true" /> <a href={contact.call}>Call</a>{' · '}{contact.whatsapp ? <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a> : <span>WhatsApp requires an international phone number</span>}</p>)}
+    {show && contacts.map(contact => <p key={contact.name}>{contact.name}: {contact.phone} <Phone size={14} aria-hidden="true" /> <a className="delivery-contact-action" href={contact.call}>Call</a>{' · '}{contact.whatsapp ? <a className="delivery-contact-action" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a> : <span>WhatsApp requires an international phone number</span>}</p>)}
   </section>;
 }
 export function NavigationButtons({ delivery: d }: { delivery: Delivery }) {

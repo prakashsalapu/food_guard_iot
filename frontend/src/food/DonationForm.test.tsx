@@ -8,7 +8,7 @@ import { toLocalInput } from './schema';
 
 function renderEditor() {
   vi.stubGlobal('isSecureContext', true);
-  vi.stubGlobal('navigator', { onLine: true, geolocation: { getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 12, longitude: 77 } } as GeolocationPosition) } });
+  vi.stubGlobal('navigator', { onLine: true, geolocation: { getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 12, longitude: 77, accuracy: 8 } } as GeolocationPosition) } });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><DonationEditor /></MemoryRouter></QueryClientProvider>);
 }
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -54,12 +54,12 @@ describe('donation location lookup', () => {
     const lookup = vi.spyOn(foodApi, 'reverseGeocode').mockImplementation(() => new Promise((resolve) => { complete = resolve; }));
     renderEditor();
     fireEvent.click(screen.getByRole('button', { name: 'Use my current location' }));
-    await screen.findByText('Location detected successfully');
+    await screen.findByText(/Location detected successfully/);
     expect(lookup).toHaveBeenCalledWith({ lat: 12, lng: 77 });
     const address = screen.getByLabelText('Pickup address') as HTMLInputElement;
     fireEvent.change(address, { target: { value: 'Corrected address' } });
     complete('Address returned by provider');
-    await screen.findByText('Your address edits were kept.');
+    await screen.findByText('Your existing address and selected pickup point were kept.');
     expect(address.value).toBe('Corrected address');
   });
   it('allows manual address entry when lookup is unavailable', async () => {
@@ -70,6 +70,6 @@ describe('donation location lookup', () => {
     const address = screen.getByLabelText('Pickup address') as HTMLInputElement;
     fireEvent.change(address, { target: { value: 'Manual address' } });
     await waitFor(() => expect(address.value).toBe('Manual address'));
-    expect(screen.getByText('Location detected successfully')).toBeTruthy();
+    expect(screen.getByText(/Location detected successfully/)).toBeTruthy();
   });
 });

@@ -1,4 +1,3 @@
-import { deliveryProgress } from '../../../backend/src/deliveries/progress';
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, act, fireEvent } from '@testing-library/react';
@@ -9,6 +8,14 @@ import type { Delivery } from '../volunteer/api';
 import { useAuth } from '../auth/store';
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const delivery = { id: 'delivery', status: 'ASSIGNED', quantity: '1', unit: 'KG', useBy: '2026-12-17T10:00:00Z', permittedActions: [] } as unknown as Delivery;
+type Progress = NonNullable<Delivery['progress']>;
+const stageLabels = [
+  ['ASSIGNED', 'Accepted'], ['HEADING_TO_PICKUP', 'Heading to Pickup'],
+  ['PICKED_UP', 'Picked Up'], ['IN_TRANSIT', 'In Transit'], ['DELIVERED', 'Delivered'],
+] as const;
+function progressFixture(current: string, phase: string, label: string, states: Progress['steps'][number]['state'][]): Progress {
+  return { current, phase, label, timestamp: null, events: [], steps: stageLabels.map(([id, text], index) => ({ id, label: text, state: states[index]!, timestamp: null })) };
+}
 it('navigation uses exact saved coordinates including zero and rejects invalid points', () => {
   render(<NavigationButtons delivery={{ ...delivery, pickupLat: 0, pickupLng: 0, dropoffLat: 17.6868, dropoffLng: 83.2185 }} />);
   expect(screen.getByText('Navigate to pickup').getAttribute('href')).toContain('destination=0%2C0');
@@ -16,7 +23,7 @@ it('navigation uses exact saved coordinates including zero and rejects invalid p
   expect(navigationLink(undefined, 2)).toBeNull(); expect(navigationLink(91, 0)).toBeNull(); expect(navigationLink(NaN, 0)).toBeNull();
 });
 it('cancelled legacy records show blocked future steps without invented timestamps', () => {
-  const progress = deliveryProgress({ status: 'CANCELLED' });
+  const progress = progressFixture('CANCELLED', 'AWAITING_CLAIM', 'Cancelled', ['blocked', 'blocked', 'blocked', 'blocked', 'blocked']);
   render(<DeliveryProgress delivery={{ ...delivery, status: 'CANCELLED', progress }} />);
   expect(screen.getByText('Cancelled')).toBeTruthy();
   expect(document.querySelectorAll('[data-state="blocked"]')).toHaveLength(5);
@@ -27,8 +34,6 @@ it('contacts appear only when provided by the authorized server response and req
   const { rerender } = render(<DeliveryContact delivery={delivery} />);
   expect(screen.queryByText('Call')).toBeNull();
   rerender(<DeliveryContact delivery={{ ...delivery, donorContact: '+919000000001' }} />);
-  expect(screen.queryByText('Call')).toBeNull();
-  fireEvent.click(screen.getByText('Show contact options'));
   expect(screen.getByText('Call').getAttribute('href')).toBe('tel:+919000000001');
   expect(screen.getByText('WhatsApp').getAttribute('href')).toBe('https://wa.me/919000000001');
   rerender(<DeliveryContact delivery={{ ...delivery, status: 'CANCELLED' }} />);
@@ -45,18 +50,18 @@ it('countdown crosses expiry live without claiming safety', () => {
 });
 
 it('renders the backend projection for legacy transit, hold, resume and delivered states', () => {
-  const { rerender } = render(<DeliveryProgress delivery={{ ...delivery, progress: deliveryProgress({ status: 'IN_TRANSIT' }) }} />);
+  const { rerender } = render(<DeliveryProgress delivery={{ ...delivery, progress: progressFixture('IN_TRANSIT', 'IN_TRANSIT', 'In Transit', ['completed', 'completed', 'completed', 'active', 'pending']) }} />);
   expect(document.querySelectorAll('[data-state="completed"]')).toHaveLength(3);
   expect(document.querySelectorAll('[data-state="active"]')).toHaveLength(1);
   expect(screen.getByText('Heading to Pickup').closest('li')?.dataset.state).toBe('completed');
   expect(document.querySelector('time')).toBeNull();
-  rerender(<DeliveryProgress delivery={{ ...delivery, progress: deliveryProgress({ status: 'HOLD', checklist: { heldStage: 'PICKED_UP' } }) }} />);
+  rerender(<DeliveryProgress delivery={{ ...delivery, progress: progressFixture('HOLD', 'PICKED_UP', 'On Hold', ['completed', 'completed', 'blocked', 'blocked', 'blocked']) }} />);
   expect(screen.getByText('On Hold')).toBeTruthy();
   expect(screen.getByText('In Transit').closest('li')?.dataset.state).toBe('blocked');
-  rerender(<DeliveryProgress delivery={{ ...delivery, progress: deliveryProgress({ status: 'PICKED_UP', checklist: { resumedAt: '2026-12-17T10:00:00Z' } }) }} />);
+  rerender(<DeliveryProgress delivery={{ ...delivery, progress: progressFixture('RESUMED', 'PICKED_UP', 'Resumed', ['completed', 'completed', 'active', 'pending', 'pending']) }} />);
   expect(screen.getByText('Resumed')).toBeTruthy();
   expect(screen.getByText('Picked Up').closest('li')?.getAttribute('aria-current')).toBe('step');
-  rerender(<DeliveryProgress delivery={{ ...delivery, progress: deliveryProgress({ status: 'DELIVERED' }) }} />);
+  rerender(<DeliveryProgress delivery={{ ...delivery, progress: progressFixture('DELIVERED', 'DELIVERED', 'Delivered', ['completed', 'completed', 'completed', 'completed', 'completed']) }} />);
   expect(document.querySelectorAll('[data-state="completed"]')).toHaveLength(5);
   expect(document.querySelectorAll('[aria-label="Delivery progress"]')).toHaveLength(1);
 });

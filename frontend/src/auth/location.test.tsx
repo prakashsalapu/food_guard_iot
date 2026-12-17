@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { LocationSelector } from './LocationSelector';
+import { AddressDetails } from './AddressDetails';
+import { profileUpdateSchema } from './contracts';
 
 vi.mock('./LocationMap', () => ({ default: ({ onChange }: { onChange: (point: { lat: number; lng: number }) => void }) =>
   <button onClick={() => onChange({ lat: 12, lng: 77 })}>Choose test point</button> }));
@@ -21,7 +23,7 @@ it('requests one position only after consent and confirms its real coordinates',
   expect(onChange).toHaveBeenCalledWith({ lat: 11, lng: 76 });
 });
 
-it('handles denial without another permission prompt and permits a manual point', async () => {
+it('allows retry after denial and permits a manual point', async () => {
   vi.stubGlobal('isSecureContext', true);
   const getCurrentPosition = vi.fn((_success: PositionCallback, failure: PositionErrorCallback) =>
     failure({ code: 1 } as GeolocationPositionError));
@@ -31,7 +33,7 @@ it('handles denial without another permission prompt and permits a manual point'
   fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
   expect(screen.getByText(/Location permission was denied/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
-  expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+  expect(getCurrentPosition).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole('button', { name: 'CHOOSE LOCATION ON MAP' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Choose test point' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm Location' }));
@@ -70,4 +72,25 @@ it('explains timeout, unavailable position, unsupported browsers and insecure co
     expect(screen.getByText(new RegExp(item.text))).toBeTruthy();
     cleanup();
   }
+});
+
+it('validates Indian mobile numbers without changing existing coordinates', () => {
+  const base = { displayName: 'Test', address: null, servicePoint: { lat: 12, lng: 77 } };
+  expect(profileUpdateSchema.safeParse({ ...base, adultContact: '9876543210' }).success).toBe(true);
+  expect(profileUpdateSchema.safeParse({ ...base, adultContact: '+919876543210' }).success).toBe(true);
+  expect(profileUpdateSchema.safeParse({ ...base, adultContact: '1234567890' }).success).toBe(false);
+  expect(profileUpdateSchema.safeParse({ ...base, adultContact: '987654321' }).success).toBe(false);
+});
+
+it('adds rural address details and rejects invalid PIN codes', () => {
+  const onApply = vi.fn();
+  render(<AddressDetails onApply={onApply} />);
+  fireEvent.click(screen.getByText('Add village and landmark details'));
+  fireEvent.change(screen.getByLabelText('Village / town'), { target: { value: 'Village' } });
+  fireEvent.change(screen.getByLabelText('Landmark'), { target: { value: 'School' } });
+  fireEvent.change(screen.getByLabelText('PIN code'), { target: { value: '123' } });
+  expect((screen.getByRole('button', { name: 'Use address details' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('PIN code'), { target: { value: '500001' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Use address details' }));
+  expect(onApply).toHaveBeenCalledWith('Village / town: Village, Landmark: School, PIN code: 500001');
 });

@@ -10,7 +10,7 @@ import { RouteEstimate, useRoadRoute } from '../deliveries/roadRoute';
 
 const MapCanvas = lazy(() => import('../food/MapCanvas'));
 const uploadInterval = 10000;
-type TrackingState = { message: string; point?: Point; sent?: string };
+type TrackingState = { message: string; point?: Point; sent?: string; accuracyM?: number };
 export function Tracking({
   id,
   pickup,
@@ -25,6 +25,7 @@ export function Tracking({
   pickupAt?: string | null;
 }) {
   const [consent, setConsent] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const route = useRoadRoute(id, !!pickup && !!destination);
   const [visible, setVisible] = useState(!document.hidden);
   const [state, setState] = useState<TrackingState>();
@@ -62,6 +63,7 @@ export function Tracking({
         setState((old) => ({
           ...old,
           point,
+          accuracyM: position.coords.accuracy,
           message: beforePickup
             ? 'Waiting for a GPS fix captured after pickup.'
             : !navigator.onLine
@@ -86,6 +88,7 @@ export function Tracking({
             if (subscribed)
               setState({
                 point,
+                accuracyM: position.coords.accuracy,
                 sent: saved.capturedAt,
                 message: 'Sharing location',
               });
@@ -130,15 +133,15 @@ export function Tracking({
       controller.abort();
       navigator.geolocation.clearWatch(watch);
     };
-  }, [id, consent, allowed, visible, denied, pickupAt]);
-  const current = allowed && consent && !denied ? state?.point : undefined;
+  }, [id, consent, allowed, visible, denied, pickupAt, refreshKey]);
+  const current = allowed && !denied ? (consent ? (state?.point ?? latest.data ?? undefined) : (latest.data ?? undefined)) : undefined;
   const markers = [
     ...(pickup ? [{ point: pickup, label: 'Pickup', color: '#047857' }] : []),
     ...(destination
       ? [{ point: destination, label: 'Destination', color: '#2563a1' }]
       : []),
     ...(current
-      ? [{ point: current, label: 'Your location', color: '#a9431f' }]
+      ? [{ point: current, label: consent && state?.point ? 'Your current location' : 'Last shared volunteer location', color: '#a9431f' }]
       : []),
   ];
   const sent =
@@ -169,6 +172,9 @@ export function Tracking({
                 : (state?.message ??
                   (consent ? 'Waiting for GPS…' : 'Location sharing is off.'))}
       </p>
+      {consent && state?.accuracyM !== undefined && Number.isFinite(state.accuracyM) && <p>Current GPS accuracy approximately {Math.round(state.accuracyM)} metres.</p>}
+      {!consent && latest.data && <p>Last shared GPS accuracy approximately {Math.round(latest.data.accuracyM)} metres.</p>}
+      {consent && allowed && !denied && <Button variant="secondary" onClick={() => setRefreshKey(value => value + 1)}>Refresh GPS location</Button>}
       {sent && (
         <p>
           Last location update <time dateTime={sent}>{localTime(sent)}</time>

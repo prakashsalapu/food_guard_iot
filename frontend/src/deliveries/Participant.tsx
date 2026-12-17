@@ -225,12 +225,14 @@ function DeliveryContent({
                 {point
                   ? 'Volunteer location ' +
                     localTime(point.capturedAt) +
+                    ` ? Accuracy approximately ${Math.round(point.accuracyM)} m` +
                     (point.stale ? ' · Stale' : '')
                   : gps.isPending
                     ? 'Loading volunteer location…'
                     : 'Volunteer location unavailable'}
               </p>
             )}
+            {custody && <Button variant="secondary" disabled={gps.isFetching} onClick={() => void gps.refetch()}>Refresh volunteer location</Button>}
             {custody && gps.isError && (
               <Failure error={gps.error} retry={gps.refetch} />
             )}

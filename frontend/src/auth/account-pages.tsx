@@ -19,6 +19,7 @@ import {
   Submit,
 } from './form';
 import { LocationSelector } from './LocationSelector';
+import { AddressDetails } from './AddressDetails';
 import { isOperational } from './contracts';
 import { allDeliveries, allDonations } from '../dashboard/data';
 import { amount, label } from '../food/api';
@@ -170,12 +171,14 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           maxLength={13}
           required
         />
+        <p className="field-hint">To share your phone number during assigned deliveries, enable contact sharing in Settings ? Privacy.</p>
         <Field
           name="address"
           label="Address (optional)"
           maxLength={500}
           autoComplete="street-address"
         />
+        <AddressDetails onApply={address => form.setValue('address', address, { shouldDirty: true, shouldValidate: true })} />
         <Controller control={form.control} name="servicePoint" render={({ field, fieldState }) =>
           <LocationSelector role={user.role} value={field.value} onChange={field.onChange}
             error={fieldState.invalid ? 'Confirm a service location before saving.' : undefined} />} />

@@ -7,6 +7,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { Field, FormError, showFormError } from '../auth/form';
+import { LocationSelector } from '../auth/LocationSelector';
+import { AddressDetails } from '../auth/AddressDetails';
 import { useAuth } from '../auth/store';
 import {
   Button,
@@ -149,18 +151,21 @@ function Editor({ initial }: { initial?: Food }) {
           setGps('The browser returned an invalid location. Please try again.');
           return;
         }
+        const accuracy = position.coords.accuracy;
+        if (!Number.isFinite(accuracy) || accuracy < 0) { setLocating(false); setGps('GPS accuracy is unavailable. Try again or select the pin on the map.'); return; }
         pick(point);
         setLocationDetected(true);
-        setGps('Location detected successfully');
+        setGps(`Location detected successfully. GPS accuracy approximately ${Math.round(accuracy)} metres. Check and correct the pin if needed.`);
         setAddressNotice('Looking up the address...');
         try {
           const address = await foodApi.reverseGeocode(point);
           if (!mounted.current) return;
-          if (addressEditVersion.current === editVersion && form.getValues('pickupAddress') === addressBeforeLookup) {
+          const selected = form.getValues('pickupPoint');
+          if (!addressBeforeLookup.trim() && addressEditVersion.current === editVersion && form.getValues('pickupAddress') === addressBeforeLookup && selected?.lat === point.lat && selected?.lng === point.lng) {
             form.setValue('pickupAddress', address.trim(), { shouldDirty: true, shouldValidate: true });
             setAddressNotice('Check the suggested address and edit it if needed.');
           } else {
-            setAddressNotice('Your address edits were kept.');
+            setAddressNotice('Your existing address and selected pickup point were kept.');
           }
         } catch {
           if (mounted.current) setAddressNotice('Automatic address lookup is unavailable. Enter the pickup address manually; your location is retained for this donation.');
@@ -313,8 +318,9 @@ function Editor({ initial }: { initial?: Food }) {
                   maxLength={1000}
                 />
               </div>
-              {suggestions.length > 0 && <ul className="food-address-results" aria-label="Suggested pickup addresses">{suggestions.map(result => <li key={result.address}><button type="button" onClick={() => { addressEditVersion.current += 1; form.setValue('pickupAddress', result.address, { shouldDirty: true, shouldValidate: true }); pick(result.point); setAddressQuery(''); setSuggestions([]); setSearchNotice('Address and pickup location selected.'); }}>{result.address}</button></li>)}</ul>}
+              {suggestions.length > 0 && <ul className="food-address-results" aria-label="Suggested pickup addresses">{suggestions.map(result => <li key={result.address}><button type="button" onClick={() => { addressEditVersion.current += 1; form.setValue('pickupAddress', result.address, { shouldDirty: true, shouldValidate: true }); setAddressQuery(''); setSuggestions([]); setSearchNotice('Address selected. Confirm the pickup pin separately.'); }}>{result.address}</button></li>)}</ul>}
               {searchNotice && <p className="food-address-notice" role="status">{searchNotice}</p>}
+              <AddressDetails onApply={address => { addressEditVersion.current += 1; form.setValue('pickupAddress', address, { shouldDirty: true, shouldValidate: true }); setSuggestions([]); setAddressQuery(''); }} />
               <p className="food-address-notice">Address searches and location lookups use <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a> and OpenStreetMap data.</p>
               <div className="food-actions">
                 <Button type="button" variant="secondary" className="food-locate-button" onClick={geolocate} disabled={locating}>
@@ -324,7 +330,8 @@ function Editor({ initial }: { initial?: Food }) {
               {gps && <p role="status" className={locationDetected ? "food-location-status is-success" : "food-location-status"}>{locationDetected && <CheckCircle2 size={15} aria-hidden="true" />}{gps}</p>}
               {addressNotice && <p className="food-address-notice" role="status">{addressNotice}</p>}
               <p className="food-address-notice">Automatic address lookup sends your location to the configured address service.</p>
-              {form.formState.errors.pickupPoint && <FormError message="Select your current location." />}
+              <LocationSelector role="DONOR" value={form.watch('pickupPoint')} onChange={point => { pick(point); setGps('Pickup pin confirmed on the map.'); }} />
+              {form.formState.errors.pickupPoint && <FormError message="Select a pickup location." />}
             </Card>
             <Card className="food-editor-photo">
               <h2 className="food-section-title"><span className="food-section-number">03</span><Image size={18} aria-hidden="true" />Food photo <small>Optional</small></h2>
