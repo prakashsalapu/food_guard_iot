@@ -19,6 +19,7 @@ import {
 import {
   selectableCategories,
   foodTags,
+  dietaryConflict,
   foodApi,
   foodKeys,
   label,
@@ -81,7 +82,7 @@ function Editor({ initial }: { initial?: Food }) {
   }, []);
   const defaults = (lot?: Food) => ({
     description: lot?.description ?? '',
-    category: lot?.category ?? 'VEGETABLES',
+    category: lot?.category ?? 'RICE_BIRYANI',
     foodTags: lot?.foodTags ?? [],
     quantity: lot?.quantity ?? '',
     unit: lot?.unit ?? 'SERVING',
@@ -213,7 +214,7 @@ function Editor({ initial }: { initial?: Food }) {
               <h2 className="food-section-title"><span className="food-section-number">01</span><Package size={18} aria-hidden="true" />Food details</h2>
               <div className="form-grid food-detail-grid">
                 <Field name="description" label="Food description" placeholder="e.g. Fresh vegetable rice" required maxLength={5000} />
-                <InlineSelect label="Food type" value={form.watch('category')} options={selectableCategories.map((value) => ({ value, label: label(value).replace(/\b\w/g, (letter) => letter.toUpperCase()) }))} onChange={(value) => form.setValue('category', value as FormValues['category'], { shouldDirty: true, shouldValidate: true })} />
+                <InlineSelect label="Food type" value={form.watch('category')} options={selectableCategories.map((value) => ({ value, label: label(value) }))} onChange={(value) => form.setValue('category', value as FormValues['category'], { shouldDirty: true, shouldValidate: true })} />
                 <InlineSelect label="Quantity unit" value={form.watch('unit')} options={units.map((value) => ({ value, label: value === 'KG' ? 'Kilograms' : 'Servings' }))} onChange={(value) => form.setValue('unit', value as FormValues['unit'], { shouldDirty: true, shouldValidate: true })} />
                 <Field name="quantity" label={form.watch('unit') === 'SERVING' ? 'Quantity (servings)' : 'Quantity (kg)'} inputMode="decimal" required />
                 <Field
@@ -236,7 +237,7 @@ function Editor({ initial }: { initial?: Food }) {
                 <div className="food-tags">
                   {foodTags.map((tag) => {
                     const selected = form.watch('foodTags').includes(tag);
-                    return <button type="button" key={tag} className="food-tag-chip" aria-pressed={selected} onClick={() => form.setValue('foodTags', selected ? form.getValues('foodTags').filter((item) => item !== tag) : [...form.getValues('foodTags'), tag], { shouldDirty: true, shouldValidate: true })}>{selected && <Check size={12} aria-hidden="true" />}{tag}</button>;
+                    return <button type="button" key={tag} className="food-tag-chip" aria-pressed={selected} onClick={() => form.setValue('foodTags', selected ? form.getValues('foodTags').filter((item) => item !== tag) : [...form.getValues('foodTags').filter(item => !dietaryConflict([item, tag])), tag], { shouldDirty: true, shouldValidate: true })}>{tag}</button>;
                   })}
                 </div>
                 <p className="field-hint">Donor-declared tags. Allergen safety not verified.</p>

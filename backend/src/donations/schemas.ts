@@ -2,8 +2,13 @@ import { z } from 'zod';
 import { pointSchema } from '../database/geography.js';
 
 export const statuses = ['AVAILABLE', 'RESERVED', 'IN_DELIVERY', 'DISTRIBUTED', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
-export const categories = ['COOKED', 'BAKERY', 'PRODUCE', 'VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER'] as const;
-export const foodTags = ['Vegetarian', 'Vegan', 'Gluten-Free', 'Organic', 'Fresh', 'Frozen', 'Cooked', 'Raw', 'Halal', 'Kosher', 'Dairy-Free', 'Nut-Free'] as const;
+export const selectableCategories = ['RICE_BIRYANI', 'MEALS_THALIS', 'BREAKFAST_TIFFINS', 'CURRIES_DAL', 'SNACKS_BAKERY', 'SWEETS_DESSERTS', 'FRUITS_VEGETABLES', 'DAIRY_BEVERAGES', 'GRAINS_GROCERIES', 'OTHER'] as const;
+export const categories = [...selectableCategories, 'COOKED', 'BAKERY', 'PRODUCE', 'VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS'] as const;
+export const selectableFoodTags = ['Vegetarian', 'Non-Vegetarian', 'Eggetarian', 'Vegan', 'Jain Food', 'Homemade', 'Cooked Food', 'Raw Food', 'Packaged Food', 'Frozen Food'] as const;
+export const foodTags = [...selectableFoodTags, 'Gluten-Free', 'Organic', 'Fresh', 'Frozen', 'Cooked', 'Raw', 'Halal', 'Kosher', 'Dairy-Free', 'Nut-Free'] as const;
+export function dietaryConflict(tags: readonly string[]) {
+  return (tags.includes('Non-Vegetarian') && tags.some(tag => ['Vegetarian', 'Vegan', 'Jain Food', 'Eggetarian'].includes(tag))) || (tags.includes('Eggetarian') && tags.some(tag => ['Vegetarian', 'Vegan', 'Jain Food'].includes(tag)));
+}
 const text = (max: number) => z.string().trim().min(1).max(max);
 export const donationFields = z.strictObject({
   category: z.enum(categories), description: text(5000),
@@ -11,10 +16,10 @@ export const donationFields = z.strictObject({
   unit: z.enum(['SERVING', 'KG']),
   preparedAt: z.iso.datetime({ offset: true }), useBy: z.iso.datetime({ offset: true }),
   allergens: z.array(text(100)).min(1).max(50), storageHistory: text(5000),
-  foodTags: z.array(z.enum(foodTags)).max(12).refine((tags) => new Set(tags).size === tags.length).optional(),
+  foodTags: z.array(z.enum(foodTags)).max(20).refine((tags) => new Set(tags).size === tags.length && !dietaryConflict(tags), 'Choose compatible dietary tags.').optional(),
   pickupPoint: pointSchema, pickupAddress: text(1000), photoId: z.uuid().nullable().optional(),
 });
-export const createSchema = donationFields;
+export const createSchema = donationFields.extend({ category: z.enum(selectableCategories), foodTags: z.array(z.enum(selectableFoodTags)).max(10).refine(tags => new Set(tags).size === tags.length && !dietaryConflict(tags), 'Choose compatible dietary tags.').optional() });
 export const updateSchema = donationFields.partial().extend({ expectedVersion: z.number().int().positive() })
   .refine((value) => Object.keys(value).some((key) => key !== 'expectedVersion'), 'At least one editable field is required.');
 export const cancelSchema = z.strictObject({ reason: text(500) });
@@ -28,6 +33,6 @@ export function decodeCursor(value?: string) {
   if (!value) return undefined;
   return cursorSchema.parse(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')));
 }
-export type DonationInput = z.output<typeof donationFields>;
+export type DonationInput = z.output<typeof createSchema>;
 export type DonationUpdate = z.output<typeof updateSchema>;
 export type ListInput = z.output<typeof listSchema>;

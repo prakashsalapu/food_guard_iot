@@ -3,9 +3,14 @@ import { accountClient } from '../auth/api';
 import { pointSchema } from '../auth/contracts';
 import { queryClient } from '../lib/query-client';
 
-export const categories = ['COOKED', 'BAKERY', 'PRODUCE', 'VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER'] as const;
-export const selectableCategories = ['VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER'] as const;
-export const foodTags = ['Vegetarian', 'Vegan', 'Gluten-Free', 'Organic', 'Fresh', 'Frozen', 'Cooked', 'Raw', 'Halal', 'Kosher', 'Dairy-Free', 'Nut-Free'] as const;
+export const selectableCategories = ['RICE_BIRYANI', 'MEALS_THALIS', 'BREAKFAST_TIFFINS', 'CURRIES_DAL', 'SNACKS_BAKERY', 'SWEETS_DESSERTS', 'FRUITS_VEGETABLES', 'DAIRY_BEVERAGES', 'GRAINS_GROCERIES', 'OTHER'] as const;
+export const categories = [...selectableCategories, 'COOKED', 'BAKERY', 'PRODUCE', 'VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS'] as const;
+export const foodTags = ['Vegetarian', 'Non-Vegetarian', 'Eggetarian', 'Vegan', 'Jain Food', 'Homemade', 'Cooked Food', 'Raw Food', 'Packaged Food', 'Frozen Food'] as const;
+export const storedFoodTags = [...foodTags, 'Gluten-Free', 'Organic', 'Fresh', 'Frozen', 'Cooked', 'Raw', 'Halal', 'Kosher', 'Dairy-Free', 'Nut-Free'] as const;
+export const foodTypeLabels: Record<string, string> = { RICE_BIRYANI: 'Rice & Biryani', MEALS_THALIS: 'Meals & Thalis', BREAKFAST_TIFFINS: 'Breakfast & Tiffins', CURRIES_DAL: 'Curries & Dal', SNACKS_BAKERY: 'Snacks & Bakery', SWEETS_DESSERTS: 'Sweets & Desserts', FRUITS_VEGETABLES: 'Fruits & Vegetables', DAIRY_BEVERAGES: 'Dairy & Beverages', GRAINS_GROCERIES: 'Grains & Groceries', OTHER: 'Other Food' };
+export function dietaryConflict(tags: readonly string[]) {
+  return (tags.includes('Non-Vegetarian') && tags.some(tag => ['Vegetarian', 'Vegan', 'Jain Food', 'Eggetarian'].includes(tag))) || (tags.includes('Eggetarian') && tags.some(tag => ['Vegetarian', 'Vegan', 'Jain Food'].includes(tag)));
+}
 export const units = ['SERVING', 'KG'] as const;
 export const statuses = [
   'AVAILABLE',
@@ -24,7 +29,7 @@ const food = z.object({
   quantity: z.string(),
   unit: z.enum(units),
   allergens: z.array(z.string()),
-  foodTags: z.array(z.enum(foodTags)).default([]),
+  foodTags: z.array(z.enum(storedFoodTags)).default([]),
   storageHistory: z.string(),
   preparedAt: z.string(),
   useBy: z.string(),
@@ -207,7 +212,7 @@ export const foodApi = {
   removePhoto: (id: string) => accountClient.delete('/photos/' + id),
 };
 export const label = (value: string) =>
-  value
+  foodTypeLabels[value] ?? value
     .toLowerCase()
     .replaceAll('_', ' ')
     .replace(/^./, (c) => c.toUpperCase());

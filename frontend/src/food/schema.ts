@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { categories, units, foodTags } from './api';
+import { categories, units, storedFoodTags, dietaryConflict } from './api';
 import { pointSchema } from '../auth/contracts';
 
 const text = (max: number) =>
@@ -16,7 +16,7 @@ export const donationFormSchema = z
       .refine((v) => Number(v) > 0, 'Enter a positive quantity.'),
     preparedAt: text(40),
     useBy: text(40),
-    foodTags: z.array(z.enum(foodTags)).max(12),
+    foodTags: z.array(z.enum(storedFoodTags)).max(20).refine(tags => !dietaryConflict(tags), 'Choose compatible dietary tags.'),
     allergens: text(5050),
     storageHistory: text(5000),
     pickupPoint: pointSchema,

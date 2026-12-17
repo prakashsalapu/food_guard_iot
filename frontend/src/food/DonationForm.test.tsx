@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { LotList } from './Lists';
 import { DonationEditor } from './DonationForm';
 import { foodApi } from './api';
 import { authApi, authTransport } from '../auth/api';
@@ -22,9 +23,11 @@ it('submits the confirmed pin and complete pickup address', async () => {
   fireEvent.change(screen.getByLabelText('Quantity (servings)'), { target: { value: '2' } });
   fireEvent.change(screen.getByLabelText('Preparation time'), { target: { value: toLocalInput(new Date(Date.now() - 3600000).toISOString()) } });
   fireEvent.change(screen.getByLabelText('Declared use-by'), { target: { value: toLocalInput(new Date(Date.now() + 3600000).toISOString()) } });
+  fireEvent.click(screen.getByRole('button', { name: 'Vegetarian' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Homemade' }));
   fireEvent.click(screen.getByRole('button', { name: 'Publish donation' }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][0]).toMatchObject({ pickupAddress: 'Main Road, City', pickupPoint: { lat: 12, lng: 77 } });
+  expect(save.mock.calls[0][0]).toMatchObject({ pickupAddress: 'Main Road, City', pickupPoint: { lat: 12, lng: 77 }, category: 'RICE_BIRYANI', foodTags: ['Vegetarian', 'Homemade'] });
 });
 
 it('keeps donor tag selection accessible', () => {
@@ -41,4 +44,39 @@ it('reuses a saved profile address and point for a new donation', async () => {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><DonationEditor /></MemoryRouter></QueryClientProvider>);
   await waitFor(() => expect((screen.getByLabelText('Pickup address') as HTMLInputElement).value).toBe('Saved pickup address'));
   expect(screen.getByText('Location confirmed')).toBeTruthy();
+});
+
+it('offers exactly the requested types and prevents conflicting dietary tags', () => {
+  vi.spyOn(authApi, 'profile').mockRejectedValue(new Error('No saved profile'));
+  Element.prototype.scrollIntoView = vi.fn();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><DonationEditor /></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Food type' }));
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Rice & Biryani', 'Meals & Thalis', 'Breakfast & Tiffins', 'Curries & Dal', 'Snacks & Bakery', 'Sweets & Desserts', 'Fruits & Vegetables', 'Dairy & Beverages', 'Grains & Groceries', 'Other Food']);
+  const tagNames = ['Vegetarian', 'Non-Vegetarian', 'Eggetarian', 'Vegan', 'Jain Food', 'Homemade', 'Cooked Food', 'Raw Food', 'Packaged Food', 'Frozen Food'];
+  expect(Array.from(screen.getByText('Food tags').parentElement!.querySelectorAll('.food-tag-chip')).map(button => button.textContent)).toEqual(tagNames);
+  const vegetarian = screen.getByRole('button', { name: 'Vegetarian' });
+  const nonVegetarian = screen.getByRole('button', { name: 'Non-Vegetarian' });
+  const vegan = screen.getByRole('button', { name: 'Vegan' });
+  fireEvent.click(vegetarian); fireEvent.click(vegan); fireEvent.click(nonVegetarian);
+  expect(vegetarian.getAttribute('aria-pressed')).toBe('false');
+  expect(vegan.getAttribute('aria-pressed')).toBe('false');
+  expect(nonVegetarian.getAttribute('aria-pressed')).toBe('true');
+});
+
+it('edits a legacy donation without losing its category, tags or allergens', async () => {
+  const old = { id: '22222222-2222-4222-8222-222222222222', category: 'COOKED' as const, description: 'Existing food', quantity: '2', unit: 'SERVING' as const, allergens: ['MILK'], foodTags: ['Nut-Free' as const], storageHistory: 'Chilled', preparedAt: new Date(Date.now() - 3600000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), status: 'AVAILABLE' as const, version: 1, pickupAddress: 'Saved address', pickupPoint: { lat: 12, lng: 77 } };
+  vi.spyOn(foodApi, 'detail').mockResolvedValue(old);
+  const save = vi.spyOn(foodApi, 'save').mockRejectedValue(new Error('Test stops before publishing'));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/donations/1/edit']}><Routes><Route path="/donations/:id/edit" element={<DonationEditor />} /></Routes></MemoryRouter></QueryClientProvider>);
+  await screen.findByDisplayValue('Existing food');
+  fireEvent.click(screen.getByRole('button', { name: 'Homemade' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(save).toHaveBeenCalled());
+  expect(save.mock.calls[0][0]).toMatchObject({ category: 'COOKED', foodTags: ['Nut-Free', 'Homemade'], allergens: ['MILK'] });
+});
+it('filters donations by a newly selected food type', async () => {
+  const list = vi.spyOn(foodApi, 'list').mockResolvedValue({ data: [], nextCursor: null });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><LotList role="donor" /></MemoryRouter></QueryClientProvider>);
+  fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'CURRIES_DAL' } });
+  await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ category: 'CURRIES_DAL' }), undefined));
 });

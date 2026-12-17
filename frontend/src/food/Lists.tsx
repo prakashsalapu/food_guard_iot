@@ -14,7 +14,7 @@ import {
 import { authApi } from '../auth/api';
 import {
   amount,
-  categories,
+  selectableCategories,
   foodApi,
   foodKeys,
   label,
@@ -265,7 +265,7 @@ export function LotList({
             Category
             <select name="category" defaultValue={filters.category} onChange={nearby ? undefined : (e) => { const next = new URLSearchParams(params); e.target.value ? next.set('category', e.target.value) : next.delete('category'); setParams(next); }}>
               <option value="">All categories</option>
-              {categories.map((c) => (
+              {selectableCategories.map((c) => (
                 <option key={c} value={c}>
                   {label(c)}
                 </option>

@@ -7,8 +7,9 @@ import { effectiveStatus } from '../src/donations/repository.js';
 import { inspectImage, MAX_IMAGE_BYTES } from '../src/donations/photos.js';
 import { autocompleteAddress, reverseGeocode } from '../src/donations/geocoding.js';
 import { env } from '../src/config/env.js';
+import { discoverySchema } from '../src/allocation/schemas.js';
 
-const input = { category: 'COOKED', description: 'Vegetable rice', quantity: '12', unit: 'SERVING',
+const input = { category: 'RICE_BIRYANI', description: 'Vegetable rice', quantity: '12', unit: 'SERVING',
   preparedAt: '2026-01-01T10:00:00+05:30', useBy: '2026-01-01T14:00:00+05:30', allergens: ['UNKNOWN'],
   storageHistory: 'Declared chilled storage', pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Synthetic pickup' };
 test('donation payload uses strict approved fields, units and decimal bounds', () => {
@@ -22,15 +23,14 @@ test('donation payload uses strict approved fields, units and decimal bounds', (
   assert.equal(updateSchema.safeParse({ expectedVersion: 0, description: 'Changed' }).success, false);
   assert.equal(updateSchema.safeParse({ expectedVersion: 1, quantity: '1.5' }).success, true);
 });
-test('new food types and dietary tags preserve unknown allergen information', () => {
-  for (const category of ['VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER', 'COOKED', 'BAKERY', 'PRODUCE']) {
-    const parsed = createSchema.parse({ ...input, category, storageHistory: 'UNKNOWN', foodTags: ['Vegan', 'Nut-Free'] });
-    assert.deepEqual(parsed.allergens, ['UNKNOWN']);
-    assert.deepEqual(parsed.foodTags, ['Vegan', 'Nut-Free']);
-  }
+test('legacy values are preserved on edit and new selections keep allergen information', () => {
+  assert.equal(updateSchema.safeParse({ expectedVersion: 1, category: 'COOKED', foodTags: ['Vegan', 'Nut-Free'] }).success, true);
+  const parsed = createSchema.parse({ ...input, foodTags: ['Vegan'] });
+  assert.deepEqual(parsed.allergens, ['UNKNOWN']);
+  assert.deepEqual(parsed.foodTags, ['Vegan']);
   assert.equal(createSchema.safeParse({ ...input, foodTags: ['Unrecognized'] }).success, false);
   assert.equal(createSchema.safeParse({ ...input, foodTags: ['Vegan', 'Vegan'] }).success, false);
-  assert.equal(createSchema.safeParse(input).success, true);
+  assert.equal(createSchema.safeParse({ ...input, category: 'COOKED' }).success, false);
 });
 test('food rules apply UTC offsets, future preparation, expiry and whole servings', () => {
   const now = new Date('2026-01-01T06:00:00Z');
@@ -115,4 +115,20 @@ test('address search only marks a complete high confidence building as reliable'
   } finally {
     env.GEOCODING_BASE_URL = previousUrl; env.GEOCODING_API_KEY = previousKey; globalThis.fetch = previousFetch;
   }
+});
+
+
+test('Indian food types and dietary tags validate for creation, editing and filters', () => {
+  const types = ['RICE_BIRYANI', 'MEALS_THALIS', 'BREAKFAST_TIFFINS', 'CURRIES_DAL', 'SNACKS_BAKERY', 'SWEETS_DESSERTS', 'FRUITS_VEGETABLES', 'DAIRY_BEVERAGES', 'GRAINS_GROCERIES', 'OTHER'];
+  for (const category of types) {
+    assert.equal(createSchema.safeParse({ ...input, category, foodTags: ['Vegetarian', 'Jain Food', 'Homemade'] }).success, true);
+    assert.equal(updateSchema.safeParse({ expectedVersion: 1, category, foodTags: ['Non-Vegetarian', 'Cooked Food'] }).success, true);
+    assert.equal(listSchema.safeParse({ category }).success, true);
+    assert.equal(discoverySchema.safeParse({ category }).success, true);
+  }
+  for (const foodTags of [['Vegetarian', 'Non-Vegetarian'], ['Vegan', 'Eggetarian'], ['Jain Food', 'Non-Vegetarian']]) {
+    assert.equal(createSchema.safeParse({ ...input, foodTags }).success, false);
+    assert.equal(updateSchema.safeParse({ expectedVersion: 1, foodTags }).success, false);
+  }
+  assert.equal(updateSchema.safeParse({ expectedVersion: 1, category: 'COOKED', foodTags: ['Nut-Free'] }).success, true);
 });
