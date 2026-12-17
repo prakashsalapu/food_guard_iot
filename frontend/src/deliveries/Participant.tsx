@@ -1,4 +1,5 @@
-import { DeliveryTimeline, DeliveryContact } from './Enhancements';
+import { DeliveryTimeline, DeliveryContact, NavigationButtons } from './Enhancements';
+import { useRoadRoute } from './roadRoute';
 import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -139,6 +140,7 @@ function DeliveryContent({
     deliveryApi.alerts(d.id, cursor),
   );
   const [map, setMap] = useState(false);
+  const route = useRoadRoute(d.id, map && d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
   const point = custody && !gps.isError ? gps.data : undefined;
   const markers: NonNullable<MapProps['markers']> = [];
   if (d.pickupLat !== undefined && d.pickupLng !== undefined)
@@ -248,9 +250,12 @@ function DeliveryContent({
             </Button>
             {map && (
               <Suspense fallback={<Skeleton label="Loading map" />}>
-                <MapCanvas markers={markers} />
+                <MapCanvas markers={markers} routeLines={route.data?.lines} />
               </Suspense>
             )}
+            {route.data && <p>{(route.data.distanceM / 1000).toFixed(1)} km by road · Estimated driving time {Math.ceil(route.data.durationSeconds / 60)} min. <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Routing by Geoapify</a>. Traffic and stops may change arrival time.</p>}
+            {route.isError && <p role="status">Road route is temporarily unavailable.</p>}
+            <NavigationButtons delivery={d} />
           </Card>
         )}
       </div>

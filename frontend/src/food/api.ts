@@ -145,6 +145,7 @@ export const refreshFood = () =>
     queryClient.invalidateQueries({ queryKey: ['private', 'profile'] }),
   ]);
 export const foodApi = {
+  addressSearch: async (text: string) => z.array(z.object({ address: z.string(), point: pointSchema })).parse((await accountClient.post('/donations/address-search', { text })).data.data),
   reverseGeocode: async (point: Point) => z.object({ address: z.string().min(1).max(1000) }).parse((await accountClient.post('/donations/reverse-geocode', point, { timeout: 10000 })).data.data).address,
   list: (filters: Filters, cursor?: string) =>
     page('/donations', food, filters, cursor),

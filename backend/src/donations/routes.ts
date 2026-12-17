@@ -6,7 +6,8 @@ import { AuthError } from '../auth/service.js';
 import { MAX_IMAGE_BYTES } from './photos.js';
 import * as controller from './controller.js';
 import { pointSchema } from '../database/geography.js';
-import { reverseGeocode } from './geocoding.js';
+import { reverseGeocode, autocompleteAddress } from './geocoding.js';
+import { z } from 'zod';
 import * as allocation from '../allocation/controller.js';
 
 export const donationRouter = Router();
@@ -19,6 +20,10 @@ function limiter(limit: number) {
     handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts.', requestId: res.locals.requestId }) });
 }
 const writes = limiter(100);
+donationRouter.post('/address-search', requireRole('DONOR'), limiter(60), async (req, res) => {
+  const { text } = z.strictObject({ text: z.string().trim().min(3).max(200) }).parse(req.body);
+  res.json({ data: await autocompleteAddress(text) });
+});
 donationRouter.get('/', requireRole('DONOR','ORPHANAGE'), (req,res) =>
   res.locals.principal!.role === 'ORPHANAGE' ? allocation.discovery(req,res) : controller.list(req,res));
 donationRouter.post('/reverse-geocode', requireRole('DONOR'), limiter(30), async (req, res) => {

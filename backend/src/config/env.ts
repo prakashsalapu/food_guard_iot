@@ -15,7 +15,7 @@ const schema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
-  GEOCODING_BASE_URL: z.url().refine(value => new URL(value).protocol === 'https:', 'Geocoding requires HTTPS.').optional(),
+  GEOCODING_BASE_URL: z.url().refine(value => new URL(value).origin === 'https://api.geoapify.com', 'Use the HTTPS Geoapify API endpoint.').optional(),
   GEOCODING_API_KEY: z.string().min(1).optional(),
   MATCH_RADIUS_M: z.coerce.number().int().positive().max(100000).default(5000),
   DEVICE_ENVIRONMENT: z.enum(['PHYSICAL', 'SIMULATED']).default('PHYSICAL'),

@@ -313,6 +313,8 @@
 }
 
 .fg-user-chip {
+  min-width: 0;
+  flex-shrink: 1;
   display: inline-flex;
   align-items: center;
   gap: 9px;

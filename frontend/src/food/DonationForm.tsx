@@ -75,6 +75,21 @@ function Editor({ initial }: { initial?: Food }) {
   const [uploadState, setUploadState] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const fileInput = useRef<HTMLInputElement>(null);
   const addressEditVersion = useRef(0);
+  const [addressQuery, setAddressQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<Array<{ address: string; point: Point }>>([]);
+  const [searchNotice, setSearchNotice] = useState('');
+  useEffect(() => {
+    let active = true;
+    setSuggestions([]);
+    if (addressQuery.trim().length < 3) return;
+    const timer = setTimeout(() => {
+      setSearchNotice('Searching addresses…');
+      foodApi.addressSearch(addressQuery.trim()).then(results => {
+        if (active) { setSuggestions(results); setSearchNotice(results.length ? '' : 'No matching addresses.'); }
+      }).catch(() => { if (active) setSearchNotice('Address search is temporarily unavailable.'); });
+    }, 500);
+    return () => { active = false; clearTimeout(timer); };
+  }, [addressQuery]);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -289,7 +304,7 @@ function Editor({ initial }: { initial?: Food }) {
             </Card>
             <Card className="food-editor-location">
               <h2 className="food-section-title"><span className="food-section-number">02</span><MapPin size={18} aria-hidden="true" />Pickup location</h2>
-              <div onInputCapture={() => { addressEditVersion.current += 1; }}>
+              <div onInputCapture={(event) => { addressEditVersion.current += 1; setAddressQuery((event.target as HTMLInputElement).value); }}>
                 <Field
                   name="pickupAddress"
                   label="Pickup address"
@@ -298,6 +313,9 @@ function Editor({ initial }: { initial?: Food }) {
                   maxLength={1000}
                 />
               </div>
+              {suggestions.length > 0 && <ul className="food-address-results" aria-label="Suggested pickup addresses">{suggestions.map(result => <li key={result.address}><button type="button" onClick={() => { addressEditVersion.current += 1; form.setValue('pickupAddress', result.address, { shouldDirty: true, shouldValidate: true }); pick(result.point); setAddressQuery(''); setSuggestions([]); setSearchNotice('Address and pickup location selected.'); }}>{result.address}</button></li>)}</ul>}
+              {searchNotice && <p className="food-address-notice" role="status">{searchNotice}</p>}
+              <p className="food-address-notice">Address searches and location lookups use <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a> and OpenStreetMap data.</p>
               <div className="food-actions">
                 <Button type="button" variant="secondary" className="food-locate-button" onClick={geolocate} disabled={locating}>
                   <Navigation size={16} aria-hidden="true" />{locating ? 'Finding your location...' : 'Use my current location'}

@@ -15,6 +15,9 @@
   margin: 0;
   border: 0;
 }
+.food-address-results { list-style: none; padding: 4px; margin: 0; border: 1px solid var(--fg-border); border-radius: 8px; }
+.food-address-results button { width: 100%; padding: 8px; text-align: left; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.food-address-results button:hover, .food-address-results button:focus-visible { background: #e8f5e9; outline: 2px solid var(--fg-primary); }
 .food-fields .fg-card {
   display: grid;
   gap: 1rem;

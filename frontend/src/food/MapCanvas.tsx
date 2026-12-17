@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import type { Point } from './api';
 
 export type MapProps = {
+  routeLines?: Point[][];
   point?: Point;
   onPick?: (point: Point) => void;
   radius?: number;
@@ -16,6 +17,7 @@ export default function Canvas({
   radius,
   distances,
   markers,
+  routeLines,
 }: MapProps) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -51,6 +53,12 @@ export default function Canvas({
   }, []);
   const lat = point?.lat,
     lng = point?.lng;
+  useEffect(() => {
+    if (!map.current || !routeLines?.length) return;
+    const layer = L.layerGroup().addTo(map.current);
+    for (const line of routeLines) L.polyline(line.map(point => [point.lat, point.lng] as L.LatLngTuple), { color: '#15803d', weight: 4 }).addTo(layer);
+    return () => { layer.remove(); };
+  }, [routeLines]);
   const rings = [...new Set(distances)].sort((a, b) => a - b).join(',');
   useEffect(() => {
     const instance = map.current;

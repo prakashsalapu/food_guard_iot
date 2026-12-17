@@ -2,6 +2,10 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { authenticate, requireOperational } from '../auth/middleware.js';
 import * as c from './controller.js';
+import { z } from 'zod';
+import { detail } from './service.js';
+import { roadRoute } from '../donations/geocoding.js';
+import { AuthError } from '../auth/service.js';
 export const deliveryRouter = Router();
 const guards = [authenticate, requireOperational];
 const challengeLimit = rateLimit({
@@ -19,6 +23,13 @@ const challengeLimit = rateLimit({
 deliveryRouter.patch('/volunteers/me/availability', ...guards, c.availability);
 deliveryRouter.get('/deliveries', ...guards, c.list);
 deliveryRouter.get('/deliveries/:id', ...guards, c.detail);
+deliveryRouter.get('/deliveries/:id/route', ...guards, challengeLimit, async (req, res) => {
+  const delivery = await detail(res.locals.principal!, z.uuid().parse(req.params.id), res.locals.requestId!);
+  const points = z.object({ pickupLat: z.number(), pickupLng: z.number(), dropoffLat: z.number(), dropoffLng: z.number() }).safeParse(delivery);
+  if (!points.success) throw new AuthError(403, 'FORBIDDEN', 'Precise route is unavailable for this delivery.');
+  const p = points.data;
+  res.json({ data: await roadRoute({ lat: p.pickupLat, lng: p.pickupLng }, { lat: p.dropoffLat, lng: p.dropoffLng }) });
+});
 for (const action of [
   'claim',
   'pickup',

@@ -6,6 +6,7 @@ import { localTime, type Point } from '../food/api';
 import { Failure } from '../food/shared';
 import { useAuth } from '../auth/store';
 import { deliveryApi, keys, refreshDeliveries } from './api';
+import { useRoadRoute } from '../deliveries/roadRoute';
 
 const MapCanvas = lazy(() => import('../food/MapCanvas'));
 const uploadInterval = 10000;
@@ -24,6 +25,7 @@ export function Tracking({
   pickupAt?: string | null;
 }) {
   const [consent, setConsent] = useState(false);
+  const route = useRoadRoute(id, !!pickup && !!destination);
   const [visible, setVisible] = useState(!document.hidden);
   const [state, setState] = useState<TrackingState>();
   const latest = useQuery({
@@ -150,9 +152,11 @@ export function Tracking({
       <h2>Delivery map and location sharing</h2>
       {!!markers.length && (
         <Suspense fallback={<Skeleton label="Loading delivery map" />}>
-          <MapCanvas markers={markers} />
+          <MapCanvas markers={markers} routeLines={route.data?.lines} />
         </Suspense>
       )}
+      {route.data && <p>{(route.data.distanceM / 1000).toFixed(1)} km by road · Estimated driving time {Math.ceil(route.data.durationSeconds / 60)} min. <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Routing by Geoapify</a>. Traffic and stops may change arrival time.</p>}
+      {route.isError && <p role="status">Road route unavailable. Pickup and destination markers remain available.</p>}
       <p role="status">
         {!navigator.geolocation
           ? 'GPS unavailable in this browser.'
