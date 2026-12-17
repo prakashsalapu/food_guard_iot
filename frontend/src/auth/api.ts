@@ -31,7 +31,9 @@ export const authTransport = axios.create({
 });
 export const accountClient = axios.create({
   baseURL: `${root}/v1`,
-  timeout: 10000,
+  // Operational transactions can run for 30s. Keep the client connected long
+  // enough to receive their result rather than report a committed write as failed.
+  timeout: 35000,
   withCredentials: true,
 });
 const errorSchema = z.object({

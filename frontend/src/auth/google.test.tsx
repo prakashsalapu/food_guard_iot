@@ -114,6 +114,8 @@ it('completes passwordless onboarding from login after explicit role, contact an
   fireEvent.change(screen.getByLabelText('Phone Number'), {
     target: { value: '9876543210' },
   });
+  expect((screen.getByRole('button', { name: 'Create account' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
   await screen.findByText('Choose a service location before submitting.');
   expect(register).not.toHaveBeenCalled();
@@ -123,6 +125,7 @@ it('completes passwordless onboarding from login after explicit role, contact an
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
   await screen.findByText('Orphanage dashboard');
   expect(register).toHaveBeenCalledWith(flowId, {
+    policyAccepted: true,
     role: 'ORPHANAGE',
     displayName: next.displayName,
     adultContact: '9876543210',

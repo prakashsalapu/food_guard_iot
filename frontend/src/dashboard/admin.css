@@ -16,6 +16,12 @@
 @media (max-width: 600px) { .fg-admin-detail { grid-template-columns: 1fr; } .fg-admin-detail dd { margin-bottom: .4rem; } }
 .fg-admin-dashboard, .fg-admin-dashboard > *, .fg-admin-dashboard .fg-panel { min-width: 0; }
 .fg-admin-dashboard .fg-quick-actions a { min-height: 44px; }
+.fg-admin-dashboard .fg-panel-head { flex-wrap: wrap; }
+@media (min-width: 768px) and (max-width: 1050px) {
+  .fg-admin-dashboard .fg-dashboard-columns { grid-template-columns: minmax(0, 1fr); }
+  .fg-admin-dashboard .fg-welcome-copy { max-width: 100%; }
+  .fg-admin-dashboard .fg-welcome-food-gallery { display: none; }
+}
 .fg-shell--admin .fg-admin-filters label { min-width: 0; }
 .fg-shell--admin .fg-admin-pagination { flex-wrap: wrap; }
 .fg-shell--admin .fg-admin-pagination button, .fg-shell--admin .fg-admin-filters button { min-height: 44px; }

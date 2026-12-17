@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { cloudinaryProvider, MAX_IMAGE_BYTES } from '../donations/photos.js';
 import { db } from './repository.js';
 import { AuthError } from './service.js';
+import { env } from '../config/env.js';
 
 export async function prepareProfileImage(buffer: Buffer, mime: string) {
   if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) throw new AuthError(413, 'PAYLOAD_TOO_LARGE', 'Image must be at most 5 MiB.');
@@ -43,7 +44,7 @@ export function startProfileImageCleanup(onError: () => void) {
 }
 export async function replaceProfileImage(userId: string, buffer: Buffer, mime: string) {
   const clean = await prepareProfileImage(buffer, mime);
-  const key = `foodguard/profiles/${randomUUID()}`;
+  const key = `${env.CLOUDINARY_ASSET_FOLDER ?? 'foodguard/profiles'}/${randomUUID()}`;
   // Persist the cleanup intent before the external upload, including ambiguous timeouts.
   await db().profileImageCleanup.create({ data: { asset_key: key, owner_id: userId, next_attempt_at: new Date(Date.now() + 15 * 60_000) } });
   try { await cloudinaryProvider.upload(key, clean); }

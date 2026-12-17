@@ -79,7 +79,7 @@ export const cloudinaryProvider: ImageProvider = {
     return Buffer.concat(chunks, bytes);
   },
 };
-const photoMetadata = z.strictObject({ id: z.uuid(), key: z.string().regex(/^foodguard\/donations\/[0-9a-f-]{36}$/),
+const photoMetadata = z.strictObject({ id: z.uuid(), key: z.string().regex(/^foodguard\/(?:donations|development\/e2e)\/[0-9a-f-]{36}$/),
   mime: z.enum(['image/jpeg', 'image/png']), size: z.number().int().positive().max(MAX_IMAGE_BYTES) });
 
 // Provider injection is for tests only. Production always uses the server-side Cloudinary adapter.
@@ -88,7 +88,7 @@ export function photoService(provider: ImageProvider = cloudinaryProvider) {
     async upload(principal: Principal, buffer: Buffer, mime: string) {
       const clean = await inspectImage(buffer, mime);
       const id = randomUUID();
-      const metadata = photoMetadata.parse({ id, key: `foodguard/donations/${id}`, mime, size: clean.length });
+      const metadata = photoMetadata.parse({ id, key: `${env.CLOUDINARY_ASSET_FOLDER ?? 'foodguard/donations'}/${id}`, mime, size: clean.length });
       // Fail eligibility before any external write, then recheck it at persistence.
       await transaction((tx) => eligibleDonor(tx, principal));
       if (provider === cloudinaryProvider) configured();

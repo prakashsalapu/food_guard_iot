@@ -99,7 +99,7 @@ test('device registration requires authentication, supports multiple devices and
   const originalSession = db.session.findUnique, originalUpsert = db.pushToken.upsert, originalDelete = db.pushToken.deleteMany;
   const owner = randomUUID(), session = randomUUID();
   const registrations: unknown[] = []; const deletions: unknown[] = [];
-  db.session.findUnique = (async () => ({ id: session, user_id: owner, expires_at: new Date(Date.now() + 3600000), user: { id: owner, role: 'VOLUNTEER', approval: 'APPROVED', verified_at: null } })) as unknown as typeof originalSession;
+  db.session.findUnique = (async () => ({ id: session, user_id: owner, expires_at: new Date(Date.now() + 3600000), user: { id: owner, role: 'VOLUNTEER', approval: 'APPROVED', verified_at: null, policy_accepted_at: new Date() } })) as unknown as typeof originalSession;
   db.pushToken.upsert = (async (args: unknown) => { registrations.push(args); return {}; }) as unknown as typeof originalUpsert;
   db.pushToken.deleteMany = (async (args: unknown) => { deletions.push(args); return { count: 1 }; }) as unknown as typeof originalDelete;
   const server = express().use(express.json()).use(notificationRouter).listen(0, '127.0.0.1');

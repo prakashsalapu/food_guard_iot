@@ -48,7 +48,8 @@ export function CountBarChart({
           <XAxis
             dataKey="name"
             tick={{ fill: '#52655a', fontSize: 11 }}
-            interval={0}
+            interval="preserveStartEnd"
+            minTickGap={16}
             axisLine={{ stroke: '#d7dfd3' }}
             tickLine={false}
           />

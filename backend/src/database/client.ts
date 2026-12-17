@@ -9,6 +9,9 @@ export function getPrisma(): PrismaClient {
   const schema = new URL(env.DATABASE_URL).searchParams.get('schema') ?? 'public';
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(schema)) throw new Error('Invalid database schema name.');
   client ??= new PrismaClient({
+    // A cold remote connection can exceed Prisma's 2s acquisition default.
+    // Use the configured connection budget without extending transaction execution.
+    transactionOptions: { maxWait: env.DATABASE_CONNECT_TIMEOUT_MS },
     adapter: new PrismaPg({
       connectionString: env.DATABASE_URL,
       max: env.DATABASE_POOL_MAX,

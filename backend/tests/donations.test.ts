@@ -74,15 +74,17 @@ test('reverse geocoding uses configured provider and retains a clear unavailable
   try {
     env.GEOCODING_BASE_URL = undefined;
     await assert.rejects(reverseGeocode({ lat: 12, lng: 77 }), { status: 503 });
-    env.GEOCODING_BASE_URL = 'https://geocoder.example.invalid/api/';
+    env.GEOCODING_BASE_URL = 'https://api.geoapify.com/v1/geocode/';
     env.GEOCODING_API_KEY = 'test-only-key';
     globalThis.fetch = async (input, options) => {
       const url = new URL(String(input));
-      assert.equal(url.pathname, '/api/reverse');
+      assert.equal(url.pathname, '/v1/geocode/reverse');
       assert.equal(url.searchParams.get('lat'), '12');
       assert.equal(url.searchParams.get('lon'), '77');
-      assert.equal((options?.headers as Record<string, string>).Authorization, 'Bearer test-only-key');
-      return new Response(JSON.stringify({ display_name: 'Address supplied by provider' }), { status: 200 });
+      assert.equal(url.searchParams.get('apiKey'), 'test-only-key');
+      assert.equal(url.searchParams.get('lang'), 'en');
+      assert.equal((options?.headers as Record<string, string>).Authorization, undefined);
+      return new Response(JSON.stringify({ results: [{ formatted: 'Address supplied by provider' }] }), { status: 200 });
     };
     assert.equal(await reverseGeocode({ lat: 12, lng: 77 }), 'Address supplied by provider');
     globalThis.fetch = async () => new Response('{}', { status: 200 });

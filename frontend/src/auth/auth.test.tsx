@@ -551,6 +551,7 @@ describe('routing and validation', () => {
   });
   it('rejects admin registration, blank coordinates, missing contact and excessive UTF-8 password bytes', () => {
     const valid = {
+      policyAccepted: true,
       email: 'adult@example.invalid',
       password: 'test-password-long',
       role: 'DONOR',
