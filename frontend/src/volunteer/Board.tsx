@@ -17,7 +17,7 @@ import {
 import { Dialog, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime } from '../food/api';
 import { Failure, More, usePages } from '../food/shared';
-import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
+import { DashboardPanel, StatCard } from '../dashboard/Widgets';
 import { DeliveryActivityChart } from '../dashboard/Charts';
 import { allDeliveries } from '../dashboard/data';
 const MapCanvas = lazy(() => import('../food/MapCanvas'));
@@ -107,6 +107,9 @@ function JobCard({ job, children }: { job: Job; children?: React.ReactNode }) {
   );
 }
 export function VolunteerDashboard() {
+  const [position, setPosition] = useState<{ lat: number; lng: number }>();
+  const [locationStatus, setLocationStatus] = useState('');
+  const profile = useQuery({ queryKey: ['private', 'profile'], queryFn: authApi.profile });
   const tasks = useQuery({
     queryKey: keys.list(nearby),
     queryFn: () => deliveryApi.list(nearby),
@@ -131,7 +134,21 @@ export function VolunteerDashboard() {
   ];
   return (
     <div className="fg-dashboard-page">
-      <WelcomeBanner role="VOLUNTEER" action={{ label: current.data?.data.length ? 'Open active delivery' : 'Find tasks', to: current.data?.data.length ? '/volunteer/delivery' : '/volunteer/tasks' }} />
+      <section className="volunteer-home-map" aria-label="Your delivery area">
+        <div className="volunteer-home-map-heading"><h1>Delivery area</h1><p>Nearby tasks are matched to your saved service point.</p></div>
+        {profile.isPending ? <Skeleton label="Loading service location" /> : profile.isError ? <Failure error={profile.error} retry={profile.refetch} /> : <div className="volunteer-home-map-canvas"><Suspense fallback={<Skeleton label="Loading map" />}><MapCanvas point={position ?? profile.data.servicePoint} /></Suspense></div>}
+        <button type="button" className="secondary-button" onClick={() => {
+          if (!navigator.geolocation) { setLocationStatus('Location is unavailable in this browser.'); return; }
+          setLocationStatus('Finding your location…');
+          navigator.geolocation.getCurrentPosition(result => {
+            setPosition({ lat: result.coords.latitude, lng: result.coords.longitude });
+            setLocationStatus('Showing your current location. Matching still uses your saved service point.');
+          }, error => setLocationStatus(error.code === 1 ? 'Location permission denied.' : 'Location unavailable. Please try again.'), { timeout: 12000, maximumAge: 0 });
+        }}>Show my current location</button>
+        {locationStatus && <p role="status">{locationStatus}</p>}
+        <Availability />
+        <Link className="fg-button fg-button--primary volunteer-home-action" to={current.data?.data.length ? '/volunteer/delivery' : '/volunteer/tasks'}>{current.data?.data.length ? 'Continue active delivery' : 'Find nearby tasks'}</Link>
+      </section>
       <div className="fg-metric-grid">
         <StatCard
           label="Nearby tasks"
@@ -177,7 +194,6 @@ export function VolunteerDashboard() {
           }
         />
       </div>
-      <Availability />
       {failures.some((q) => q.isPending) && (
         <Skeleton label="Loading delivery overview" />
       )}

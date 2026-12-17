@@ -13,6 +13,7 @@ import { db } from './repository.js';
 import * as google from './google-controller.js';
 import { adminReadRouter } from '../admin/routes.js';
 import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 export const authRouter = Router();
 export const meRouter = Router();
@@ -194,6 +195,8 @@ adminRouter.patch('/users/:id', wrap(async (req, res) => {
   res.json({ data: { id: user.id, role: user.role, approval: user.approval, verified: !!user.verified_at } });
 }));
 export function authError(error: unknown, requestId: string | undefined) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && ['P1001', 'P1002', 'P1008', 'P2024'].includes(error.code))
+    return { status: 503, body: { code: 'TEMPORARILY_UNAVAILABLE', message: 'Unable to connect. Please try again.', requestId } };
   if (error instanceof ZodError) {
     const details = error.issues.flatMap((issue) => {
       const field = issue.path.length ? issue.path.join('.') : 'body';

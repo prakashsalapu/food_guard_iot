@@ -1,5 +1,5 @@
 import { PolicyConsent } from './PolicyConsent';
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardShell } from '../dashboard/Shell';
@@ -10,29 +10,31 @@ import type { Role } from './contracts';
 import { CheckCircle2, Clock3, MailCheck, ShieldCheck } from 'lucide-react';
 import { StartupScreen } from './StartupScreen';
 
+// Public authentication forms may restore a previous session in the background.
+// Landing, policy and unknown routes never depend on backend availability.
 export function SessionBoundary({ children }: { children: React.ReactNode }) {
-  const { initialized, error, reconnecting, user } = useAuth();
+  const { pathname } = useLocation();
+  const authPage = pathname === '/login' || pathname === '/admin/login' || pathname === '/register' || pathname.startsWith('/register/');
+  useEffect(() => {
+    if (authPage) void initializeSession();
+  }, [authPage]);
+  return children;
+}
+export function RequireAuth() {
+  const { user, initialized, error, reconnecting } = useAuth();
   const [accepted, setAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [policyError, setPolicyError] = useState('');
   const { pathname } = useLocation();
   useEffect(() => {
+    if (initialized) return;
     void initializeSession();
-  }, []);
-  if (user && user.role !== 'ADMIN' && user.policyAccepted === false && !['/privacy', '/terms'].includes(pathname)) return <main className="session-screen"><section className="account-card"><h1>Privacy Policy and Terms of Service</h1><PolicyConsent checked={accepted} onChange={event => setAccepted(event.target.checked)} /><p><button className="primary-button" disabled={!accepted || saving} onClick={async () => { setSaving(true); setPolicyError(''); try { await authApi.acceptPolicy(); } catch (error) { setPolicyError(apiError(error).message); } finally { setSaving(false); } }}>Continue</button></p>{policyError && <p role="alert">{policyError}</p>}<button type="button" onClick={() => void authApi.logout()}>Sign out</button></section></main>;
-  // Login must remain usable during bootstrap delays/outages. LoginPage displays
-  // the bootstrap error; protected routes still wait for an authenticated session.
-  if (pathname === '/' || pathname === '/privacy' || pathname === '/terms' || pathname === '/login' || pathname === '/admin/login' || pathname === '/register' || pathname.startsWith('/register/')) return children;
-  if (!initialized)
-    return (
-      <StartupScreen error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />
-    );
-  return children;
-}
-export function RequireAuth() {
-  const { user, initialized } = useAuth();
-  const { pathname } = useLocation();
-  if (!initialized) return <StartupScreen message="Restoring your session..." />;
+    const restore = () => { void initializeSession(); };
+    window.addEventListener('online', restore);
+    return () => window.removeEventListener('online', restore);
+  }, [initialized]);
+  if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />;
+  if (user && user.role !== 'ADMIN' && user.policyAccepted === false) return <main className="session-screen"><section className="account-card"><h1>Privacy Policy and Terms of Service</h1><PolicyConsent checked={accepted} onChange={event => setAccepted(event.target.checked)} /><p><button className="primary-button" disabled={!accepted || saving} onClick={async () => { setSaving(true); setPolicyError(''); try { await authApi.acceptPolicy(); } catch (error) { setPolicyError(apiError(error).message); } finally { setSaving(false); } }}>Continue</button></p>{policyError && <p role="alert">{policyError}</p>}<button type="button" onClick={() => void authApi.logout()}>Sign out</button></section></main>;
   return user ? <Outlet /> : <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
 }
 export function RequireRole({ role }: { role: Role }) {
@@ -47,6 +49,7 @@ export function AccountLayout() {
   const current = useQuery({
     queryKey: ['private', 'current-user'],
     queryFn: authApi.currentUser,
+    networkMode: 'always',
     refetchOnWindowFocus: true,
     refetchInterval: 60000,
   });

@@ -14,7 +14,9 @@ if (process.env.PHASE4_TEST_SCHEMA_APPROVED !== 'yes') throw new Error('Explicit
 const baseUrl = process.env.DATABASE_URL;
 if (!baseUrl) throw new Error('DATABASE_URL is required.');
 const target = new URL(baseUrl);
-if (/(^|[.-])(prod|production|live)([.-]|$)/i.test(`${target.hostname}.${target.pathname}`)) throw new Error('Production-labelled target is not allowed.');
+const project = target.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/)?.[1]
+  ?? decodeURIComponent(target.username).split('.').at(-1);
+if (project !== 'vywwmvcnctkjmctrzdxl') throw new Error('Verified development database required for isolated tests.');
 const schema = `fg_auth_verify_${randomBytes(6).toString('hex')}`;
 const scopedUrl = new URL(baseUrl);
 scopedUrl.searchParams.set('schema', schema);

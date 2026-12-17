@@ -3,7 +3,8 @@ import rateLimit from 'express-rate-limit';
 import { authenticate, requireOperational } from '../auth/middleware.js';
 import * as c from './controller.js';
 import { z } from 'zod';
-import { detail } from './service.js';
+import { detail, locations } from './service.js';
+import { paging } from '../allocation/schemas.js';
 import { roadRoute } from '../donations/geocoding.js';
 import { AuthError } from '../auth/service.js';
 export const deliveryRouter = Router();
@@ -28,7 +29,16 @@ deliveryRouter.get('/deliveries/:id/route', ...guards, challengeLimit, async (re
   const points = z.object({ pickupLat: z.number(), pickupLng: z.number(), dropoffLat: z.number(), dropoffLng: z.number() }).safeParse(delivery);
   if (!points.success) throw new AuthError(403, 'FORBIDDEN', 'Precise route is unavailable for this delivery.');
   const p = points.data;
-  res.json({ data: await roadRoute({ lat: p.pickupLat, lng: p.pickupLng }, { lat: p.dropoffLat, lng: p.dropoffLng }) });
+  let origin = { lat: p.pickupLat, lng: p.pickupLng };
+  let source = 'pickup';
+  if ('status' in delivery && ['IN_TRANSIT', 'HOLD'].includes(String(delivery.status))) {
+    const latest = await locations(res.locals.principal!, z.uuid().parse(req.params.id), paging.parse({}), true);
+    if (latest.data && !Array.isArray(latest.data) && !latest.data.stale) {
+      origin = { lat: latest.data.lat, lng: latest.data.lng };
+      source = 'volunteer';
+    }
+  }
+  res.json({ data: { ...await roadRoute(origin, { lat: p.dropoffLat, lng: p.dropoffLng }), source } });
 });
 for (const action of [
   'claim',

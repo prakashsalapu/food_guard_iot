@@ -443,12 +443,27 @@ describe('routing and validation', () => {
   it('keeps protected content blocked on bootstrap failure', async () => {
     authTransport.defaults.adapter = async () => { throw new AxiosError('offline'); };
     render(<MemoryRouter initialEntries={['/donor/dashboard']}>
-      <SessionBoundary><p>Private dashboard</p></SessionBoundary>
+      <SessionBoundary><Routes><Route element={<RequireAuth />}><Route path="/donor/dashboard" element={<p>Private dashboard</p>} /></Route></Routes></SessionBoundary>
     </MemoryRouter>);
     expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Service is unavailable. Try again.');
     expect(screen.queryByText('Private dashboard')).toBeNull();
     expect(useAuth.getState().initialized).toBe(false);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+  it.each(['/', '/privacy', '/terms', '/unknown'])(
+    'renders public route %s without initiating backend bootstrap', async path => {
+      const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => { throw denied(config, 503); });
+      authTransport.defaults.adapter = adapter;
+      render(<MemoryRouter initialEntries={[path]}><SessionBoundary><p>Public content</p></SessionBoundary></MemoryRouter>);
+      expect(screen.getByText('Public content')).toBeTruthy();
+      expect(adapter).not.toHaveBeenCalled();
+    },
+  );
+  it('does not put a policy gate over public content', () => {
+    acceptSession({ ...session, user: { ...user, policyAccepted: false } });
+    render(<MemoryRouter><SessionBoundary><p>Landing page</p></SessionBoundary></MemoryRouter>);
+    expect(screen.getByText('Landing page')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Privacy Policy and Terms of Service' })).toBeNull();
   });
   it('exposes labelled login controls and an accessible password visibility toggle', async () => {
     clearSession();
@@ -492,9 +507,13 @@ describe('routing and validation', () => {
       </MemoryRouter>,
     );
   }
-  it('waits for initialization before redirecting', () => {
+  it('waits for initialization before redirecting', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    authTransport.defaults.adapter = async config => { await gate; return response(config, null, 204); };
     guards('/protected');
     expect(screen.getByRole('status').textContent).toContain('Restoring');
+    await act(async () => { release(); await initializeSession(); });
   });
   it('redirects anonymous users', () => {
     clearSession();

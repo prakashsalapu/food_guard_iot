@@ -16,7 +16,9 @@ if (process.env[deliveryOnly ? 'PHASE7A_TEST_SCHEMA_APPROVED' : allocationOnly ?
   throw new Error('Explicit isolated schema approval is required.');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
 const target = new URL(process.env.DATABASE_URL);
-if (/(^|[.-])(prod|production|live)([.-]|$)/i.test(`${target.hostname}.${target.pathname}`)) throw new Error('Production-labelled target is not allowed.');
+const project = target.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/)?.[1]
+  ?? decodeURIComponent(target.username).split('.').at(-1);
+if (project !== 'vywwmvcnctkjmctrzdxl') throw new Error('Verified development database required for isolated tests.');
 const schema = `fg_donations_verify_${randomBytes(8).toString('hex')}`;
 const admin = new pg.Client({ connectionString: target.toString(), connectionTimeoutMillis: 30000 });
 let created = false;

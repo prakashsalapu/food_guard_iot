@@ -85,3 +85,11 @@
 .volunteer-job .fg-button {
   min-height: 44px;
 }
+.volunteer-home-map { display: grid; gap: 12px; min-width: 0; }
+.volunteer-home-map-heading h1 { font-size: 1.4rem; margin: 0; }
+.volunteer-home-map-heading p { margin: 4px 0 0; color: #526452; }
+.volunteer-home-map-canvas { height: 300px; overflow: hidden; border-radius: 16px; border: 1px solid #dce6d8; }
+.volunteer-home-map-canvas .food-map, .volunteer-home-map-canvas .leaflet-container { height: 100%; }
+.volunteer-home-map .volunteer-availability { min-height: 0; }
+.volunteer-home-action { justify-content: center; min-height: 48px; }
+@media (max-width: 767px) { .volunteer-home-map-canvas { height: 240px; } .volunteer-home-action { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 5; } }

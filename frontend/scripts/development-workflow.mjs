@@ -24,7 +24,9 @@ const resumed = process.env.E2E_RESUME_REPORT ? JSON.parse(readFileSync(process.
 const results = resumed?.results.filter(r => r.status === 'PASS' && r.name !== 'Four isolated contexts and normal UI login') ?? [];
 const completed = new Map(results.map(r => [r.name, r.evidence]));
 const traffic = resumed?.traffic ?? [], pages = {}, contexts = [];
-const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
+const browser = process.env.E2E_HEADLESS === 'true'
+  ? await chromium.launch({ channel: 'msedge', headless: true })
+  : await chromium.connectOverCDP('http://127.0.0.1:9222');
 const runId = resumed?.runId ?? Date.now().toString(36);
 const persist = () => writeFile(`${output}/workflow-${runId}.json`, JSON.stringify({ project: 'vywwmvcnctkjmctrzdxl', runId, results, traffic }, null, 2));
 async function check(name, work) {

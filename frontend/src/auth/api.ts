@@ -86,7 +86,7 @@ let initializing: Promise<void> | null = null;
 async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 75000);
+    const timer = setTimeout(() => controller.abort(), 20000);
     let acquired = false;
     try {
       return await navigator.locks.request('foodguard-auth-cookie', { signal: controller.signal }, async () => {
@@ -176,7 +176,7 @@ export function refreshSession(): Promise<void> {
 async function bootstrapSession(started: number) {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await authTransport.get('/auth/csrf', { timeout: 20000 });
+      return await authTransport.get('/auth/csrf', { timeout: 5000 });
     } catch (error) {
       const transient = axios.isAxiosError(error) && !axios.isCancel(error) &&
         (!error.response || [408, 500, 502, 503, 504].includes(error.response.status));

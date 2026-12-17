@@ -12,6 +12,7 @@ export function StartupScreen({ error, reconnecting = false, retry, message = 'C
         <WifiOff className="fg-startup-reconnecting" aria-hidden="true" /> : <span className="fg-startup-spinner" aria-hidden="true" />}
       <p role={error ? 'alert' : 'status'}>{error || (reconnecting ? 'Connection interrupted. Reconnecting...' : message)}</p>
       {error && <button type="button" onClick={retry}>Try again</button>}
+      <a href="/">Return to home</a>
     </section>
   </main>;
 }
