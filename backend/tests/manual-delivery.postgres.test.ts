@@ -199,6 +199,12 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
         try { assert.equal((await monitoring(tx, job.id)).critical, true); }
         finally { env.IOT_REQUIRED = false; }
         await api(1, path + '/hold', 'POST', { reason: 'Supervised pickup inspection review' });
+        await api(2, path + '/location', 'POST', { lat: 12.001, lng: 77.001, accuracyM: 5, capturedAt: new Date().toISOString(), consent: true }, 201);
+        for (const index of [0, 1, 2, 3]) {
+          const held = await api(index, path);
+          assert.equal(held.status, 'HOLD');
+          assert.equal(held.holdReason, 'Supervised pickup inspection review');
+        }
         await api(2, path + '/transit', 'POST', {}, 409);
         const safety = await tx.alert.create({ data: { delivery_id: job.id, rule_id: picked.rule_id!, cause: 'SPOILAGE', severity: 'CRITICAL' } });
         await api(3, path + '/resume', 'POST', { inspection: 'Manual conditions checked', disposition: 'Continue from pickup' }, 409);

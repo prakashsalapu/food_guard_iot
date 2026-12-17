@@ -109,12 +109,13 @@ export function detail(p: Principal, id: string, trace: string) {
           select: { id: true, from_state: true, to_state: true, timestamp: true }, orderBy: [{ timestamp: 'asc' }, { id: 'asc' }] })).filter(e => e.to_state !== e.from_state),
       ];
     const progress = deliveryProgress(j, timeline);
-    const hold = j.status === 'HOLD' ? await tx.auditLog.findFirst({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: 'HOLD' }, orderBy: [{ timestamp: 'desc' }, { id: 'desc' }], select: { reason: true } }) : null;
+    const hold = j.status === 'HOLD' ? await tx.auditLog.findFirst({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: 'HOLD', OR: [{ from_state: { not: 'HOLD' } }, { from_state: null }] }, orderBy: [{ timestamp: 'desc' }, { id: 'desc' }], select: { reason: true } }) : null;
+    const criticalAlerts = j.status === 'HOLD' ? await tx.alert.findMany({ where: { delivery_id: id, severity: 'CRITICAL', status: { not: 'RESOLVED' }, ...(!env.IOT_REQUIRED ? { cause: { notIn: ['MONITORING_UNAVAILABLE', 'MONITORING_STALE'] } } : {}) }, select: { cause: true }, orderBy: { created_at: 'desc' } }) : [];
     return {
       id,
       status: j.status,
       progressStatus: progress.current,
-      holdReason: hold?.reason ?? null,
+      holdReason: m.cause ?? (criticalAlerts.map(alert => alert.cause).join(', ') || hold?.reason || null),
       progress,
       timeline,
       version: j.version,

@@ -1317,6 +1317,36 @@
   color: #15803d;
 }
 
+.fg-incoming-deliveries > li {
+  display: block;
+}
+.fg-incoming-delivery-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.fg-incoming-delivery-header > div,
+.fg-incoming-deliveries section {
+  min-width: 0;
+}
+.fg-incoming-deliveries .delivery-progress li {
+  justify-content: flex-start;
+  align-items: flex-start;
+  flex-direction: row;
+  gap: .8rem;
+  border: 0;
+  padding: 0 0 1rem;
+}
+.fg-incoming-deliveries .delivery-state-events li {
+  justify-content: flex-start;
+  align-items: baseline;
+  flex-direction: row;
+  flex-wrap: wrap;
+  border: 0;
+  padding: 0;
+}
+
 .fg-quick-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

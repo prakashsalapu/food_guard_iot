@@ -184,7 +184,7 @@ function DeliveryContent({
         )}
       </Card>
       {role === 'orphanage' && <><DemoRecipientCode delivery={d} /><ReceiptActions delivery={d} /></>}
-      {role === 'admin' && d.status === 'HOLD' && <AdminReview delivery={d} />}
+      {role === 'admin' && d.status === 'HOLD' && <><AdminReview delivery={d} /><ReceiptActions delivery={d} /></>}
       <div className="volunteer-grid">
         <Card className="volunteer-panel">
           <h2>Delivery progress</h2>
