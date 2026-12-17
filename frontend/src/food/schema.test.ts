@@ -5,6 +5,7 @@ const valid = {
   quantity: '2.125',
   unit: 'KG',
   category: 'COOKED',
+  foodTags: ['Vegan'] as ('Vegan')[],
   preparedAt: '2026-11-28T06:00:01.123Z',
   useBy: '2026-11-28T15:00:00Z',
   allergens: 'Milk, Wheat',
@@ -39,6 +40,7 @@ describe('Donation form contract', () => {
     { pickupPoint: { lat: 0, lng: -181 } },
     { allergens: 'Milk, ' },
     { category: 'INVALID' },
+    { foodTags: ['Not a food tag'] },
   ])('rejects invalid donation field %j', (patch) => {
     expect(donationFormSchema.safeParse({ ...valid, ...patch }).success).toBe(
       false,

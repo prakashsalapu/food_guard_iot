@@ -15,9 +15,9 @@ export async function lockedIdentity(tx: Tx, userId: string, sessionId?: string)
 }
 export async function insertDonation(tx: Tx, donorId: string, input: DonationInput) {
   const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    INSERT INTO donations (donor_id,category,description,quantity,unit,allergens,storage_history,prepared_at,use_by,pickup_point,pickup_address,photo_id)
+    INSERT INTO donations (donor_id,category,description,quantity,unit,allergens,food_tags,storage_history,prepared_at,use_by,pickup_point,pickup_address,photo_id)
     VALUES (${donorId}::uuid,${input.category}::"Category",${input.description},${input.quantity}::numeric,${input.unit}::"Unit",
-      ${input.allergens}::text[],${input.storageHistory},${new Date(input.preparedAt)},${new Date(input.useBy)},
+      ${input.allergens}::text[],${input.foodTags ?? []}::text[],${input.storageHistory},${new Date(input.preparedAt)},${new Date(input.useBy)},
       ${geographyPoint(input.pickupPoint)},${input.pickupAddress},${input.photoId ?? null}::uuid) RETURNING id`);
   return rows[0]!.id;
 }
@@ -31,9 +31,10 @@ export async function donationPage(tx: Tx, ownerId: string, query: ListInput, cu
   const status = query.status ? Prisma.sql`AND
     (CASE WHEN status IN ('AVAILABLE','RESERVED') AND use_by <= clock_timestamp() THEN 'EXPIRED' ELSE status::text END) = ${query.status}` : Prisma.empty;
   return tx.$queryRaw<Array<Donation & { cursor_time: string }>>(Prisma.sql`
-    SELECT id,donor_id,category,description,quantity,unit,allergens,storage_history,prepared_at,use_by,
+    SELECT id,donor_id,category,description,quantity,unit,allergens,food_tags,storage_history,prepared_at,use_by,
       pickup_address,photo_id,status,version,created_at,${cursorTimestamp} AS cursor_time
     FROM donations WHERE donor_id=${ownerId}::uuid ${status}
+      ${query.search ? Prisma.sql`AND (strpos(lower(description), lower(${query.search})) > 0 OR strpos(lower(category::text), lower(${query.search})) > 0 OR EXISTS (SELECT 1 FROM unnest(food_tags) AS tag WHERE strpos(lower(tag), lower(${query.search})) > 0))` : Prisma.empty}
       ${query.category ? Prisma.sql`AND category=${query.category}::"Category"` : Prisma.empty}
       ${cursor ? Prisma.sql`AND (created_at,id) < (${cursor.createdAt}::timestamptz,${cursor.id}::uuid)` : Prisma.empty}
     ORDER BY created_at DESC,id DESC LIMIT ${query.limit + 1}`);
@@ -55,7 +56,7 @@ export async function readDonation(tx: Tx, id: string, precise = true) {
 export function donationDto(donation: Donation, point?: { lat: number; lng: number }) {
   return {
     id: donation.id, category: donation.category, description: donation.description,
-    quantity: donation.quantity.toString(), unit: donation.unit, allergens: donation.allergens,
+    quantity: donation.quantity.toString(), unit: donation.unit, allergens: donation.allergens, foodTags: donation.food_tags,
     storageHistory: donation.storage_history, preparedAt: donation.prepared_at.toISOString(), useBy: donation.use_by.toISOString(),
     photoId: donation.photo_id, status: effectiveStatus(donation), version: donation.version, createdAt: donation.created_at.toISOString(),
     ...(point ? { pickupPoint: point, pickupAddress: donation.pickup_address } : {}),

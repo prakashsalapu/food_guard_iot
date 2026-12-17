@@ -116,7 +116,7 @@ export async function updateDonation(principal: Principal, id: string, input: Do
     // Explicit field projection prevents status, ownership and quantity allocation mass assignment.
     await tx.donation.update({ where: { id }, data: {
       category: input.category, description: input.description, quantity: input.quantity, unit: input.unit,
-      allergens: input.allergens, storage_history: input.storageHistory, prepared_at: input.preparedAt ? new Date(input.preparedAt) : undefined,
+      allergens: input.allergens, food_tags: input.foodTags, storage_history: input.storageHistory, prepared_at: input.preparedAt ? new Date(input.preparedAt) : undefined,
       use_by: input.useBy ? new Date(input.useBy) : undefined, pickup_address: input.pickupAddress, photo_id: input.photoId,
       version: { increment: 1 },
     } });

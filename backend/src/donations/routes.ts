@@ -5,6 +5,8 @@ import { authenticate, requireRole, requireOperational } from '../auth/middlewar
 import { AuthError } from '../auth/service.js';
 import { MAX_IMAGE_BYTES } from './photos.js';
 import * as controller from './controller.js';
+import { pointSchema } from '../database/geography.js';
+import { reverseGeocode } from './geocoding.js';
 import * as allocation from '../allocation/controller.js';
 
 export const donationRouter = Router();
@@ -19,6 +21,10 @@ function limiter(limit: number) {
 const writes = limiter(100);
 donationRouter.get('/', requireRole('DONOR','ORPHANAGE'), (req,res) =>
   res.locals.principal!.role === 'ORPHANAGE' ? allocation.discovery(req,res) : controller.list(req,res));
+donationRouter.post('/reverse-geocode', requireRole('DONOR'), limiter(30), async (req, res) => {
+  const point = pointSchema.parse(req.body);
+  res.json({ data: { address: await reverseGeocode(point) } });
+});
 donationRouter.get('/:id', (req,res,next) =>
   res.locals.principal!.role === 'ORPHANAGE' && req.params.id !== 'summary' ? allocation.detail(req,res) : next());
 donationRouter.use(requireRole('DONOR'));

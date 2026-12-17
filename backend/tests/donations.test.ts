@@ -5,6 +5,8 @@ import { createSchema, updateSchema, listSchema, decodeCursor } from '../src/don
 import { validateFood, assertOwner } from '../src/donations/service.js';
 import { effectiveStatus } from '../src/donations/repository.js';
 import { inspectImage, MAX_IMAGE_BYTES } from '../src/donations/photos.js';
+import { reverseGeocode } from '../src/donations/geocoding.js';
+import { env } from '../src/config/env.js';
 
 const input = { category: 'COOKED', description: 'Vegetable rice', quantity: '12', unit: 'SERVING',
   preparedAt: '2026-01-01T10:00:00+05:30', useBy: '2026-01-01T14:00:00+05:30', allergens: ['UNKNOWN'],
@@ -19,6 +21,16 @@ test('donation payload uses strict approved fields, units and decimal bounds', (
   assert.equal(updateSchema.safeParse({ expectedVersion: 1 }).success, false);
   assert.equal(updateSchema.safeParse({ expectedVersion: 0, description: 'Changed' }).success, false);
   assert.equal(updateSchema.safeParse({ expectedVersion: 1, quantity: '1.5' }).success, true);
+});
+test('new food types and dietary tags preserve unknown allergen information', () => {
+  for (const category of ['VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER', 'COOKED', 'BAKERY', 'PRODUCE']) {
+    const parsed = createSchema.parse({ ...input, category, storageHistory: 'UNKNOWN', foodTags: ['Vegan', 'Nut-Free'] });
+    assert.deepEqual(parsed.allergens, ['UNKNOWN']);
+    assert.deepEqual(parsed.foodTags, ['Vegan', 'Nut-Free']);
+  }
+  assert.equal(createSchema.safeParse({ ...input, foodTags: ['Unrecognized'] }).success, false);
+  assert.equal(createSchema.safeParse({ ...input, foodTags: ['Vegan', 'Vegan'] }).success, false);
+  assert.equal(createSchema.safeParse(input).success, true);
 });
 test('food rules apply UTC offsets, future preparation, expiry and whole servings', () => {
   const now = new Date('2026-01-01T06:00:00Z');
@@ -53,4 +65,31 @@ test('images reject MIME/signature mismatch, corrupt data and oversize and remov
   await assert.rejects(inspectImage(Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg'), { status: 415 });
   await assert.rejects(inspectImage(Buffer.from('<svg/>'), 'image/svg+xml'), { status: 415 });
   await assert.rejects(inspectImage(Buffer.alloc(MAX_IMAGE_BYTES + 1), 'image/png'), { status: 413 });
+});
+
+test('reverse geocoding uses configured provider and retains a clear unavailable state', async () => {
+  const previousUrl = env.GEOCODING_BASE_URL;
+  const previousKey = env.GEOCODING_API_KEY;
+  const previousFetch = globalThis.fetch;
+  try {
+    env.GEOCODING_BASE_URL = undefined;
+    await assert.rejects(reverseGeocode({ lat: 12, lng: 77 }), { status: 503 });
+    env.GEOCODING_BASE_URL = 'https://geocoder.example.invalid/api/';
+    env.GEOCODING_API_KEY = 'test-only-key';
+    globalThis.fetch = async (input, options) => {
+      const url = new URL(String(input));
+      assert.equal(url.pathname, '/api/reverse');
+      assert.equal(url.searchParams.get('lat'), '12');
+      assert.equal(url.searchParams.get('lon'), '77');
+      assert.equal((options?.headers as Record<string, string>).Authorization, 'Bearer test-only-key');
+      return new Response(JSON.stringify({ display_name: 'Address supplied by provider' }), { status: 200 });
+    };
+    assert.equal(await reverseGeocode({ lat: 12, lng: 77 }), 'Address supplied by provider');
+    globalThis.fetch = async () => new Response('{}', { status: 200 });
+    await assert.rejects(reverseGeocode({ lat: 12, lng: 77 }), { status: 503 });
+  } finally {
+    env.GEOCODING_BASE_URL = previousUrl;
+    env.GEOCODING_API_KEY = previousKey;
+    globalThis.fetch = previousFetch;
+  }
 });

@@ -268,13 +268,14 @@ export function DonationDetails({ role }: { role: Workspace }) {
           </strong>
           <Badge>{label(state)}</Badge>
         </div>
+        {lot.foodTags.length > 0 && <div className="food-tags" aria-label="Food tags">{lot.foodTags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div>}
         <dl className="food-facts">
           <dt>Declared use-by</dt>
           <dd>{localTime(lot.useBy)} ? <ExpiryCountdown useBy={lot.useBy} /></dd>
           <dt>Prepared</dt>
           <dd>{localTime(lot.preparedAt)}</dd>
           <dt>Allergens</dt>
-          <dd>{lot.allergens.join(', ')}</dd>
+          <dd>{lot.allergens.join(', ') || 'UNKNOWN'}</dd>
           <dt>Storage history</dt>
           <dd>{lot.storageHistory}</dd>
           {lot.distanceM !== undefined && (

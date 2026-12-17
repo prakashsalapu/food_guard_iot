@@ -70,7 +70,7 @@ async function verify() {
   }
   async function account(role: Principal['role'], approval: Principal['approval'] = 'APPROVED', verified = true) {
     const id = randomUUID(); const sessionId = randomUUID();
-    await admin.query(`INSERT INTO users(id,email,password_hash,role,approval,verified_at) VALUES ($1,$2,'not-used-in-test',$3,$4,$5)`,
+    await admin.query(`INSERT INTO users(id,email,password_hash,role,approval,verified_at,policy_accepted_at) VALUES ($1,$2,'not-used-in-test',$3,$4,$5,now())`,
       [id, `${id}@example.invalid`, role, approval, verified ? new Date() : null]);
     await admin.query(`INSERT INTO profiles(user_id,display_name,adult_contact,service_point) VALUES($1,'Synthetic adult','Synthetic contact',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`, [id]);
     await admin.query(`INSERT INTO sessions(id,user_id,family_id,refresh_digest,expires_at) VALUES($1,$2,$3,$4,now()+interval '1 day')`, [sessionId, id, randomUUID(), randomBytes(32).toString('hex')]);
@@ -95,10 +95,10 @@ async function verify() {
     preparedAt: new Date(Date.now() - 60_000).toISOString(), useBy: new Date(Date.now() + 3600_000).toISOString(),
     allergens: ['UNKNOWN'], storageHistory: 'Synthetic declared storage', pickupPoint: { lat: 12.123, lng: 77.456 }, pickupAddress: 'Fictional adult pickup' };
   stage = 'access policies';
-  for (const [token, expected] of [[undefined, 401], [pending.token, 403], [unverified.token, 403], [suspended.token, 401],
+  for (const [token, expected] of [[undefined, 401], [pending.token, 201], [unverified.token, 201], [suspended.token, 401],
     [recipient.token, 403], [volunteer.token, 403], [administrator.token, 403]] as const)
     assert.equal((await http('/donations', 'POST', input, token)).status, expected);
-  checks.push('anonymous, pending, unverified, suspended and non-donor denial');
+  checks.push('public donor eligibility and anonymous, suspended and non-donor denial');
   stage = 'creation and persistence';
   const createdDonation = await http('/donations', 'POST', input, a.token);
   assert.equal(createdDonation.status, 201); const lot = createdDonation.data!;
@@ -138,6 +138,8 @@ async function verify() {
   const p2 = await http<Donation[]>(`/donations?limit=1&cursor=${p1.nextCursor}`, 'GET', undefined, a.token);
   assert.equal(p2.data?.length, 1); assert.notEqual(p1.data![0]!.id, p2.data![0]!.id); assert.equal(p2.nextCursor, null);
   const filtered = await http<Donation[]>('/donations?category=PRODUCE&status=AVAILABLE', 'GET', undefined, a.token);
+  const searched = await http<Donation[]>('/donations?search=produce', 'GET', undefined, a.token);
+  assert.deepEqual(searched.data?.map((r) => r.id), [weight.data!.id]);
   assert.deepEqual(filtered.data?.map((r) => r.id), [weight.data!.id]); assert.equal('pickupPoint' in filtered.data![0]!, false);
   assert.equal((await http('/donations?limit=101', 'GET', undefined, a.token)).status, 400);
   assert.equal((await http('/donations?cursor=invalid', 'GET', undefined, a.token)).status, 400);
@@ -200,7 +202,7 @@ async function verify() {
   const failed = photoService({ ...provider, async upload(key, buffer) { assets.set(key, buffer); throw new Error('Synthetic provider failure'); } });
   const beforeCount = assets.size;
   await assert.rejects(failed.upload(a.principal, png, 'image/png'), { status: 503 }); assert.equal(assets.size, beforeCount);
-  const rejectedCommit = photoService({ ...provider, async upload(key, buffer) { assets.set(key, buffer); await admin.query(`UPDATE users SET approval='PENDING' WHERE id=$1`, [a.id]); } });
+  const rejectedCommit = photoService({ ...provider, async upload(key, buffer) { assets.set(key, buffer); await admin.query(`UPDATE users SET approval='SUSPENDED' WHERE id=$1`, [a.id]); } });
   await assert.rejects(rejectedCommit.upload(a.principal, png, 'image/png'), { status: 403 }); assert.equal(assets.size, beforeCount);
   await admin.query(`UPDATE users SET approval='APPROVED' WHERE id=$1`, [a.id]);
   checks.push('image persistence, owned linking/access, linked retention, unclaimed cleanup and failed-upload compensation (stubbed outbound provider)');

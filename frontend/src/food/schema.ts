@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { categories, units } from './api';
+import { categories, units, foodTags } from './api';
 import { pointSchema } from '../auth/contracts';
 
 const text = (max: number) =>
@@ -16,6 +16,7 @@ export const donationFormSchema = z
       .refine((v) => Number(v) > 0, 'Enter a positive quantity.'),
     preparedAt: text(40),
     useBy: text(40),
+    foodTags: z.array(z.enum(foodTags)).max(12),
     allergens: text(5050),
     storageHistory: text(5000),
     pickupPoint: pointSchema,

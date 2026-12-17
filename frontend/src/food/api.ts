@@ -3,7 +3,9 @@ import { accountClient } from '../auth/api';
 import { pointSchema } from '../auth/contracts';
 import { queryClient } from '../lib/query-client';
 
-export const categories = ['COOKED', 'BAKERY', 'PRODUCE', 'OTHER'] as const;
+export const categories = ['COOKED', 'BAKERY', 'PRODUCE', 'VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER'] as const;
+export const selectableCategories = ['VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER'] as const;
+export const foodTags = ['Vegetarian', 'Vegan', 'Gluten-Free', 'Organic', 'Fresh', 'Frozen', 'Cooked', 'Raw', 'Halal', 'Kosher', 'Dairy-Free', 'Nut-Free'] as const;
 export const units = ['SERVING', 'KG'] as const;
 export const statuses = [
   'AVAILABLE',
@@ -22,6 +24,7 @@ const food = z.object({
   quantity: z.string(),
   unit: z.enum(units),
   allergens: z.array(z.string()),
+  foodTags: z.array(z.enum(foodTags)).default([]),
   storageHistory: z.string(),
   preparedAt: z.string(),
   useBy: z.string(),
@@ -41,6 +44,7 @@ export type FoodInput = Pick<
   | 'quantity'
   | 'unit'
   | 'allergens'
+  | 'foodTags'
   | 'storageHistory'
   | 'preparedAt'
   | 'useBy'
@@ -86,6 +90,7 @@ const summary = z.object({
   quantity: z.string(),
 });
 export type Filters = {
+  search?: string;
   category?: string;
   status?: string;
   unit?: string;
@@ -140,6 +145,7 @@ export const refreshFood = () =>
     queryClient.invalidateQueries({ queryKey: ['private', 'profile'] }),
   ]);
 export const foodApi = {
+  reverseGeocode: async (point: Point) => z.object({ address: z.string().min(1).max(1000) }).parse((await accountClient.post('/donations/reverse-geocode', point, { timeout: 10000 })).data.data).address,
   list: (filters: Filters, cursor?: string) =>
     page('/donations', food, filters, cursor),
   detail: async (id: string) =>

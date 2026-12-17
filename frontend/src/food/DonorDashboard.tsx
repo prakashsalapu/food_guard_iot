@@ -34,7 +34,7 @@ function categoryTitle(category: (typeof categories)[number]): string {
     case 'PRODUCE':
       return 'Fresh produce';
     default:
-      return 'Other food';
+      return label(category);
   }
 }
 

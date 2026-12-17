@@ -15,6 +15,7 @@ type Food = {
   distanceM: number;
   status: string;
   allergens: string[];
+  foodTags: string[];
   preparedAt: Date;
   useBy: Date;
   expiryCursor: string;
@@ -37,7 +38,7 @@ export async function discover(
     z.strictObject({ useBy: z.iso.datetime({ offset: true }), distanceM: z.number().int().nonnegative(), id: z.uuid() }),
   );
   const rows = await tx.$queryRaw<Food[]>(Prisma.sql`
-    WITH nearby AS (SELECT d.id,d.category,d.description,d.quantity::text,d.unit,d.status,d.version,d.allergens,d.photo_id AS "photoId",
+    WITH nearby AS (SELECT d.id,d.category,d.description,d.quantity::text,d.unit,d.status,d.version,d.allergens,d.food_tags AS "foodTags",d.photo_id AS "photoId",
       d.prepared_at AS "preparedAt",d.use_by AS "useBy",d.storage_history AS "storageHistory",
       to_char(d.use_by AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "expiryCursor",
       (round(ST_Distance(d.pickup_point,p.service_point)/100)*100)::int AS "distanceM"

@@ -65,6 +65,7 @@ export function LotCard({
       </h2>
       <div className="food-tags">
         <Badge>{label(lot.category)}</Badge>
+        {lot.foodTags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
         {lot.status === 'AVAILABLE' &&
           Date.parse(lot.useBy) > Date.now() &&
           Date.parse(lot.useBy) - Date.now() <= 7200000 && (
@@ -93,7 +94,7 @@ export function LotCard({
           <ExpiryCountdown useBy={lot.useBy} compact />
         </dd>
         <dt>Allergens</dt>
-        <dd>{lot.allergens.join(', ') || 'None declared'}</dd>
+        <dd>{lot.allergens.join(', ') || 'UNKNOWN'}</dd>
         {role !== 'donor' && donorName && (
           <>
             <dt>Donor</dt>
@@ -158,7 +159,9 @@ export function LotList({
     enabled: nearby,
   });
   const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState('');
   const filters: Filters = {};
+  if (!nearby && search.trim()) filters.search = search.trim();
   const allowed = nearby
     ? ([
         'category',
@@ -176,18 +179,17 @@ export function LotList({
   const q = usePages(foodKeys.list(role, filters), (cursor) =>
     foodApi.list(filters, cursor),
   );
-  const [search, setSearch] = useState('');
   const [validation, setValidation] = useState('');
   const rows =
     q.data?.pages?.flatMap((page) =>
       Array.isArray(page?.data) ? page.data : [],
     ) ?? [];
-  const visible = rows.filter((lot) =>
-    [lot.description, ...(lot.allergens ?? [])]
+  const visible = nearby ? rows.filter((lot) =>
+    [lot.description, label(lot.category), ...(lot.foodTags ?? [])]
       .join(' ')
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
-  );
+  ) : rows;
   const title = nearby
     ? 'Available nearby food'
     : history
@@ -261,7 +263,7 @@ export function LotList({
         >
           <label>
             Category
-            <select name="category" defaultValue={filters.category}>
+            <select name="category" defaultValue={filters.category} onChange={nearby ? undefined : (e) => { const next = new URLSearchParams(params); e.target.value ? next.set('category', e.target.value) : next.delete('category'); setParams(next); }}>
               <option value="">All categories</option>
               {categories.map((c) => (
                 <option key={c} value={c}>
@@ -332,7 +334,7 @@ export function LotList({
           ) : (
             <label>
               Status
-              <select name="status" defaultValue={filters.status}>
+              <select name="status" defaultValue={filters.status} onChange={(e) => { const next = new URLSearchParams(params); e.target.value ? next.set('status', e.target.value) : next.delete('status'); setParams(next); }}>
                 <option value="">All statuses</option>
                 {statuses.map((s) => (
                   <option key={s} value={s}>
@@ -342,7 +344,7 @@ export function LotList({
               </select>
             </label>
           )}
-          <Button>Apply filters</Button>
+          {nearby && <Button>Apply filters</Button>}
           <Button
             variant="secondary"
             type="button"
@@ -359,10 +361,10 @@ export function LotList({
         {validation && <p role="alert">{validation}</p>}
       </Card>
       <label className="food-search">
-        Search loaded lots
+        {nearby ? 'Search loaded lots' : 'Search donations'}
         <input
           type="search"
-          placeholder="Description or allergen"
+          placeholder="Description, category or tag"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />

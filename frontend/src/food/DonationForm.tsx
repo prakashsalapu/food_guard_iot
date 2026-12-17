@@ -1,13 +1,12 @@
-import { ChevronDown, Circle, CircleCheck } from 'lucide-react';
-import { Dialog, notifySuccess } from '../components/ui/feedback';
-import { useEffect, useRef, useState } from 'react';
+import { Check, CheckCircle2, ChevronDown, CloudUpload, MapPin, Navigation, Package, Image, X } from 'lucide-react';
+import { notifySuccess } from '../components/ui/feedback';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { Field, FormError, showFormError } from '../auth/form';
-import { authApi } from '../auth/api';
 import { useAuth } from '../auth/store';
 import {
   Button,
@@ -16,7 +15,8 @@ import {
   Skeleton,
 } from '../components/ui/foundation';
 import {
-  categories,
+  selectableCategories,
+  foodTags,
   foodApi,
   foodKeys,
   label,
@@ -31,7 +31,6 @@ import {
   toPayload,
   type FormValues,
 } from './schema';
-import { FoodMap } from './Map';
 import {
   ConnectionNotice,
   Failure,
@@ -68,10 +67,14 @@ function Editor({ initial }: { initial?: Food }) {
   const [imageError, setImageError] = useState('');
   const [progress, setProgress] = useState<number>();
   const [gps, setGps] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [locationDetected, setLocationDetected] = useState(false);
+  const [addressNotice, setAddressNotice] = useState('');
   const [conflict, setConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
-  const [selection, setSelection] = useState<'category' | 'unit'>();
+  const [uploadState, setUploadState] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const fileInput = useRef<HTMLInputElement>(null);
+  const addressEditVersion = useRef(0);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -79,19 +82,16 @@ function Editor({ initial }: { initial?: Food }) {
       mounted.current = false;
     };
   }, []);
-  const profile = useQuery({
-    queryKey: ['private', 'profile'],
-    queryFn: authApi.profile,
-  });
   const defaults = (lot?: Food) => ({
     description: lot?.description ?? '',
-    category: lot?.category ?? 'COOKED',
+    category: lot?.category ?? 'VEGETABLES',
+    foodTags: lot?.foodTags ?? [],
     quantity: lot?.quantity ?? '',
     unit: lot?.unit ?? 'SERVING',
     preparedAt: lot ? toLocalInput(lot.preparedAt) : '',
     useBy: lot ? toLocalInput(lot.useBy) : '',
-    allergens: lot?.allergens.join(', ') ?? '',
-    storageHistory: lot?.storageHistory ?? '',
+    allergens: lot?.allergens.join(', ') || 'UNKNOWN',
+    storageHistory: lot?.storageHistory || 'UNKNOWN',
     pickupAddress: lot?.pickupAddress ?? '',
     pickupPoint: lot?.pickupPoint,
   });
@@ -111,32 +111,76 @@ function Editor({ initial }: { initial?: Food }) {
     });
   };
   function geolocate() {
-    if (!navigator.geolocation) {
-      setGps('Location unavailable. Enter coordinates manually.');
+    if (!window.isSecureContext) {
+      setGps('Location requires HTTPS or localhost.');
       return;
     }
-    setGps('Locating…');
+    if (!navigator.geolocation) {
+      setGps('This browser does not support location access.');
+      return;
+    }
+    const addressBeforeLookup = form.getValues('pickupAddress');
+    const editVersion = addressEditVersion.current;
+    setLocating(true);
+    setLocationDetected(false);
+    setAddressNotice('');
+    setGps('Finding your location...');
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (mounted.current) {
-          pick({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          setGps('Current coordinates selected.');
+      async (position) => {
+        if (!mounted.current) return;
+        const point = { lat: position.coords.latitude, lng: position.coords.longitude };
+        if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180) {
+          setLocating(false);
+          setGps('The browser returned an invalid location. Please try again.');
+          return;
+        }
+        pick(point);
+        setLocationDetected(true);
+        setGps('Location detected successfully');
+        setAddressNotice('Looking up the address...');
+        try {
+          const address = await foodApi.reverseGeocode(point);
+          if (!mounted.current) return;
+          if (addressEditVersion.current === editVersion && form.getValues('pickupAddress') === addressBeforeLookup) {
+            form.setValue('pickupAddress', address.trim(), { shouldDirty: true, shouldValidate: true });
+            setAddressNotice('Check the suggested address and edit it if needed.');
+          } else {
+            setAddressNotice('Your address edits were kept.');
+          }
+        } catch {
+          if (mounted.current) setAddressNotice('Automatic address lookup is unavailable. Enter the pickup address manually; your location is retained for this donation.');
+        } finally {
+          if (mounted.current) setLocating(false);
         }
       },
-      () => {
-        if (mounted.current)
-          setGps(
-            'Location unavailable. Enter coordinates or choose a point on the map.',
-          );
+      (error) => {
+        if (mounted.current) {
+          setLocating(false);
+          setGps(error.code === 1 ? 'Location permission denied. Allow location access in your browser and try again.' : error.code === 3 ? 'Location request timed out. Please try again.' : 'Location unavailable. Please try again.');
+        }
       },
-      { timeout: 10000 },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   }
   function remove() {
     setFile(undefined);
     setRemoved(true);
     setImageError('');
+    setUploadState('idle');
     if (fileInput.current) fileInput.current.value = '';
+  }
+  function selectFile(selected?: File) {
+    if (!selected) return;
+    if (!['image/png', 'image/jpeg'].includes(selected.type) || !selected.size || selected.size > 5 * 1024 * 1024) {
+      if (fileInput.current) fileInput.current.value = '';
+      setImageError('Select one JPEG or PNG up to 5 MiB.');
+      return;
+    }
+    setFile(selected);
+    setImageError('');
+    setRemoved(false);
+    setProgress(undefined);
+    setUploadState('idle');
   }
   const save = useMutation({
     mutationFn: async (v: FormValues) => {
@@ -145,7 +189,15 @@ function Editor({ initial }: { initial?: Food }) {
       try {
         if (file) {
           setProgress(0);
-          uploaded = await foodApi.upload(file, setProgress);
+          setUploadState('uploading');
+          try {
+            uploaded = await foodApi.upload(file, setProgress);
+            setProgress(100);
+            setUploadState('success');
+          } catch (error) {
+            setUploadState('error');
+            throw error;
+          }
         }
         if (!mounted.current || useAuth.getState().user?.id !== actor)
           throw new Error('Form closed.');
@@ -157,11 +209,12 @@ function Editor({ initial }: { initial?: Food }) {
           base,
         );
       } catch (error) {
-        if (uploaded && useAuth.getState().user?.id === actor)
+        if (uploaded && useAuth.getState().user?.id === actor) {
           await foodApi.removePhoto(uploaded).catch(() => undefined);
+          setUploadState('idle');
+          setProgress(undefined);
+        }
         throw error;
-      } finally {
-        setProgress(undefined);
       }
     },
     onSuccess: async (lot) => {
@@ -184,7 +237,6 @@ function Editor({ initial }: { initial?: Food }) {
       }
     },
   });
-  const point = form.watch('pickupPoint');
   const busy = save.isPending || form.formState.isSubmitting;
   return (
     <>
@@ -202,53 +254,13 @@ function Editor({ initial }: { initial?: Food }) {
           })}
         >
           <fieldset className="food-fields" disabled={busy}>
-            <Card>
-              <h2>Food details</h2>
-              <Field
-                name="description"
-                label="Food description"
-                required
-                maxLength={5000}
-              />
-              <div className="form-grid">
-                <div className="food-selection-field">
-                  <span id="food-category-label">Food category</span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    aria-labelledby="food-category-label food-category-value"
-                    aria-haspopup="dialog"
-                    onClick={() => setSelection('category')}
-                  >
-                    <span id="food-category-value">
-                      {label(form.watch('category'))}
-                    </span>
-                    <ChevronDown size={18} aria-hidden="true" />
-                  </Button>
-                </div>
-                <div className="food-selection-field">
-                  <span id="food-unit-label">Quantity unit</span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    aria-labelledby="food-unit-label food-unit-value"
-                    aria-haspopup="dialog"
-                    onClick={() => setSelection('unit')}
-                  >
-                    <span id="food-unit-value">
-                      {form.watch('unit') === 'KG' ? 'Kilograms' : 'Servings'}
-                    </span>
-                    <ChevronDown size={18} aria-hidden="true" />
-                  </Button>
-                </div>
-              </div>
-              <Field
-                name="quantity"
-                label="Lot quantity"
-                inputMode="decimal"
-                required
-              />
-              <div className="form-grid">
+            <Card className="food-editor-details">
+              <h2 className="food-section-title"><span className="food-section-number">01</span><Package size={18} aria-hidden="true" />Food details</h2>
+              <div className="form-grid food-detail-grid">
+                <Field name="description" label="Food description" placeholder="e.g. Fresh vegetable rice" required maxLength={5000} />
+                <InlineSelect label="Food type" value={form.watch('category')} options={selectableCategories.map((value) => ({ value, label: label(value).replace(/\b\w/g, (letter) => letter.toUpperCase()) }))} onChange={(value) => form.setValue('category', value as FormValues['category'], { shouldDirty: true, shouldValidate: true })} />
+                <InlineSelect label="Quantity unit" value={form.watch('unit')} options={units.map((value) => ({ value, label: value === 'KG' ? 'Kilograms' : 'Servings' }))} onChange={(value) => form.setValue('unit', value as FormValues['unit'], { shouldDirty: true, shouldValidate: true })} />
+                <Field name="quantity" label={form.watch('unit') === 'SERVING' ? 'Quantity (servings)' : 'Quantity (kg)'} inputMode="decimal" required />
                 <Field
                   name="preparedAt"
                   label="Preparation time"
@@ -264,164 +276,56 @@ function Editor({ initial }: { initial?: Food }) {
                   required
                 />
               </div>
-              <Field
-                name="allergens"
-                label="Allergens"
-                hint="Separate allergens with commas. Enter UNKNOWN if unknown."
-                required
-              />
               <fieldset className="food-chip-field">
-                <legend>Allergen tags</legend>
-                <p className="field-hint">
-                  Select known allergens or enter them above. Use UNKNOWN when
-                  uncertain.
-                </p>
+                <legend>Food tags</legend>
                 <div className="food-tags">
-                  {[
-                    'Milk',
-                    'Eggs',
-                    'Wheat',
-                    'Soy',
-                    'Peanuts',
-                    'Tree nuts',
-                    'Sesame',
-                    'Fish',
-                    'Shellfish',
-                  ].map((tag) => {
-                    const values = form
-                      .watch('allergens')
-                      .split(',')
-                      .map((value) => value.trim())
-                      .filter(Boolean);
-                    const selected = values.some(
-                      (value) => value.toLowerCase() === tag.toLowerCase(),
-                    );
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        className="food-tag-chip"
-                        aria-pressed={selected}
-                        onClick={() => {
-                          const next = selected
-                            ? values.filter(
-                                (value) =>
-                                  value.toLowerCase() !== tag.toLowerCase(),
-                              )
-                            : [...values, tag];
-                          form.setValue('allergens', next.join(', '), {
-                            shouldDirty: true,
-                            shouldValidate: true,
-                          });
-                        }}
-                      >
-                        {tag}
-                      </button>
-                    );
+                  {foodTags.map((tag) => {
+                    const selected = form.watch('foodTags').includes(tag);
+                    return <button type="button" key={tag} className="food-tag-chip" aria-pressed={selected} onClick={() => form.setValue('foodTags', selected ? form.getValues('foodTags').filter((item) => item !== tag) : [...form.getValues('foodTags'), tag], { shouldDirty: true, shouldValidate: true })}>{selected && <Check size={12} aria-hidden="true" />}{tag}</button>;
                   })}
                 </div>
+                <p className="field-hint">Donor-declared tags. Allergen safety not verified.</p>
               </fieldset>
-              <Field
-                name="storageHistory"
-                label="Storage history"
-                required
-                maxLength={5000}
-              />
             </Card>
-            <Card>
-              <h2>Pickup location</h2>
-              <Field
-                name="pickupAddress"
-                label="Pickup address"
-                required
-                maxLength={1000}
-              />
-              <div className="form-grid">
+            <Card className="food-editor-location">
+              <h2 className="food-section-title"><span className="food-section-number">02</span><MapPin size={18} aria-hidden="true" />Pickup location</h2>
+              <div onInputCapture={() => { addressEditVersion.current += 1; }}>
                 <Field
-                  name="pickupPoint.lat"
-                  label="Latitude"
-                  type="number"
-                  step="any"
-                  min="-90"
-                  max="90"
+                  name="pickupAddress"
+                  label="Pickup address"
+                  placeholder="Building, street, area and city"
                   required
-                />
-                <Field
-                  name="pickupPoint.lng"
-                  label="Longitude"
-                  type="number"
-                  step="any"
-                  min="-180"
-                  max="180"
-                  required
+                  maxLength={1000}
                 />
               </div>
               <div className="food-actions">
-                {profile.data && (
-                  <Button
-                    variant="secondary"
-                    type="button"
-                    onClick={() => pick(profile.data.servicePoint)}
-                  >
-                    Use registered location
-                  </Button>
-                )}
-                <Button type="button" variant="secondary" onClick={geolocate}>
-                  Use my current location
+                <Button type="button" variant="secondary" className="food-locate-button" onClick={geolocate} disabled={locating}>
+                  <Navigation size={16} aria-hidden="true" />{locating ? 'Finding your location...' : 'Use my current location'}
                 </Button>
               </div>
-              <p role="status">{gps}</p>
-              <FoodMap point={point} onPick={pick} />
+              {gps && <p role="status" className={locationDetected ? "food-location-status is-success" : "food-location-status"}>{locationDetected && <CheckCircle2 size={15} aria-hidden="true" />}{gps}</p>}
+              {addressNotice && <p className="food-address-notice" role="status">{addressNotice}</p>}
+              <p className="food-address-notice">Automatic address lookup sends your location to the configured address service.</p>
+              {form.formState.errors.pickupPoint && <FormError message="Select your current location." />}
             </Card>
-            <Card>
-              <h2>Food photo</h2>
-              <label>
-                Optional JPEG or PNG · up to 5 MiB
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  ref={fileInput}
-                  onChange={(e) => {
-                    const selected = e.target.files?.[0];
-                    if (!selected) return;
-                    if (
-                      !['image/png', 'image/jpeg'].includes(selected.type) ||
-                      !selected.size ||
-                      selected.size > 5 * 1024 * 1024
-                    ) {
-                      e.target.value = '';
-                      setImageError('Select one JPEG or PNG up to 5 MiB.');
-                      return;
-                    }
-                    setFile(selected);
-                    setImageError('');
-                    setRemoved(false);
-                  }}
-                />
-              </label>
-              {preview ? (
-                <img
-                  className="food-photo"
-                  src={preview}
-                  alt="Selected food photo preview"
-                />
-              ) : base?.photoId && !removed ? (
-                <PrivatePhoto id={base.photoId} />
-              ) : null}
-              {(file || imageError || (base?.photoId && !removed)) && (
-                <Button type="button" variant="secondary" onClick={remove}>
-                  Remove photo
-                </Button>
-              )}
+            <Card className="food-editor-photo">
+              <h2 className="food-section-title"><span className="food-section-number">03</span><Image size={18} aria-hidden="true" />Food photo <small>Optional</small></h2>
+              <div className="food-upload-zone" onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={(event) => { event.preventDefault(); selectFile(event.dataTransfer.files[0]); }}>
+                <CloudUpload size={30} aria-hidden="true" />
+                <span>Drag &amp; drop your image here</span><span>or</span>
+                <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}>Browse Files</Button>
+                <small>JPEG or PNG &middot; up to 5 MiB</small>
+                <input type="file" accept="image/jpeg,image/png" ref={fileInput} className="food-upload-input" onChange={(event) => selectFile(event.target.files?.[0])} />
+              </div>
+              {(file || (base?.photoId && !removed)) && <div className="food-upload-file">
+                {preview ? <img src={preview} alt="Selected food photo preview" /> : base?.photoId ? <PrivatePhoto id={base.photoId} /> : null}
+                <div className="food-upload-info"><strong>{file?.name ?? 'Current photo'}</strong>{file && <small>{(file.size / 1024).toFixed(1)} KB</small>}
+                  {progress !== undefined && uploadState !== 'idle' && <><progress value={progress} max={100} aria-label="Photo upload progress" /><small>{progress}% {uploadState === 'success' ? 'Uploaded' : uploadState === 'error' ? 'Upload failed' : progress === 100 ? 'Processing' : 'Uploading'}</small></>}
+                  {uploadState === 'error' && <button type="submit" className="food-upload-retry">Retry upload</button>}
+                </div>
+                <button type="button" className="food-upload-remove" aria-label="Remove photo" onClick={remove}><X size={18} /></button>
+              </div>}
               <FormError message={imageError} />
-              {progress !== undefined && (
-                <p role="status">
-                  <progress value={progress} max={100} />{' '}
-                  {progress === 100
-                    ? 'Processing photo…'
-                    : 'Uploading photo ' + progress + '%'}
-                </p>
-              )}
             </Card>
           </fieldset>
           <FormError message={form.formState.errors.root?.message} />
@@ -463,72 +367,46 @@ function Editor({ initial }: { initial?: Food }) {
               Revise donation
             </Button>
           )}
-          <div className="food-actions">
+          <div className="food-actions food-publish">
             <Button
               type="submit"
               disabled={busy || !connected || !!imageError || conflict}
             >
               {busy ? 'Saving…' : base ? 'Save changes' : 'Publish donation'}
             </Button>
-            <Link to="/donor/donations">My donations</Link>
           </div>
         </form>
       </FormProvider>
-      <Dialog
-        open={!!selection}
-        title={
-          selection === 'unit' ? 'Select quantity unit' : 'Select food category'
-        }
-        onClose={() => setSelection(undefined)}
-      >
-        <div className="food-selection-options">
-          {selection === 'category'
-            ? categories.map((value) => (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  key={value}
-                  aria-pressed={form.watch('category') === value}
-                  onClick={() => {
-                    form.setValue('category', value, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    });
-                    setSelection(undefined);
-                  }}
-                >
-                  {label(value)}
-                  {form.watch('category') === value ? (
-                    <CircleCheck size={20} aria-hidden="true" />
-                  ) : (
-                    <Circle size={20} aria-hidden="true" />
-                  )}
-                </Button>
-              ))
-            : units.map((value) => (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  key={value}
-                  aria-pressed={form.watch('unit') === value}
-                  onClick={() => {
-                    form.setValue('unit', value, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    });
-                    setSelection(undefined);
-                  }}
-                >
-                  {value === 'KG' ? 'Kilograms' : 'Servings'}
-                  {form.watch('unit') === value ? (
-                    <CircleCheck size={20} aria-hidden="true" />
-                  ) : (
-                    <Circle size={20} aria-hidden="true" />
-                  )}
-                </Button>
-              ))}
-        </div>
-      </Dialog>
     </>
   );
+}
+
+function InlineSelect({ label: title, value, options, onChange }: { label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [open]);
+  useEffect(() => { if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' }); }, [open, active, id]);
+  const choose = (index: number) => { onChange(options[index].value); setOpen(false); trigger.current?.focus(); };
+  return <div className="food-selection-field" ref={root} onKeyDown={(event) => {
+    if (event.key === 'Escape' && open) { event.preventDefault(); setOpen(false); trigger.current?.focus(); }
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); if (!open) { setActive(Math.max(0, options.findIndex((option) => option.value === value))); setOpen(true); } else setActive((index) => (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length); }
+    else if (open && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); choose(active); }
+    else if (open && event.key === 'Tab') setOpen(false);
+  }}>
+    <span>{title} <span className="food-required" aria-hidden="true">*</span></span>
+    <button ref={trigger} type="button" className="food-select-trigger" role="combobox" aria-label={title} aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-activedescendant={open ? `${id}-${active}` : undefined} onClick={() => { setActive(Math.max(0, options.findIndex((option) => option.value === value))); setOpen(!open); }}>
+      {options.find((option) => option.value === value)?.label ?? label(value)}<ChevronDown size={16} className={open ? 'is-open' : ''} aria-hidden="true" />
+    </button>
+    <div className={'food-select-menu' + (open ? ' is-open' : '')} id={id} role="listbox" aria-label={title} aria-hidden={!open}>
+      {options.map((option, index) => <button type="button" role="option" id={`${id}-${index}`} aria-selected={value === option.value} tabIndex={-1} key={option.value} className={active === index ? 'is-active' : ''} onMouseEnter={() => setActive(index)} onClick={() => choose(index)}>{option.label}{value === option.value && <Check size={15} aria-hidden="true" />}</button>)}
+    </div>
+  </div>;
 }
