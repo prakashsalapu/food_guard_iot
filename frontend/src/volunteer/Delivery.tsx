@@ -1,10 +1,11 @@
-import { DeliveryProgress, DeliveryContact, NavigationButtons } from '../deliveries/Enhancements';
+import { FoodDetails } from '../food/FoodDisplay';
+import { DeliveryProgress, DeliveryContact, NavigationButtons, DeliveryStageNotice } from '../deliveries/Enhancements';
 import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { useEffect, useRef, useState } from 'react';
 import { contactLinks, navigationLink } from '../deliveries/links';
 import { useRoadRoute } from '../deliveries/roadRoute';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   Check,
@@ -16,7 +17,6 @@ import {
   Wind,
 } from 'lucide-react';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -30,6 +30,7 @@ import { Failure, More, usePages } from '../food/shared';
 import { queryClient } from '../lib/query-client';
 import {
   deliveryApi,
+  applyPickupConfirmation,
   keys,
   refreshDeliveries,
   terminal,
@@ -39,12 +40,14 @@ import { useActive, useDelivery } from './Board';
 import { Tracking } from './Tracking';
 
 export function ActivePage({ device = false }: { device?: boolean }) {
+  const [search] = useSearchParams();
+  const selectedId = search.get("id");
   const current = useActive();
   const job = current.data?.data[0];
   return (
     <>
       <PageHeader title={device ? 'Device monitoring' : 'Active delivery'} />
-      {current.isPending ? (
+      {selectedId ? <DeliveryContent key={selectedId} id={selectedId} device={device} /> : current.isPending ? (
         <Skeleton label="Loading active delivery" />
       ) : current.isError ? (
         <Failure error={current.error} retry={current.refetch} />
@@ -74,6 +77,7 @@ export function HistoryPage() {
       <Link to="/volunteer/history">Back to delivery history</Link>
       {id && (
         <DeliveryContent
+          history
           key={id}
           id={id}
           category={
@@ -112,28 +116,7 @@ function DeliveryContent({
   if (!device && !ended) return <RiderScreen delivery={delivery} category={category} donorName={donorName} />;
   return (
     <div className="volunteer-stack">
-      <Card className="volunteer-panel">
-        <Badge>{label(delivery.progressStatus ?? delivery.status)}</Badge>
-        <ExpiryCountdown useBy={delivery.useBy} />
-        {delivery.mode === 'SIMULATED' && <Badge>Simulated delivery</Badge>}
-        <h2>
-          {category ? label(category) + ' food' : 'Food donation'} ·{' '}
-          {amount(delivery.quantity, delivery.unit)}
-        </h2>
-        <p>
-          Use by{' '}
-          <time dateTime={delivery.useBy}>{localTime(delivery.useBy)}</time>
-        </p>
-        {delivery.volunteer && <p>Assigned volunteer <strong>{delivery.volunteer.displayName || 'Name unavailable'}</strong></p>}
-        <p className="volunteer-id">
-          Delivery ID <code>{id}</code>
-        </p>
-        {delivery.donationId && (
-          <p className="volunteer-id">
-            Donation ID <code>{delivery.donationId}</code>
-          </p>
-        )}
-      </Card>
+      <FoodDetails food={delivery}>{delivery.mode === "SIMULATED" && <p role="status">Simulated delivery</p>}</FoodDetails>
       {!delivery.iotRequired && <Card><p role="status">IoT monitoring unavailable — manual food safety verification required. Supervised demonstration/testing only.</p></Card>}
       {device ? (
         <>
@@ -201,7 +184,7 @@ function DeliveryContent({
     </div>
   );
 }
-function RiderScreen({ delivery: d, category, donorName }: { delivery: Delivery; category?: string; donorName?: string | null }) {
+function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?: string; donorName?: string | null }) {
   const route = useRoadRoute(d.id, d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
   const [now, setNow] = useState(Date.now());
   const accepted = d.progress?.steps.find(step => step.id === 'ASSIGNED')?.timestamp;
@@ -217,7 +200,8 @@ function RiderScreen({ delivery: d, category, donorName }: { delivery: Delivery;
   const progress = d.progress;
   return <div className="rider-screen">
     <Card className="rider-summary">
-      <div className="rider-summary-top"><div><span className="rider-eyebrow">YOUR ACTIVE DELIVERY</span><h2>{category ? label(category) + ' food' : 'Food donation'}</h2><p>{amount(d.quantity, d.unit)}</p></div><Badge>{progress?.label ?? label(d.progressStatus ?? d.status)}</Badge></div>
+      <FoodDetails food={d}>{d.mode === "SIMULATED" && <p role="status">Simulated delivery</p>}</FoodDetails>
+
       <div className="rider-metrics"><div><span>Distance</span><strong>{route.data ? `${(route.data.distanceM / 1000).toFixed(1)} km` : 'Unavailable'}</strong></div><div><span>Travel time</span><strong>{route.data ? `${Math.ceil(route.data.durationSeconds / 60)} min` : 'Unavailable'}</strong></div><div><span>Since accepted</span><strong>{elapsed === null ? 'Unavailable' : `${Math.floor(elapsed / 60) ? Math.floor(elapsed / 60) + ' hr ' : ''}${elapsed % 60} min`}</strong></div></div>
       {eta && <p className="rider-muted">Estimated arrival at {route.data?.destination === 'pickup' ? 'pickup' : 'destination'}: <time dateTime={eta.toISOString()}>{eta.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time></p>}
       <div className="rider-stops"><RiderStop title="PICKUP" name={d.donorName || donorName || 'Donor'} address={d.pickupAddress} phone={d.donorContact} /><RiderStop title="DROP-OFF" name={d.recipientName || 'Orphanage'} address={d.dropoffAddress} phone={d.recipientContact} /></div>
@@ -225,8 +209,9 @@ function RiderScreen({ delivery: d, category, donorName }: { delivery: Delivery;
     </Card>
     {!d.iotRequired && <div className="rider-safety" role="status"><strong>Manual safety check required</strong><span>IoT monitoring is unavailable. Inspect the food and packaging during this supervised delivery.</span></div>}
     {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.holdReason || 'An administrator must review and resume this delivery.'}</span></div>}
-    <Card className="rider-progress-card"><div className="rider-section-heading"><div><span className="rider-eyebrow">YOUR JOURNEY</span><h2>Delivery progress</h2></div><strong>{progress?.label ?? label(d.status)}</strong></div>
-      {progress ? <ol className="rider-steps">{progress.steps.flatMap(step => step.id === 'DELIVERED' ? [{ id: 'ARRIVED', label: 'Arrived', state: 'pending' as const }, step] : [step]).map((step, index) => <li key={step.id} className={`rider-step is-${step.state}`} aria-current={step.state === 'active' || (step.state === 'blocked' && step.id === progress.phase) ? 'step' : undefined}><span>{step.state === 'completed' ? <Check size={17} aria-hidden="true" /> : index + 1}</span><strong>{step.label}</strong></li>)}</ol> : <p>Detailed progress unavailable.</p>}
+    <Card className="rider-progress-card"><div className="rider-section-heading"><div><span className="rider-eyebrow">YOUR JOURNEY</span><h2>Delivery progress</h2></div><strong>{d.status === 'PICKED_UP' ? 'Picked Up' : progress?.label ?? label(d.status)}</strong></div>
+      <DeliveryStageNotice delivery={d} />
+      {progress ? <ol className="rider-steps">{progress.steps.flatMap(step => step.id === 'DELIVERED' ? [{ id: 'ARRIVED', label: 'Arrived', state: 'pending' as const }, step] : [step]).map((step, index) => <li key={step.id} className={`rider-step is-${step.state}`} aria-current={step.state === 'active' || (step.state === 'blocked' && step.id === progress.phase) ? 'step' : undefined}><span>{step.state === 'completed' ? <Check size={17} aria-hidden="true" /> : index + 1}</span><strong>{step.id === 'HEADING_TO_PICKUP' && step.state === 'completed' ? 'Headed to pickup' : step.label}</strong></li>)}</ol> : <p>Detailed progress unavailable.</p>}
       <p className="rider-muted">Arrival is not recorded separately for this delivery.</p>
     </Card>
     <Tracking id={d.id} pickupAt={d.pickupAt} allowed={d.progressStatus === 'HEADING_TO_PICKUP' || ['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status)} pickup={d.pickupLat === undefined || d.pickupLng === undefined ? undefined : { lat: d.pickupLat, lng: d.pickupLng }} destination={d.dropoffLat === undefined || d.dropoffLng === undefined ? undefined : { lat: d.dropoffLat, lng: d.dropoffLng }} />
@@ -362,7 +347,8 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
       action: keyof typeof actionLabels;
       reason?: string;
     }) => deliveryApi.command(d.id, action, key.current, reason, !d.iotRequired && safety),
-    onSuccess: async (_result, variables) => {
+    onSuccess: async (result, variables) => {
+      if (variables.action === 'pickup') await applyPickupConfirmation(d.id, result.data.data);
       if (variables.action === 'pickup') notifySuccess(`pickup:${d.id}`, 'Pickup confirmed successfully');
       setAction(undefined);
       await refreshDeliveries();

@@ -1,14 +1,14 @@
-import { ExpiryCountdown } from '../food/ExpiryCountdown';
-import { DeliveryProgress } from '../deliveries/Enhancements';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { FoodCard, FoodDetails } from '../food/FoodDisplay';
+import { DashboardDeliveryTracking } from '../deliveries/DeliverySummary';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, PackageCheck, Radio, Truck } from 'lucide-react';
 import axios from 'axios';
-import { authApi } from '../auth/api';
+import { authApi, apiError } from '../auth/api';
 import { queryClient } from '../lib/query-client';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -17,11 +17,10 @@ import {
 } from '../components/ui/foundation';
 import { Dialog, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime } from '../food/api';
-import { Failure, More, usePages } from '../food/shared';
-import { DashboardPanel, StatCard } from '../dashboard/Widgets';
+import { Failure, More, usePages, useConnection } from '../food/shared';
+import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
 import { DeliveryActivityChart } from '../dashboard/Charts';
 import { allDeliveries } from '../dashboard/data';
-const MapCanvas = lazy(() => import('../food/MapCanvas'));
 import {
   completedCount,
   deliveryApi,
@@ -49,7 +48,7 @@ export function useDelivery(id: string) {
     refetchInterval: 10000,
   });
 }
-export function Availability() {
+export function Availability({ compact = false }: { compact?: boolean }) {
   const profile = useQuery({
     queryKey: ['private', 'profile'],
     queryFn: authApi.profile,
@@ -64,7 +63,7 @@ export function Availability() {
     },
   });
   return (
-    <Card className="fg-availability volunteer-availability" id="availability">
+    <Card className={`fg-availability volunteer-availability ${compact ? 'volunteer-availability--compact' : ''}`} id="availability">
       <div>
         <h2>Volunteer availability</h2>
         <p>Nearby jobs use your registered service point.</p>
@@ -75,42 +74,28 @@ export function Availability() {
       ) : profile.isError ? (
         <Failure error={profile.error} retry={profile.refetch} />
       ) : (
-        <label className="volunteer-check">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={!!profile.data.available}
-            disabled={change.isPending || !navigator.onLine}
-            onChange={(e) => change.mutate(e.target.checked)}
-          />{' '}
-          Available for deliveries
-        </label>
+        <button
+          type="button"
+          role="switch"
+          aria-label="Available for deliveries"
+          aria-checked={!!profile.data.available}
+          className="volunteer-availability-switch"
+          disabled={change.isPending || !navigator.onLine}
+          onClick={() => change.mutate(!profile.data.available)}
+        >
+          <span className="volunteer-switch-track" aria-hidden="true"><span /></span>
+          <span>{profile.data.available ? 'Online' : 'Offline'}</span>
+          {change.isPending && <span className="sr-only">Updating availability</span>}
+        </button>
       )}
       {change.isError && <Failure error={change.error} />}
     </Card>
   );
 }
 function JobCard({ job, children }: { job: Job; children?: React.ReactNode }) {
-  return (
-    <Card className="volunteer-job">
-      <Badge>{label(job.status)}</Badge>
-      <h2>{label(job.category)} food</h2>
-      <p>{amount(job.quantity, job.unit)}</p>
-      {job.distanceM !== null && (
-        <p>About {job.distanceM.toLocaleString()} m from your service point</p>
-      )}
-      <p>
-        <strong>Use by</strong>{' '}
-        <time dateTime={job.useBy}>{localTime(job.useBy)} ? <ExpiryCountdown useBy={job.useBy} /></time>
-      </p>
-      {children}
-    </Card>
-  );
+  return <FoodCard food={job}>{children}</FoodCard>;
 }
 export function VolunteerDashboard() {
-  const [position, setPosition] = useState<{ lat: number; lng: number }>();
-  const [locationStatus, setLocationStatus] = useState('');
-  const profile = useQuery({ queryKey: ['private', 'profile'], queryFn: authApi.profile });
   const tasks = useQuery({
     queryKey: keys.list(nearby),
     queryFn: () => deliveryApi.list(nearby),
@@ -135,23 +120,13 @@ export function VolunteerDashboard() {
   ];
   return (
     <div className="fg-dashboard-page">
-      <section className="volunteer-home-map" aria-label="Your delivery area">
-        <div className="volunteer-home-map-heading"><h1>Delivery area</h1><p>Nearby tasks are matched to your saved service point.</p></div>
-        {profile.isPending ? <Skeleton label="Loading service location" /> : profile.isError ? <Failure error={profile.error} retry={profile.refetch} /> : <div className="volunteer-home-map-canvas"><Suspense fallback={<Skeleton label="Loading map" />}><MapCanvas point={position ?? profile.data.servicePoint} /></Suspense></div>}
-        <button type="button" className="secondary-button" onClick={() => {
-          if (!navigator.geolocation) { setLocationStatus('Location is unavailable in this browser.'); return; }
-          setLocationStatus('Finding your location…');
-          navigator.geolocation.getCurrentPosition(result => {
-            setPosition({ lat: result.coords.latitude, lng: result.coords.longitude });
-            setLocationStatus('Showing your current location. Matching still uses your saved service point.');
-          }, error => setLocationStatus(error.code === 1 ? 'Location permission denied.' : 'Location unavailable. Please try again.'), { timeout: 12000, maximumAge: 0 });
-        }}>Show my current location</button>
-        {locationStatus && <p role="status">{locationStatus}</p>}
-        <Availability />
-        <Link className="fg-button fg-button--primary volunteer-home-action" to={current.data?.data.length ? '/volunteer/delivery' : '/volunteer/tasks'}>{current.data?.data.length ? 'Continue active delivery' : 'Find nearby tasks'}</Link>
-      </section>
+      <WelcomeBanner role="VOLUNTEER" action={{
+        label: current.data?.data.length ? 'Continue Delivery' : 'Find Delivery Tasks',
+        to: current.data?.data.length ? '/volunteer/delivery' : '/volunteer/tasks',
+      }} />
       <div className="fg-metric-grid">
         <StatCard
+          to="/volunteer/tasks"
           label="Nearby tasks"
           icon={Box}
           value={tasks.isError ? 'Unavailable' :
@@ -165,6 +140,7 @@ export function VolunteerDashboard() {
         />
         <StatCard
           tone="lime"
+          to="/volunteer/delivery"
           label="Active delivery"
           icon={Truck}
           value={current.isError ? 'Unavailable' : current.data ? String(current.data.data.length) : undefined}
@@ -176,6 +152,7 @@ export function VolunteerDashboard() {
         />
         <StatCard
           tone="orange"
+          to="/volunteer/history?status=DELIVERED"
           label="Completed deliveries"
           icon={PackageCheck}
           value={completed.isError ? 'Unavailable' : completed.data?.toString()}
@@ -183,6 +160,7 @@ export function VolunteerDashboard() {
         />
         <StatCard
           tone="rose"
+          to="/volunteer/monitoring"
           label="Assigned device"
           icon={Radio}
           value={delivery.isError ? 'Unavailable' : delivery.data?.assignment?.code}
@@ -195,67 +173,45 @@ export function VolunteerDashboard() {
           }
         />
       </div>
-      {failures.some((q) => q.isPending) && (
-        <Skeleton label="Loading delivery overview" />
-      )}
+      <Availability />
       {failures.map(
         (q, i) =>
           q.isError && <Failure key={i} error={q.error} retry={q.refetch} />,
       )}
-      <div className="volunteer-actions">
-        <Link className="fg-button fg-button--secondary" to="/volunteer/tasks">Find Available Tasks</Link>
-        <Link
-          className="fg-button fg-button--primary"
-          to={
-            current.data?.data.length
-              ? '/volunteer/delivery'
-              : '/volunteer/tasks'
-          }
-        >
-          {current.data?.data.length
-            ? 'Open active delivery'
-            : 'Find nearby tasks'}
-        </Link>
-        <Link
-          className="fg-button fg-button--secondary"
-          to="/volunteer/history"
-        >
-          View delivery history
-        </Link>
-        <a className="fg-button fg-button--secondary" href="#availability">Update Availability</a>
-      </div>
-      <div className="fg-dashboard-grid">
+      <div className="fg-dashboard-grid fg-tracking-row">
         <div className="fg-span-7"><DashboardPanel title="Nearby food requests" icon={Box} subtitle="Available tasks near your service point" to="/volunteer/tasks" linkLabel="Find tasks">
-          {tasks.isPending ? <Skeleton label="Loading tasks" /> : tasks.isError ? <Failure error={tasks.error} retry={tasks.refetch} /> : tasks.data.data.length ? <ul className="fg-record-list">{tasks.data.data.slice(0, 4).map((job) => <li key={job.id}><div><strong>{label(job.category)} · {amount(job.quantity, job.unit)}</strong><small>{label(job.status)} · Use by {localTime(job.useBy)} ? <ExpiryCountdown useBy={job.useBy} />{job.distanceM !== null ? ` · About ${job.distanceM.toLocaleString()} m away` : ''}</small></div><Link to="/volunteer/tasks">Review task</Link></li>)}</ul> : <EmptyState title="No claimable tasks nearby" description="New opportunities will appear when food is reserved near your service point." />}
+          {tasks.isPending ? <Skeleton label="Loading tasks" /> : tasks.isError ? <Failure error={tasks.error} retry={tasks.refetch} /> : tasks.data.data.length ? <div className="food-grid">{tasks.data.data.slice(0, 4).map(job => <FoodCard key={job.id} food={job} href={'/volunteer/tasks?taskId=' + encodeURIComponent(job.id)} />)}</div> : <EmptyState title="No claimable tasks nearby" description="New opportunities will appear when food is reserved near your service point." />}
         </DashboardPanel></div>
-        <div className="fg-span-5"><DashboardPanel title="Your progress" icon={Truck} subtitle="Current delivery activity">
-          {current.isPending ? <Skeleton label="Loading progress" /> : current.isError ? <Failure error={current.error} retry={current.refetch} /> : current.data.data[0] ? <DeliveryProgress delivery={delivery.data ?? current.data.data[0]} /> : <EmptyState title="No active delivery" description="Your next delivery progress will appear here." />}
+        <div className="fg-span-5"><DashboardPanel title="Delivery tracking" icon={Truck}>
+          <DashboardDeliveryTracking role="volunteer" />
         </DashboardPanel></div>
-        <div className="fg-span-8"><DashboardPanel title="Active route and map" to="/volunteer/delivery" linkLabel="Open delivery">
-          {delivery.isPending && current.data?.data.length ? <Skeleton label="Loading delivery map" /> : delivery.isError ? <Failure error={delivery.error} retry={delivery.refetch} /> : delivery.data?.pickupLat !== undefined && delivery.data.pickupLng !== undefined && delivery.data.dropoffLat !== undefined && delivery.data.dropoffLng !== undefined ? <><div className="fg-dashboard-map"><Suspense fallback={<Skeleton label="Loading map" />}><MapCanvas markers={[{ point: { lat: delivery.data.pickupLat, lng: delivery.data.pickupLng }, label: 'Pickup', color: '#15803d' }, { point: { lat: delivery.data.dropoffLat, lng: delivery.data.dropoffLng }, label: 'Destination', color: '#f97316' }]} /></Suspense></div><p className="fg-panel-note">{label(delivery.data.status)} · Pickup and destination supplied by the delivery service.</p></> : <EmptyState title="No active route to show" description="Pickup and destination markers appear after assignment when location details are available." />}
-        </DashboardPanel></div>
-        <div className="fg-span-4"><DashboardPanel title="Assigned IoT device" to="/volunteer/monitoring" linkLabel="View device">
+        <div className="fg-span-5"><DashboardPanel title="Assigned IoT device" to="/volunteer/monitoring" linkLabel="View device">
           {delivery.isPending && current.data?.data.length ? <Skeleton label="Loading device" /> : delivery.isError ? <Failure error={delivery.error} retry={delivery.refetch} /> : delivery.data?.iotRequired === false ? <p role="status">IoT monitoring unavailable. Manual food safety verification required. Supervised demonstration/testing only.</p> : delivery.data?.assignment ? <div className="fg-device-summary"><Radio size={28} /><strong>{delivery.data.assignment.code ?? 'Assigned device'}</strong><span>Assigned {localTime(delivery.data.assignment.startAt)}</span><small>{delivery.data.assignment.mode === 'SIMULATED' ? 'Simulated device' : 'Physical device'} · {delivery.data.assignment.enabled ? 'Enabled' : 'Disabled'}</small></div> : <EmptyState title="No device assigned" description="A device can be paired during an eligible active delivery." />}
         </DashboardPanel></div>
         <div className="fg-span-7"><DashboardPanel title="Pickup and delivery overview">
           {fullHistory.isPending ? <Skeleton label="Loading delivery chart" /> : fullHistory.isError ? <Failure error={fullHistory.error} retry={fullHistory.refetch} /> : <DeliveryActivityChart data={Array.from(new Set(fullHistory.data.map((job) => new Date(job.createdAt).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })))).slice(-6).map((name) => { const rows = fullHistory.data.filter((job) => new Date(job.createdAt).toLocaleDateString(undefined, { month: 'short', year: '2-digit' }) === name); return { name, pickups: rows.filter((job) => ['DELIVERED', 'REJECTED'].includes(job.status)).length, deliveries: rows.filter((job) => job.status === 'DELIVERED').length }; })} />}
         </DashboardPanel></div>
-        <div className="fg-span-5"><DashboardPanel title="Recent activity" to="/volunteer/history">
-          {recent.isPending ? <Skeleton label="Loading recent activity" /> : recent.isError ? <Failure error={recent.error} retry={recent.refetch} /> : recent.data.data.length ? <ul className="fg-record-list">{recent.data.data.slice(0, 5).map((job) => <li key={job.id}><div><strong>{label(job.status)}</strong><small>{label(job.category)} · {amount(job.quantity, job.unit)}</small></div><Link to={`/volunteer/history/${job.id}`}>Details</Link></li>)}</ul> : <EmptyState title="No recent activity" description="Delivery outcomes will appear here." />}
+        <div className="fg-span-12"><DashboardPanel title="Recent activity" to="/volunteer/history">
+          {recent.isPending ? <Skeleton label="Loading recent activity" /> : recent.isError ? <Failure error={recent.error} retry={recent.refetch} /> : recent.data.data.length ? <div className="food-grid">{recent.data.data.slice(0, 5).map(job => <FoodCard key={job.id} food={job} href={`/volunteer/history/${job.id}`} />)}</div> : <EmptyState title="No recent activity" description="Delivery outcomes will appear here." />}
         </DashboardPanel></div>
       </div>
     </div>
   );
 }
+type ClaimTask = Pick<Job, 'id' | 'quantity' | 'unit' | 'useBy' | 'description'> & { category?: Job['category'] };
 export function Tasks() {
   const navigate = useNavigate();
+  const connected = useConnection();
   const [radius, setRadius] = useState<number>();
-  const [focused, setFocused] = useState<Job>();
+  const [search] = useSearchParams();
+  const selectedId = search.get('taskId') ?? '';
+  const selectedTask = useDelivery(selectedId);
+  const current = useActive();
+  const busy = current.data?.data[0];
+  const [focused, setFocused] = useState<ClaimTask>();
   const [message, setMessage] = useState('');
   const filters = { ...nearby, radiusM: radius };
-  const q = usePages([...keys.list(filters), 'pages'], (cursor) =>
-    deliveryApi.list(filters, cursor),
-  );
+  const q = usePages([...keys.list(filters), 'pages'], cursor => deliveryApi.list(filters, cursor));
   const detail = useDelivery(focused?.id ?? '');
   const key = useRef('');
   const claim = useMutation({
@@ -263,116 +219,70 @@ export function Tasks() {
     onSuccess: async (_result, id) => {
       notifySuccess(`claim:${id}`, 'Delivery accepted successfully');
       await refreshDeliveries();
-      navigate('/volunteer/delivery');
+      navigate('/volunteer/delivery?id=' + encodeURIComponent(id));
     },
-    onError: async (error) => {
-      if (
-        axios.isAxiosError(error) &&
-        [403, 404, 409].includes(error.response?.status ?? 0)
-      ) {
+    onError: async error => {
+      setMessage(apiError(error).message);
+      if (axios.isAxiosError(error) && [403, 404, 409].includes(error.response?.status ?? 0)) {
         setFocused(undefined);
-        setMessage(
-          'That task is no longer available to claim. The task list has been refreshed.',
-        );
         await refreshDeliveries();
       }
     },
   });
-  const jobs = q.data?.pages.flatMap((p) => p.data);
-  return (
-    <>
-      <PageHeader
-        title="Available tasks"
-        description="Tasks appear after an orphanage reserves nearby food. Be available to receive task notifications."
-      />
-      <Availability />
-      <Card>
-        <form
-          className="volunteer-actions"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const value = new FormData(e.currentTarget).get('radius');
-            setRadius(value ? Number(value) : undefined);
-          }}
-        >
-          <label>
-            Search radius (metres)
-            <input
-              name="radius"
-              type="number"
-              min="1"
-              step="1"
-              placeholder="Server default"
-            />
-          </label>
-          <Button type="submit">Apply radius</Button>
+  const review = (task: ClaimTask) => {
+    setMessage(''); claim.reset(); key.current = crypto.randomUUID(); setFocused(task);
+  };
+  const jobs = q.data?.pages.flatMap(page => page.data);
+  const otherJobs = jobs?.filter(job => job.id !== selectedId);
+  const selected = selectedTask.data;
+  const selectedClaimable = selected?.permittedActions.includes('claim') && selected.status === 'AWAITING_CLAIM' && Date.parse(selected.useBy) > Date.now() && !busy;
+  return <div className="volunteer-tasks-page">
+    <PageHeader title="Available tasks" description="Choose a nearby food pickup and help deliver it safely." />
+    <div className="volunteer-task-toolbar">
+      <Availability compact />
+      <Card className="volunteer-task-search">
+        <form onSubmit={event => { event.preventDefault(); const value = new FormData(event.currentTarget).get('radius'); setRadius(value ? Number(value) : undefined); }}>
+          <label>Search radius (metres)<input name="radius" type="number" min="1" step="1" placeholder="Server default" /></label>
+          <Button type="submit" variant="secondary">Apply radius</Button>
         </form>
       </Card>
-      {message && <p role="status">{message}</p>}
-      {q.isPending && <Skeleton label="Loading nearby tasks" />}
-      {q.isError && <Failure error={q.error} retry={q.refetch} />}
-      {!q.isError && jobs?.length === 0 && (
-        <EmptyState
-          title="No claimable jobs nearby"
-          description="Check that you are available, have no active delivery, and that your service location is current."
-        />
-      )}
-      <div className="volunteer-grid">
-        {jobs?.map((j) => (
-          <JobCard key={j.id} job={j}>
-            <p>Pickup and destination details are shared after assignment.</p>
-            <Button
-              onClick={() => {
-                setMessage('');
-                claim.reset();
-                key.current = crypto.randomUUID();
-                setFocused(j);
-              }}
-            >
-              Review and claim
-            </Button>
-          </JobCard>
-        ))}
-      </div>
-      <More
-        more={q.hasNextPage}
-        busy={q.isFetchingNextPage}
-        next={() => void q.fetchNextPage()}
-      />
-      <Dialog
-        open={!!focused}
-        title="Claim delivery"
-        onClose={() => setFocused(undefined)}
-      >
-        {focused && (
-          <>
-            <p>
-              Collect {amount(focused.quantity, focused.unit)} of{' '}
-              {label(focused.category).toLowerCase()} food before{' '}
-              {localTime(focused.useBy)}?
-            </p>
-            {detail.isPending && <Skeleton label="Checking task eligibility" />}
-            {detail.isError && <Failure error={detail.error} />}
-            {claim.isError && <Failure error={claim.error} />}
-            <Button
-              disabled={
-                claim.isPending ||
-                !detail.data?.permittedActions.includes('claim') ||
-                detail.isError
-              }
-              onClick={() => claim.mutate(focused.id)}
-            >
-              {claim.isPending ? 'Claiming…' : 'Confirm claim'}
-            </Button>
-          </>
-        )}
-      </Dialog>
-    </>
-  );
+    </div>
+    {busy && busy.id !== selectedId && <Card className="volunteer-task-notice">
+      <div><StatusBadge status={busy.status} /><h2>{busy.status === 'HOLD' ? 'Your current delivery needs safety review' : 'You have a current delivery'}</h2><p>{busy.status === 'HOLD' ? 'This assignment must be reviewed before you can accept another task.' : 'Complete or safely close your current assignment before accepting another task.'}</p></div>
+      <Link className="fg-button fg-button--secondary" to={'/volunteer/delivery?id=' + encodeURIComponent(busy.id)}>View current delivery</Link>
+    </Card>}
+    {message && <p className="volunteer-task-message" role="alert">{message}</p>}
+    {selectedId && <section className="volunteer-task-selected" aria-label="Selected task">
+      <div className="volunteer-task-section-heading"><div><h2>Selected task</h2><span>From your notification</span></div>{selectedClaimable && selected && <Button disabled={!connected || claim.isPending} onClick={() => review(selected)}>Review and claim</Button>}</div>
+      {selectedTask.isPending ? <Skeleton label="Loading selected task" /> : selectedTask.isError ? busy ? <Card><p>This task is not available to your account. Your current assignment is shown above.</p></Card> : <Failure error={selectedTask.error} retry={selectedTask.refetch} /> : selected && <FoodDetails food={selected}>
+        {selectedClaimable ? <p>Pickup and delivery addresses are shared after you accept.</p> : selected.status !== 'AWAITING_CLAIM' ? <><p>{selected.status === 'HOLD' ? 'This delivery is on hold and requires safety review. Open it to see the recorded reason.' : busy?.id === selected.id ? 'This is your current delivery. Open it to continue.' : 'This task is no longer awaiting claim.'}</p><Link className="fg-button fg-button--secondary" to={terminal.some(state => state === selected.status) ? '/volunteer/history/' + selected.id : '/volunteer/delivery?id=' + encodeURIComponent(selected.id)}>View delivery</Link></> : <p>This task is not currently claimable. Check your availability and the declared use-by time.</p>}
+      </FoodDetails>}
+    </section>}
+    <section aria-label="Nearby tasks">
+      <div className="volunteer-task-section-heading"><h2>{selectedId ? 'More nearby tasks' : 'Nearby tasks'}</h2>{otherJobs && <span>{otherJobs.length} shown</span>}</div>
+      {q.isPending ? <Skeleton label="Loading nearby tasks" /> : q.isError ? <Failure error={q.error} retry={q.refetch} /> : otherJobs?.length ? <div className="volunteer-grid volunteer-task-grid">{otherJobs.map(job => <JobCard key={job.id} job={job}>
+        <p>Addresses are shared after assignment.</p>
+        <Button disabled={!!busy || !connected || claim.isPending} onClick={() => review(job)}>Review and claim</Button>
+      </JobCard>)}</div> : <EmptyState title={selectedId && selectedClaimable ? 'No other tasks nearby' : 'No claimable tasks nearby'} description={busy ? 'Your existing assignment must be safely resolved first.' : 'New tasks appear when nearby food is reserved. Keep your service area and availability up to date.'} />}
+      <More more={q.hasNextPage} busy={q.isFetchingNextPage} next={() => void q.fetchNextPage()} />
+    </section>
+    <Dialog open={!!focused} title="Claim delivery" onClose={() => setFocused(undefined)}>
+      {focused && <>
+        <p>Collect <strong>{focused.description || (focused.category ? label(focused.category) : 'Food donation')}</strong> ({amount(focused.quantity, focused.unit)}) before {localTime(focused.useBy)}?</p>
+        {detail.isPending && <Skeleton label="Checking task eligibility" />}
+        {detail.isError && <Failure error={detail.error} />}
+        {claim.isError && <Failure error={claim.error} />}
+        {!connected && <p role="status">Reconnect before confirming this task.</p>}
+        <Button disabled={claim.isPending || !!busy || !connected || !detail.data?.permittedActions.includes('claim') || detail.isError || Date.parse(detail.data?.useBy ?? '') <= Date.now()} onClick={() => claim.mutate(focused.id)}>{claim.isPending ? 'Claiming...' : 'Confirm claim'}</Button>
+      </>}
+    </Dialog>
+  </div>;
 }
 export function History() {
-  const [status, setStatus] = useState<(typeof terminal)[number]>();
-  const filters = { ...history, status };
+  const [search] = useSearchParams();
+  const [status, setStatus] = useState<(typeof terminal)[number] | undefined>(() => terminal.find(value => value === search.get('status')));
+  const review = search.get("view") === "review";
+  const filters = review ? { view: "review" as const } : { ...history, status };
   const q = usePages([...keys.list(filters), 'pages'], (cursor) =>
     deliveryApi.list(filters, cursor),
   );
@@ -380,10 +290,10 @@ export function History() {
   return (
     <>
       <PageHeader
-        title="Delivery history"
-        description="Review completed, rejected, and cancelled assignments."
+        title={review ? "Delivery review" : "Delivery history"}
+        description={review ? "Held and overdue assignments remain blocked until safely resolved." : "Review completed, rejected, and cancelled assignments."}
       />
-      <Card>
+      {!review && (<Card>
         <label>
           Delivery status{' '}
           <select
@@ -400,7 +310,7 @@ export function History() {
             ))}
           </select>
         </label>
-      </Card>
+      </Card>)}
       {q.isPending && <Skeleton label="Loading delivery history" />}
       {q.isError && <Failure error={q.error} retry={q.refetch} />}
       {!q.isError && rows?.length === 0 && (
@@ -409,7 +319,7 @@ export function History() {
       <div className="volunteer-grid">
         {rows?.map((j) => (
           <JobCard key={j.id} job={j}>
-            <HistoryDetail job={j} />
+            <HistoryDetail job={j} review={review} />
           </JobCard>
         ))}
       </div>
@@ -421,7 +331,7 @@ export function History() {
     </>
   );
 }
-function HistoryDetail({ job }: { job: Job }) {
+function HistoryDetail({ job, review = false }: { job: Job; review?: boolean }) {
   const q = useQuery({
     queryKey: keys.detail(job.id),
     queryFn: () => deliveryApi.detail(job.id),
@@ -434,7 +344,7 @@ function HistoryDetail({ job }: { job: Job }) {
       </p>
       {q.isError && <Failure error={q.error} retry={q.refetch} />}
       <Link
-        to={'/volunteer/history/' + job.id}
+        to={review ? '/volunteer/delivery?id=' + encodeURIComponent(job.id) : '/volunteer/history/' + job.id}
         state={{ category: job.category }}
       >
         View delivery

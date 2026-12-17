@@ -1,10 +1,11 @@
-import { ExpiryCountdown } from './ExpiryCountdown';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { deliveryApi, keys as deliveryKeys } from '../volunteer/api';
+import { FoodDetails } from './FoodDisplay';
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import {
-  Badge,
   Button,
   Card,
   PageHeader,
@@ -24,7 +25,6 @@ import {
   ConnectionNotice,
   Failure,
   More,
-  PrivatePhoto,
   useConnection,
   usePages,
 } from './shared';
@@ -251,54 +251,15 @@ export function DonationDetails({ role }: { role: Workspace }) {
         (online &&
           (lot.status === 'IN_DELIVERY' ||
             (!expired && lot.status === 'RESERVED'))));
-  const state =
-    expired && ['AVAILABLE', 'RESERVED'].includes(lot.status)
-      ? 'EXPIRED'
-      : lot.status;
   return (
     <>
       <Link to={back}>
         Back to {role === 'donor' ? 'my donations' : 'nearby food'}
       </Link>
-      <PageHeader eyebrow={label(lot.category)} title={lot.description} />
-      <Card>
-        <div className="food-row">
-          <strong className="food-amount">
-            {amount(lot.quantity, lot.unit)}
-          </strong>
-          <Badge>{label(state)}</Badge>
-        </div>
-        {lot.foodTags.length > 0 && <div className="food-tags" aria-label="Food tags">{lot.foodTags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div>}
-        <dl className="food-facts">
-          <dt>Declared use-by</dt>
-          <dd>{localTime(lot.useBy)} ? <ExpiryCountdown useBy={lot.useBy} /></dd>
-          <dt>Prepared</dt>
-          <dd>{localTime(lot.preparedAt)}</dd>
-          <dt>Allergens</dt>
-          <dd>{lot.allergens.join(', ') || 'UNKNOWN'}</dd>
-          <dt>Storage history</dt>
-          <dd>{lot.storageHistory}</dd>
-          {lot.distanceM !== undefined && (
-            <>
-              <dt>Approximate distance</dt>
-              <dd>{lot.distanceM} m</dd>
-            </>
-          )}
-          {showLocation && (
-            <>
-              <dt>Pickup address</dt>
-              <dd>{lot.pickupAddress}</dd>
-              <dt>Pickup coordinates</dt>
-              <dd>
-                {lot.pickupPoint!.lat}, {lot.pickupPoint!.lng}
-              </dd>
-            </>
-          )}
-        </dl>
-        {lot.photoId && <PrivatePhoto id={lot.photoId} />}
+      <FoodDetails food={{ ...lot, pickupAddress: showLocation ? lot.pickupAddress : undefined }}>
         <ConnectionNotice ready={online} updated={q.dataUpdatedAt} />
         <LotActions key={id} role={role} lot={lot} expired={expired} />
-      </Card>
+      </FoodDetails>
       {role === 'donor' && (
         <>
           <History id={id} />
@@ -316,6 +277,7 @@ export function RequestDetails({ role }: { role: Workspace }) {
     gcTime: 0,
     refetchOnWindowFocus: 'always',
   });
+  const delivery = useQuery({ queryKey: deliveryKeys.detail(q.data?.deliveryId ?? ''), queryFn: () => deliveryApi.detail(q.data!.deliveryId), enabled: !!q.data?.deliveryId, refetchInterval: 15000 });
   if (q.isError) return <Failure error={q.error} retry={q.refetch} />;
   if (!q.data) return <Skeleton label="Loading request" />;
   const r = q.data;
@@ -331,10 +293,11 @@ export function RequestDetails({ role }: { role: Workspace }) {
         eyebrow={label(role) + ' workspace'}
         title="Request details"
       />
+      {delivery.isPending ? <Skeleton label="Loading allocated food" /> : delivery.isError ? <Failure error={delivery.error} retry={delivery.refetch} /> : <FoodDetails food={delivery.data} />}
       <Card>
         <div className="food-row">
           <h2>{active ? 'Allocated full lot' : 'Food request'}</h2>
-          <Badge>{label(r.status)}</Badge>
+          <StatusBadge status={r.status} />
         </div>
         <dl className="food-facts">
           <dt>Current lot quantity</dt>

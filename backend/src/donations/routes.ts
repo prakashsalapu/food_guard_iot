@@ -54,5 +54,5 @@ const upload: RequestHandler = (req, res, next) => {
   });
 };
 photoRouter.post('/', requireRole('DONOR'), limiter(10), upload, controller.uploadPhoto);
-photoRouter.get('/:id', requireRole('DONOR', 'ORPHANAGE', 'ADMIN'), controller.readPhoto);
+photoRouter.get('/:id', requireRole('DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'), controller.readPhoto);
 photoRouter.delete('/:id', requireRole('DONOR'), limiter(30), controller.deletePhoto);

@@ -110,16 +110,16 @@ export function useBlobUrl(blob?: Blob) {
   }, [blob]);
   return url;
 }
-export function PrivatePhoto({ id }: { id: string }) {
+export function PrivatePhoto({ id, allowRetry = true }: { id: string; allowRetry?: boolean }) {
   const q = useQuery({
     queryKey: ['private', 'food', 'photo', id],
     queryFn: () => foodApi.photo(id),
     gcTime: 0,
   });
   const url = useBlobUrl(q.data);
-  if (q.isError) return <Failure error={q.error} retry={q.refetch} />;
+  if (q.isError) return <div className="food-photo-unavailable" role="status"><span>Food photo unavailable</span>{allowRetry && <button type="button" onClick={() => void q.refetch()}>Retry image</button>}</div>;
   return url ? (
-    <img className="food-photo" alt="Donor’s food photo" src={url} />
+    <img className="food-photo" alt="Donor-provided food photo" src={url} />
   ) : (
     <Skeleton label="Loading donation photo" />
   );

@@ -53,7 +53,7 @@ it('renders the backend projection for legacy transit, hold, resume and delivere
   const { rerender } = render(<DeliveryProgress delivery={{ ...delivery, progress: progressFixture('IN_TRANSIT', 'IN_TRANSIT', 'In Transit', ['completed', 'completed', 'completed', 'active', 'pending']) }} />);
   expect(document.querySelectorAll('[data-state="completed"]')).toHaveLength(3);
   expect(document.querySelectorAll('[data-state="active"]')).toHaveLength(1);
-  expect(screen.getByText('Heading to Pickup').closest('li')?.dataset.state).toBe('completed');
+  expect(screen.getByText('Headed to pickup').closest('li')?.dataset.state).toBe('completed');
   expect(document.querySelector('time')).toBeNull();
   rerender(<DeliveryProgress delivery={{ ...delivery, progress: progressFixture('HOLD', 'PICKED_UP', 'On Hold', ['completed', 'completed', 'blocked', 'blocked', 'blocked']) }} />);
   expect(screen.getByText('On Hold')).toBeTruthy();

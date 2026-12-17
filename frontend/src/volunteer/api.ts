@@ -23,6 +23,11 @@ const base = z.object({
   id: z.uuid(),
   status,
   version: z.number(),
+  description: z.string().optional(),
+  foodTags: z.array(z.string()).optional(),
+  allergens: z.array(z.string()).optional(),
+  preparedAt: z.string().optional(),
+  photoId: z.uuid().nullish(),
   quantity: z.string(),
   unit: z.enum(units),
   useBy: z.string(),
@@ -100,7 +105,7 @@ const alert = z.object({
 export type Job = z.infer<typeof job>;
 export type Delivery = z.infer<typeof detail>;
 type Filters = {
-  view: 'nearby' | 'active' | 'history';
+  view: 'nearby' | 'active' | 'history' | 'tracking' | 'review';
   status?: z.infer<typeof status>;
   radiusM?: number;
 };
@@ -113,6 +118,20 @@ export const keys = {
   location: (id: string) => [...root, 'location', id] as const,
   pair: (id: string) => ['private', 'volunteer-pair', id] as const,
 };
+// A committed pickup acknowledgement must supersede an older in-flight heading
+// response, without inventing timestamps/actions or overwriting newer holds.
+export async function applyPickupConfirmation(id: string, result: unknown) {
+  const parsed = z.object({ id: z.uuid(), status: z.literal('PICKED_UP'), version: z.number().int().nonnegative() }).safeParse(result);
+  if (!parsed.success || parsed.data.id !== id) return;
+  const ack = parsed.data;
+  const current = queryClient.getQueryData<Delivery>(keys.detail(id));
+  if (!current || current.version > ack.version || (current.version === ack.version && current.status === 'PICKED_UP')) return;
+  await queryClient.cancelQueries({ queryKey: keys.detail(id), exact: true });
+  queryClient.setQueryData<Delivery>(keys.detail(id), previous => {
+    if (!previous || previous.version > ack.version || (previous.version === ack.version && previous.status === 'PICKED_UP')) return previous;
+    return { ...previous, status: ack.status, version: ack.version, progress: undefined, progressStatus: undefined, permittedActions: [] };
+  });
+}
 const path = (id: string) => '/deliveries/' + encodeURIComponent(id);
 async function page<T>(url: string, schema: z.ZodType<T>, params: object) {
   return z

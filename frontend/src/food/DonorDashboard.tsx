@@ -1,5 +1,5 @@
-import { DeliveryProgress } from '../deliveries/Enhancements';
-import { ExpiryCountdown } from './ExpiryCountdown';
+import { CategoryAnalytics } from '../dashboard/CategoryAnalytics';
+import { DashboardDeliveryTracking } from '../deliveries/DeliverySummary';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -17,27 +17,12 @@ import {
 } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/foundation';
 import { CountBarChart } from '../dashboard/Charts';
-import { categoryFoodImage, foodAssets } from '../dashboard/assets/foodAssets';
+import { foodAssets } from '../dashboard/assets/foodAssets';
 import { allDonations } from '../dashboard/data';
 import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
-import { deliveryApi, keys } from '../volunteer/api';
-import { amount, categories, foodApi, foodKeys, label, localTime } from './api';
+import { amount, foodApi, foodKeys, label } from './api';
 import { LotCard } from './Lists';
 
-const active = { view: 'active' } as const;
-
-function categoryTitle(category: (typeof categories)[number]): string {
-  switch (category) {
-    case 'COOKED':
-      return 'Cooked meals';
-    case 'BAKERY':
-      return 'Bakery products';
-    case 'PRODUCE':
-      return 'Fresh produce';
-    default:
-      return label(category);
-  }
-}
 
 export function DonorDashboard() {
   const summary = useQuery({
@@ -47,11 +32,6 @@ export function DonorDashboard() {
   const donations = useQuery({
     queryKey: [...foodKeys.list('donor', {}), 'preview'],
     queryFn: () => foodApi.list({}),
-  });
-  const deliveries = useQuery({
-    queryKey: [...keys.list(active), 'donor'],
-    queryFn: () => deliveryApi.list(active),
-    refetchInterval: 15000,
   });
   const allFood = useQuery({
     queryKey: [...foodKeys.root, 'dashboard-all'],
@@ -82,7 +62,6 @@ export function DonorDashboard() {
       ?.filter((row) => row.status === status)
       .reduce((sum, row) => sum + row.lots, 0);
   const totalPosted = totals?.reduce((sum, row) => sum + row.lots, 0);
-  const deliveryRows = deliveries.data?.data ?? [];
 
   return (
     <div className="fg-dashboard-page fg-donor-layout">
@@ -292,63 +271,14 @@ export function DonorDashboard() {
               retry={() => void allFood.refetch()}
             />
           ) : (
-            <div className="fg-category-grid">
-              {categories.map((category) => (
-                <div className="fg-category" key={category}>
-                  <img
-                    src={categoryFoodImage(category)}
-                    alt=""
-                    aria-hidden="true"
-                    className="fg-category-photo"
-                    loading="lazy"
-                  />
-                  <strong>{categoryTitle(category)}</strong>
-                  <small>
-                    {
-                      allFood.data.filter((row) => row.category === category)
-                        .length
-                    }{' '}
-                    lots
-                  </small>
-                </div>
-              ))}
-            </div>
+            <CategoryAnalytics rows={allFood.data} />
           )}
         </DashboardPanel>
       </div>
 
-      <div className="fg-donor-deliveries fg-dashboard-columns">
+      <div className="fg-donor-deliveries fg-dashboard-columns fg-tracking-row">
         <DashboardPanel title="Delivery tracking" to="/donor/deliveries">
-          {deliveries.isPending ? (
-            <Skeleton label="Loading deliveries" />
-          ) : deliveries.isError ? (
-            <ErrorState
-              message="Deliveries unavailable"
-              retry={() => void deliveries.refetch()}
-            />
-          ) : deliveryRows.length ? (
-            <ul className="fg-record-list">
-              {deliveryRows.slice(0, 4).map((row) => (
-                <li key={row.id}>
-                  <div>
-                    <strong>
-                      {label(row.category)} · {amount(row.quantity, row.unit)}
-                    </strong>
-                    <small>
-                      {label(row.status)} · Use by {localTime(row.useBy)} ?{' '}
-                      <ExpiryCountdown useBy={row.useBy} />
-                    </small>
-                  </div>
-                  <DeliveryProgress delivery={row} /><Link to={`/donor/deliveries/${row.id}`}>Track</Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              title="No active deliveries"
-              description="Assigned deliveries will appear here."
-            />
-          )}
+          <DashboardDeliveryTracking role="donor" />
         </DashboardPanel>
 
         <DashboardPanel title="Donation totals by status and unit">

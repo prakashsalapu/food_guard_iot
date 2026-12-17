@@ -8,7 +8,7 @@ import { env } from '../config/env.js';
 export const list = paging
   .extend({
     status: z.enum(DeliveryStatus).optional(),
-    view: z.enum(['active', 'history', 'nearby']).optional(),
+    view: z.enum(['active', 'history', 'nearby', 'tracking', 'review']).optional(),
     radiusM: z.coerce.number().positive().max(env.MATCH_RADIUS_M).optional(),
   })
   .refine(

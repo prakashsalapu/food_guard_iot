@@ -1,12 +1,11 @@
+import { FoodCard, FoodDetails } from '../food/FoodDisplay';
 import { DeliveryProgress, DeliveryContact, NavigationButtons } from './Enhancements';
 import { RouteEstimate, useRoadRoute } from './roadRoute';
-import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -15,7 +14,7 @@ import {
 } from '../components/ui/foundation';
 import { Dialog, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime, refreshFood } from '../food/api';
-import { Failure, More, PrivatePhoto, usePages, useConnection } from '../food/shared';
+import { Failure, More, usePages, useConnection } from '../food/shared';
 import {
   deliveryApi,
   keys,
@@ -34,7 +33,10 @@ export function ParticipantDeliveries({
   role: Role;
   received?: boolean;
 }) {
-  const [view, setView] = useState<'active' | 'history'>('active');
+  const [search, setSearch] = useSearchParams();
+  const initial = search.get('view');
+  const view: 'tracking' | 'history' | 'review' = initial === 'history' || initial === 'review' ? initial : 'tracking';
+  const setView = (value: string) => setSearch(current => { const next = new URLSearchParams(current); next.set('view', value); return next; });
   const filters = received
     ? ({ view: 'history', status: 'DELIVERED' } as const)
     : { view };
@@ -55,7 +57,7 @@ export function ParticipantDeliveries({
       />
       {!received && (
         <div className="delivery-tabs" role="tablist" aria-label="Delivery views">
-          {(['active', 'history'] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={view === tab} onClick={() => setView(tab)}>{tab === 'active' ? 'Active' : 'History'}</button>)}
+          {(['tracking', 'history', 'review'] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={view === tab} onClick={() => setView(tab)}>{tab === 'tracking' ? 'Active' : tab === 'history' ? 'History' : 'Safety review'}</button>)}
         </div>
       )}
       {q.isPending && <Skeleton label="Loading deliveries" />}
@@ -69,16 +71,11 @@ export function ParticipantDeliveries({
       )}
       <div className="volunteer-grid">
         {rows?.map((row) => (
-          <Card className="delivery-card" key={row.id}>
-            <div className="delivery-card-photo">{row.photoId ? <PrivatePhoto id={row.photoId} /> : <span>No photo</span>}</div>
-            <div className="delivery-card-body">
-              <div className="food-row"><h2>{label(row.category)} food</h2><Badge>{row.progress?.label ?? label(row.status)}</Badge></div>
-              <p>{amount(row.quantity, row.unit)}</p>
-              <p>Donor: {row.donorName || 'Unavailable'}</p>
-              <p>Volunteer: {row.volunteerName || 'Awaiting assignment'}</p>
-              <Link to={back(role) + '/' + row.id}>Track delivery ?</Link>
-            </div>
-          </Card>
+          <FoodCard key={row.id} food={row} href={back(role) + '/' + row.id}>
+            <p>Donor: {row.donorName || 'Unavailable'}</p>
+            <p>Volunteer: {row.volunteerName || 'Awaiting assignment'}</p>
+            <Link className="fg-button fg-button--primary" to={back(role) + '/' + row.id}>View delivery</Link>
+          </FoodCard>
         ))}
       </div>
       <More
@@ -152,37 +149,14 @@ function DeliveryContent({
   const incidents = alerts.data?.pages.flatMap((p) => p.data);
   return (
     <div className="volunteer-stack">
-      <Card className="volunteer-panel">
-        {!d.iotRequired && <p role="status">IoT monitoring unavailable — manual food safety verification required. Supervised demonstration/testing only.</p>}
-        <div className="food-row">
-          <Badge>{label(d.progressStatus ?? d.status)}</Badge>
-        <ExpiryCountdown useBy={d.useBy} />
-          {d.mode === 'SIMULATED' && <Badge>Simulated delivery</Badge>}
-        </div>
-        <h2>
-          {d.category ? label(d.category) + ' food' : 'Food donation'} ·{' '}
-          {amount(d.quantity, d.unit)}
-        </h2>
-        <p>Use by {localTime(d.useBy)}</p>
-        {d.volunteer && (
-          <p>
-            Assigned volunteer <strong>{d.volunteer.displayName || 'Name unavailable'}</strong>
-          </p>
-        )}
-        {d.status === 'AWAITING_CLAIM' && (
-          <p>Waiting for a volunteer to claim this delivery.</p>
-        )}
-        {d.donationId && role === 'donor' && (
-          <Link to={'/donor/donations/' + d.donationId}>
-            View donation and audit history
-          </Link>
-        )}
-        {d.status === 'HOLD' && (
-          <p role="status">
-            On hold{d.holdReason ? ': ' + d.holdReason : '.'} Administrator review is required before transport can resume.
-          </p>
-        )}
-      </Card>
+      <FoodDetails food={d}>
+        {d.mode === 'SIMULATED' && <p role="status">Simulated delivery</p>}
+        {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + d.holdReason : '.'} Administrator review is required before transport can resume.</p>}
+        {d.donationId && role === 'donor' && <Link to={'/donor/donations/' + d.donationId}>View donation and audit history</Link>}
+        {d.status === 'AWAITING_CLAIM' && <p>Waiting for a volunteer to claim this delivery.</p>}
+        {!d.iotRequired && <p role="status">Manual food safety verification required. Supervised demonstration/testing only.</p>}
+        {d.volunteer && <p>Assigned volunteer: {d.volunteer.displayName || 'Name unavailable'}</p>}
+      </FoodDetails>
       {role === 'orphanage' && <><DemoRecipientCode delivery={d} /><ReceiptActions delivery={d} /></>}
       {role === 'admin' && d.status === 'HOLD' && <><AdminReview delivery={d} /><ReceiptActions delivery={d} /></>}
       <div className="volunteer-grid">

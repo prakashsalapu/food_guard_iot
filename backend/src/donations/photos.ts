@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { v2 as cloudinary } from 'cloudinary';
 import { z } from 'zod';
+import { Prisma } from '../generated/prisma/client.js';
+import { nearbyWhere } from '../deliveries/repository.js';
 import { env } from '../config/env.js';
 import { AuthError } from '../auth/service.js';
 import type { Principal } from '../auth/middleware.js';
@@ -127,6 +129,19 @@ export function photoService(provider: ImageProvider = cloudinaryProvider) {
         if (!found) throw new AuthError(404, 'NOT_FOUND', 'Photo not found.');
         if (principal.role === 'DONOR') assertOwner(found.donor_id, principal);
         if (!found.donations.length) throw new AuthError(403, 'FORBIDDEN', 'Photo must be linked to an accessible donation.');
+        if (principal.role === 'VOLUNTEER') {
+          // Match delivery discovery exactly; never grant blanket photo access.
+          // Assigned volunteers retain access to their own delivery history.
+          const accessible = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+            SELECT j.id FROM deliveries j
+            JOIN donations d ON d.id=j.donation_id
+            JOIN food_requests r ON r.id=j.request_id
+            JOIN profiles p ON p.user_id=${principal.id}::uuid
+            WHERE d.photo_id=${id}::uuid
+              AND (j.volunteer_id=${principal.id}::uuid OR (${nearbyWhere(principal.id, env.MATCH_RADIUS_M)}))
+            LIMIT 1`);
+          if (!accessible.length) throw new AuthError(403, 'FORBIDDEN', 'Photo is not accessible to this volunteer.');
+        }
         if (principal.role === 'ORPHANAGE') {
           let accessible = false;
           for (const donation of found.donations) {

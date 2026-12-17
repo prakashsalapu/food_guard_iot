@@ -42,19 +42,23 @@ export function PermissionOnboarding() {
   };
   return <div className="fg-permission-overlay" role="dialog" aria-modal="true" aria-labelledby="permission-title">
     <section className="fg-permission-sheet">
-      <div className="fg-permission-brand"><HandHeart size={25} /> FoodGuard</div>
-      <h1 id="permission-title">We need a few permissions</h1>
-      <p className="fg-permission-intro">Enable these permissions for a better FoodGuard experience.</p>
+      <div className="fg-permission-content">
+      <div className="fg-permission-brand"><HandHeart size={22} /> FoodGuard</div>
+      <h1 id="permission-title">Enable permissions</h1>
+      <p className="fg-permission-intro">Get the best FoodGuard experience.</p>
       <div className="fg-permission-list">
-        <div><span><Navigation /></span><section><h2>Location access</h2><p>Find nearby food donations, accurate pickup locations and delivery destinations.</p></section></div>
-        <div><span><BellRing /></span><section><h2>Push notifications</h2><p>Receive donation requests, delivery updates and important alerts.</p></section></div>
-        {user.role === 'VOLUNTEER' && <div><span><LocateFixed /></span><section><h2>Live delivery tracking</h2><p>Choose to share your location with authorized participants during an active delivery. Start and stop sharing on the delivery screen.</p></section></div>}
-        <div><span><ShieldCheck /></span><section><h2>Contact sharing</h2><label><input type="checkbox" checked={contact} onChange={e => setContact(e.target.checked)} /> I agree to share my phone number for calls and WhatsApp with authorized participants during active deliveries.</label></section></div>
+        <div><span><Navigation /></span><section><h2>Location access</h2><p>Find nearby food and accurate pickup addresses.</p></section></div>
+        <div><span><BellRing /></span><section><h2>Push notifications</h2><p>Get donation, delivery and safety updates.</p></section></div>
+        {user.role === 'VOLUNTEER' && <div><span><LocateFixed /></span><section><h2>Live delivery tracking</h2><p>Share location during deliveries; control it in Active Delivery.</p></section></div>}
+        <div className="fg-permission-contact"><span><ShieldCheck /></span><section><h2>Contact sharing</h2><p id="permission-contact-description">Share my number for delivery calls and WhatsApp.</p></section><button type="button" className="fg-permission-switch" role="switch" aria-label="Share my phone number with authorized delivery participants" aria-describedby="permission-contact-description" aria-checked={contact} disabled={busy} onClick={() => setContact(!contact)}><span aria-hidden="true"><span /></span></button></div>
       </div>
-      <p className="fg-permission-privacy"><LockKeyhole size={16} /> Your privacy matters. Manage permissions anytime in Settings.</p>
-      {message && <p role="status">{message}</p>}
+      <p className="fg-permission-privacy"><LockKeyhole size={14} /> Manage permissions anytime in Settings.</p>
+      {message && <p className="fg-permission-message" role="status">{message}</p>}
+      </div>
+      <div className="fg-permission-actions">
       {message ? <button className="fg-permission-primary" onClick={finish}>Continue</button> : <button className="fg-permission-primary" disabled={busy} onClick={() => void allow()}>{busy ? 'Checking permissions…' : 'Allow permissions & continue'}</button>}
       <button className="fg-permission-later" disabled={busy} onClick={finish}>Maybe later</button>
+      </div>
     </section>
   </div>;
 }

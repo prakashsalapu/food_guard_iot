@@ -79,6 +79,13 @@ export function nearbyWhere(volunteer: string, radius: number) {
     AND NOT EXISTS (SELECT 1 FROM deliveries busy WHERE busy.volunteer_id=${volunteer}::uuid
       AND busy.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD'))`;
 }
+// Dashboard tracking never changes custody or releases held assignments.
+// Overdue custody remains available through review and the original active view.
+export function dashboardViewWhere(view: List['view']) {
+  if (view === 'tracking') return Prisma.sql`AND j.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD') AND d.use_by>clock_timestamp()`;
+  if (view === 'review') return Prisma.sql`AND (j.status='HOLD' OR (j.status NOT IN ('DELIVERED','REJECTED','CANCELLED') AND d.use_by<=clock_timestamp()))`;
+  return Prisma.empty;
+}
 export async function page(tx: Tx, p: Principal, q: List, id?: string) {
   const cursor = unpack(q.cursor, cursorSchema);
   const nearby =
@@ -104,6 +111,10 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
       status: DeliveryStatus;
       version: number;
       category: string;
+      description: string;
+      foodTags: string[];
+      allergens: string[];
+      preparedAt: Date;
       quantity: string;
       unit: string;
       useBy: Date;
@@ -117,8 +128,8 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
       completed_at: Date | null;
     }[]
   >(Prisma.sql`
-    SELECT j.id,j.status,j.version,d.category,d.quantity::text,d.unit,d.use_by AS "useBy",
-    j.checklist,j.pickup_at,j.completed_at, CASE WHEN ${q.view === 'nearby'} THEN NULL ELSE d.photo_id END AS "photoId", CASE WHEN ${q.view === 'nearby'} THEN NULL ELSE donor.display_name END AS "donorName", volunteer.display_name AS "volunteerName",
+    SELECT j.id,j.status,j.version,d.category,d.description,d.food_tags AS "foodTags",d.allergens,d.prepared_at AS "preparedAt",d.quantity::text,d.unit,d.use_by AS "useBy",
+    j.checklist,j.pickup_at,j.completed_at, d.photo_id AS "photoId", CASE WHEN ${q.view === 'nearby'} THEN NULL ELSE donor.display_name END AS "donorName", volunteer.display_name AS "volunteerName",
     CASE WHEN j.status='AWAITING_CLAIM' AND ${p.role}='VOLUNTEER' THEN (round(ST_Distance(p.service_point,d.pickup_point)/100)*100)::int END AS "distanceM",
     to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
     FROM deliveries j JOIN food_requests r ON r.id=j.request_id JOIN donations d ON d.id=j.donation_id
@@ -128,7 +139,8 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
     ${id ? Prisma.sql`AND j.id=${id}::uuid` : Prisma.empty}
     ${q.status ? Prisma.sql`AND j.status=${q.status}::"DeliveryStatus"` : Prisma.empty}
     ${q.view === 'history' ? Prisma.sql`AND j.status IN ('DELIVERED','REJECTED','CANCELLED')` : Prisma.empty}
-    ${q.view === 'active' ? Prisma.sql`AND j.status NOT IN ('DELIVERED','REJECTED','CANCELLED')` : Prisma.empty}
+    ${q.view === 'active' ? Prisma.sql`AND j.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD')` : Prisma.empty}
+    ${dashboardViewWhere(q.view)}
     ${cursor ? Prisma.sql`AND (r.created_at,j.id)<(${cursor.createdAt}::timestamptz,${cursor.id}::uuid)` : Prisma.empty}
     ORDER BY r.created_at DESC,j.id DESC LIMIT ${q.limit + 1}`);
   const progressById = await progressForJobs(tx, rows);

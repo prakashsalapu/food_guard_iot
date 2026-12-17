@@ -19,9 +19,9 @@ function path(item: Item, role: string) {
     return `/admin/deliveries/${item.resourceId}`;
   }
   if (item.kind === 'DONATION_AVAILABLE') return `/orphanage/donations/${item.resourceId}`;
-  if (item.kind === 'DELIVERY_AVAILABLE') return '/volunteer/tasks';
+  if (item.kind === 'DELIVERY_AVAILABLE') return `/volunteer/tasks?taskId=${encodeURIComponent(item.resourceId)}`;
   if (item.kind === 'DONATION_RESERVED') return role === 'DONOR' ? `/donor/donations/${item.resourceId}` : `/orphanage/donations/${item.resourceId}`;
-  return role === 'DONOR' ? `/donor/deliveries/${item.resourceId}` : role === 'ORPHANAGE' ? `/orphanage/deliveries/${item.resourceId}` : `/volunteer/history/${item.resourceId}`;
+  return role === 'DONOR' ? `/donor/deliveries/${item.resourceId}` : role === 'ORPHANAGE' ? `/orphanage/deliveries/${item.resourceId}` : `/volunteer/delivery?id=${encodeURIComponent(item.resourceId)}`;
 }
 export function Notifications() {
   const user = useAuth(s => s.user);

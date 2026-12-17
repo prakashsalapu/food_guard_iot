@@ -81,6 +81,8 @@ export function actions(p: Principal, j: Job) {
 }
 async function claim(tx: Tx, j: Job, p: Principal) {
   await tx.$queryRaw`SELECT user_id FROM profiles WHERE user_id=${p.id}::uuid FOR UPDATE`;
+  const busy = await tx.delivery.findFirst({ where: { volunteer_id: p.id, status: { in: ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'] } }, select: { id: true, status: true } });
+  if (busy) throw conflict(`You already have delivery ${busy.id} (${busy.status}). Complete or safely close it before claiming another task. Held deliveries require safety review.`);
   const eligible = await tx.$queryRaw<
     { id: string }[]
   >`SELECT id FROM users WHERE id IN

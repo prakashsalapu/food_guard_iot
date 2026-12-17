@@ -7,11 +7,11 @@ import { roleNames } from '../auth/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { authApi } from '../auth/api';
 import { Card, Skeleton } from '../components/ui/foundation';
-import { foodAssets } from './assets/foodAssets';
+import { roleBannerImages } from './assets/roleBannerImages';
 
 const copy: Record<Role, string> = {
   DONOR: 'Thank you for turning surplus food into meaningful community support.',
-  VOLUNTEER: 'Discover nearby opportunities and manage your delivery journey.',
+  VOLUNTEER: 'Deliver food, spread kindness, and make a difference in your community.',
   ORPHANAGE: 'Your food donations, requests and incoming deliveries at a glance.',
   ADMIN: 'Monitor platform operations and coordinate responsible food distribution.',
 };
@@ -27,7 +27,8 @@ export function WelcomeBanner({
     queryKey: ['private', 'profile'],
     queryFn: authApi.profile,
   });
-  const name = profile.data?.displayName ?? (profile.isError ? 'Profile unavailable' : 'Loading profile?');
+  const hero = roleBannerImages[role];
+  const name = profile.data?.displayName ?? (profile.isError ? 'Profile unavailable' : 'Loading profile...');
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -39,7 +40,7 @@ export function WelcomeBanner({
         <p>{copy[role]}</p>{profile.isError && <small>Profile name unavailable.</small>}
         {action && <Link className="fg-button fg-button--primary" to={action.to}>{action.label}<ArrowRight size={16} /></Link>}
       </div>
-      <div className="fg-welcome-food-gallery" aria-hidden="true"><div className="fg-welcome-dish fg-welcome-dish--secondary"><img src={foodAssets.cooked} alt="" /></div><div className="fg-welcome-dish fg-welcome-dish--primary"><img src={foodAssets.other} alt="" /></div><div className="fg-welcome-dish fg-welcome-dish--accent"><img src={foodAssets.bakery} alt="" /></div></div>
+      <div className="fg-welcome-food-gallery"><img className="fg-welcome-role-image" src={hero.src} alt={hero.alt} width={1024} height={466} /></div>
     </section>;
   }
 
@@ -61,7 +62,7 @@ export function WelcomeBanner({
         <div className="fg-welcome-copy">
           <span className="fg-kicker">{roleNames[role]} workspace</span>
           <h1 className="fg-welcome-heading">
-          <span className="fg-welcome-greeting">{role === 'DONOR' ? greeting : role === 'VOLUNTEER' ? 'Hi' : 'Welcome'},</span>
+          <span className="fg-welcome-greeting">{role === 'DONOR' || role === 'VOLUNTEER' ? greeting : 'Welcome'},</span>{' '}
           <span className="fg-welcome-name">{name}!</span>
         </h1>
           <p>{copy[role]}</p>
@@ -73,16 +74,8 @@ export function WelcomeBanner({
             </Link>
           )}
         </div>
-        <div className="fg-welcome-food-gallery" aria-hidden="true">
-          <div className="fg-welcome-dish fg-welcome-dish--secondary">
-            <img src={foodAssets.cooked} alt="" loading="eager" />
-          </div>
-          <div className="fg-welcome-dish fg-welcome-dish--primary">
-            <img src={foodAssets.other} alt="" loading="eager" />
-          </div>
-          <div className="fg-welcome-dish fg-welcome-dish--accent">
-            <img src={foodAssets.bakery} alt="" loading="eager" />
-          </div>
+        <div className="fg-welcome-food-gallery">
+          <img className="fg-welcome-role-image" src={hero.src} alt={hero.alt} width={1024} height={466} loading="eager" />
         </div>
       </section>
     );
@@ -92,6 +85,7 @@ export function WelcomeBanner({
 }
 
 export function StatCard({
+  to,
   label,
   value,
   icon: Icon,
@@ -101,6 +95,7 @@ export function StatCard({
   loading,
   error,
 }: {
+  to?: string;
   label: string;
   value?: string | number;
   icon: LucideIcon;
@@ -110,7 +105,7 @@ export function StatCard({
   loading?: boolean;
   error?: boolean;
 }) {
-  return (
+  const content = (
     <Card className={`fg-stat fg-stat--${tone}`}>
       <div className="fg-stat-main">
         <span className="fg-stat-icon">
@@ -141,6 +136,7 @@ export function StatCard({
       )}
     </Card>
   );
+  return to ? <Link className="fg-stat-link" to={to}>{content}</Link> : content;
 }
 
 export function DashboardPanel({

@@ -1,14 +1,16 @@
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Notifications } from './Notifications';
 import { useAuth } from '../auth/store';
-import { keys } from '../volunteer/api';
+import { keys, type Job } from '../volunteer/api';
+import { DeliverySummaryList } from '../deliveries/DeliverySummary';
+vi.mock('../deliveries/roadRoute', () => ({ useRoadRoute: () => ({ data: undefined }) }));
 
 const live = vi.hoisted(() => ({ handlers: new Map<string, (...args: never[]) => void>(), items: [] as Array<{ id: string; kind: string; resourceId: string; createdAt: string; readAt: string | null }> }));
-vi.mock('socket.io-client', () => ({ io: () => ({ on: (event: string, fn: (...args: never[]) => void) => { live.handlers.set(event, fn); }, disconnect: () => {}, connect: () => {} }) }));
+vi.mock('socket.io-client', () => ({ io: () => ({ on: (event: string, fn: (...args: never[]) => void) => { live.handlers.set(event, fn); }, onAny: (fn: (name: string, event: { deliveryId: string }) => void) => { live.handlers.set('delivery-updated', () => fn('delivery-updated', { deliveryId: 'id' })); }, disconnect: () => {}, connect: () => {} }) }));
 vi.mock('../pwa/push', () => ({ pushConfigured: false, enablePush: vi.fn(), listenPush: vi.fn() }));
 vi.mock('../auth/api', () => ({ accountClient: { defaults: { baseURL: 'http://localhost:5000/api/v1' }, get: async () => ({ data: { data: { items: [...live.items], unread: live.items.filter(item => !item.readAt).length } } }) }, apiError: () => ({ message: 'Unavailable' }), refreshSession: vi.fn() }));
 
@@ -93,4 +95,28 @@ it('inbox reconciliation refreshes discovery and unread counts without a socket 
   expect(discover).toHaveBeenCalledTimes(2);
   await act(async () => { await client.refetchQueries({ queryKey: ['private', 'notifications'] }); });
   expect(discover).toHaveBeenCalledTimes(2);
+});
+
+it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)('%s tracking follows socket progress and removes completed or cancelled work', async role => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  useAuth.setState({ user: { id: 'participant', role, approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  let status: Job['status'] = 'ASSIGNED';
+  function Tracking() {
+    const query = useQuery({ queryKey: keys.list({ view: 'tracking' }), queryFn: async (): Promise<Job[]> => [{ id: 'delivery-id', status, version: 1, category: 'COOKED', description: 'Tracked food', quantity: '1', unit: 'KG', distanceM: null, createdAt: new Date().toISOString(), useBy: new Date(Date.now() + 3600000).toISOString() }] });
+    return query.data ? <DeliverySummaryList deliveries={query.data} role={role.toLowerCase() as 'donor' | 'orphanage' | 'volunteer'} /> : null;
+  }
+  render(<QueryClientProvider client={client}><MemoryRouter><Notifications /><Tracking /></MemoryRouter></QueryClientProvider>);
+  await screen.findByText('Tracked food');
+  status = 'IN_TRANSIT';
+  act(() => { live.handlers.get('delivery-updated')?.(); });
+  await waitFor(() => expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In transit').closest('li')?.dataset.state).toBe('current'));
+  status = 'DELIVERED';
+  act(() => { live.handlers.get('delivery-updated')?.(); });
+  await screen.findByText('No active deliveries');
+  status = 'ASSIGNED';
+  act(() => { live.handlers.get('delivery-updated')?.(); });
+  await screen.findByText('Tracked food');
+  status = 'CANCELLED';
+  act(() => { live.handlers.get('delivery-updated')?.(); });
+  await screen.findByText('No active deliveries');
 });

@@ -121,6 +121,11 @@ export function detail(p: Principal, id: string, trace: string) {
       version: j.version,
       donationId: j.donation_id,
       category: j.donation.category,
+      description: j.donation.description,
+      foodTags: j.donation.food_tags,
+      allergens: j.donation.allergens,
+      preparedAt: j.donation.prepared_at,
+      photoId: j.donation.photo_id,
       volunteerContact: precise && volunteer?.contact_consent ? volunteer.adult_contact : null,
       volunteer: volunteer ? { displayName: volunteer.display_name } : null,
       outcome: outcome

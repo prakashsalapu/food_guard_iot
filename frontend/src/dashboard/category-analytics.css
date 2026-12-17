@@ -1,0 +1,14 @@
+.fg-category-analytics { min-width: 0; }
+.fg-category-analytics-total, .fg-category-analytics-empty { margin: 0 0 10px; color: #5f7066; font-size: 12px; }
+.fg-category-analytics ul { display: grid; gap: 12px; max-height: 288px; overflow-y: auto; overscroll-behavior-y: contain; margin: 0; padding: 0 4px 0 0; list-style: none; scrollbar-width: thin; }
+.fg-category-analytics li { display: grid; gap: 4px; min-width: 0; }
+.fg-category-analytics-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 1.4; }
+.fg-category-analytics-label > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.fg-category-analytics-label > span:last-child { display: flex; gap: 12px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.fg-category-analytics-percent { color: #5f7066; min-width: 4ch; text-align: right; }
+.fg-category-analytics progress { appearance: none; display: block; width: 100%; height: 6px; border: 0; border-radius: 999px; overflow: hidden; background: #edf2e5; color: #15803d; }
+.fg-category-analytics progress::-webkit-progress-bar { background: #edf2e5; border-radius: 999px; }
+.fg-category-analytics progress::-webkit-progress-value { background: #15803d; border-radius: 999px; }
+.fg-category-analytics progress::-moz-progress-bar { background: #15803d; border-radius: 999px; }
+
+.fg-category-analytics ul:focus-visible { outline: 2px solid #15803d; outline-offset: 3px; border-radius: 4px; }

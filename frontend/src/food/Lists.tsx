@@ -1,10 +1,9 @@
-import { ExpiryCountdown } from './ExpiryCountdown';
+import { deliveryApi, keys as deliveryKeys } from '../volunteer/api';
+import { FoodCard } from './FoodDisplay';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowUpRight, MapPin } from 'lucide-react';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -13,109 +12,21 @@ import {
 } from '../components/ui/foundation';
 import { authApi } from '../auth/api';
 import {
-  amount,
   selectableCategories,
   foodApi,
   foodKeys,
   label,
-  localTime,
   statuses,
   type Filters,
   type Food,
 } from './api';
 import { FoodMap } from './Map';
-import { Failure, More, PrivatePhoto, usePages } from './shared';
+import { Failure, More, usePages } from './shared';
 
 export type Workspace = 'donor' | 'orphanage';
-const cardDate = (value: string) => {
-  const date = new Date(value);
-  return `${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(date)}, ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(date)}`;
-};
-export function LotCard({
-  lot,
-  role,
-  donorName,
-}: {
-  lot: Food;
-  role: Workspace;
-  donorName?: string;
-}) {
+export function LotCard({ lot, role, donorName }: { lot: Food; role: Workspace; donorName?: string }) {
   const { search } = useLocation();
-  return (
-    <Card className="food-lot food-donation-card">
-      <div className="food-donation-photo">
-        {lot.photoId ? (
-          <PrivatePhoto id={lot.photoId} />
-        ) : (
-          <span>No photo provided</span>
-        )}
-        <span
-          className={`food-photo-status food-status--${lot.status.toLowerCase()}`}
-        >
-          <Badge>{label(lot.status)}</Badge>
-        </span>
-      </div>
-      <h2>
-        <Link
-          state={{ listSearch: search }}
-          to={'/' + role + '/donations/' + lot.id}
-        >
-          {lot.description}
-        </Link>
-      </h2>
-      <div className="food-tags">
-        <Badge>{label(lot.category)}</Badge>
-        {lot.foodTags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
-        {lot.status === 'AVAILABLE' &&
-          Date.parse(lot.useBy) > Date.now() &&
-          Date.parse(lot.useBy) - Date.now() <= 7200000 && (
-            <span className="food-urgent">Expiring soon</span>
-          )}
-      </div>
-      <dl className="food-facts">
-        <dt>Quantity</dt>
-        <dd>{amount(lot.quantity, lot.unit)}</dd>
-        {role === 'donor' && lot.pickupAddress ? (
-          <>
-            <dt>Pickup</dt>
-            <dd className="food-card-location">{lot.pickupAddress}</dd>
-          </>
-        ) : lot.distanceM !== undefined ? (
-          <>
-            <dt>Distance</dt>
-            <dd>
-              <MapPin size={15} /> About {lot.distanceM} m away
-            </dd>
-          </>
-        ) : null}
-        <dt>Use by</dt>
-        <dd>
-          <time dateTime={lot.useBy}>{cardDate(lot.useBy)}</time>
-          <ExpiryCountdown useBy={lot.useBy} compact />
-        </dd>
-        <dt>Allergens</dt>
-        <dd>{lot.allergens.join(', ') || 'UNKNOWN'}</dd>
-        {role !== 'donor' && donorName && (
-          <>
-            <dt>Donor</dt>
-            <dd>{donorName}</dd>
-          </>
-        )}
-      </dl>
-      {lot.createdAt && (
-        <time className="food-card-timestamp" dateTime={lot.createdAt}>
-          {cardDate(lot.createdAt)}
-        </time>
-      )}
-      <Link
-        className="food-card-action"
-        state={{ listSearch: search }}
-        to={'/' + role + '/donations/' + lot.id}
-      >
-        View details <ArrowUpRight size={15} />
-      </Link>
-    </Card>
-  );
+  return <FoodCard food={lot} href={'/' + role + '/donations/' + lot.id}>{donorName && <span>Donor: {donorName}</span>}<Link className="fg-button fg-button--primary" state={{ listSearch: search }} to={'/' + role + '/donations/' + lot.id}>View details</Link></FoodCard>;
 }
 function DiscoveryMap({ radius, lots }: { radius?: string; lots: Food[] }) {
   const org = useQuery({
@@ -402,6 +313,12 @@ export function LotList({
     </>
   );
 }
+function RequestFoodCard({ deliveryId, href, children }: { deliveryId: string; href: string; children: React.ReactNode }) {
+  const query = useQuery({ queryKey: deliveryKeys.detail(deliveryId), queryFn: () => deliveryApi.detail(deliveryId), refetchInterval: 15000 });
+  if (query.isPending) return <Skeleton label="Loading allocated food" />;
+  if (query.isError) return <Failure error={query.error} retry={query.refetch} />;
+  return <FoodCard food={query.data} href={href}>{children}</FoodCard>;
+}
 export function Requests({
   role,
   mode = 'requests',
@@ -475,22 +392,10 @@ export function Requests({
           {rows.length ? (
             <div className="food-grid">
               {rows.map((r) => (
-                <Card key={r.id} className="food-lot">
-                  <div className="food-row">
-                    <span className="fg-kicker">Full lot</span>
-                    <Badge>{label(r.status)}</Badge>
-                  </div>
-                  <h2>{amount(r.quantity, r.unit)}</h2>
-                  <p>
-                    {label(r.donationStatus)} · {localTime(r.createdAt)}
-                  </p>
-                  <Link to={'/' + role + '/requests/' + r.id}>
-                    View request <ArrowUpRight size={15} />
-                  </Link>
-                  <Link to={'/' + role + '/deliveries/' + r.deliveryId}>
-                    View delivery
-                  </Link>
-                </Card>
+                <RequestFoodCard key={r.id} deliveryId={r.deliveryId} href={'/' + role + '/requests/' + r.id}>
+                  <Link className="fg-button fg-button--primary" to={'/' + role + '/requests/' + r.id}>View request</Link>
+                  <Link to={'/' + role + '/deliveries/' + r.deliveryId}>View delivery</Link>
+                </RequestFoodCard>
               ))}
             </div>
           ) : (

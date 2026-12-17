@@ -1,5 +1,6 @@
 /* Centralized FoodGuard Authenticated Dashboard Tokens & Styles */
 .fg-shell {
+  --fg-sidebar-width: 248px;
   --fg-primary: #15803d;
   --fg-primary-hover: #126c34;
   --fg-forest-top: #1c6535;
@@ -31,7 +32,7 @@
 
 /* Sidebar */
 .fg-shell .fg-sidebar {
-  width: 248px;
+  width: var(--fg-sidebar-width);
   background: linear-gradient(
     172deg,
     var(--fg-forest-top) 0%,
@@ -45,18 +46,18 @@
 }
 
 .fg-shell .fg-workspace {
-  margin-left: 248px;
+  grid-column: 2;
+  margin-left: 0;
   min-width: 0;
-  flex: 1 1 0%;
-  width: 0;
 }
 
 .fg-shell.is-collapsed .fg-sidebar {
-  width: 74px;
+  --fg-sidebar-width: 74px;
+  width: var(--fg-sidebar-width);
 }
 
 .fg-shell.is-collapsed .fg-workspace {
-  margin-left: 74px;
+  margin-left: 0;
 }
 
 .fg-sidebar-mandala {
@@ -466,11 +467,6 @@
   box-shadow: 0 8px 24px rgba(105, 76, 22, 0.07);
 }
 
-.fg-welcome--volunteer {
-  background: linear-gradient(110deg, #fff1dd, #f0f8d9);
-  border-color: #efddbb;
-}
-
 .fg-welcome--orphanage {
   background: linear-gradient(110deg, #eef9df, #fef4e4);
 }
@@ -515,22 +511,6 @@
   font-style: italic;
 }
 
-.fg-welcome--volunteer .fg-welcome-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.3em;
-}
-
-.fg-welcome--volunteer .fg-welcome-greeting {
-  font-size: 0.68em;
-}
-
-.fg-welcome--volunteer .fg-welcome-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .fg-welcome p {
   margin: 8px 0 16px;
   max-width: 520px;
@@ -548,6 +528,15 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.fg-welcome-role-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 16px;
+  box-shadow: 0 5px 18px rgba(84, 58, 16, .12);
 }
 
 .fg-welcome-dish {
@@ -1589,10 +1578,10 @@
 
 @media (max-width: 1050px) {
   .fg-shell .fg-sidebar {
-    width: 224px;
+    width: var(--fg-sidebar-width);
   }
   .fg-shell .fg-workspace {
-    margin-left: 224px;
+    margin-left: 0;
   }
   .fg-span-4,
   .fg-span-5,
@@ -1913,4 +1902,37 @@
   .fg-donor-layout .fg-donor-recent { order: 3; }
   .fg-donor-layout .fg-donor-kpis { order: 4; }
   .fg-donor-layout .fg-donor-analytics { order: 6; }
+}
+
+.fg-stat-link { display: block; color: inherit; text-decoration: none; border-radius: 16px; }
+.fg-stat-link > .fg-stat { height: 100%; }
+.fg-stat-link:hover { box-shadow: 0 4px 16px #163b2426; }
+.fg-stat-link:focus-visible { outline: 3px solid #247344; outline-offset: 4px; }
+.fg-stat-link:active { transform: scale(.98); }
+
+/* Keep horizontal wheel/trackpad movement out of the document. Unlike hidden,
+   clip does not create a new scroll container or break the sticky header.
+   Tables and other explicitly scrollable controls retain their own scrolling. */
+html:has(.fg-shell), body:has(.fg-shell), #root:has(.fg-shell) { overflow-x: clip; }
+
+/* Shared shell geometry: sidebar and workspace always use the same offset. */
+.fg-shell { width: 100%; min-width: 0; }
+.fg-shell[class] { display: grid; grid-template-columns: var(--fg-sidebar-width) minmax(0, 1fr); }
+.fg-shell.is-collapsed { --fg-sidebar-width: 74px; }
+.fg-shell .fg-sidebar { width: var(--fg-sidebar-width); box-sizing: border-box; overflow-y: auto; overflow-x: hidden; }
+.fg-shell .fg-workspace, .fg-shell.is-collapsed .fg-workspace { grid-column: 2; width: auto; min-width: 0; margin-left: 0; overflow-x: clip; }
+.fg-shell .fg-topbar { width: 100%; box-sizing: border-box; }
+.fg-shell .fg-content { width: 100%; max-width: none; box-sizing: border-box; padding-inline: clamp(16px, 2vw, 32px); container-type: inline-size; }
+.fg-content > *, .fg-panel, .fg-top-left { min-width: 0; }
+.fg-shell .fg-dashboard-page { grid-template-columns: minmax(0, 1fr); }
+.fg-shell .fg-content :is(.fg-card, .food-grid, .volunteer-grid, .fg-dashboard-columns) { min-width: 0; }
+.fg-shell .fg-content :is(img, video, canvas, iframe) { max-width: 100%; }
+.fg-shell .fg-content :is(p, h1, h2, h3, dd) { overflow-wrap: anywhere; }
+.fg-welcome-heading { overflow-wrap: anywhere; }
+.fg-welcome-greeting { margin-inline-end: .25em; }
+.fg-shell .fg-breadcrumb { min-width: 0; flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .fg-shell .fg-sidebar { display: none; }
+  .fg-shell[class] { grid-template-columns: minmax(0, 1fr); }
+  .fg-shell .fg-workspace, .fg-shell.is-collapsed .fg-workspace { grid-column: 1; width: auto; margin-left: 0; }
 }

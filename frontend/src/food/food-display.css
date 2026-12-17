@@ -1,0 +1,66 @@
+.food-display.fg-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; height: 100%; gap: 0; min-width: 0; }
+.food-display-image { aspect-ratio: 16 / 10; width: 100%; background: #edf2e5; display: grid; place-items: center; overflow: hidden; color: #5f7066; }
+.food-display-image .food-photo { width: 100%; height: 100%; max-height: none; max-width: none; object-fit: cover; }
+.food-display-body { padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.food-display-category { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #5f7066; }
+.food-display h2 { margin: 0; font-size: 19px; line-height: 1.35; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.food-display h2 a { color: inherit; text-decoration: none; }
+.food-display h2 a:hover { color: #15803d; }
+.food-display-summary { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; }
+.food-display-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin: 0; font-size: 12px; }
+.food-display-facts dt { color: #5f7066; margin-top: 6px; }
+.food-display-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.food-display-expiry { color: #87500d; font-size: 12px; }
+.food-display-warning, .food-display-safety { font-size: 12px; margin: 0; padding-top: 12px; border-top: 1px solid #e5e4d6; }
+.food-display-actions { margin-top: auto; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.food-display-actions > .fg-button { justify-content: center; width: 100%; }
+/* Shared compact details, including actions, use the available content width. */
+.food-display--details.fg-card { display: grid; grid-template-columns: minmax(0, 35fr) minmax(0, 65fr); grid-template-areas: "image details"; width: 100%; max-width: 100%; height: auto; min-height: 0; align-items: start; }
+.food-display--details .food-display-image { grid-area: image; aspect-ratio: auto; height: clamp(200px, 24vw, 320px); max-height: 320px; min-height: 0; align-self: start; }
+.food-display--details .food-display-image .food-photo { display: block; width: 100%; height: 100%; min-height: 0; border-radius: 0; object-fit: cover; }
+.food-display--details.fg-card .food-display-body { grid-area: details; grid-template-columns: minmax(0, 1fr); padding: 16px 20px; gap: 8px; min-height: 0; align-content: start; }
+.food-display--details.fg-card h2 { margin: 0; font-size: clamp(20px, 1.6vw, 24px); line-height: 1.25; font-weight: 700; }
+.food-display--details .food-display-actions { padding: 8px 0 0; margin: 0; gap: 8px; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.food-display--details .food-display-actions > .fg-button { width: auto; min-height: 44px; }
+.food-display--details .food-display-actions > :not(button, a) { flex-basis: 100%; }
+.food-display--details .food-display-summary { font-size: 14px; }
+.food-display--details :is(.food-display-warning, .food-display-safety) { padding-top: 8px; }
+.food-display--details .food-display-actions p { margin: 0; font-size: 13px; }
+.food-display-preview-trigger { position: relative; border: 0; padding: 0; cursor: zoom-in; font: inherit; }
+.food-display-preview-trigger:focus-visible { outline: 3px solid #15803d; outline-offset: -3px; }
+.food-display-preview-hint { position: absolute; bottom: 10px; right: 10px; padding: 5px 9px; border-radius: 16px; background: #fffef9ed; color: #164827; font-size: 11px; }
+.food-display-full-image .food-photo { display: block; width: 100%; height: auto; max-width: 100%; max-height: 70dvh; object-fit: contain; }
+@media (max-width: 767px) {
+  .food-display--details.fg-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: "image" "details"; }
+  .food-display--details .food-display-image { aspect-ratio: auto; height: clamp(200px, 32vw, 240px); max-height: 240px; }
+  .food-display--details.fg-card .food-display-body { padding: 14px 16px; }
+  .food-display--details .food-display-actions > .fg-button { width: 100%; }
+}
+.food-grid > .food-display h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.7em; font-size: 19px; line-height: 1.35; }
+.food-grid > .food-display { padding: 0; gap: 0; }
+
+.food-display-image > .food-photo { display: block; }
+.food-display--details .food-display-facts { grid-template-columns: minmax(100px, .4fr) minmax(0, 1fr); align-items: baseline; gap: 6px 12px; }
+.food-display--details .food-display-facts dt { margin-top: 0; }
+@media(max-width: 480px) { .food-display--details .food-display-facts { grid-template-columns: 1fr; gap: 4px; } .food-display--details .food-display-facts dt { margin-top: 8px; } }
+
+/* Compact shared cards: vertical density only; widths and grids stay intact. */
+.food-display.food-donation-card.fg-card { padding-block: 0; gap: 0; }
+.food-display.food-donation-card .food-display-image { aspect-ratio: 16 / 9; }
+.food-display.food-donation-card .food-display-body { padding-block: 10px; gap: 6px; align-content: start; }
+.food-display.food-donation-card .food-display-category { row-gap: 4px; line-height: 1.25; }
+.food-display.food-donation-card.fg-card h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 0; margin: 0; line-height: 1.25; }
+.food-display.food-donation-card .food-display-summary { line-height: 1.3; row-gap: 3px; }
+.food-display.food-donation-card .food-tags { row-gap: 3px; margin-block: 0; }
+.food-display.food-donation-card .food-tags .fg-badge { padding-block: 2px; line-height: 1.25; }
+.food-display.food-donation-card .food-display-facts { gap: 2px; line-height: 1.3; }
+.food-display.food-donation-card .food-display-facts dt { margin-top: 3px; font-size: 11px; color: #5f7066; }
+.food-display.food-donation-card .food-display-facts dd { line-height: 1.3; }
+.food-display.food-donation-card .food-display-expiry { line-height: 1.3; font-size: 11px; }
+.food-display.food-donation-card .food-display-warning { padding-top: 6px; line-height: 1.3; }
+.food-display.food-donation-card .food-display-actions { padding-block: 0 10px; gap: 6px; }
+.food-display.food-donation-card .food-display-actions > p { margin-block: 0; font-size: 12px; line-height: 1.3; color: #5f7066; }
+.food-display.food-donation-card .food-display-actions .fg-button { min-height: 38px; padding-block: 6px; line-height: 1.3; }
+
+.food-photo-unavailable { display: grid; place-content: center; justify-items: center; gap: 6px; padding: 12px; font-size: 12px; line-height: 1.4; color: #5f7066; }
+.food-photo-unavailable button { padding: 5px 9px; border: 1px solid #b9cdbd; border-radius: 8px; background: #fffef9; color: #166534; cursor: pointer; }

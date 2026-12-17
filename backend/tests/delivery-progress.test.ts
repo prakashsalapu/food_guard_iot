@@ -71,3 +71,12 @@ test('sparse terminal history uses known custody evidence and waiting records ca
   const heading = deliveryProgress({ status: 'ASSIGNED', checklist: { headingToPickupAt: '2026-12-17T10:00:00Z' } });
   assert.equal(heading.timestamp, '2026-12-17T10:00:00.000Z');
 });
+
+test('confirmed pickup and resumed pickup cannot regress to a retained heading milestone', () => {
+  const progress = deliveryProgress({ status: 'PICKED_UP', pickup_at: new Date('2026-12-17T11:00:00Z'), checklist: { headingToPickupAt: '2026-12-17T10:30:00Z', heldStage: 'PICKED_UP', resumedAt: '2026-12-17T11:10:00Z' } }, [{ to_state: 'HEADING_TO_PICKUP', timestamp: '2026-12-17T10:30:00Z' }]);
+  assert.equal(progress.phase, 'PICKED_UP');
+  assert.notEqual(progress.current, 'HEADING_TO_PICKUP');
+  assert.equal(progress.steps.find(step => step.id === 'HEADING_TO_PICKUP')?.state, 'completed');
+  assert.equal(progress.steps.find(step => step.id === 'PICKED_UP')?.state, 'active');
+  assert.equal(progress.steps.find(step => step.id === 'IN_TRANSIT')?.state, 'pending');
+});

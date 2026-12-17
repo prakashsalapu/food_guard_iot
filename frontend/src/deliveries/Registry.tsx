@@ -1,3 +1,4 @@
+import { StatusBadge } from '../components/ui/StatusBadge';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -27,7 +28,7 @@ function DeviceSummary({ device: d }: { device: Device }) {
     <>
       <div className="volunteer-actions">
         <Badge>{d.enabled ? 'Enabled' : 'Disabled'}</Badge>
-        <Badge>{d.activeAssignment ? 'Assigned' : 'Unassigned'}</Badge>
+        <StatusBadge status={d.activeAssignment ? 'ASSIGNED' : 'UNASSIGNED'} />
         {d.mode === 'SIMULATED' && <Badge>Simulated device</Badge>}
       </div>
       <dl className="volunteer-facts">
