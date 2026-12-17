@@ -1,3 +1,4 @@
+import { PermissionOnboarding } from './pwa/PermissionOnboarding';
 import { SuccessToastHost } from './components/ui/feedback';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
@@ -61,6 +62,7 @@ export default function App() {
     <SessionBoundary>
       <RouteFocus />
       <SuccessToastHost />
+      <PermissionOnboarding />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/privacy" element={<PolicyPage kind="privacy" />} />
@@ -238,3 +240,4 @@ export default function App() {
     </SessionBoundary>
   );
 }
+

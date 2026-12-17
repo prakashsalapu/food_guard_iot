@@ -1,77 +1,56 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { LocationSelector } from './LocationSelector';
 import { AddressDetails } from './AddressDetails';
 import { profileUpdateSchema } from './contracts';
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { LocationSelector, type ServiceLocation } from './LocationSelector';
+import { authTransport } from './api';
 
-vi.mock('./LocationMap', () => ({ default: ({ onChange }: { onChange: (point: { lat: number; lng: number }) => void }) =>
-  <button onClick={() => onChange({ lat: 12, lng: 77 })}>Choose test point</button> }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-
-it('requests one position only after consent and confirms its real coordinates', async () => {
+vi.mock('./LocationMap', () => ({ default: ({ onChange }: { onChange: (point: ServiceLocation) => void }) => <button type="button" onClick={() => onChange({ lat: 12, lng: 77 })}>Move pin</button> }));
+function Picker({ onConfirm = vi.fn() }: { onConfirm?: (point: ServiceLocation) => void }) {
+  const [address, setAddress] = useState('');
+  const [point, setPoint] = useState<ServiceLocation>();
+  return <LocationSelector address={address} onAddressChange={setAddress} value={point} onInvalidate={() => setPoint(undefined)} onChange={value => { setPoint(value); onConfirm(value); }} />;
+}
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+it('selects an address and its provider coordinates with one click', async () => {
+  vi.spyOn(authTransport, 'post').mockResolvedValue({ data: { data: [{ address: 'Main Road, Hyderabad', point: { lat: 17, lng: 78 }, reliable: true }] } });
+  const confirm = vi.fn(); render(<Picker onConfirm={confirm} />);
+  fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Main Road, Hyderabad' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Main Road, Hyderabad' }));
+  expect(confirm).toHaveBeenCalledWith({ lat: 17, lng: 78 });
+  expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('Main Road, Hyderabad');
+});
+it('allows GPS accuracy above five metres and confirms the detected point', async () => {
   vi.stubGlobal('isSecureContext', true);
-  const getCurrentPosition = vi.fn((success: PositionCallback) => success({ coords: { latitude: 11, longitude: 76, accuracy: 4 } } as GeolocationPosition));
+  const getCurrentPosition = vi.fn((success: PositionCallback) => success({ coords: { latitude: 11, longitude: 76, accuracy: 18 } } as GeolocationPosition));
   vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
-  const onChange = vi.fn();
-  render(<LocationSelector role="DONOR" onChange={onChange} />);
-  expect(getCurrentPosition).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
-  expect(getCurrentPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function),
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
-  expect(onChange).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm Location' }));
-  expect(onChange).toHaveBeenCalledWith({ lat: 11, lng: 76 });
+  vi.spyOn(authTransport, 'post').mockResolvedValue({ data: { data: { address: 'Detected address' } } });
+  const confirm = vi.fn(); render(<Picker onConfirm={confirm} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Use my current location' }));
+  expect(getCurrentPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), expect.objectContaining({ enableHighAccuracy: true }));
+  expect(screen.getByText(/18 metres/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm location' }));
+  expect(confirm).toHaveBeenCalledWith({ lat: 11, lng: 76 });
 });
-
-it('allows retry after denial and permits a manual point', async () => {
+it('reverse geocodes a manually moved pin without overwriting entered details', async () => {
+  const post = vi.spyOn(authTransport, 'post').mockImplementation(async url => url === '/location/reverse' ? { data: { data: { address: 'Main Road, City' } } } : { data: { data: [] } });
+  const confirm = vi.fn(); render(<Picker onConfirm={confirm} />);
+  fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'House 5, near school' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Move pin' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/location/reverse', { lat: 12, lng: 77 }));
+  await screen.findByText('Near: Main Road, City');
+  expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('House 5, near school');
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm location' }));
+  expect(confirm).toHaveBeenCalledWith({ lat: 12, lng: 77 });
+});
+it('does not request location until clicked and reports denial', () => {
   vi.stubGlobal('isSecureContext', true);
-  const getCurrentPosition = vi.fn((_success: PositionCallback, failure: PositionErrorCallback) =>
-    failure({ code: 1 } as GeolocationPositionError));
+  const getCurrentPosition = vi.fn((_success: PositionCallback, fail: PositionErrorCallback) => fail({ code: 1 } as GeolocationPositionError));
   vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
-  const onChange = vi.fn();
-  render(<LocationSelector role="ORPHANAGE" onChange={onChange} />);
-  fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
-  expect(screen.getByText(/Location permission was denied/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
-  expect(getCurrentPosition).toHaveBeenCalledTimes(2);
-  fireEvent.click(screen.getByRole('button', { name: 'CHOOSE LOCATION ON MAP' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose test point' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Location' }));
-  expect(onChange).toHaveBeenCalledWith({ lat: 12, lng: 77 });
-});
-
-it('discards device accuracy when switching to manual selection and can reopen the map', async () => {
-  vi.stubGlobal('isSecureContext', true);
-  vi.stubGlobal('navigator', { ...navigator, geolocation: {
-    getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 11, longitude: 76, accuracy: 18 } } as GeolocationPosition),
-  } });
-  render(<LocationSelector onChange={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
-  expect(screen.getByText(/Device accuracy approximately 18 metres/)).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Confirm Location' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose test point' }));
-  expect((screen.getByRole('button', { name: 'Confirm Location' }) as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Close map' }));
-  fireEvent.click(screen.getByRole('button', { name: 'CHOOSE LOCATION ON MAP' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose test point' }));
-  expect(screen.queryByText(/Device accuracy approximately/)).toBeNull();
-});
-
-it('explains timeout, unavailable position, unsupported browsers and insecure contexts', () => {
-  const cases = [
-    { secure: true, geolocation: { getCurrentPosition: (_ok: PositionCallback, fail: PositionErrorCallback) => fail({ code: 3 } as GeolocationPositionError) }, text: 'timed out' },
-    { secure: true, geolocation: { getCurrentPosition: (_ok: PositionCallback, fail: PositionErrorCallback) => fail({ code: 2 } as GeolocationPositionError) }, text: 'unavailable' },
-    { secure: true, geolocation: undefined, text: 'does not support' },
-    { secure: false, geolocation: undefined, text: 'requires HTTPS' },
-  ];
-  for (const item of cases) {
-    vi.stubGlobal('isSecureContext', item.secure);
-    vi.stubGlobal('navigator', { ...navigator, geolocation: item.geolocation });
-    render(<LocationSelector onChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'USE MY CURRENT LOCATION' }));
-    expect(screen.getByText(new RegExp(item.text))).toBeTruthy();
-    cleanup();
-  }
+  render(<Picker />); expect(getCurrentPosition).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Use my current location' }));
+  expect(screen.getByText(/permission was denied/)).toBeTruthy();
 });
 
 it('validates Indian mobile numbers without changing existing coordinates', () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LocateFixed } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { ServiceLocation } from './LocationSelector';
@@ -65,8 +66,11 @@ export default function LocationMap({
       }
     };
     const element = host.current;
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => map.invalidateSize());
+    observer?.observe(element);
     element.addEventListener('keydown', keyboard);
     return () => {
+      observer?.disconnect();
       element.removeEventListener('keydown', keyboard);
       map.remove();
       instance.current = null;
@@ -119,7 +123,7 @@ export default function LocationMap({
       >
         Use map center
       </button>
-      {value && <button type="button" className="auth-map-center" onClick={() => instance.current?.setView([value.lat, value.lng], 14)}>Recenter on selected point</button>}
+      {value && <button type="button" className="auth-map-center" onClick={() => instance.current?.setView([value.lat, value.lng], 14)}><LocateFixed size={16} /> Recenter</button>}
       {!canChoose && !tileError && (
         <p className="auth-map-helper">
           Zoom in to neighborhood level to choose an accurate service point.

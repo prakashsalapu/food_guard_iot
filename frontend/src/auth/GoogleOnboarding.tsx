@@ -1,3 +1,4 @@
+import { beginPermissionOnboarding } from '../pwa/PermissionOnboarding';
 import { PolicyConsent } from './PolicyConsent';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -124,8 +125,10 @@ function DetailsForm({
         onSubmit={form.handleSubmit(async (details) => {
           try {
             const result = await googleApi.register(flowId, details);
-            if (result.step === 'authenticated')
+            if (result.step === 'authenticated') {
+              beginPermissionOnboarding(result.user.id);
               navigate(homePath(result.user), { replace: true });
+            }
           } catch (error) {
             showFormError(form, error, [
               'displayName',
@@ -167,6 +170,9 @@ function DetailsForm({
             <LocationSelector
                 role={role}
               value={field.value}
+              address={form.watch('address') ?? ''}
+              onAddressChange={address => form.setValue('address', address, { shouldDirty: true })}
+              onInvalidate={() => form.setValue('servicePoint', undefined as unknown as z.infer<typeof googleDetails>['servicePoint'], { shouldDirty: true })}
               onChange={field.onChange}
               error={
                 fieldState.invalid
@@ -183,3 +189,4 @@ function DetailsForm({
     </FormProvider>
   );
 }
+

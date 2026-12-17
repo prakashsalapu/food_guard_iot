@@ -31,7 +31,7 @@ export async function autocompleteAddress(text: string) {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: 'error' });
     if (!response.ok) throw new Error('Provider unavailable');
-    return z.object({ results: z.array(z.object({ formatted: z.string().min(1).max(1000), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })).max(5) }).parse(await response.json()).results.map(result => ({ address: result.formatted, point: { lat: result.lat, lng: result.lon } }));
+    return z.object({ results: z.array(z.object({ formatted: z.string().min(1).max(1000), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), result_type: z.string().optional(), rank: z.object({ confidence: z.number().optional(), match_type: z.string().optional() }).optional() })).max(5) }).parse(await response.json()).results.map(result => ({ address: result.formatted, point: { lat: result.lat, lng: result.lon }, reliable: (result.rank?.confidence ?? 0) >= 0.9 && result.rank?.match_type === 'full_match' && ['building', 'amenity'].includes(result.result_type ?? '') }));
   } catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Address search is unavailable.'); }
 }
 

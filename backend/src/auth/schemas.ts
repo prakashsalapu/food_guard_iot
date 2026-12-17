@@ -10,6 +10,7 @@ export const registerSchema = z.strictObject({
   displayName: z.string().trim().min(1).max(160),
   adultContact: phone,
   servicePoint: point,
+  address: z.string().trim().max(500).optional(),
 });
 export const loginSchema = z.strictObject({ email, password: z.string() });
 export const profileSchema = z.strictObject({

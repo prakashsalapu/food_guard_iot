@@ -20,7 +20,7 @@ export async function register(input: z.output<typeof registerSchema>) {
   try {
     return await db().$transaction(async (tx) => {
       const user = await tx.user.create({ data: { email: input.email, password_hash: passwordHash, role: input.role, approval: 'APPROVED', policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
-      await createProfile(tx, user.id, input.displayName, input.adultContact, input.servicePoint);
+      await createProfile(tx, user.id, input.displayName, input.adultContact, input.servicePoint, input.address);
       return issueSession(user, tx);
     });
   } catch (error) {

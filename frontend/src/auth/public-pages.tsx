@@ -1,3 +1,4 @@
+import { beginPermissionOnboarding } from '../pwa/PermissionOnboarding';
 import { PolicyConsent } from './PolicyConsent';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -226,11 +227,15 @@ function RegistrationLocation() {
   const { control, setValue, formState } =
     useFormContext<RegistrationFormInput>();
   const value = useWatch({ control, name: 'servicePoint' });
+  const address = useWatch({ control, name: 'address' });
   const errors = formState.errors.servicePoint;
   return (
     <LocationSelector
       role={useFormContext<RegistrationFormInput>().getValues('role')}
       value={value}
+      address={address ?? ''}
+      onAddressChange={address => setValue('address', address, { shouldDirty: true })}
+      onInvalidate={() => setValue('servicePoint', undefined as unknown as RegistrationFormInput['servicePoint'], { shouldDirty: true })}
       error={
         errors
           ? 'Choose a service location on the map before continuing.'
@@ -297,11 +302,12 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
       displayName: input.displayName,
       adultContact: input.adultContact,
       servicePoint: input.servicePoint,
+      address: input.address,
       policyAccepted: input.policyAccepted,
     });
     try {
       const result = await authApi.register(payload);
-      if (result) navigate(homePath(result.user), { replace: true });
+      if (result) { beginPermissionOnboarding(result.user.id); navigate(homePath(result.user), { replace: true }); }
       else {
         setNotice('An account with this email may already exist. Sign in if it is yours.');
         form.reset();
@@ -556,3 +562,4 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
     </AuthFrame>
   );
 }
+

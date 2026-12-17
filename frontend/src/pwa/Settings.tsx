@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { accountClient } from '../auth/api';
-import { disablePush, enablePush, pushConfigured } from './push';
+import { disablePush, enablePush, pushConfigured, pushOptedIn } from './push';
+import { requestLocation } from './PermissionOnboarding';
 
 interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
 let prompt: InstallPrompt | null = null;
@@ -10,6 +11,21 @@ export function AppSettings({ section }: { section: 'notifications' | 'privacy' 
   const [available, setAvailable] = useState(!!prompt);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(() => pushOptedIn());
+  const [locationStatus, setLocationStatus] = useState('Checking');
+  const [notificationStatus, setNotificationStatus] = useState('Checking');
+  useEffect(() => {
+    let active = true; let permission: PermissionStatus | undefined;
+    const refresh = () => {
+      setPushEnabled(pushOptedIn());
+      setNotificationStatus(!('Notification' in window) ? 'Unsupported' : Notification.permission);
+      if (!window.isSecureContext || !navigator.geolocation) { setLocationStatus('Unsupported'); return; }
+      if (!navigator.permissions?.query) { setLocationStatus('Unknown'); return; }
+      void navigator.permissions.query({ name: 'geolocation' }).then(result => { if (!active) return; permission = result; setLocationStatus(result.state); result.onchange = () => setLocationStatus(result.state); }).catch(() => { if (active) setLocationStatus('Unknown'); });
+    };
+    refresh(); window.addEventListener('focus', refresh);
+    return () => { active = false; if (permission) permission.onchange = null; window.removeEventListener('focus', refresh); };
+  }, []);
   useEffect(() => {
     const ready = () => setAvailable(!!prompt);
     const installed = () => { prompt = null; setAvailable(false); setMessage('FoodGuard is installed.'); };
@@ -23,18 +39,17 @@ export function AppSettings({ section }: { section: 'notifications' | 'privacy' 
     setBusy(true);
     try { if (enabled) await enablePush(); else await disablePush(); setMessage(enabled ? 'Push notifications enabled on this device.' : 'Push notifications disabled on this device.'); }
     catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to update notifications.'); }
-    finally { setBusy(false); }
+    finally { setPushEnabled(pushOptedIn()); setNotificationStatus(!('Notification' in window) ? 'Unsupported' : Notification.permission); setBusy(false); }
   };
   return <section className="account-card fg-profile-card">
     <div className="fg-settings-card-heading"><h2>{section === 'notifications' ? 'Notification preferences' : 'Privacy settings'}</h2><p>{section === 'notifications' ? 'Manage notifications on this device.' : 'Manage how your contact information is shared.'}</p></div>
     {section === 'notifications' && <>
     {available ? <button className="secondary-button" onClick={async () => { if (prompt) { await prompt.prompt(); await prompt.userChoice; prompt = null; setAvailable(false); } }}>Install FoodGuard</button>
       : <p>Install FoodGuard from your browser menu. On iPhone or iPad, use Safari: Share → Add to Home Screen. Availability depends on your browser.</p>}
-    <div className="fg-settings-row"><strong>Push notifications on this device</strong><div className="fg-settings-actions">
-    <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(true)}>Enable notifications</button>{' '}
-    <button className="secondary-button" disabled={busy || !pushConfigured} onClick={() => void push(false)}>Disable notifications</button></div></div>
+<label className="fg-settings-row"><span><strong>Push notifications on this device</strong><br />Browser permission: {notificationStatus}. {notificationStatus === 'denied' && 'Change this in your browser settings.'}</span><input className="fg-settings-switch" type="checkbox" role="switch" checked={pushEnabled && notificationStatus === 'granted'} disabled={busy || !pushConfigured || notificationStatus === 'Unsupported' || (notificationStatus === 'denied' && !pushEnabled)} onChange={event => void push(event.target.checked)} /></label>
     {!pushConfigured && <p>Push notifications are not configured. Your notification inbox remains available.</p>}
     </>}
+    {section === 'privacy' && <div className="fg-settings-row"><span><strong>Location on this device</strong><br />Browser permission: {locationStatus}. {locationStatus === 'denied' || locationStatus === 'granted' ? 'Change access in your browser or device settings.' : 'Enable location for nearby results and delivery tracking.'}</span><button className="secondary-button" disabled={locationStatus === 'Unsupported' || locationStatus === 'denied' || locationStatus === 'granted'} onClick={() => { void requestLocation().then(setMessage); }}>Allow location</button></div>}
     {section === 'privacy' && consent.data && <label className="fg-settings-row"><span>I agree to share my phone number for calls and WhatsApp with authorized participants during active deliveries.</span><input className="fg-settings-switch" type="checkbox" role="switch" checked={consent.data.consent} disabled={change.isPending} onChange={event => change.mutate(event.target.checked)} /></label>}
     {section === 'privacy' && (consent.isError || change.isError) && <p role="alert">Unable to update contact sharing. Please try again.</p>}
     {message && <p role="status">{message}</p>}
@@ -49,3 +64,5 @@ export function OfflineNotice() {
   }, []);
   return online ? null : <p role="status" style={{ padding: 12, background: '#faf8ef', color: '#15552f', margin: 0 }}>You are offline. Displayed information may be out of date. Reconnect before making changes.</p>;
 }
+
+

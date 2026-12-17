@@ -5,7 +5,7 @@ import { createSchema, updateSchema, listSchema, decodeCursor } from '../src/don
 import { validateFood, assertOwner } from '../src/donations/service.js';
 import { effectiveStatus } from '../src/donations/repository.js';
 import { inspectImage, MAX_IMAGE_BYTES } from '../src/donations/photos.js';
-import { reverseGeocode } from '../src/donations/geocoding.js';
+import { autocompleteAddress, reverseGeocode } from '../src/donations/geocoding.js';
 import { env } from '../src/config/env.js';
 
 const input = { category: 'COOKED', description: 'Vegetable rice', quantity: '12', unit: 'SERVING',
@@ -93,5 +93,26 @@ test('reverse geocoding uses configured provider and retains a clear unavailable
     env.GEOCODING_BASE_URL = previousUrl;
     env.GEOCODING_API_KEY = previousKey;
     globalThis.fetch = previousFetch;
+  }
+});
+
+
+test('address search only marks a complete high confidence building as reliable', async () => {
+  const previousUrl = env.GEOCODING_BASE_URL;
+  const previousKey = env.GEOCODING_API_KEY;
+  const previousFetch = globalThis.fetch;
+  try {
+    env.GEOCODING_BASE_URL = 'https://api.geoapify.com';
+    env.GEOCODING_API_KEY = 'test-only-key';
+    globalThis.fetch = async () => new Response(JSON.stringify({ results: [
+      { formatted: 'House 1, City', lat: 12, lon: 77, result_type: 'building', rank: { confidence: 0.99, match_type: 'full_match' } },
+      { formatted: 'City', lat: 13, lon: 78, result_type: 'city', rank: { confidence: 0.99, match_type: 'full_match' } },
+    ] }));
+    const results = await autocompleteAddress('House 1, City');
+    assert.equal(results[0]?.reliable, true);
+    assert.equal(results[1]?.reliable, false);
+    assert.deepEqual(results[0]?.point, { lat: 12, lng: 77 });
+  } finally {
+    env.GEOCODING_BASE_URL = previousUrl; env.GEOCODING_API_KEY = previousKey; globalThis.fetch = previousFetch;
   }
 });

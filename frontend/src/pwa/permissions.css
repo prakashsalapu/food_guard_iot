@@ -1,0 +1,19 @@
+.fg-permission-overlay { position:fixed; inset:0; z-index:10000; overflow:auto; display:grid; place-items:center; background:#0009; padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
+.fg-permission-sheet { box-sizing:border-box; width:min(100%, 860px); padding:24px; border-radius:22px; background:#fff; color:#15171a; box-shadow:0 16px 50px #0003; animation:fg-permission-enter .2s ease-out; }
+.fg-permission-brand { display:flex; gap:10px; align-items:center; color:#14612f; font-size:20px; font-weight:700; }
+.fg-permission-sheet h1 { font-size:27px; margin:24px 0 18px; }
+.fg-permission-intro,.fg-permission-list p { color:#677b99; }
+.fg-permission-list { display:grid; gap:18px; margin:22px 0; }
+.fg-permission-list > div { display:flex; gap:14px; align-items:flex-start; }
+.fg-permission-list > div > span { display:grid; place-items:center; flex:none; width:58px; height:58px; border-radius:17px; background:#e6f2e3; color:#12632f; }
+.fg-permission-list h2 { font-size:17px; margin:3px 0 7px; }
+.fg-permission-list p { margin:0; line-height:1.5; }
+.fg-permission-list label { color:#52647b; line-height:1.5; }
+.fg-permission-list input { margin-right:8px; }
+.fg-permission-privacy { display:flex; align-items:center; gap:10px; padding:16px; border-radius:14px; background:#f2f5ef; color:#657996; font-size:13px; }
+.fg-permission-primary,.fg-permission-later { width:100%; border:0; font:inherit; cursor:pointer; }
+.fg-permission-primary { padding:20px; border-radius:13px; background:#176433; color:#fff; font-weight:700; }
+.fg-permission-later { padding:18px; background:transparent; color:#677b99; }
+@keyframes fg-permission-enter { from { opacity:0; transform:translateY(18px); } }
+@media (max-width:600px) { .fg-permission-overlay { padding:0; background:#fff; } .fg-permission-sheet { min-height:100dvh; border-radius:0; padding:max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); box-shadow:none; } }
+@media (prefers-reduced-motion:reduce) { .fg-permission-sheet { animation:none; } }

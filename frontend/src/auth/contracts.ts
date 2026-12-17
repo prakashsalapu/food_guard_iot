@@ -32,6 +32,7 @@ export const registrationSchema = z.strictObject({
   displayName,
   adultContact,
   servicePoint: pointSchema,
+  address: z.string().trim().max(500).optional(),
 });
 export const profileUpdateSchema = z.strictObject({
   displayName,

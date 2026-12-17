@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { googleApi } from './api';
+import { authTransport, googleApi } from './api';
 import { clearSession } from './store';
 import {
   AccountSelectionPage,
@@ -40,6 +40,7 @@ vi.mock('./LocationMap', () => ({
 }));
 
 beforeEach(() => {
+  vi.spyOn(authTransport, 'post').mockRejectedValue(new Error('Location lookup unavailable'));
   clearSession();
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client');
   let credential: (response: { credential?: string }) => void;
@@ -119,9 +120,8 @@ it('completes passwordless onboarding from login after explicit role, contact an
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
   await screen.findByText('Choose a service location before submitting.');
   expect(register).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'CHOOSE LOCATION ON MAP' }));
   fireEvent.click(await screen.findByText('Select test point'));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Location' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm location' }));
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
   await screen.findByText('Orphanage dashboard');
   expect(register).toHaveBeenCalledWith(flowId, {

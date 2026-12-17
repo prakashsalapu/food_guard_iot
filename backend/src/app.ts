@@ -1,4 +1,8 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import { autocompleteAddress, reverseGeocode } from './donations/geocoding.js';
+import { pointSchema } from './database/geography.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
@@ -28,6 +32,13 @@ app.use(cookieParser());
 app.use('/api/v1', (_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next(); });
 // Preserve methods and bodies for clients using the pre-versioned auth prefix.
 app.use('/api/auth', (req, res) => { res.redirect(307, `/api/v1/auth${req.url}`); });
+const locationLimit = rateLimit({ windowMs: 15 * 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });
+app.post('/api/v1/location/search', locationLimit, async (req, res, next) => {
+  try { const { text } = z.strictObject({ text: z.string().trim().min(3).max(200) }).parse(req.body); res.json({ data: await autocompleteAddress(text) }); } catch (error) { next(error); }
+});
+app.post('/api/v1/location/reverse', locationLimit, async (req, res, next) => {
+  try { res.json({ data: { address: await reverseGeocode(pointSchema.parse(req.body)) } }); } catch (error) { next(error); }
+});
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/me', meRouter);
 app.use('/api/v1', deliveryRouter);

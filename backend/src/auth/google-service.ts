@@ -162,7 +162,7 @@ export async function completeGoogle(binding: FlowBinding, input: Completion) {
           });
       } else {
         if (flow.link_user_id) throw conflict();
-        const { role, displayName, adultContact, servicePoint } = input.details;
+        const { role, displayName, adultContact, servicePoint, address } = input.details;
         user = await tx.user.create({
           data: {
             email: flow.email,
@@ -178,6 +178,7 @@ export async function completeGoogle(binding: FlowBinding, input: Completion) {
           displayName,
           adultContact,
           servicePoint,
+          address,
         );
       }
       await tx.providerIdentity.create({
