@@ -3,7 +3,7 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { getPrisma, disconnectDatabase } from '../dist/database/client.js';
 
-const base = 'http://localhost:5000/api/v1';
+const base = 'http://localhost:5001/api/v1';
 const origin = process.env.FRONTEND_ORIGIN;
 assert(origin && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD, 'Local admin environment is incomplete.');
 const common = { Origin: origin };

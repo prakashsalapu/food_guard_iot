@@ -8,6 +8,6 @@ export default defineConfig({
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
     command: 'node node_modules/vite/bin/vite.js --host localhost --port 5188 --strictPort',
     url: 'http://localhost:5188', reuseExistingServer: false,
-    env: { VITE_GOOGLE_CLIENT_ID: 'ui-test-client', VITE_API_URL: 'http://localhost:5000/api' },
+    env: { VITE_GOOGLE_CLIENT_ID: 'ui-test-client', VITE_API_URL: 'http://localhost:5001/api' },
   },
 });

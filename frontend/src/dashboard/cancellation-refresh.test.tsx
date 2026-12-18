@@ -12,7 +12,7 @@ vi.mock('../deliveries/roadRoute', () => ({ useRoadRoute: () => ({ data: undefin
 const live = vi.hoisted(() => ({ handlers: new Map<string, (...args: never[]) => void>(), items: [] as Array<{ id: string; kind: string; resourceId: string; createdAt: string; readAt: string | null }> }));
 vi.mock('socket.io-client', () => ({ io: () => ({ on: (event: string, fn: (...args: never[]) => void) => { live.handlers.set(event, fn); }, onAny: (fn: (name: string, event: { deliveryId: string }) => void) => { live.handlers.set('delivery-updated', () => fn('delivery-updated', { deliveryId: 'id' })); }, disconnect: () => {}, connect: () => {} }) }));
 vi.mock('../pwa/push', () => ({ pushConfigured: false, enablePush: vi.fn(), listenPush: vi.fn() }));
-vi.mock('../auth/api', () => ({ accountClient: { defaults: { baseURL: 'http://localhost:5000/api/v1' }, get: async () => ({ data: { data: { items: [...live.items], unread: live.items.filter(item => !item.readAt).length } } }) }, apiError: () => ({ message: 'Unavailable' }), refreshSession: vi.fn() }));
+vi.mock('../auth/api', () => ({ accountClient: { defaults: { baseURL: 'http://localhost:5001/api/v1' }, get: async () => ({ data: { data: { items: [...live.items], unread: live.items.filter(item => !item.readAt).length } } }) }, apiError: () => ({ message: 'Unavailable' }), refreshSession: vi.fn() }));
 
 afterEach(() => { cleanup(); live.handlers.clear(); live.items = []; useAuth.setState({ user: null, accessToken: null }); });
 

@@ -9,7 +9,7 @@ const password = process.env.FG_TEST_PASSWORD;
 const target = new URL(process.env.DATABASE_URL ?? '');
 if (process.env.NODE_ENV !== 'development' || !password || target.hostname !== 'aws-0-ap-northeast-1.pooler.supabase.com' || !target.username.endsWith('.azpwhfvzhtzfntdenclp')) throw new Error('F4 development target or fixture unavailable.');
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-const api = 'http://localhost:5000/api/v1';
+const api = 'http://localhost:5001/api/v1';
 async function login(label: string) {
   const response = await fetch(api + '/auth/login', { method: 'POST', headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: accounts[label], password }) });
   if (response.status !== 200) throw new Error(`${label} login: ${response.status}`);

@@ -4,7 +4,7 @@ config({ path: '.env.f3b.local', quiet: true });
 const accounts = JSON.parse(process.env.FG_TEST_ACCOUNTS ?? '{}') as Record<string,string>;
 const password = process.env.FG_TEST_PASSWORD;
 if (!password || !accounts.ORPHANAGE) throw new Error('Synthetic F3 credentials missing.');
-const base = 'http://localhost:5000/api/v1';
+const base = 'http://localhost:5001/api/v1';
 async function login() {
   const response = await fetch(base + '/auth/login', { method: 'POST', headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: accounts.ORPHANAGE, password }) });
   if (response.status !== 200) throw new Error(`Login returned ${response.status}`);

@@ -7,7 +7,7 @@ const password = process.env.FG_TEST_PASSWORD;
 const url = new URL(process.env.DATABASE_URL ?? '');
 if (!password || url.hostname !== 'aws-0-ap-northeast-1.pooler.supabase.com' || !url.username.endsWith('.azpwhfvzhtzfntdenclp')) throw new Error('F3 target or credentials unavailable.');
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-const api = 'http://localhost:5000/api/v1';
+const api = 'http://localhost:5001/api/v1';
 async function login(role: string) {
   const response = await fetch(api + '/auth/login', { method: 'POST', headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: accounts[role], password }) });
   if (!response.ok) throw new Error(`${role} login returned ${response.status}`);
