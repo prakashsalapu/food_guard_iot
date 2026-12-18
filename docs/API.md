@@ -131,3 +131,9 @@ Login, refresh and `GET /me` retain the stored `approval` value and add `user.op
 ## F3 notification endpoints
 
 Authenticated operational users can GET `/api/v1/notifications` for their latest 50 persisted notifications and unread count, GET `/api/v1/notifications/unread-count`, PATCH `/api/v1/notifications/:id` with `{read:true}`, and POST `/api/v1/notifications/read-all`. Reads and updates are scoped to the bearer user's ID. Socket.IO connects at `/api/socket.io` with `{accessToken}` in the handshake and emits `notification-created` to the authenticated user's room. Delivery outbox events are sent only to current delivery participants after a successful commit; clients refetch the protected REST data on arrival and reconnect.
+
+## Autonomous delivery commands
+
+The assigned volunteer posts to the existing delivery endpoints in order: claim, heading, pickup and transit. Each uses an Idempotency-Key. Heading records a milestone within ASSIGNED. Pickup validates the checklist, packaging, device and applicable rule in monitored mode. Transit accepts a valid PICKED_UP delivery. The recipient requests a receipt code and submits the inspected full-lot quantity, unit and OTP. Completion rechecks telemetry, expiry and unresolved critical alerts. An administrator can investigate a HOLD and submit a documented resolution and resume after all blockers clear.
+
+The donor donation list now includes pickupAddress for the authenticated owner's lots. Nearby discovery retains its existing location redaction. No database migration is required.

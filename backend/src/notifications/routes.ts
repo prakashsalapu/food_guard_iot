@@ -16,7 +16,7 @@ async function readWithConnectionRetry<T>(read: () => Promise<T>): Promise<T> {
 }
 
 export const notificationRouter = Router();
-notificationRouter.use(authenticate, requireOperational);
+notificationRouter.use(['/notifications', '/me/contact-consent'], authenticate, requireOperational);
 const device = z.strictObject({ token: z.string().min(20).max(4096) });
 notificationRouter.post('/notifications/devices', async (req, res, next) => {
   try {
@@ -50,9 +50,17 @@ notificationRouter.patch('/me/contact-consent', async (req, res, next) => {
 notificationRouter.get('/notifications', async (_req, res, next) => {
   try {
     const owner_id = res.locals.principal!.id;
-    const items = await readWithConnectionRetry(() => getPrisma().notification.findMany({ where: { owner_id }, orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: 50 }));
-    const unread = await readWithConnectionRetry(() => getPrisma().notification.count({ where: { owner_id, read_at: null } }));
-    res.json({ data: { items: items.map(n => ({ id: n.id, eventId: n.event_id, kind: n.kind, resourceId: n.resource_id, createdAt: n.created_at.toISOString(), readAt: n.read_at?.toISOString() ?? null })), unread } });
+    const [inbox] = await readWithConnectionRetry(() => getPrisma().$queryRaw<Array<{
+      items: Array<{ id: string; eventId: string; kind: string; resourceId: string; createdAt: string; readAt: string | null }>;
+      unread: number;
+    }>>`SELECT COALESCE(jsonb_agg(jsonb_build_object(
+        'id',n.id,'eventId',n.event_id,'kind',n.kind,'resourceId',n.resource_id,
+        'createdAt',n.created_at,'readAt',n.read_at) ORDER BY n.created_at DESC,n.id DESC), '[]'::jsonb) AS items,
+      (SELECT count(*)::integer FROM notifications WHERE owner_id=${owner_id}::uuid AND read_at IS NULL) AS unread
+      FROM (SELECT id,event_id,kind,resource_id,created_at,read_at FROM notifications
+        WHERE owner_id=${owner_id}::uuid ORDER BY created_at DESC,id DESC LIMIT 50) n`);
+    res.json({ data: inbox });
+
   } catch (error) { next(error); }
 });
 notificationRouter.get('/notifications/unread-count', async (_req, res, next) => {

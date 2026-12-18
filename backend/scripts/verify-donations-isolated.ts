@@ -78,10 +78,44 @@ async function verify() {
     await admin.query(`INSERT INTO sessions(id,user_id,family_id,refresh_digest,expires_at) VALUES($1,$2,$3,$4,now()+interval '1 day')`, [sessionId, id, randomUUID(), randomBytes(32).toString('hex')]);
     return { id, token: signAccess(id, sessionId), principal: { id, sessionId, role, approval, verified } };
   }
+  if (process.argv.includes('--constraints')) {
+    const { spawn } = await import('node:child_process');
+    const child = spawn(process.execPath, ['--import', 'tsx', '--test', 'tests/postgres.test.ts'], {
+      stdio: 'inherit', windowsHide: true, env: { ...process.env, TEST_DATABASE_URL: scoped.toString(),
+        TEST_DATABASE_NAME: decodeURIComponent(target.pathname.slice(1)), TEST_DATABASE_SCHEMA: schema },
+    });
+    const [code] = await once(child, 'exit');
+    assert.equal(code, 0);
+    checks.push('PostgreSQL integrity integration executed in isolated migrated schema');
+    return;
+  }
+  if (process.argv.includes('--benchmark')) {
+    stage = 'isolated HTTP benchmark';
+    const owner = await account('DONOR');
+    const measure = async (path: string, method = 'GET', body?: unknown) => {
+      const start = performance.now();
+      const response = await http(path, method, body, owner.token);
+      assert.equal(response.status, method === 'POST' ? 201 : 200);
+      return Math.round(performance.now() - start);
+    };
+    const first = await measure('/notifications');
+    const reads: number[] = [], writes: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      reads.push(await measure('/notifications'));
+      writes.push(await measure('/donations', 'POST', {
+        category: 'RICE_BIRYANI', description: 'Isolated timing sample', quantity: '1', unit: 'SERVING',
+        preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(),
+        allergens: ['UNKNOWN'], storageHistory: 'Isolated fixture', pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Fixture',
+      }));
+    }
+    const p95 = (samples: number[]) => [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * .95) - 1];
+    console.log(JSON.stringify({ firstInboxMs: first, samples: reads.length, inboxP95Ms: p95(reads), publishP95Ms: p95(writes) }));
+    return;
+  }
   if (deliveryOnly) {
     stage = 'Phase 7A delivery commands';
     const { checkDeliveries } = await import('./delivery-checks.js');
-    await checkDeliveries(base,admin,account,checks);
+    await checkDeliveries(base,admin,account,checks,process.argv.includes('--autonomous'));
     return;
   }
   if (allocationOnly) {

@@ -1,5 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
+import { Prisma } from '../generated/prisma/client.js';
+import { workflowEvents } from '../donations/repository.js';
 import { env } from '../config/env.js';
 import { getPrisma } from '../database/client.js';
 import { verifyAccess } from '../auth/security.js';
@@ -11,16 +13,40 @@ export function startRealtime(server: HttpServer) {
     if (typeof token !== 'string') return null;
     try {
       const { userId, sessionId } = verifyAccess(token);
-      const session = await getPrisma().session.findUnique({ where: { id: sessionId }, include: { user: true } });
+      const session = await getPrisma().session.findUnique({ where: { id: sessionId }, select: { user_id: true, revoked_at: true, consumed_at: true, expires_at: true, user: { select: { role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
       if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() ||
           (session.user.role !== 'ADMIN' && !session.user.policy_accepted_at) || !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })) return null;
       return { id: userId, role: session.user.role };
     } catch { return null; }
   };
+  async function authorizedSockets() {
+    const tokens = new Map<string, { userId: string; sessionId: string }>();
+    for (const socket of io.sockets.sockets.values()) {
+      try { tokens.set(socket.id, verifyAccess(socket.handshake.auth.accessToken)); }
+      catch { socket.disconnect(true); }
+    }
+    if (!tokens.size) return new Map<string, { id: string; role: string }>();
+    const ids = [...new Set([...tokens.values()].map(token => token.sessionId))];
+    const sessions = await getPrisma().$queryRaw<Array<{ session_id: string; id: string; role: string; approval: string; verified: boolean }>>(Prisma.sql`
+      SELECT s.id AS session_id,u.id,u.role,u.approval,(u.verified_at IS NOT NULL) AS verified
+      FROM sessions s JOIN users u ON u.id=s.user_id
+      WHERE s.id IN (${Prisma.join(ids.map(id => Prisma.sql`${id}::uuid`))})
+        AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>clock_timestamp()
+        AND (u.role='ADMIN' OR u.policy_accepted_at IS NOT NULL)`);
+    const bySession = new Map(sessions.map(session => [session.session_id, session]));
+    const authorized = new Map<string, { id: string; role: string }>();
+    for (const [socketId, token] of tokens) {
+      const user = bySession.get(token.sessionId);
+      if (user?.id === token.userId && operationalEligibility(user)) authorized.set(socketId, user);
+      else io.sockets.sockets.get(socketId)?.disconnect(true);
+    }
+    return authorized;
+  }
   io.use(async (socket, next) => {
     const userId = await valid(socket.handshake.auth.accessToken);
     if (!userId) return next(new Error('UNAUTHENTICATED'));
     socket.data.userId = userId.id;
+    socket.data.role = userId.role;
     next();
   });
   io.on('connection', socket => {
@@ -36,57 +62,71 @@ export function startRealtime(server: HttpServer) {
   });
   const databaseTime = () => getPrisma().$queryRaw<Array<{ time: Date }>>`SELECT clock_timestamp() AS time`;
   const overlapMs = 5 * 60_000;
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   const initialize = async () => {
     const rows = await databaseTime();
     const started = rows[0]!.time;
     // Never mark events committed after startup as already delivered.
-    const existing = await getPrisma().notification.findMany({ where: { created_at: { gt: new Date(+started - overlapMs), lte: started } }, select: { id: true }, take: 5000 });
-    for (const row of existing) seen.add(row.id);
+    const existing = await getPrisma().notification.findMany({ where: { created_at: { gt: new Date(+started - overlapMs), lte: started } }, select: { id: true, created_at: true }, take: 5000 });
+    for (const row of existing) seen.set(row.id, +row.created_at);
     return started;
   };
   const ready = initialize().catch(() => undefined);
   let last: Date | undefined;
   let polling = false;
-  const timer = setInterval(async () => {
+  const pollNotifications = async (principals: Map<string, { id: string; role: string }>) => {
     if (polling) return;
     polling = true;
     try {
       // Retry initialization too if the database was unavailable at startup.
       last ??= await ready ?? await initialize();
       const end = (await databaseTime())[0]!.time;
-      const rows = await getPrisma().notification.findMany({ where: { created_at: { gt: new Date(+last - overlapMs), lte: end } }, orderBy: { created_at: 'asc' }, take: 5000 });
-      for (const row of rows) {
-        if (seen.has(row.id)) continue;
-        const room = io.sockets.adapter.rooms.get(`user:${row.owner_id}`);
-        for (const socketId of room ?? []) {
-          const socket = io.sockets.sockets.get(socketId);
-          const principal = socket && await valid(socket.handshake.auth.accessToken);
-          if (socket && principal?.id === row.owner_id) socket.emit('notification-created', { id: row.id, eventId: row.event_id });
-          else socket?.disconnect(true);
+      const owners = [...new Set([...io.sockets.sockets.values()].map(socket => socket.data.userId as string))];
+      const since = new Date(+last - overlapMs);
+      let cursor: string | undefined;
+      while (owners.length) {
+        const rows = await getPrisma().notification.findMany({
+          where: { owner_id: { in: owners }, created_at: { gt: since, lte: end } },
+          orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+          select: { id: true, owner_id: true, event_id: true, created_at: true },
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          take: 500,
+        });
+        for (const row of rows) {
+          if (seen.has(row.id)) continue;
+          const room = io.sockets.adapter.rooms.get(`user:${row.owner_id}`);
+          for (const socketId of room ?? []) {
+            const socket = io.sockets.sockets.get(socketId);
+            const principal = principals.get(socketId);
+            if (socket && principal?.id === row.owner_id) socket.emit('notification-created', { id: row.id, eventId: row.event_id });
+            else socket?.disconnect(true);
+          }
+          seen.set(row.id, +row.created_at);
         }
-        seen.add(row.id);
+        if (rows.length < 500) break;
+        cursor = rows.at(-1)!.id;
       }
-      if (rows.length < 5000) last = end;
-      else last = rows.at(-1)!.created_at;
-      if (seen.size > 10000) { seen.clear(); for (const row of rows) seen.add(row.id); }
+      last = end;
+      for (const [id, created] of seen) if (created <= +since) seen.delete(id);
     } catch (error) { console.error('Notification polling failed:', error instanceof Error ? error.name : 'unknown error'); }
     finally { polling = false; }
-  }, 1500);
+  };
   let dispatching = false;
-  const events = setInterval(async () => {
+  const dispatch = async (principals: Map<string, { id: string; role: string }>) => {
     if (dispatching) return;
     dispatching = true;
     try {
       const rows = await getPrisma().outbox.findMany({ where: { channel: 'SOCKET', sent_at: null, next_attempt_at: { lte: new Date() } }, orderBy: { id: 'asc' }, take: 100 });
       for (const row of rows) {
         const deliveryId = row.destination.startsWith('delivery:') ? row.destination.slice(9) : null;
-        if (!deliveryId) continue;
-        const delivery = await getPrisma().delivery.findUnique({ where: { id: deliveryId }, select: { donation: { select: { donor_id: true } }, orphanage_id: true, volunteer_id: true } });
-        if (!delivery) continue;
-        const recipients = [delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id];
+        const adminUpdate = row.destination === 'role:ADMIN';
+        if (!deliveryId && !adminUpdate) continue;
+        const delivery = deliveryId ? await getPrisma().delivery.findUnique({ where: { id: deliveryId }, select: { donation: { select: { donor_id: true } }, orphanage_id: true, volunteer_id: true } }) : null;
+        if (deliveryId && !delivery) continue;
+        const recipients = delivery ? [delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id] : [];
         for (const socket of io.sockets.sockets.values()) {
-          const principal = await valid(socket.handshake.auth.accessToken);
+          if (socket.data.role !== 'ADMIN' && !recipients.includes(socket.data.userId as string)) continue;
+          const principal = principals.get(socket.id);
           if (!principal) { socket.disconnect(true); continue; }
           if (principal.role !== 'ADMIN' && !recipients.includes(principal.id)) continue;
           const payload = row.payload as Record<string, unknown>;
@@ -97,6 +137,28 @@ export function startRealtime(server: HttpServer) {
       }
     } catch { /* Durable outbox is retried after recovery. */ }
     finally { dispatching = false; }
-  }, 1500);
-  return async () => { clearInterval(timer); clearInterval(events); await io.close(); };
+  };
+  let requested = false;
+  let draining: Promise<void> | undefined;
+  let stopped = false;
+  function wake() {
+    requested = true;
+    if (draining || stopped) return;
+    draining = (async () => {
+      while (requested && !stopped) {
+        requested = false;
+        const principals = await authorizedSockets();
+        await Promise.all([pollNotifications(principals), dispatch(principals)]);
+      }
+    })().catch(() => { /* The recovery tick retries after database availability returns. */ }).finally(() => { draining = undefined; if (requested && !stopped) wake(); });
+  }
+  workflowEvents.on('committed', wake);
+  const recovery = setInterval(wake, 1500);
+  return async () => {
+    stopped = true;
+    workflowEvents.off('committed', wake);
+    clearInterval(recovery);
+    await draining;
+    await io.close();
+  };
 }

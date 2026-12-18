@@ -23,19 +23,20 @@ test('delivery contact authorization, consent, terminal privacy and recorded tim
   const db = getPrisma(); const original = db.$transaction;
   const principal: Principal = { id: 'donor', sessionId: 'session', role: 'DONOR', approval: 'APPROVED', verified: true };
   let status = 'ASSIGNED', consenting = true, owner = 'donor';
+  const custodyLocks: string[] = [];
   const date = new Date('2026-12-16T10:00:00Z');
   const job = () => ({ id: 'delivery', status, version: 1, orphanage_id: 'recipient', volunteer_id: 'volunteer', donation_id: 'food', request_id: 'request', pickup_at: null,
     donation: { donor_id: owner, category: 'COOKED', quantity: new Prisma.Decimal(1), unit: 'KG', use_by: new Date(Date.now() + 3600000) }, request: { created_at: date, status: 'ACCEPTED' } });
   const tx = {
     $queryRaw: async (query: TemplateStringsArray | { strings: readonly string[] }) => {
       const sql = Array.from('strings' in query ? query.strings : query).join('?');
-      if (sql.includes('SELECT role,approval')) return [{ role: 'DONOR', approval: 'APPROVED', verified_at: date }];
-      if (sql.includes('SELECT user_id,revoked_at')) return [{ user_id: 'donor', expires_at: new Date(Date.now() + 3600000) }];
+      if (sql.includes('FOR UPDATE')) custodyLocks.push(sql);
+      if (sql.includes('SELECT u.role, u.approval')) return [{ role: 'DONOR', approval: 'APPROVED', verified_at: date, user_id: 'donor', expires_at: new Date(Date.now() + 3600000) }];
       if (sql.includes('SELECT d.pickup_address')) return [{ pickupLat: 0, pickupLng: 0, recipientContact: consenting ? '+919000000001' : null, donorContact: null }];
       if (sql.includes('AS cause')) return [{ cause: null, critical: false, warning: false, quality: null, capturedAt: null }];
       return [{ id: 'food' }];
     },
-    delivery: { findUniqueOrThrow: async () => job() },
+    delivery: { findUnique: async () => job(), findUniqueOrThrow: async () => job() },
     deviceAssignment: { findFirst: async () => null },
     profile: { findUnique: async () => ({ display_name: 'Volunteer', adult_contact: '+919000000002', contact_consent: consenting }) },
     auditLog: { findMany: async (args: { where: { entity_type?: string } }) => args.where.entity_type === 'DONATION' ? [{ id: 'published', to_state: 'AVAILABLE', timestamp: date }] : [{ id: 'assigned', from_state: 'AWAITING_CLAIM', to_state: 'ASSIGNED', timestamp: date }, { id: 'gps', from_state: 'ASSIGNED', to_state: 'ASSIGNED', timestamp: date }] },
@@ -43,6 +44,7 @@ test('delivery contact authorization, consent, terminal privacy and recorded tim
   db.$transaction = (async (work: (value: Tx) => Promise<unknown>) => work(tx)) as unknown as typeof original;
   try {
     const active = await detail(principal, 'delivery', 'trace') as Record<string, unknown>;
+    assert.equal(custodyLocks.length, 0, 'Ordinary dashboard reads must not acquire the custody write lock');
     assert.equal(active.recipientContact, '+919000000001'); assert.equal(active.volunteerContact, '+919000000002');
     assert.deepEqual((active.timeline as Array<{ to_state: string }>).map(e => e.to_state), ['AVAILABLE', 'RESERVED', 'ASSIGNED']);
     consenting = false;
@@ -63,14 +65,14 @@ test('reservation final write rejects expiry reached after reservation work', as
   const tx = {
     $queryRaw: async (query: TemplateStringsArray) => {
       const sql = query.join('?');
-      if (sql.includes('SELECT role,approval')) return [{ role: 'ORPHANAGE', approval: 'APPROVED' }];
-      if (sql.includes('SELECT user_id,revoked_at')) return [{ user_id: 'recipient', expires_at: new Date(Date.now() + 3600000) }];
+      if (sql.includes('SELECT u.role, u.approval')) return [{ role: 'ORPHANAGE', approval: 'APPROVED', user_id: 'recipient', expires_at: new Date(Date.now() + 3600000) }];
       if (sql.includes('SELECT donor_id')) return [{ donor_id: 'donor', quantity: '1', unit: 'KG' }];
       if (sql.includes('ST_DWithin')) return [{ near: true }];
       return [{ id: 'donor' }];
     },
     $executeRaw: async (query: TemplateStringsArray) => { const sql = query.join('?'); if (sql.includes("UPDATE donations SET status='RESERVED'")) { finalGuard = sql.includes('use_by>clock_timestamp()'); return 0; } return 1; },
     idempotencyKey: { findUnique: async () => null, upsert: async () => ({}) },
+    outbox: { create: async () => ({}) },
     foodRequest: { create: async () => ({ id: 'request' }) }, delivery: { create: async () => ({ id: 'delivery' }) },
     auditLog: { create: async () => ({ id: 'event' }), createMany: async () => ({}) }, notification: { createMany: async () => ({}) },
   } as unknown as Tx;

@@ -1,6 +1,6 @@
 import { CategoryAnalytics } from '../dashboard/CategoryAnalytics';
 import { DashboardDeliveryTracking } from '../deliveries/DeliverySummary';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   Box,
@@ -39,22 +39,6 @@ export function DonorDashboard() {
   });
 
   const recentRows = donations.data?.data.slice(0, 4) ?? [];
-
-  const detailQueries = useQueries({
-    queries: recentRows.map((lot) => ({
-      queryKey: foodKeys.detail('donor', lot.id),
-      queryFn: () => foodApi.detail(lot.id),
-      enabled: ['AVAILABLE', 'RESERVED', 'IN_DELIVERY'].includes(lot.status),
-      retry: false,
-      staleTime: 60000,
-    })),
-  });
-
-  const addressById = new Map<string, string>();
-  recentRows.forEach((lot, index) => {
-    const addr = detailQueries[index]?.data?.pickupAddress;
-    if (addr) addressById.set(lot.id, addr);
-  });
 
   const totals = summary.data;
   const lots = (status: string) =>
@@ -244,10 +228,7 @@ export function DonorDashboard() {
               {recentRows.map((lot) => (
                 <LotCard
                   key={lot.id}
-                  lot={{
-                    ...lot,
-                    pickupAddress: addressById.get(lot.id) || lot.pickupAddress,
-                  }}
+                  lot={lot}
                   role="donor"
                 />
               ))}

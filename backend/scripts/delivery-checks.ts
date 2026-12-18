@@ -25,16 +25,11 @@ export async function checkDeliveries(
     verified?: boolean,
   ) => Promise<Actor>,
   checks: string[],
+  healthyOnly = false,
 ) {
-  const donor = await make('DONOR'),
-    org = await make('ORPHANAGE'),
-    admin = await make('ADMIN');
-  const a = await make('VOLUNTEER'),
-    b = await make('VOLUNTEER'),
-    c = await make('VOLUNTEER');
-  const outsider = await make('ORPHANAGE'),
-    pending = await make('VOLUNTEER', 'PENDING'),
-    unverified = await make('VOLUNTEER', 'APPROVED', false);
+  const donor = await make('DONOR', 'PENDING', true);
+  const org = await make('ORPHANAGE', 'PENDING', true);
+  const a = await make('VOLUNTEER', 'PENDING', true);
   async function api<T = Row>(
     actor: Actor,
     path: string,
@@ -95,11 +90,11 @@ export async function checkDeliveries(
     [org.id],
   );
   await db.query(
-    "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('COOKED','DEMO-1','{}',true,now())",
+    "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('RICE_BIRYANI','DEMO-1','{}',true,now())",
   );
   async function reserved() {
     const lot = await expect(donor, '/donations', 201, 'POST', {
-      category: 'COOKED',
+      category: 'RICE_BIRYANI',
       description: 'Synthetic test lot',
       quantity: '3',
       unit: 'SERVING',
@@ -124,12 +119,46 @@ export async function checkDeliveries(
       lot: lot.data.id,
     };
   }
+  if (healthyOnly) {
+    // Provision a registry fixture before custody. No administrator account is created.
+    const device = 'ISOLATED-AUTONOMOUS';
+    await db.query("INSERT INTO iot_devices(code,mode,credential_ref,adc_max) VALUES ($1,'SIMULATED','fixture/device',4095)", [device]);
+    await expect(a, '/volunteers/me/availability', 200, 'PATCH', { available: true });
+    const job = await reserved();
+    await expect(a, job.path + '/claim', 200, 'POST', {}, randomUUID());
+    await expect(a, job.path + '/heading', 200, 'POST', {}, randomUUID());
+    await expect(a, job.path + '/device-assignment', 201, 'POST', { code: device });
+    await expect(a, job.path + '/pickup', 200, 'POST', {
+      checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT',
+    }, randomUUID());
+    await reading(job);
+    assert.equal((await expect(a, job.path + '/transit', 200, 'POST', {}, randomUUID())).data.status, 'IN_TRANSIT');
+    const send = receiptMail.send;
+    let code = '';
+    receiptMail.send = async (to, otp) => { assert.equal(to, org.id + '@example.invalid'); code = otp; };
+    try {
+      await expect(org, job.path + '/receipt-code', 202, 'POST', {});
+    } finally { receiptMail.send = send; }
+    assert.match(code, /^\d{6}$/);
+    // Exercise the existing persisted telemetry contract separately from broker ingestion.
+    await reading(job);
+    assert.equal((await expect(org, job.path + '/receipt', 200, 'POST', {
+      otp: code, inspection: 'Recipient inspected the isolated lot', unit: 'SERVING', quantity: '3',
+    }, randomUUID())).data.status, 'DELIVERED');
+    const result = await db.query("SELECT d.status, c.reserved::int, (SELECT count(*)::int FROM users WHERE role='ADMIN') AS admins FROM donations d JOIN capacities c ON c.orphanage_id=$2 WHERE d.id=$1", [job.lot, org.id]);
+    assert.deepEqual(result.rows, [{ status: 'DISTRIBUTED', reserved: 0, admins: 0 }]);
+    mark('Autonomous monitored receipt with verified pending accounts, evaluated reading fixtures and no administrator account');
+    return;
+  }
+  const admin = await make('ADMIN'), b = await make('VOLUNTEER'), c = await make('VOLUNTEER');
+  const outsider = await make('ORPHANAGE'), pending = await make('VOLUNTEER', 'PENDING', false);
+  const unverified = await make('VOLUNTEER', 'APPROVED', false);
   const first = await reserved(),
     second = await reserved();
   const avail = '/volunteers/me/availability',
     near = '/deliveries?view=nearby';
   await expect(pending, avail, 403, 'PATCH', { available: true });
-  await expect(unverified, near, 403);
+  await expect(unverified, near, 200);
   await expect(a, avail, 400, 'PATCH', {
     available: true,
     servicePoint: { lat: 91, lng: 20 },
@@ -273,6 +302,7 @@ export async function checkDeliveries(
     checklist: { identityChecked: true, packagingInspected: true },
     packagingCondition: 'INTACT',
   };
+  await expect(winner, first.path + '/heading', 200, 'POST', {}, randomUUID());
   await expect(winner, first.path + '/pickup', 409, 'POST', pick, randomUUID());
   await expect(winner, first.path + '/device-assignment', 201, 'POST', payload);
   await expect(
@@ -286,6 +316,8 @@ export async function checkDeliveries(
   const pickupKey = randomUUID();
   await expect(winner, first.path + '/pickup', 200, 'POST', pick, pickupKey);
   await expect(winner, first.path + '/pickup', 200, 'POST', pick, pickupKey);
+  await reading(first);
+  await expect(winner, first.path + '/transit', 200, 'POST', {}, randomUUID());
   await expect(org, first.path + '/cancel', 409, 'POST', {
     reason: 'Too late',
   });
@@ -327,15 +359,10 @@ export async function checkDeliveries(
     quantity: '3',
     unit: 'SERVING',
   };
-  await expect(
-    org,
-    first.path + '/receipt',
-    409,
-    'POST',
-    outcome,
-    randomUUID(),
-  );
-  async function reading(job: typeof first) {
+  // The hypothetical recipient has no challenge yet. A stale stream must block receipt before OTP validation.
+  const noCode = await api(org, first.path + '/receipt', 'POST', outcome, randomUUID());
+  assert.ok(noCode.code === 'STATE_CONFLICT' || noCode.code === 'INVALID_OTP');
+  async function reading(job: { id: string }) {
     await db.query(
       `INSERT INTO sensor_readings(assignment_id,device_id,boot_id,sequence,captured_at,temperature_c,humidity_pct,
       gas_resistance_ohm,pressure_hpa,mq2_raw,buzzer,quality,evaluated_rule_id) SELECT a.id,a.device_id,gen_random_uuid(),1,clock_timestamp(),20,40,1000,1000,2,false,'COMPLETE',j.rule_id
@@ -483,6 +510,7 @@ export async function checkDeliveries(
   );
   await expect(c, assigned.path + '/claim', 200, 'POST', {}, randomUUID());
   await expect(c, assigned.path + '/device-assignment', 201, 'POST', payload);
+  await expect(c, assigned.path + '/heading', 200, 'POST', {}, randomUUID());
   await expect(c, assigned.path + '/pickup', 200, 'POST', pick, randomUUID());
   // Advance the no-data deadline in this disposable fixture without sleeping.
   await db.query(

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import {
   Link,
   NavLink,
@@ -326,7 +326,7 @@ export function DashboardShell({ user }: { user: User }) {
           </div>
         </header>
         <main id="main-content" className="fg-content">
-          <Outlet />
+          <Suspense fallback={<div role="status">Loading page...</div>}><Outlet /></Suspense>
         </main>
         {operational && user.role === 'ADMIN' && (
           <nav className="fg-bottom-nav" aria-label="Mobile quick navigation">

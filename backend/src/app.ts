@@ -10,7 +10,7 @@ import type { ErrorRequestHandler } from 'express';
 import pino from 'pino';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
-import { databaseReady } from './database/client.js';
+import { databasePoolStats, databaseReady } from './database/client.js';
 import { authRouter, meRouter, adminRouter, authError } from './auth/routes.js';
 import { donationRouter, photoRouter } from './donations/routes.js';
 import { allocationRouter } from './allocation/routes.js';
@@ -25,7 +25,7 @@ app.use((req, res, next) => {
   const requestId = randomUUID(); res.locals.requestId = requestId; res.setHeader('X-Request-Id', requestId);
   const start = Date.now(); res.on('finish', () => logger.info({ requestId, method: req.method,
     route: req.route ? `${req.baseUrl}${String(req.route.path)}` : 'unmatched', status: res.statusCode,
-    durationMs: Date.now() - start }, 'request')); next();
+    durationMs: Date.now() - start, ...(process.env.FG_PROFILE_DB === 'yes' ? { databasePool: databasePoolStats() } : {}) }, 'request')); next();
 });
 app.use(express.json());
 app.use(cookieParser());
@@ -56,6 +56,7 @@ app.get('/health/ready', async (_req, res) => {
 });
 app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND', message: 'Route not found.', requestId: res.locals.requestId }); });
 const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (process.env.FG_PROFILE_DB === 'yes' && error instanceof Error) console.error(JSON.stringify({ requestId: res.locals.requestId, errorFrames: error.stack?.split('\n').filter(line => line.trim().startsWith('at ')).slice(0, 6) }));
   const known = authError(error, res.locals.requestId);
   if (known) {
     if (known.status === 429 && !res.hasHeader('Retry-After')) res.setHeader('Retry-After','60');

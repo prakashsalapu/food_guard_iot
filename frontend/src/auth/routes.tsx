@@ -1,14 +1,16 @@
 import { PolicyConsent } from './PolicyConsent';
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { DashboardShell } from '../dashboard/Shell';
+
 import { apiError, authApi, initializeSession } from './api';
 import { useAuth } from './store';
 import { homePath, isOperational } from './contracts';
 import type { Role } from './contracts';
 import { CheckCircle2, Clock3, MailCheck, ShieldCheck } from 'lucide-react';
 import { StartupScreen } from './StartupScreen';
+
+const DashboardShell = lazy(() => import('../dashboard/Shell').then(module => ({ default: module.DashboardShell })));
 
 // Public authentication forms may restore a previous session in the background.
 // Landing, policy and unknown routes never depend on backend availability.
@@ -47,7 +49,9 @@ export function RequireRole({ role }: { role: Role }) {
 export function AccountLayout() {
   const user = useAuth((state) => state.user);
   const current = useQuery({
-    queryKey: ['private', 'current-user'],
+    queryKey: ['private', 'current-user', user?.id],
+    initialData: user ?? undefined,
+    staleTime: 15000,
     queryFn: authApi.currentUser,
     networkMode: 'always',
     refetchOnWindowFocus: true,

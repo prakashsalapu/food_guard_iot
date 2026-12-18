@@ -4,7 +4,7 @@ import type { Principal } from '../auth/middleware.js';
 import { env } from '../config/env.js';
 import { eligibleActor, closeBeforePickup } from '../donations/service.js';
 import {
-  transaction,
+  markWorkflowChange, transaction,
   lockDonation,
   readDonation,
   type Tx,
@@ -154,6 +154,8 @@ export function reserve(
         },
       ],
     });
+    markWorkflowChange(tx);
+    await tx.outbox.create({ data: { event_id: event.id, channel: 'SOCKET', destination: 'delivery:' + job.id, payload: { type: 'delivery-updated', deliveryId: job.id, status: 'AWAITING_CLAIM' } } });
     await tx.notification.createMany({
       data: [p.id, lot.donor_id].map((owner_id) => ({
         owner_id,

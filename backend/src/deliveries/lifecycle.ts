@@ -359,7 +359,7 @@ export async function run(
         break;
       }
     }
-    await event(
+    const updated = await event(
       tx,
       j,
       p.id,
@@ -369,9 +369,7 @@ export async function run(
       c.action === 'heading' ? 'HEADING_TO_PICKUP' : c.action === 'resume' ? 'RESUMED' : to,
       j.status,
     );
-    const response = summary(
-      await tx.delivery.findUniqueOrThrow({ where: { id } }),
-    );
+    const response = summary(updated);
     if (key) {
       const saved = {
         result_body: response,

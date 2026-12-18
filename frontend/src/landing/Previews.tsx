@@ -15,7 +15,11 @@
   } from 'lucide-react';
   import { previews } from './content';
   import { DashboardPanel, StatCard } from '../dashboard/Widgets';
-  import { CategoryDonutChart, CountBarChart, DeliveryActivityChart } from '../dashboard/Charts';
+  import { lazy, Suspense, useRef } from 'react';
+  import { useInView } from 'motion/react';
+  const CategoryDonutChart = lazy(() => import('../dashboard/Charts').then(m => ({ default: m.CategoryDonutChart })));
+  const CountBarChart = lazy(() => import('../dashboard/Charts').then(m => ({ default: m.CountBarChart })));
+  const DeliveryActivityChart = lazy(() => import('../dashboard/Charts').then(m => ({ default: m.DeliveryActivityChart })));
 
   export function Brand() {
     return (
@@ -177,6 +181,8 @@
   }
 
   export function DashboardPreview({ selected }: { selected: number }) {
+    const chartRef = useRef<HTMLDivElement>(null);
+    const showChart = useInView(chartRef, { once: true, margin: '200px' });
     const preview = previews[selected];
     const role = preview.role;
     const stats = role === 'Donor'
@@ -220,7 +226,7 @@
             <h3>{role} dashboard</h3><p>{preview.subtitle}</p>
             <div className="fg-metric-grid home-demo-metrics">{stats.map(([label, value, Icon], index) => <StatCard key={label as string} label={label as string} value={value as string} icon={Icon as typeof Box} tone={(['green', 'lime', 'orange', 'rose'] as const)[index]} />)}</div>
             <div className="fg-dashboard-grid home-demo-panels">
-              <div className="fg-span-7"><DashboardPanel title={role === 'Volunteer' ? 'Pickup and delivery overview' : role === 'Orphanage' ? 'Food category insights' : 'Donation overview'}>{role === 'Orphanage' ? <CategoryDonutChart data={[{ name: 'Cooked meals', count: 8 }, { name: 'Bakery', count: 4 }, { name: 'Produce', count: 2 }]} /> : role === 'Volunteer' ? <DeliveryActivityChart data={[{ name: 'Oct', pickups: 3, deliveries: 2 }, { name: 'Nov', pickups: 5, deliveries: 4 }, { name: 'Dec', pickups: 4, deliveries: 4 }]} /> : <CountBarChart showLabels data={[{ name: 'Available', count: 4 }, { name: 'Reserved', count: 5 }, { name: 'In delivery', count: 2 }, { name: 'Distributed', count: 3 }]} />}</DashboardPanel></div>
+              <div className="fg-span-7"><DashboardPanel title={role === 'Volunteer' ? 'Pickup and delivery overview' : role === 'Orphanage' ? 'Food category insights' : 'Donation overview'}><div ref={chartRef} style={{ minHeight: role === 'Orphanage' ? 260 : role === 'Volunteer' ? 240 : 230 }}><Suspense fallback={null}>{showChart && (role === 'Orphanage' ? <CategoryDonutChart data={[{ name: 'Cooked meals', count: 8 }, { name: 'Bakery', count: 4 }, { name: 'Produce', count: 2 }]} /> : role === 'Volunteer' ? <DeliveryActivityChart data={[{ name: 'Oct', pickups: 3, deliveries: 2 }, { name: 'Nov', pickups: 5, deliveries: 4 }, { name: 'Dec', pickups: 4, deliveries: 4 }]} /> : <CountBarChart showLabels data={[{ name: 'Available', count: 4 }, { name: 'Reserved', count: 5 }, { name: 'In delivery', count: 2 }, { name: 'Distributed', count: 3 }]} />)}</Suspense></div></DashboardPanel></div>
               <div className="fg-span-5"><DashboardPanel title={role === 'Volunteer' ? 'Recent activity' : role === 'Orphanage' ? 'Received donations' : 'Recent donations'}><ul className="fg-record-list">{preview.items.map((item, index) => <li key={item}><div><strong>{item}</strong><small>{preview.states[index]} · Demonstration record</small></div><span>View</span></li>)}</ul></DashboardPanel></div>
             </div>
             <p className="home-demo-disclaimer">

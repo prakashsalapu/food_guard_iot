@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { AuthError } from '../auth/service.js';
 import type { Principal } from '../auth/middleware.js';
 import { eligibleActor } from '../donations/service.js';
-import { transaction, type Tx } from '../donations/repository.js';
+import { markWorkflowChange, transaction, type Tx } from '../donations/repository.js';
 import { pack, unpack } from '../allocation/schemas.js';
 import { cursorSchema } from '../donations/schemas.js';
 import type { List } from './schemas.js';
@@ -175,6 +175,7 @@ export async function event(
   to: string = j.status,
   from = j.status,
 ) {
+  markWorkflowChange(tx);
   const audit = await tx.auditLog.create({
     data: {
       entity_type: 'DELIVERY',
@@ -204,6 +205,7 @@ export async function event(
     });
   const updated = await tx.delivery.findUniqueOrThrow({
     where: { id: j.id },
+    select: { id: true, version: true, status: true, checklist: true, pickup_at: true, completed_at: true },
   });
   const progress = deliveryProgress(updated);
   await tx.outbox.create({
@@ -224,6 +226,7 @@ export async function event(
           AND busy.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD'))
       ON CONFLICT(owner_id,event_id) DO NOTHING`;
   }
+  return updated;
 }
 export async function endPair(tx: Tx, id: string) {
   return tx.$executeRaw`UPDATE device_assignments SET end_at=GREATEST(start_at,clock_timestamp())

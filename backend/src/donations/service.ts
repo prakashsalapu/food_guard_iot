@@ -2,7 +2,7 @@ import { AuthError } from '../auth/service.js';
 import type { Principal } from '../auth/middleware.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { geographyPoint } from '../database/geography.js';
-import { insertDonation, lockDonation, readDonation, donationDto, donationPage, historyPage, lockedIdentity, transaction, type Tx } from './repository.js';
+import { markWorkflowChange, insertDonation, lockDonation, readDonation, donationDto, donationPage, historyPage, lockedIdentity, transaction, type Tx } from './repository.js';
 import { decodeCursor, type DonationInput, type DonationUpdate, type ListInput } from './schemas.js';
 import { operationalEligibility } from '../auth/eligibility.js';
 import { notifyAvailableFood } from '../notifications/matching.js';
@@ -44,18 +44,20 @@ async function verifyPhoto(tx: Tx, photoId: string | null | undefined, donorId: 
   if (photo.donor_id !== donorId) throw new AuthError(403, 'FORBIDDEN', 'Access denied.');
 }
 async function event(tx: Tx, id: string, actor: string | null, from: string | null, to: string, reason: string, requestId: string) {
-  return tx.auditLog.create({ data: { actor_id: actor, entity_type: 'DONATION', entity_id: id,
+  markWorkflowChange(tx);
+  const audit = await tx.auditLog.create({ data: { actor_id: actor, entity_type: 'DONATION', entity_id: id,
     from_state: from, to_state: to, reason, request_id: requestId } });
+  await tx.outbox.create({ data: { event_id: audit.id, channel: 'SOCKET', destination: 'role:ADMIN', payload: { type: 'donation-updated' } } });
 }
 export async function createDonation(principal: Principal, input: DonationInput, requestId: string) {
   return transaction(async (tx) => {
     await eligibleDonor(tx, principal);
     await verifyPhoto(tx, input.photoId, principal.id);
     validateFood(input);
-    const id = await insertDonation(tx, principal.id, input);
-    await event(tx, id, principal.id, null, 'AVAILABLE', 'Published by donor.', requestId);
+    const donation = await insertDonation(tx, principal.id, input, requestId);
+    const id = donation.id;
     await notifyAvailableFood(tx, undefined, id);
-    return readDonation(tx, id);
+    return donationDto(donation, input.pickupPoint);
   });
 }
 export async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<ReturnType<typeof lockDonation>>>, principal: Principal | null,
@@ -154,7 +156,7 @@ export async function listDonations(principal: Principal, query: ListInput) {
     await eligibleDonor(tx, principal);
     const rows = await donationPage(tx, principal.id, query, cursor);
     const page = rows.slice(0, query.limit); const last = page.at(-1);
-    return { data: page.map((row) => donationDto(row)),
+    return { data: page.map((row) => ({ ...donationDto(row), pickupAddress: row.pickup_address })),
       nextCursor: rows.length > query.limit && last ? Buffer.from(JSON.stringify({ createdAt: last.cursor_time, id: last.id })).toString('base64url') : null };
   });
 }

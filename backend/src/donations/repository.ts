@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { Prisma, type Donation } from '../generated/prisma/client.js';
 import { getPrisma } from '../database/client.js';
 import { geographyPoint } from '../database/geography.js';
@@ -7,19 +8,32 @@ import type { DonationInput, ListInput, decodeCursor } from './schemas.js';
 export type Tx = Prisma.TransactionClient;
 export const db = getPrisma;
 export async function lockedIdentity(tx: Tx, userId: string, sessionId?: string) {
-  const users = await tx.$queryRaw<Array<{ role: string; approval: string; verified_at: Date | null }>>`
-    SELECT role,approval,verified_at FROM users WHERE id=${userId}::uuid FOR SHARE`;
-  const sessions = sessionId ? await tx.$queryRaw<Array<{ user_id: string; revoked_at: Date | null; consumed_at: Date | null; expires_at: Date }>>`
-    SELECT user_id,revoked_at,consumed_at,expires_at FROM sessions WHERE id=${sessionId}::uuid FOR SHARE` : [];
-  return { user: users[0], session: sessions[0] };
+  const [identity] = await tx.$queryRaw<Array<{
+    role: string; approval: string; verified_at: Date | null;
+    user_id: string | null; revoked_at: Date | null; consumed_at: Date | null; expires_at: Date | null;
+  }>>`SELECT u.role, u.approval, u.verified_at, s.user_id, s.revoked_at, s.consumed_at, s.expires_at
+    FROM (SELECT role, approval, verified_at FROM users WHERE id=${userId}::uuid FOR SHARE) u
+    LEFT JOIN (SELECT user_id, revoked_at, consumed_at, expires_at FROM sessions
+      WHERE id=${sessionId ?? null}::uuid AND user_id=${userId}::uuid FOR SHARE) s ON true`;
+  return { user: identity, session: identity?.expires_at ? { ...identity, expires_at: identity.expires_at } : undefined };
 }
-export async function insertDonation(tx: Tx, donorId: string, input: DonationInput) {
-  const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    INSERT INTO donations (donor_id,category,description,quantity,unit,allergens,food_tags,storage_history,prepared_at,use_by,pickup_point,pickup_address,photo_id)
+export async function insertDonation(tx: Tx, donorId: string, input: DonationInput, requestId: string) {
+  const rows = await tx.$queryRaw<Donation[]>(Prisma.sql`
+    WITH published AS (INSERT INTO donations (donor_id,category,description,quantity,unit,allergens,food_tags,storage_history,prepared_at,use_by,pickup_point,pickup_address,photo_id)
     VALUES (${donorId}::uuid,${input.category}::"Category",${input.description},${input.quantity}::numeric,${input.unit}::"Unit",
       ${input.allergens}::text[],${input.foodTags ?? []}::text[],${input.storageHistory},${new Date(input.preparedAt)},${new Date(input.useBy)},
-      ${geographyPoint(input.pickupPoint)},${input.pickupAddress},${input.photoId ?? null}::uuid) RETURNING id`);
-  return rows[0]!.id;
+      ${geographyPoint(input.pickupPoint)},${input.pickupAddress},${input.photoId ?? null}::uuid)
+    RETURNING id, donor_id, category, description, quantity, unit, allergens, food_tags, storage_history, prepared_at, use_by,
+      pickup_address, photo_id, status, version, created_at),
+    history AS (
+      INSERT INTO audit_logs(actor_id,entity_type,entity_id,to_state,reason,request_id)
+      SELECT ${donorId}::uuid,'DONATION',id,'AVAILABLE','Published by donor.',${requestId} FROM published RETURNING id
+    ), dispatch AS (
+      INSERT INTO outbox(event_id,channel,destination,payload)
+      SELECT id,'SOCKET','role:ADMIN','{"type":"donation-updated"}'::jsonb FROM history
+    ) SELECT * FROM published`);
+  markWorkflowChange(tx);
+  return rows[0]!;
 }
 export async function lockDonation(tx: Tx, id: string) {
   await tx.$queryRaw`SELECT id FROM donations WHERE id=${id}::uuid FOR UPDATE`;
@@ -65,9 +79,28 @@ export function donationDto(donation: Donation, point?: { lat: number; lng: numb
 export function effectiveStatus(donation: { status: string; use_by: Date }, now = new Date()) {
   return ['AVAILABLE', 'RESERVED'].includes(donation.status) && donation.use_by <= now ? 'EXPIRED' : donation.status;
 }
+export const workflowEvents = new EventEmitter();
+const changedTransactions = new WeakSet<Tx>();
+export function markWorkflowChange(tx: Tx) {
+  changedTransactions.add(tx);
+}
+
 export async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    try { return await db().$transaction(work, { maxWait: 30000, timeout: 30000 }); }
+    try {
+      let changed = false;
+      const started = performance.now();
+      let acquired = started;
+      const result = await db().$transaction(async tx => {
+        acquired = performance.now();
+        const value = await work(tx);
+        changed = changedTransactions.delete(tx);
+        return value;
+      }, { maxWait: 30000, timeout: 30000 });
+      if (process.env.FG_PROFILE_DB === 'yes') console.log(JSON.stringify({ transactionAcquireMs: Math.round(acquired - started), transactionTotalMs: Math.round(performance.now() - started) }));
+      if (changed) workflowEvents.emit('committed');
+      return result;
+    }
     catch (error) {
       const adapter = error instanceof Prisma.PrismaClientKnownRequestError ? error.meta?.driverAdapterError : undefined;
       const cause = adapter && typeof adapter === 'object' && 'cause' in adapter ? adapter.cause : undefined;

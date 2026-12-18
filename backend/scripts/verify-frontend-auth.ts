@@ -140,6 +140,14 @@ try {
       [id, `Synthetic ${role}`],
     );
   }
+  if (process.env.FG_TEST_GREP?.includes('Autonomous monitored custody')) {
+    process.env.IOT_REQUIRED = 'true';
+    process.env.DEVICE_ENVIRONMENT = 'SIMULATED';
+    await admin.query("UPDATE users SET approval='PENDING' WHERE role<>'ADMIN' AND approval='APPROVED'");
+    await admin.query("INSERT INTO capacities(orphanage_id,unit,maximum) SELECT id,'SERVING',20 FROM users WHERE email=$1", [accounts.ORPHANAGE]);
+    await admin.query("INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('RICE_BIRYANI','DEMO-1','{}',true,now())");
+    await admin.query("INSERT INTO iot_devices(code,mode,credential_ref,adc_max) VALUES ('BROWSER-DEVICE','SIMULATED','fixture/isolated',4095)");
+  }
   if (process.env.FG_TEST_GREP?.includes('Realtime workflow')) {
     // Match newly registered approved public accounts without pretending email is verified.
     await admin.query("UPDATE users SET verified_at=NULL WHERE role<>'ADMIN'");
@@ -165,11 +173,39 @@ try {
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
   process.env.FRONTEND_ORIGIN = 'http://localhost:5184';
   const { app, logger } = await import('../src/app.js');
-  logger.level = 'silent';
+  logger.level = process.env.FG_PROFILE_DB === 'yes' ? 'info' : 'error';
   disconnect = (await import('../src/database/client.js')).disconnectDatabase;
   stage = 'API startup';
   fixturesReady = true;
-  server = app.listen(5084, '127.0.0.1');
+  const express = (await import('express')).default;
+  const fixtureApp = express();
+  if (process.env.FG_TEST_GREP?.includes('Autonomous monitored custody')) {
+    const { authenticate, requireRole } = await import('../src/auth/middleware.js');
+    const { getPrisma } = await import('../src/database/client.js');
+    const { receiptMail } = await import('../src/deliveries/receipts.js');
+    const codes = new Map<string, string>();
+    receiptMail.send = async (email, otp) => { codes.set(email, otp); };
+    fixtureApp.use((await import('cors')).default({ origin: process.env.FRONTEND_ORIGIN, credentials: true }));
+    fixtureApp.use(express.json());
+    fixtureApp.get('/api/v1/__fixture/time', authenticate, async (_req, res) => {
+      const [row] = await getPrisma().$queryRaw<Array<{ capturedAt: Date }>>`SELECT clock_timestamp() AS "capturedAt"`;
+      res.json({ capturedAt: row!.capturedAt.toISOString() });
+    });
+    fixtureApp.post('/api/v1/__fixture/reading', authenticate, requireRole('VOLUNTEER'), async (_req, res) => {
+      const actor = res.locals.principal!.id;
+      const count = await getPrisma().$executeRaw`INSERT INTO sensor_readings(assignment_id,device_id,boot_id,sequence,captured_at,temperature_c,humidity_pct,gas_resistance_ohm,pressure_hpa,mq2_raw,buzzer,quality,evaluated_rule_id)
+        SELECT a.id,a.device_id,gen_random_uuid(),1,clock_timestamp(),20,40,1000,1000,2,false,'COMPLETE',j.rule_id
+        FROM deliveries j JOIN device_assignments a ON a.delivery_id=j.id AND a.end_at IS NULL
+        WHERE j.volunteer_id=${actor}::uuid AND j.status IN ('PICKED_UP','IN_TRANSIT')`;
+      res.json({ count });
+    });
+    fixtureApp.get('/api/v1/__fixture/otp', authenticate, requireRole('ORPHANAGE'), async (_req, res) => {
+      const user = await getPrisma().user.findUniqueOrThrow({ where: { id: res.locals.principal!.id }, select: { email: true } });
+      res.json({ otp: codes.get(user.email) });
+    });
+  }
+  fixtureApp.use(app);
+  server = fixtureApp.listen(5084, '127.0.0.1');
   await once(server, 'listening');
   stopRealtime = (await import('../src/notifications/socket.js')).startRealtime(server);
   stage = 'real browser tests';

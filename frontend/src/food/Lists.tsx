@@ -174,7 +174,7 @@ export function LotList({
         >
           <label>
             Category
-            <select name="category" defaultValue={filters.category} onChange={nearby ? undefined : (e) => { const next = new URLSearchParams(params); e.target.value ? next.set('category', e.target.value) : next.delete('category'); setParams(next); }}>
+            <select name="category" defaultValue={filters.category} onChange={nearby ? undefined : (e) => { const next = new URLSearchParams(params); if (e.target.value) next.set('category', e.target.value); else next.delete('category'); setParams(next); }}>
               <option value="">All categories</option>
               {selectableCategories.map((c) => (
                 <option key={c} value={c}>
@@ -245,7 +245,7 @@ export function LotList({
           ) : (
             <label>
               Status
-              <select name="status" defaultValue={filters.status} onChange={(e) => { const next = new URLSearchParams(params); e.target.value ? next.set('status', e.target.value) : next.delete('status'); setParams(next); }}>
+              <select name="status" defaultValue={filters.status} onChange={(e) => { const next = new URLSearchParams(params); if (e.target.value) next.set('status', e.target.value); else next.delete('status'); setParams(next); }}>
                 <option value="">All statuses</option>
                 {statuses.map((s) => (
                   <option key={s} value={s}>

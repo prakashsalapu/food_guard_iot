@@ -8,7 +8,7 @@ import { cursorSchema } from '../donations/schemas.js';
 import type { Tx } from '../donations/repository.js';
 import { deliveryProgress } from './progress.js';
 import { actions } from './lifecycle.js';
-import { enforceHold } from './monitoring.js';
+import { enforceHold, monitoring } from './monitoring.js';
 import { notifyAvailableTasks } from '../notifications/matching.js';
 import {
   conflict,
@@ -49,14 +49,21 @@ export function listJobs(p: Principal, q: s.List) {
 }
 export function detail(p: Principal, id: string, trace: string) {
   return operation(p, roles, async (tx) => {
-    const j = await lockedJob(tx, id);
+    let j = await tx.delivery.findUnique({ where: { id }, include: { donation: true, request: true } });
+    if (!j) throw missing();
     if (!related(p, j)) {
       const [coarse] = (await page(tx, p, { limit: 1, view: 'nearby' }, id))
         .data;
       if (!coarse) throw denied();
       return { ...coarse, permittedActions: ['claim'] };
     }
-    const m = await enforceHold(tx, j, trace);
+    let m = await monitoring(tx, id);
+    // Ordinary dashboard projections must not serialize on the custody write lock.
+    // A detected incident still locks and rechecks the current job before holding it.
+    if (['PICKED_UP', 'IN_TRANSIT'].includes(j.status) && (m.cause || m.critical)) {
+      j = await lockedJob(tx, id);
+      m = await enforceHold(tx, j, trace);
+    }
     const expiredBeforePickup = !j.pickup_at && m.cause === 'EXPIRED';
     const precise =
       !terminal.includes(j.status) &&

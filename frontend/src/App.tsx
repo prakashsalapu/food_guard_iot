@@ -1,21 +1,10 @@
 import { PermissionOnboarding } from './pwa/PermissionOnboarding';
 import { SuccessToastHost } from './components/ui/feedback';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import LandingPage from './LandingPage';
 import { PolicyPage } from './landing/Policies';
-import { GoogleOnboarding } from './auth/GoogleOnboarding';
-import { AdminLogin } from './auth/AdminLogin';
-import {
-  AccountSelectionPage,
-  LoginPage,
-  RegistrationPage,
-} from './auth/public-pages';
-import {
-  ChangePasswordPage,
-  EditProfilePage,
-  ProfilePage,
-} from './auth/account-pages';
+
 import {
   AccountLayout,
   AccountStatusPage,
@@ -25,25 +14,41 @@ import {
   UnauthorizedPage,
 } from './auth/routes';
 import type { Role } from './auth/contracts';
-import { PlaceholderPage } from './dashboard/Pages';
-import { AdminDashboard } from './dashboard/AdminDashboard';
-import { AdminRecords, AdminRecordDetail, AdminNotifications } from './dashboard/AdminRecords';
-import { AdminUsers } from './dashboard/AdminUsers';
-import { DonationEditor } from './food/DonationForm';
-import { LotList, Requests } from './food/Lists';
-import { DonationDetails, RequestDetails } from './food/Details';
-import { FoodDashboard } from './food/Dashboard';
-import { History, Tasks, VolunteerDashboard } from './volunteer/Board';
-import { ActivePage, HistoryPage } from './volunteer/Delivery';
-import {
-  ParticipantDeliveries,
-  ParticipantDetail,
-} from './deliveries/Participant';
-import { Registry, DeviceDetail } from './deliveries/Registry';
+
 import './food/food.css';
 import './volunteer/volunteer.css';
 import './dashboard/dashboard.css';
 import './dashboard/admin.css';
+
+const GoogleOnboarding = lazy(() => import('./auth/GoogleOnboarding').then(module => ({ default: module.GoogleOnboarding })));
+const AdminLogin = lazy(() => import('./auth/AdminLogin').then(module => ({ default: module.AdminLogin })));
+const AccountSelectionPage = lazy(() => import('./auth/public-pages').then(module => ({ default: module.AccountSelectionPage })));
+const LoginPage = lazy(() => import('./auth/public-pages').then(module => ({ default: module.LoginPage })));
+const RegistrationPage = lazy(() => import('./auth/public-pages').then(module => ({ default: module.RegistrationPage })));
+const ChangePasswordPage = lazy(() => import('./auth/account-pages').then(module => ({ default: module.ChangePasswordPage })));
+const EditProfilePage = lazy(() => import('./auth/account-pages').then(module => ({ default: module.EditProfilePage })));
+const ProfilePage = lazy(() => import('./auth/account-pages').then(module => ({ default: module.ProfilePage })));
+const PlaceholderPage = lazy(() => import('./dashboard/Pages').then(module => ({ default: module.PlaceholderPage })));
+const AdminDashboard = lazy(() => import('./dashboard/AdminDashboard').then(module => ({ default: module.AdminDashboard })));
+const AdminRecords = lazy(() => import('./dashboard/AdminRecords').then(module => ({ default: module.AdminRecords })));
+const AdminRecordDetail = lazy(() => import('./dashboard/AdminRecords').then(module => ({ default: module.AdminRecordDetail })));
+const AdminNotifications = lazy(() => import('./dashboard/AdminRecords').then(module => ({ default: module.AdminNotifications })));
+const AdminUsers = lazy(() => import('./dashboard/AdminUsers').then(module => ({ default: module.AdminUsers })));
+const DonationEditor = lazy(() => import('./food/DonationForm').then(module => ({ default: module.DonationEditor })));
+const LotList = lazy(() => import('./food/Lists').then(module => ({ default: module.LotList })));
+const Requests = lazy(() => import('./food/Lists').then(module => ({ default: module.Requests })));
+const DonationDetails = lazy(() => import('./food/Details').then(module => ({ default: module.DonationDetails })));
+const RequestDetails = lazy(() => import('./food/Details').then(module => ({ default: module.RequestDetails })));
+const FoodDashboard = lazy(() => import('./food/Dashboard').then(module => ({ default: module.FoodDashboard })));
+const History = lazy(() => import('./volunteer/Board').then(module => ({ default: module.History })));
+const Tasks = lazy(() => import('./volunteer/Board').then(module => ({ default: module.Tasks })));
+const VolunteerDashboard = lazy(() => import('./volunteer/Board').then(module => ({ default: module.VolunteerDashboard })));
+const ActivePage = lazy(() => import('./volunteer/Delivery').then(module => ({ default: module.ActivePage })));
+const HistoryPage = lazy(() => import('./volunteer/Delivery').then(module => ({ default: module.HistoryPage })));
+const ParticipantDeliveries = lazy(() => import('./deliveries/Participant').then(module => ({ default: module.ParticipantDeliveries })));
+const ParticipantDetail = lazy(() => import('./deliveries/Participant').then(module => ({ default: module.ParticipantDetail })));
+const Registry = lazy(() => import('./deliveries/Registry').then(module => ({ default: module.Registry })));
+const DeviceDetail = lazy(() => import('./deliveries/Registry').then(module => ({ default: module.DeviceDetail })));
 
 function RouteFocus() {
   const { pathname } = useLocation();
@@ -63,6 +68,7 @@ export default function App() {
       <RouteFocus />
       <SuccessToastHost />
       <PermissionOnboarding />
+      <Suspense fallback={<div role="status">Loading page...</div>}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/privacy" element={<PolicyPage kind="privacy" />} />
@@ -237,6 +243,7 @@ export default function App() {
           }
         />
       </Routes>
+      </Suspense>
     </SessionBoundary>
   );
 }

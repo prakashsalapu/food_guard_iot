@@ -29,12 +29,12 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
       await page.getByLabel('Email address', { exact: true }).fill(accounts[role]);
       await page.getByLabel('Password', { exact: true }).fill(process.env.FG_TEST_PASSWORD!);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await expect(page).toHaveURL('/' + role.toLowerCase() + '/dashboard');
+      await expect(page).toHaveURL('/' + role.toLowerCase() + '/dashboard', { timeout: 30000 });
       await expect(page.getByRole('button', { name: 'Notifications, 0 unread', exact: true })).toBeVisible();
     }
     expect((await command(volunteer, '/volunteers/me/availability', 'PATCH', { available: true })).status).toBe(200);
     await expect.poll(() => frames.get(org)!.some(f => f.includes('40'))).toBeTruthy();
-    const input = { category: 'COOKED', description: 'Synthetic realtime rice', quantity: '4', unit: 'SERVING',
+    const input = { category: 'RICE_BIRYANI', description: 'Synthetic realtime rice', quantity: '4', unit: 'SERVING',
       allergens: ['UNKNOWN'], storageHistory: 'Synthetic storage',
       preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(),
       pickupPoint: { lat: 12.001, lng: 77.001 }, pickupAddress: 'Synthetic pickup' };
@@ -108,6 +108,7 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
     await expect(volunteer.getByText('Assigned', { exact: true })).toBeVisible();
     expect((await command(volunteer, '/deliveries?view=nearby')).data).toEqual([]);
     for (const page of [donor, org, volunteer]) expect((await command(page, job)).data.status).toBe('ASSIGNED');
+    expect((await command(volunteer, job + '/heading', 'POST', {})).status).toBe(200);
     const pickup = await command(volunteer, job + '/pickup', 'POST', {
       checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT' });
     expect(pickup.status).toBe(409);
@@ -121,7 +122,7 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
     expect((await command(volunteer, job + '/release', 'POST', { reason: 'Synthetic reconnect verification' })).status).toBe(200);
     await expect.poll(async () => (await command(donor, '/notifications')).data.items.length).toBe(before + 1);
     await contexts[1].setOffline(false);
-    await expect(org.getByRole('button', { name: 'Notifications, 4 unread', exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(org.getByRole('button', { name: 'Notifications, 5 unread', exact: true })).toBeVisible({ timeout: 15000 });
     await expect(org.getByText('New FoodGuard update', { exact: true })).toBeVisible();
     const inbox = (await command(org, '/notifications')).data;
     expect(new Set(inbox.items.map((i: { id: string }) => i.id)).size).toBe(inbox.items.length);
@@ -150,7 +151,7 @@ test('Realtime workflow: approval backfills eligible persistent notifications', 
   await api(volunteer.accessToken, '/volunteers/me/availability', 'PATCH', { available: true });
   await api(admin.accessToken, `/admin/users/${org.user.id}`, 'PATCH', { approval: 'SUSPENDED', reason: 'Isolated approval recovery test' });
   const lot = await api(donor.accessToken, '/donations', 'POST', {
-    category: 'COOKED', description: 'Isolated approval recovery lot', quantity: '5', unit: 'SERVING', allergens: ['UNKNOWN'], storageHistory: 'Synthetic test fixture',
+    category: 'RICE_BIRYANI', description: 'Isolated approval recovery lot', quantity: '5', unit: 'SERVING', allergens: ['UNKNOWN'], storageHistory: 'Synthetic test fixture',
     preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Synthetic test pickup',
   });
   await api(admin.accessToken, `/admin/users/${org.user.id}`, 'PATCH', { approval: 'APPROVED', reason: 'Isolated approval recovery test' });
@@ -163,4 +164,69 @@ test('Realtime workflow: approval backfills eligible persistent notifications', 
   volunteer = await login('VOLUNTEER');
   expect((await api(volunteer.accessToken, '/notifications')).items.filter((n: { resourceId: string; kind: string }) => n.resourceId === reservation.deliveryId && n.kind === 'DELIVERY_AVAILABLE')).toHaveLength(1);
   expect((await api(volunteer.accessToken, '/deliveries?view=nearby')).some((j: { id: string }) => j.id === reservation.deliveryId)).toBe(true);
+});
+
+
+test('Autonomous monitored custody with three participants and no administrator session', async ({ browser }) => {
+  test.setTimeout(300000);
+  const contexts = await Promise.all([390, 768, 1440].map(width => browser.newContext({ viewport: { width, height: 900 } })));
+  const [donor, recipient, volunteer] = await Promise.all(contexts.map(context => context.newPage()));
+  try {
+    for (const [page, role] of [[donor, 'DONOR'], [recipient, 'ORPHANAGE'], [volunteer, 'VOLUNTEER']] as const) {
+      await page.goto('/login');
+      await page.getByLabel('Email address', { exact: true }).fill(accounts[role]);
+      await page.getByLabel('Password', { exact: true }).fill(process.env.FG_TEST_PASSWORD!);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page).toHaveURL('/' + role.toLowerCase() + '/dashboard', { timeout: 30000 });
+    }
+    const events: Array<{ frame: string; at: number }> = [];
+    // The notification inbox and dashboard reconcile from PostgreSQL after reconnect.
+    donor.on('websocket', socket => socket.on('framereceived', frame => events.push({ frame: String(frame.payload), at: Date.now() })));
+    await donor.reload();
+    await expect(donor.getByRole('button', { name: /Notifications/ }).first()).toBeVisible({ timeout: 30000 });
+    expect((await command(volunteer, '/volunteers/me/availability', 'PATCH', { available: true })).status).toBe(200);
+    const published = await command(donor, '/donations', 'POST', {
+      category: 'RICE_BIRYANI', description: 'Isolated monitored browser donation', quantity: '1', unit: 'SERVING',
+      allergens: ['UNKNOWN'], storageHistory: 'Isolated fixture', pickupAddress: 'Fixture entrance', pickupPoint: { lat: 12, lng: 77 },
+      preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(),
+    });
+    expect(published.status).toBe(201);
+    await expect.poll(async () => (await command(recipient, '/notifications')).data.items.some((item: { resourceId: string }) => item.resourceId === published.data.id), { timeout: 30000 }).toBe(true);
+    const reserved = await command(recipient, '/donations/' + published.data.id + '/requests', 'POST', {});
+    expect(reserved.status).toBe(201);
+    const job = '/deliveries/' + reserved.data.deliveryId;
+    expect((await command(volunteer, '/deliveries?view=nearby')).data.some((row: { id: string }) => row.id === reserved.data.deliveryId)).toBe(true);
+    for (const action of ['claim', 'heading']) expect((await command(volunteer, job + '/' + action, 'POST', {})).status).toBe(200);
+    expect((await command(volunteer, job + '/location', 'POST', {
+      lat: 12, lng: 77, accuracyM: 5, consent: true, capturedAt: (await command(volunteer, '/__fixture/time')).capturedAt,
+    })).status).toBe(201);
+    const pickup = { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT' };
+    expect((await command(volunteer, job + '/pickup', 'POST', pickup)).status).toBe(409);
+    expect((await command(volunteer, job + '/device-assignment', 'POST', { code: 'BROWSER-DEVICE' })).status).toBe(201);
+    expect((await command(volunteer, job + '/pickup', 'POST', pickup)).data.status).toBe('PICKED_UP');
+    expect((await command(volunteer, '/__fixture/reading', 'POST', {})).count).toBe(1);
+    const started = Date.now();
+    const transit = await command(volunteer, job + '/transit', 'POST', {});
+    const acknowledged = Date.now();
+    expect(transit.data.status).toBe('IN_TRANSIT');
+    await expect.poll(() => events.some(record => record.frame.includes('IN_TRANSIT') && record.frame.includes(reserved.data.deliveryId)), { timeout: 30000 }).toBe(true);
+    const received = events.find(record => record.frame.includes('IN_TRANSIT') && record.frame.includes(reserved.data.deliveryId))!;
+    console.log(JSON.stringify({ transitRequestMs: acknowledged - started, transitSocketFromRequestMs: received.at - started, socketMinusHttpAckMs: received.at - acknowledged }));
+    expect((await command(volunteer, job + '/location', 'POST', {
+      lat: 12, lng: 77, accuracyM: 5, consent: true, capturedAt: (await command(volunteer, '/__fixture/time')).capturedAt,
+    })).status).toBe(201);
+    expect((await command(volunteer, '/__fixture/reading', 'POST', {})).count).toBe(1);
+    expect((await command(recipient, job + '/receipt-code', 'POST', {})).status).toBe(202);
+    const otp = (await command(recipient, '/__fixture/otp')).otp;
+    expect(otp).toMatch(/^\d{6}$/);
+    expect((await command(volunteer, '/__fixture/reading', 'POST', {})).count).toBe(1);
+    const receipt = await command(recipient, job + '/receipt', 'POST', { otp, inspection: 'Isolated inspection', quantity: '1', unit: 'SERVING' });
+    expect(receipt.data.status).toBe('DELIVERED');
+    for (const page of [donor, recipient, volunteer]) expect((await command(page, job)).data.status).toBe('DELIVERED');
+    await recipient.reload();
+    await expect(recipient.getByRole('button', { name: /Notifications/ }).first()).toBeVisible({ timeout: 30000 });
+    expect((await command(recipient, job)).data.status).toBe('DELIVERED');
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
 });

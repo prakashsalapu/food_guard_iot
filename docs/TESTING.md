@@ -39,3 +39,21 @@ Only the outbound image provider is stubbed for successful-upload tests. Real HT
 Run the frontend lint, typecheck, test and build scripts. For the browser suite, use the existing backend browser runner with `PHASE4B_TEST_SCHEMA_APPROVED=yes` and `FG_TEST_GREP=Phase 6C`. From `backend`, run `node --import tsx scripts/verify-frontend-auth.ts`. The runner needs PostgreSQL/PostGIS, Edge, free local ports 5084 and 5184, and server-side Cloudinary credentials for the image case.
 
 Playwright signs in separately as an approved donor and orphanage, configures capacity, publishes and edits a lot, reserves it, verifies both dashboards, releases it and submits a stale request after donor withdrawal. The image case verifies a real private upload, authenticated read, detachment and provider deletion. Tiles are blocked in the map interaction tests to exercise the fallback and avoid automated traffic to the public tile service. The harness migrates a fresh random database schema and checks it for residual fixture images during teardown. Results are recorded in PROGRESS.md.
+
+## Autonomous delivery verification
+
+Use the existing isolated development schema runner with IOT_REQUIRED=true and DEVICE_ENVIRONMENT=SIMULATED. Run the deliveries suite with --autonomous for a three-participant HTTP test with no administrator account. It exercises recipient OTP, the persisted evaluated-reading contract, terminal inventory and reserved-capacity release. The separate browser case named Autonomous monitored custody checks the missing-device and missing-telemetry paths. Test readings and captured test email establish application behavior only. Live broker transport is outside these checks.
+
+Run verify-donations-isolated.ts with --benchmark to measure the first authenticated inbox read, then twenty sequential inbox reads paired with donation publications. The runner cleans its generated schema. Compare builds with the same development database, client, network and sample size.
+
+## Final stabilization checks
+
+FG_DASHBOARD_TRACKING_DB_TEST=yes executes the existing read-only PostgreSQL predicate integration. FG_MANUAL_DELIVERY_DB_TEST=yes runs the supervised rollback integration with NODE_ENV=development, IOT_REQUIRED=false and SUPERVISED_DEMO=true. This exercises the explicitly supervised legacy mode and rolls back every fixture. The monitored browser integration runs separately with IOT_REQUIRED=true.
+
+The isolated donation runner now supports --constraints. It migrates its generated schema on the verified development target, then executes postgres.test.ts with TEST_DATABASE_SCHEMA matching that schema. The original explicitly named disposable database mode remains available. All three formerly skipped integrations have been executed successfully.
+
+FG_PROFILE_DB=yes enables query durations without query parameters, transaction acquisition timing, request IDs, pool counts and stack frame locations. The monitored browser runner owns test-only evaluated telemetry and recipient-email capture endpoints. Those endpoints exist only in its fixture server and require the appropriate authenticated participant role.
+
+The monitored three-session browser assertions passed through DELIVERED and refresh recovery with a ten-connection test pool. Test-only GPS timestamps come from the database clock. The fixture server supplies CORS for its authenticated evaluated-reading and captured-mail endpoints. The run subsequently reported a worker shutdown timeout, so the enclosing command exited unsuccessfully. The transient DNS failure during cleanup was recovered and the generated schema was removed. Keep this command-level failure visible until worker shutdown has been diagnosed.
+
+The latest benchmark completed twenty samples without other database test workloads. Its p95 results were 2,383 ms for inbox and 4,399 ms for publication. These exceeded the earlier measurements. Query timings and read-only EXPLAIN ANALYZE evidence in PROGRESS.md document network variability and the spatial index used.

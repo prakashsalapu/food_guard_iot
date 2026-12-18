@@ -23,6 +23,7 @@ function path(item: Item, role: string) {
   if (item.kind === 'DONATION_RESERVED') return role === 'DONOR' ? `/donor/donations/${item.resourceId}` : `/orphanage/donations/${item.resourceId}`;
   return role === 'DONOR' ? `/donor/deliveries/${item.resourceId}` : role === 'ORPHANAGE' ? `/orphanage/deliveries/${item.resourceId}` : `/volunteer/delivery?id=${encodeURIComponent(item.resourceId)}`;
 }
+const workflowQueries = new Set(['notifications', 'admin-notifications', 'admin-overview', 'admin', 'food', 'volunteer', 'donor', 'orphanage', 'profile', 'profile-donations', 'volunteer-pair', 'device-registry', 'delivery-road-route']);
 export function Notifications() {
   const user = useAuth(s => s.user);
   const userId = useAuth(s => s.user?.id);
@@ -47,7 +48,7 @@ export function Notifications() {
     if (!userId || !pushConfigured) return;
     let stopped = false;
     let unsubscribe = () => {};
-    const refresh = () => { void cache.invalidateQueries({ queryKey: ['private'] }); };
+    const refresh = () => { void cache.invalidateQueries({ predicate: q => q.queryKey[0] === 'private' && workflowQueries.has(String(q.queryKey[1]).toLowerCase()) }); };
     const sync = () => { if ('Notification' in window && Notification.permission === 'granted') void enablePush(false).catch(() => {}); };
     sync();
     void listenPush(refresh).then(stop => { if (stopped) stop(); else unsubscribe = stop; }).catch(() => {});
@@ -89,7 +90,7 @@ export function Notifications() {
     const previous = known.current;
     if (previous?.userId === userId && q.data.items.some(item => !previous.ids.has(item.id) && (!item.eventId || !liveEvents.current.has(item.eventId)))) {
       // REST inbox polling must also recover discovery when live transport is down.
-      void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && !['notifications', 'current-user'].includes(String(query.queryKey[1])) });
+      void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'notifications' && workflowQueries.has(String(query.queryKey[1]).toLowerCase()) });
     }
     if (previous?.userId === userId && q.data.items.some(item => !item.readAt && !previous.ids.has(item.id)))
       showToast('New FoodGuard update');
@@ -117,7 +118,18 @@ export function Notifications() {
     ).origin;
     const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token },
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
-    const refresh = () => { void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'current-user' }); };
+    let refreshing: Promise<void> | undefined;
+    let refreshAgain = false;
+    const refresh = () => {
+      refreshAgain = true;
+      if (refreshing) return;
+      refreshing = (async () => {
+        while (refreshAgain && !disposed) {
+          refreshAgain = false;
+          await cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && workflowQueries.has(String(query.queryKey[1]).toLowerCase()) }, { cancelRefetch: false });
+        }
+      })().finally(() => { refreshing = undefined; if (refreshAgain && !disposed) refresh(); });
+    };
     const deliveryEvent = (event?: { eventId?: string }) => {
       if (event?.eventId) {
         if (liveEvents.current.has(event.eventId)) return;
@@ -128,6 +140,7 @@ export function Notifications() {
     };
     socket.on('connect', () => { socketAuthRetries.current = 0; refresh(); });
     socket.on('notification-created', deliveryEvent);
+    socket.on('donation-updated', deliveryEvent);
     // Socket.IO does not automatically reconnect after middleware rejection or
     // an explicit server disconnect (for example after access-token expiry).
     let retry: number | undefined;

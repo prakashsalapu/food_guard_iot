@@ -102,8 +102,7 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
   const tx = {
     $queryRaw: async (query: TemplateStringsArray | { strings: readonly string[] }) => {
       const sql = Array.from('strings' in query ? query.strings : query).join('?');
-      if (sql.includes('SELECT role,approval')) return [{ role: actor.role, approval: actor.approval, verified_at: at }];
-      if (sql.includes('SELECT user_id,revoked_at')) return [{ user_id: actor.id, expires_at: new Date(+at + 3600000) }];
+      if (sql.includes('SELECT u.role, u.approval')) return [{ role: actor.role, approval: actor.approval, verified_at: at, user_id: actor.id, expires_at: new Date(+at + 3600000) }];
       if (sql.includes('clock_timestamp() AS at')) return [{ at }];
       if (sql.includes('AS cause')) return [{ cause: null, critical: false, warning: false, quality: null, capturedAt: null }];
       if (sql.includes('SELECT id FROM users WHERE id IN')) return [{ id: 'donor' }, { id: 'recipient' }];
@@ -114,7 +113,7 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
     },
     $executeRaw: async () => 1,
     riskRule: { upsert: async () => ({ id: 'manual-policy' }) },
-    delivery: { findUniqueOrThrow: async () => ({ ...job, donation: { ...job.donation } }), update: async ({ data }: { data: Record<string, unknown> }) => { Object.assign(job, { ...data, version: job.version + 1 }); return job; } },
+    delivery: { findFirst: async () => null, findUniqueOrThrow: async () => ({ ...job, donation: { ...job.donation } }), update: async ({ data }: { data: Record<string, unknown> }) => { Object.assign(job, { ...data, version: job.version + 1 }); return job; } },
     auditLog: { create: async ({ data }: { data: { to_state: string } }) => { states.push(data.to_state); return { id: String(states.length) }; } },
     notification: { createMany: async () => ({}) }, outbox: { create: async (value: unknown) => { sockets.push(value); } },
     receiptChallenge: { findFirst: async () => challenge, create: async ({ data }: { data: Record<string, unknown> }) => { challenge = { ...data, attempts: 0 }; }, updateMany: async () => ({}), update: async () => ({}) },

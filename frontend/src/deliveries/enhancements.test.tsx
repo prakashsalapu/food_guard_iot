@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, act, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, act } from '@testing-library/react';
 import { DeliveryProgress, DeliveryContact, NavigationButtons } from './Enhancements';
 import { contactLinks, navigationLink } from './links';
 import { ExpiryCountdown } from '../food/ExpiryCountdown';

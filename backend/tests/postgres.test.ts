@@ -11,8 +11,12 @@ test('PostgreSQL rejects invalid and duplicate operational records', {
 }, async () => {
   const url = new URL(process.env.TEST_DATABASE_URL!);
   assert.equal(decodeURIComponent(url.pathname.slice(1)), process.env.TEST_DATABASE_NAME);
-  assert.match(process.env.TEST_DATABASE_NAME!, /^foodguard_.*test$/);
-  const db = new pg.Client({ connectionString: url.toString(), connectionTimeoutMillis: 5000 });
+  const isolatedSchema = process.env.TEST_DATABASE_SCHEMA;
+  if (isolatedSchema) {
+    assert.match(isolatedSchema, /^fg_donations_verify_[a-f0-9]{16}$/);
+    assert.equal(url.searchParams.get('schema'), isolatedSchema);
+  } else assert.match(process.env.TEST_DATABASE_NAME!, /^foodguard_.*test$/);
+  const db = new pg.Client({ connectionString: url.toString(), connectionTimeoutMillis: 5000, ...(isolatedSchema ? { options: `-c search_path=${isolatedSchema},public,extensions` } : {}) });
   try { await db.connect(); } catch { throw new Error('Cannot connect to the explicitly configured test database.'); }
   const id = () => randomUUID();
   const donor = id(), recipient = id(), volunteer = id(), donation = id(), request = id(), delivery = id(), device = id(), assignment = id(), boot = id();
