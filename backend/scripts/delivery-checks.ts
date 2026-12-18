@@ -100,9 +100,7 @@ export async function checkDeliveries(
       unit: 'SERVING',
       preparedAt: new Date(Date.now() - 3600000).toISOString(),
       useBy: new Date(Date.now() + 86400000).toISOString(),
-      allergens: ['UNKNOWN'],
-      storageHistory: 'Fixture',
-      pickupPoint: { lat: 12, lng: 77 },
+allergens: ['UNKNOWN'], storageHistory: 'Fixture',       pickupPoint: { lat: 12, lng: 77 },
       pickupAddress: 'Synthetic pickup',
     });
     const r = await expect(

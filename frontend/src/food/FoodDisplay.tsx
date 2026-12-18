@@ -31,7 +31,6 @@ function FoodContent({ food, details = false, href, children }: { food: FoodDisp
         {food.preparedAt && <><dt>Prepared on</dt><dd>{shortDateTime(food.preparedAt)}</dd></>}
         <dt>Donor-declared use-by</dt><dd>{shortDateTime(food.useBy)}</dd>
         {food.pickupAddress && <><dt>Pickup</dt><dd>{food.pickupAddress}</dd></>}
-        {details && <><dt>Donor-declared allergens</dt><dd>{!food.allergens?.length || food.allergens.includes('UNKNOWN') ? 'Unknown — allergen information unavailable' : food.allergens.every(value => value === 'NONE') ? 'None declared by donor' : warnings.map(label).join(', ')}</dd><dt>Storage history</dt><dd>{food.storageHistory && food.storageHistory !== 'UNKNOWN' ? food.storageHistory : 'Unknown — storage history unavailable'}</dd></>}
       </dl>
       <div className="food-display-expiry"><ExpiryCountdown useBy={food.useBy} compact={!details} /></div>
       {!!warnings.length && <p className="food-display-warning">Contains: {warnings.map(label).join(', ')}</p>}

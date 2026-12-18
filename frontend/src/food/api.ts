@@ -3,11 +3,11 @@ import { accountClient } from '../auth/api';
 import { pointSchema } from '../auth/contracts';
 import { queryClient } from '../lib/query-client';
 
-export const selectableCategories = ['RICE_BIRYANI', 'MEALS_THALIS', 'BREAKFAST_TIFFINS', 'CURRIES_DAL', 'SNACKS_BAKERY', 'SWEETS_DESSERTS', 'FRUITS_VEGETABLES', 'DAIRY_BEVERAGES', 'GRAINS_GROCERIES', 'OTHER'] as const;
-export const categories = [...selectableCategories, 'COOKED', 'BAKERY', 'PRODUCE', 'VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS'] as const;
+export const selectableCategories = ['COOKED', 'BAKERY', 'PRODUCE', 'VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER'] as const;
+export const categories = selectableCategories;
 export const foodTags = ['Vegetarian', 'Non-Vegetarian', 'Eggetarian', 'Vegan', 'Jain Food', 'Homemade', 'Cooked Food', 'Raw Food', 'Packaged Food', 'Frozen Food'] as const;
 export const storedFoodTags = [...foodTags, 'Gluten-Free', 'Organic', 'Fresh', 'Frozen', 'Cooked', 'Raw', 'Halal', 'Kosher', 'Dairy-Free', 'Nut-Free'] as const;
-export const foodTypeLabels: Record<string, string> = { RICE_BIRYANI: 'Rice & Biryani', MEALS_THALIS: 'Meals & Thalis', BREAKFAST_TIFFINS: 'Breakfast & Tiffins', CURRIES_DAL: 'Curries & Dal', SNACKS_BAKERY: 'Snacks & Bakery', SWEETS_DESSERTS: 'Sweets & Desserts', FRUITS_VEGETABLES: 'Fruits & Vegetables', DAIRY_BEVERAGES: 'Dairy & Beverages', GRAINS_GROCERIES: 'Grains & Groceries', OTHER: 'Other Food' };
+export const foodTypeLabels: Record<string, string> = {};
 export function dietaryConflict(tags: readonly string[]) {
   return (tags.includes('Non-Vegetarian') && tags.some(tag => ['Vegetarian', 'Vegan', 'Jain Food', 'Eggetarian'].includes(tag))) || (tags.includes('Eggetarian') && tags.some(tag => ['Vegetarian', 'Vegan', 'Jain Food'].includes(tag)));
 }

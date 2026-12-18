@@ -48,9 +48,8 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
       } finally { socket.disconnect(); }
     });
     const input = { category: 'RICE_BIRYANI', description: 'Synthetic realtime rice', quantity: '4', unit: 'SERVING',
-      allergens: ['UNKNOWN'], storageHistory: 'Synthetic storage',
       preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(),
-      pickupPoint: { lat: 12.001, lng: 77.001 }, pickupAddress: 'Synthetic pickup' };
+      pickupPoint: { lat: 12.001, lng: 77.001 }, allergens: ['UNKNOWN'], storageHistory: 'Synthetic storage', pickupAddress: 'Synthetic pickup' };
     const lot = await command(donor, '/donations', 'POST', input);
     expect(lot.status).toBe(201);
     expect(lot.data.pickupPoint).toEqual(input.pickupPoint);
@@ -164,8 +163,7 @@ test('Realtime workflow: approval backfills eligible persistent notifications', 
   await api(volunteer.accessToken, '/volunteers/me/availability', 'PATCH', { available: true });
   await api(admin.accessToken, `/admin/users/${org.user.id}`, 'PATCH', { approval: 'SUSPENDED', reason: 'Isolated approval recovery test' });
   const lot = await api(donor.accessToken, '/donations', 'POST', {
-    category: 'RICE_BIRYANI', description: 'Isolated approval recovery lot', quantity: '5', unit: 'SERVING', allergens: ['UNKNOWN'], storageHistory: 'Synthetic test fixture',
-    preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Synthetic test pickup',
+    category: 'RICE_BIRYANI', description: 'Isolated approval recovery lot', quantity: '5', unit: 'SERVING', allergens: ['UNKNOWN'], storageHistory: 'Synthetic test fixture', preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Synthetic test pickup',
   });
   await api(admin.accessToken, `/admin/users/${org.user.id}`, 'PATCH', { approval: 'APPROVED', reason: 'Isolated approval recovery test' });
   org = await login('ORPHANAGE');

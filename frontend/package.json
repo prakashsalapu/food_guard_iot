@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "vite --host localhost",
+    "dev:isolated": "vite --host localhost --mode isolated --port 5184 --strictPort",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

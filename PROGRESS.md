@@ -1037,3 +1037,40 @@ Implementation and verification are recorded in docs/QA_DEFECT_REPORT.md, with p
 Strict regression remains FAIL: general donation integration was interrupted by ECONNRESET; reconnect recovery failed on account-change protection; four-role donor reload showed Service is unavailable after recipient rejection; the supervised four-role run reached Delivered but failed two network-change reads. The last volunteer browser failure identified a cached claim action after 403; that implementation defect was fixed and verified locally, but the full workflow was not rerun after the final fix. API latency targets remain unmet. No unverified completion or performance improvement is claimed.
 
 Final namespace verification found no test schema attributable to this task. The unattributed fg_frontend_verify_c39bc24b4f28 schema was preserved and explicitly reported. Test-only media, email and telemetry fixtures were used. Production settings and database models/migrations were unchanged. F5 remains deferred; no deployment occurred.
+
+
+### Donation publication follow-up, 18 December 2026
+
+Read-only inspection of backend/.env identified Supabase project azpwhfvzhtzfntdenclp, database postgres, schema public; DIRECT_URL points to the same project/database. The sole pending migration is 202612180001_indian_food_types, with nine ADD VALUE IF NOT EXISTS statements and no record updates. All nine enum values are missing. Environment classification and deployed Render database comparison remain unconfirmed; no migration or application data changes were performed.
+
+Per the latest instruction, removed restored Allergens and Storage History controls and declaration rows, preserving UNKNOWN defaults, saved edit values and existing safety warnings/validation. Relevant local verification: npm test -- src/food/DonationForm.test.tsx src/food/FoodDisplay.test.tsx passed 13/13 after rerunning outside the sandbox because esbuild spawn was initially denied.
+
+
+### Production database confirmation and backup blocker
+
+User confirmed Render and local backend share production Supabase project azpwhfvzhtzfntdenclp, database postgres, schema public. Render service srv-dcf7ofmtlv9c73cm0j3g was verified read-only; its connector exposes environment key names only, so database equality is user-confirmed. Only 202612180001_indian_food_types is authorized, conditional on a verified backup. PostgreSQL pg_dump/pg_restore 18.4 are installed. Production PostgreSQL 17 reports PostGIS 3.3.7 and supabase_vault 0.3.2; local PostgreSQL lacks PostGIS. Backup directory creation was not executed because automatic approval review failed due to its usage limit; pg_dump was consequently not run. No database migration, application record modification or deployment occurred. Isolated full restore verification remains required. The latest instruction superseded declaration removal: restored application/API/schema fields and fixtures and withdrew the destructive SQL draft. Focused frontend contract/form/display tests passed 25/25.
+
+
+### Existing category compatibility fix
+
+Reverted selectable categories and Prisma model to the thirteen existing database values; removed the unapplied 202612180001 enum migration. API create/edit/filter schemas and the frontend resolver translate already-open Indian-type submissions to supported categories, including BREAKFAST_TIFFINS to COOKED, preserving pending idempotent publication. No database schema changes or deployments. Backend donation tests passed 12/12; frontend form/display/schema tests passed 25/25, then affected form/schema tests passed 19/19 including pending breakfast normalization. Backend and frontend type checks passed. Actual UI retry created exactly one Masala Dosa - QA Test donation, id 1c7dbca3-1ee8-4444-9542-ba1508211a9a, status AVAILABLE, category COOKED, 2 servings, Vegetarian/Homemade. Orphanage dashboard subsequently showed Capacity unavailable and Service is unavailable; reservation/delivery remain unverified.
+
+
+### Delivery actions presentation update
+
+Scoped delivery-action-panel styles add a compact icon/title header, separate responsive checklist rows with checked/focus states, consistent checkbox sizing and a divided action footer with mobile full-width buttons. Only presentation markup and CSS changed; action handlers, permissions, validation, safety checks and disabled conditions are untouched. Frontend typecheck and targeted ESLint passed. Live browser inspection confirmed the styled panel; the current response did not expose pickup controls, so checked pickup-state rendering and mobile viewport behavior were not live-verified.
+
+
+### Admin resume investigation
+
+Read-only live UI inspection shows repeated successful Resumed audit entries at 20:48:14, 20:48:50, 20:49:45 and 20:52:09 followed by new MONITORING_UNAVAILABLE holds. The console 409 concerns /deliveries/734e4b9a-d9a5-4b76-815c-7bdaa81041bd/location (a different delivery), not the current resume command. Local .env explicitly sets IOT_REQUIRED=false. Monitoring code defaults to mandatory IoT and production rejects manual bypass; sweepCustody reapplies holds to active custody when monitoring is unavailable. Local and Render share the production database. Conflicting worker policies are the likely operational cause; remote environment values/group inheritance remain unverified. No resume command, records, configuration or deployment changed during this investigation. Resolving requires an isolated development database for supervised testing or restoring required production monitoring, not disabling holds or rewriting custody states.
+
+
+### Isolated supervised simulation, 18 December 2026
+
+Ran PHASE6A_TEST_SCHEMA_APPROVED=yes node --env-file=.env.e2e.local --import tsx scripts/verify-donations-isolated.ts --manual-browser on the runner-verified non-production project. Updated the rollback fixture to existing COOKED category and Masala Dosa test description. Actual browser/API simulation reached Accepted, Heading to Pickup, Picked Up and In Transit, exercising four-role projections, manual checks, GPS privacy and explicit safety hold/resume regression. FAILED after 853914 ms: invalid OTP demo-receipt returned 500 TEST_INTERNAL_ERROR instead of expected 400; notification polling also reported PrismaClientKnownRequestError. Delivered was not reached. Underlying Prisma code was not emitted, so transaction/database failure is suspected, not confirmed. Runner verified temporary schema fg_donations_verify_dc0f1679895f6027 removed. Production donation and existing user browser sessions were untouched.
+
+
+### Manual isolated login session
+
+Extended the existing verified-development browser runner with an opt-in, one-hour manual session using environment-supplied credentials. Credentials are not persisted in source or logs; password hashes and three requested role accounts exist only in generated schema fg_frontend_verify_1dcb7da31e6b on verified non-production project vywwmvcnctkjmctrzdxl. Manual mode has synthetic shared service points, availability and recipient capacity, fixture-only image transport and existing supervised OTP mode. Frontend localhost:5184 targets isolated API localhost:5084. Backend typecheck passed. Session remains running for manual login; cleanup is scheduled on expiry or graceful termination and is not yet verified. Production accounts and existing 5173 sessions were not changed.

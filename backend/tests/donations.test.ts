@@ -45,7 +45,7 @@ test('legacy values are preserved on edit and new selections keep allergen infor
   assert.deepEqual(parsed.foodTags, ['Vegan']);
   assert.equal(createSchema.safeParse({ ...input, foodTags: ['Unrecognized'] }).success, false);
   assert.equal(createSchema.safeParse({ ...input, foodTags: ['Vegan', 'Vegan'] }).success, false);
-  assert.equal(createSchema.safeParse({ ...input, category: 'COOKED' }).success, false);
+  assert.equal(createSchema.safeParse({ ...input, category: 'COOKED' }).success, true);
 });
 test('food rules apply UTC offsets, future preparation, expiry and whole servings', () => {
   const now = new Date('2026-01-01T06:00:00Z');
@@ -146,4 +146,11 @@ test('Indian food types and dietary tags validate for creation, editing and filt
     assert.equal(updateSchema.safeParse({ expectedVersion: 1, foodTags }).success, false);
   }
   assert.equal(updateSchema.safeParse({ expectedVersion: 1, category: 'COOKED', foodTags: ['Nut-Free'] }).success, true);
+});
+
+test('open Indian-type forms normalize to existing database enums', () => {
+  assert.equal(createSchema.parse({ ...input, category: 'BREAKFAST_TIFFINS' }).category, 'COOKED');
+  assert.equal(createSchema.parse({ ...input, category: 'RICE_BIRYANI' }).category, 'COOKED');
+  assert.equal(updateSchema.parse({ expectedVersion: 1, category: 'FRUITS_VEGETABLES' }).category, 'PRODUCE');
+  assert.equal(listSchema.parse({ category: 'CURRIES_DAL' }).category, 'COOKED');
 });

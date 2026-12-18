@@ -26,13 +26,13 @@ it('submits the confirmed pin and complete pickup address', async () => {
   fireEvent.change(screen.getByLabelText('Declared use-by'), { target: { value: toLocalInput(new Date(Date.now() + 3600000).toISOString()) } });
   fireEvent.click(screen.getByRole('button', { name: 'Vegetarian' }));
   fireEvent.click(screen.getByRole('button', { name: 'Homemade' }));
-  fireEvent.change(screen.getByLabelText('Allergens', { exact: true }), { target: { value: 'MILK, PEANUTS' } });
-  fireEvent.change(screen.getByLabelText('Storage history'), { target: { value: 'Chilled since preparation' } });
+  expect(screen.queryByLabelText('Allergens', { exact: true })).toBeNull();
+  expect(screen.queryByLabelText('Storage history')).toBeNull();
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['fixture'], 'food.png', { type: 'image/png' })] } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish donation' }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][0]).toMatchObject({ pickupAddress: 'Main Road, City', pickupPoint: { lat: 12, lng: 77 }, category: 'RICE_BIRYANI', foodTags: ['Vegetarian', 'Homemade'] });
-  expect(save.mock.calls[0][0]).toMatchObject({ allergens: ['MILK','PEANUTS'], storageHistory: 'Chilled since preparation', photoId: '33333333-3333-4333-8333-333333333333' });
+  expect(save.mock.calls[0][0]).toMatchObject({ pickupAddress: 'Main Road, City', pickupPoint: { lat: 12, lng: 77 }, category: 'COOKED', foodTags: ['Vegetarian', 'Homemade'] });
+  expect(save.mock.calls[0][0]).toMatchObject({ allergens: ['UNKNOWN'], storageHistory: 'UNKNOWN', photoId: '33333333-3333-4333-8333-333333333333' });
   await waitFor(() => expect((screen.getByRole('button', { name: 'Publish donation' }) as HTMLButtonElement).disabled).toBe(false));
   const retryButton = screen.getByRole('button', { name: 'Publish donation' });
   fireEvent.click(retryButton);
@@ -64,7 +64,7 @@ it('offers exactly the requested types and prevents conflicting dietary tags', (
   Element.prototype.scrollIntoView = vi.fn();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><DonationEditor /></MemoryRouter></QueryClientProvider>);
   fireEvent.click(screen.getByRole('combobox', { name: 'Food type' }));
-  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Rice & Biryani', 'Meals & Thalis', 'Breakfast & Tiffins', 'Curries & Dal', 'Snacks & Bakery', 'Sweets & Desserts', 'Fruits & Vegetables', 'Dairy & Beverages', 'Grains & Groceries', 'Other Food']);
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Cooked', 'Bakery', 'Produce', 'Vegetables', 'Fruits', 'Grains', 'Dairy', 'Prepared meals', 'Baked goods', 'Canned foods', 'Beverages', 'Snacks', 'Other']);
   const tagNames = ['Vegetarian', 'Non-Vegetarian', 'Eggetarian', 'Vegan', 'Jain Food', 'Homemade', 'Cooked Food', 'Raw Food', 'Packaged Food', 'Frozen Food'];
   expect(Array.from(screen.getByText('Food tags').parentElement!.querySelectorAll('.food-tag-chip')).map(button => button.textContent)).toEqual(tagNames);
   const vegetarian = screen.getByRole('button', { name: 'Vegetarian' });
@@ -85,11 +85,11 @@ it('edits a legacy donation without losing its category, tags or allergens', asy
   fireEvent.click(screen.getByRole('button', { name: 'Homemade' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][0]).toMatchObject({ category: 'COOKED', foodTags: ['Nut-Free', 'Homemade'], allergens: ['MILK'] });
+  expect(save.mock.calls[0][0]).toMatchObject({ category: 'COOKED', foodTags: ['Nut-Free', 'Homemade'], allergens: ['MILK'], storageHistory: 'Chilled' });
 });
 it('filters donations by a newly selected food type', async () => {
   const list = vi.spyOn(foodApi, 'list').mockResolvedValue({ data: [], nextCursor: null });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><LotList role="donor" /></MemoryRouter></QueryClientProvider>);
-  fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'CURRIES_DAL' } });
-  await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ category: 'CURRIES_DAL' }), undefined));
+  fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'COOKED' } });
+  await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ category: 'COOKED' }), undefined));
 });

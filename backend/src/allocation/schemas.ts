@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { categories } from '../donations/schemas.js';
+import { categorySchema } from '../donations/schemas.js';
 import { env } from '../config/env.js';
 import { AuthError } from '../auth/service.js';
 
@@ -22,7 +22,7 @@ export const discoverySchema = paging
     radiusM: numeric
       .pipe(z.number().positive().max(env.MATCH_RADIUS_M))
       .default(env.MATCH_RADIUS_M),
-    category: z.enum(categories).optional(),
+    category: categorySchema.optional(),
     status: z.literal('AVAILABLE').optional(),
     unit: z.enum(['KG', 'SERVING']).optional(),
     minQuantity: quantity.optional(),

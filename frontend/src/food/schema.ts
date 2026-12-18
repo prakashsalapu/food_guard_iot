@@ -2,13 +2,18 @@ import { z } from 'zod';
 import { categories, units, storedFoodTags, dietaryConflict } from './api';
 import { pointSchema } from '../auth/contracts';
 
+const previousFoodTypes: Record<string, typeof categories[number]> = {
+  RICE_BIRYANI: 'COOKED', MEALS_THALIS: 'PREPARED_MEALS', BREAKFAST_TIFFINS: 'COOKED',
+  CURRIES_DAL: 'COOKED', SNACKS_BAKERY: 'BAKERY', SWEETS_DESSERTS: 'BAKED_GOODS',
+  FRUITS_VEGETABLES: 'PRODUCE', DAIRY_BEVERAGES: 'DAIRY', GRAINS_GROCERIES: 'GRAINS',
+};
 const text = (max: number) =>
   z.string().trim().min(1, 'This field is required.').max(max);
 export const quantityPattern = /^\d{1,9}(\.\d{1,3})?$/;
 export const donationFormSchema = z
   .object({
     description: text(5000),
-    category: z.enum(categories),
+    category: z.preprocess((value: typeof categories[number]) => typeof value === 'string' && Object.hasOwn(previousFoodTypes, value) ? previousFoodTypes[value] : value, z.enum(categories)),
     unit: z.enum(units),
     quantity: z
       .string()
@@ -39,7 +44,7 @@ export const donationFormSchema = z
     if (allergens.length > 50 || allergens.some((x) => !x || x.length > 100))
       issue(
         'allergens',
-        'Enter up to 50 comma-separated allergens, each 1–100 characters.',
+        'Enter up to 50 comma-separated allergens, each 1?100 characters.',
       );
   });
 export type FormValues = z.infer<typeof donationFormSchema>;

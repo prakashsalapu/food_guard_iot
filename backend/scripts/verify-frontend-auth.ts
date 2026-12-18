@@ -115,7 +115,9 @@ try {
     );
   }
   stage = 'synthetic fixture';
-  const password = randomBytes(24).toString('base64url');
+  const manualSession = process.env.FG_MANUAL_SESSION === 'yes';
+  const password = manualSession ? process.env.FG_MANUAL_PASSWORD! : randomBytes(24).toString('base64url');
+  if (manualSession && (!password || password.length < 8)) throw new Error('Manual test password required.');
   const hash = await bcrypt.hash(password, 12);
   const accounts: Record<string, string> = {};
   const crossRole = process.env.FG_TEST_GREP?.includes('Phase 7C');
@@ -138,7 +140,8 @@ try {
           ? 'VOLUNTEER'
           : label;
     const id = randomUUID();
-    const email = `${role.toLowerCase()}.${randomUUID()}@example.invalid`;
+    const email = manualSession && ['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER'].includes(label) ? process.env[`FG_MANUAL_${label}_EMAIL`]! : `${role.toLowerCase()}.${randomUUID()}@example.invalid`;
+    if (!email) throw new Error('Manual test email required.');
     accounts[label] = email;
     await admin.query(
       `INSERT INTO "${schema}".users(id,email,password_hash,role,approval,verified_at,policy_accepted_at) VALUES ($1,$2,$3,$4,$5::"Approval",CASE WHEN $5::"Approval"='PENDING' THEN NULL ELSE now() END,now())`,
@@ -173,7 +176,7 @@ try {
       "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('RICE_BIRYANI','DEMO-1','{}',true,now())",
     );
   }
-  if (crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
+  if (manualSession || crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
     await admin.query(
       "INSERT INTO capacities(orphanage_id,unit,maximum) SELECT id,'SERVING',100 FROM users WHERE email=$1",
       [accounts.ORPHANAGE],
@@ -182,6 +185,11 @@ try {
       "UPDATE profiles SET address='Synthetic recipient entrance' WHERE user_id=(SELECT id FROM users WHERE email=$1)",
       [accounts.ORPHANAGE],
     );
+  }
+  if (manualSession) {
+    process.env.IOT_REQUIRED = 'false';
+    process.env.SUPERVISED_DEMO = 'true';
+    await admin.query("UPDATE profiles SET available=true,address=COALESCE(address,'Synthetic test kitchen')");
   }
   process.env.DATABASE_URL = scoped.toString();
   process.env.NODE_ENV = 'test';
@@ -238,6 +246,10 @@ try {
   await admin.end();
   setupClosed = true;
   const frontend = resolve('../frontend');
+  if (manualSession) {
+    console.log(JSON.stringify({manualSessionReady:true, frontend:'http://localhost:5184', schema, accounts:{DONOR:accounts.DONOR,ORPHANAGE:accounts.ORPHANAGE,VOLUNTEER:accounts.VOLUNTEER}, lifetimeMinutes:60}));
+    await new Promise<void>(resolve => { const timer = setTimeout(resolve, 60 * 60 * 1000); process.once('SIGINT', () => { clearTimeout(timer); resolve(); }); process.once('SIGTERM', () => { clearTimeout(timer); resolve(); }); });
+  } else {
   const child = spawn(
     process.execPath,
     [
@@ -264,6 +276,7 @@ try {
       'Browser verification failed; inspect the assertion output.',
     );
   console.log('PASS isolated real-browser verification.');
+  }
 } catch {
   console.error(
     `FAIL browser verification stage: ${stage}. No credentials or database error payloads are logged.`,

@@ -86,7 +86,7 @@ function Editor({ initial }: { initial?: Food }) {
   }, []);
   const defaults = (lot?: Food) => ({
     description: lot?.description ?? '',
-    category: lot?.category ?? 'RICE_BIRYANI',
+    category: lot?.category ?? 'COOKED',
     foodTags: lot?.foodTags ?? [],
     quantity: lot?.quantity ?? '',
     unit: lot?.unit ?? 'SERVING',
@@ -249,8 +249,6 @@ function Editor({ initial }: { initial?: Food }) {
                   required
                 />
               </div>
-              <Field name="allergens" label="Allergens" required maxLength={5050} hint="List known allergens separated by commas. Enter UNKNOWN if unknown, or NONE if none are declared. These declarations do not verify safety." />
-              <Field name="storageHistory" label="Storage history" required maxLength={5000} hint="Describe storage temperatures and history, or explicitly enter UNKNOWN." />
               <fieldset className="food-chip-field">
                 <legend>Food tags</legend>
                 <div className="food-tags">
@@ -335,7 +333,7 @@ function Editor({ initial }: { initial?: Food }) {
               type="submit"
               disabled={busy || !connected || !!imageError || conflict}
             >
-              {busy ? 'Saving…' : base ? 'Save changes' : 'Publish donation'}
+              {busy ? 'Saving...' : base ? 'Save changes' : 'Publish donation'}
             </Button>
           </div>
         </form>

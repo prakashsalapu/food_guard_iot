@@ -361,10 +361,13 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
     setAction(value);
   };
   return (
-    <Card className="volunteer-panel">
-      <h2>Delivery actions</h2>
+    <Card className="volunteer-panel delivery-action-panel">
+      <div className="delivery-action-heading">
+        <span className="delivery-action-icon" aria-hidden="true"><Check size={20} /></span>
+        <h2>Delivery actions</h2>
+      </div>
       {pickup && (
-        <fieldset>
+        <fieldset className="delivery-pickup-checklist">
           <legend>Pickup checklist</legend>
           <label className="volunteer-check">
             <input

@@ -47,3 +47,9 @@ describe('Donation form contract', () => {
     );
   });
 });
+
+it('normalizes the existing pending breakfast form to a supported category', () => {
+  vi.useFakeTimers().setSystemTime(new Date('2026-11-28T10:00:00Z'));
+  try { expect(donationFormSchema.parse({ ...valid, category: 'BREAKFAST_TIFFINS' }).category).toBe('COOKED'); }
+  finally { vi.useRealTimers(); }
+});

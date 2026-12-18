@@ -52,7 +52,7 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
       await tx.capacity.create({ data: { orphanage_id: recipient!.id, unit: 'KG', maximum: '10', reserved: '1' } });
       const food = randomUUID();
       await tx.$executeRaw`INSERT INTO donations(id,donor_id,category,description,quantity,unit,allergens,storage_history,prepared_at,use_by,pickup_point,pickup_address,status)
-        VALUES (${food}::uuid,${donor!.id}::uuid,'RICE_BIRYANI','Supervised rollback test',1,'KG',ARRAY['UNKNOWN'],'Manual inspection required',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',ST_SetSRID(ST_MakePoint(77,12),4326)::geography,'Synthetic pickup','RESERVED')`;
+        VALUES (${food}::uuid,${donor!.id}::uuid,'COOKED','Masala Dosa - QA Test (isolated simulation)',1,'KG',ARRAY['UNKNOWN'],'Manual inspection required',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',ST_SetSRID(ST_MakePoint(77,12),4326)::geography,'Synthetic pickup','RESERVED')`;
       const request = await tx.foodRequest.create({ data: { donation_id: food, orphanage_id: recipient!.id } });
       const job = await tx.delivery.create({ data: { request_id: request.id, donation_id: food, orphanage_id: recipient!.id } });
       fixtureId = job.id;

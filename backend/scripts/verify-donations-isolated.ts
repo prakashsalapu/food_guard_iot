@@ -142,7 +142,7 @@ async function verify() {
       writes.push(await measure('/donations', 'POST', {
         category: 'RICE_BIRYANI', description: 'Isolated timing sample', quantity: '1', unit: 'SERVING',
         preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(),
-        allergens: ['UNKNOWN'], storageHistory: 'Isolated fixture', pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Fixture',
+        pickupPoint: { lat: 12, lng: 77 }, allergens: ['UNKNOWN'], storageHistory: 'Isolated fixture', pickupAddress: 'Fixture',
       }));
     }
     const p95 = (samples: number[]) => [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * .95) - 1];
@@ -248,7 +248,7 @@ async function verify() {
   const unverified = await account('DONOR', 'APPROVED', false); const suspended = await account('DONOR', 'SUSPENDED'); const administrator = await account('ADMIN');
   const input = { category: 'RICE_BIRYANI', description: 'Synthetic vegetable rice', quantity: '12', unit: 'SERVING',
     preparedAt: new Date(Date.now() - 60_000).toISOString(), useBy: new Date(Date.now() + 3600_000).toISOString(),
-    allergens: ['UNKNOWN'], storageHistory: 'Synthetic declared storage', pickupPoint: { lat: 12.123, lng: 77.456 }, pickupAddress: 'Fictional adult pickup' };
+    pickupPoint: { lat: 12.123, lng: 77.456 }, allergens: ['UNKNOWN'], storageHistory: 'Synthetic declared storage', pickupAddress: 'Fictional adult pickup' };
   stage = 'access policies';
   for (const [token, expected] of [[undefined, 401], [pending.token, 201], [unverified.token, 201], [suspended.token, 401],
     [recipient.token, 403], [volunteer.token, 403], [administrator.token, 403]] as const)
