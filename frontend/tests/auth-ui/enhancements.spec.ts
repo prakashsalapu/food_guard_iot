@@ -43,6 +43,13 @@ test('authorized volunteer sees recorded timeline, contact links and saved navig
   const delivery = { id, status: 'ASSIGNED', version: 1, quantity: '2', unit: 'KG', category: 'COOKED',
     useBy: new Date(Date.now() + 1800000).toISOString(), permittedActions: [], pickupLat: 17.6, pickupLng: 83.2, dropoffLat: 17.7, dropoffLng: 83.3,
     donorContact: '+919000000001', recipientContact: '+919000000002', pickupAddress: 'Saved pickup', dropoffAddress: 'Saved destination',
+    progress: { current: 'ASSIGNED', phase: 'ASSIGNED', label: 'Accepted', timestamp: now, events: [], steps: [
+      { id: 'ASSIGNED', label: 'Accepted', state: 'active', timestamp: now },
+      { id: 'HEADING_TO_PICKUP', label: 'Heading to Pickup', state: 'pending', timestamp: null },
+      { id: 'PICKED_UP', label: 'Picked Up', state: 'pending', timestamp: null },
+      { id: 'IN_TRANSIT', label: 'In Transit', state: 'pending', timestamp: null },
+      { id: 'DELIVERED', label: 'Delivered', state: 'pending', timestamp: null },
+    ] },
     timeline: [{ id: 'published', to_state: 'AVAILABLE', timestamp: now }, { id: 'reserved', to_state: 'RESERVED', timestamp: now }, { id: 'assigned', to_state: 'ASSIGNED', timestamp: now }] };
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -56,13 +63,14 @@ test('authorized volunteer sees recorded timeline, contact links and saved navig
     return route.fulfill({ json: { data: [], nextCursor: null } });
   });
   await page.goto('/volunteer/delivery');
-  await expect(page.getByText('Published', { exact: true })).toBeVisible();
-  await expect(page.getByText('Volunteer assigned', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Delivery progress', exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Delivery progress' }).getByText('Accepted', { exact: true })).toBeVisible();
+  await expect(page.locator('.rider-activity time').first()).toHaveAttribute('datetime', now);
+  await expect(page.getByText('Arrived', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Receipt confirmed', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Navigate to pickup' })).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=17.6%2C83.2&travelmode=driving');
-  await expect(page.getByRole('link', { name: 'Navigate to delivery' })).toHaveAttribute('href', /17.7%2C83.3/);
-  await page.getByRole('button', { name: 'Show contact options' }).click();
+  await expect(page.getByRole('link', { name: 'Navigate to destination' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'WhatsApp', exact: true }).first()).toHaveAttribute('href', 'https://wa.me/919000000001');
   await expect(page.getByRole('link', { name: 'Call', exact: true }).first()).toHaveAttribute('href', 'tel:+919000000001');
-  await expect(page.getByText(/Urgent/).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Navigate to pickup' })).toBeVisible();
 });

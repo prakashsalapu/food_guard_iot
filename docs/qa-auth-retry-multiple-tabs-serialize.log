@@ -1,0 +1,15 @@
+Created isolated browser-test schema: fg_frontend_verify_20c6af485f6c
+[WebServer] (node:21660) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:23176) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:25672) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:315:1 › multiple tabs serialize cookie rotation and propagate logout (23.4s)
+
+  1 passed (26.8s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_20c6af485f6c","cleanupVerified":true}

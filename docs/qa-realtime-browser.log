@@ -1,0 +1,37 @@
+Created isolated browser-test schema: fg_frontend_verify_be07df505053
+[WebServer] (node:15216) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:16284) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 1 worker
+
+(node:24264) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 tests\browser\workflow.spec.ts:16:1 › Realtime workflow: three authenticated participants and reconnect recovery (1.1m)
+(node:3920) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 2 tests\browser\workflow.spec.ts:148:1 › Realtime workflow: approval backfills eligible persistent notifications (38.1s)
+
+
+  1) tests\browser\workflow.spec.ts:16:1 › Realtime workflow: three authenticated participants and reconnect recovery 
+
+    Error: page.evaluate: AxiosError: Account changed while the request was in progress.
+        at http://localhost:5184/src/auth/api.ts:192:13
+        at async Axios.request (http://localhost:5184/node_modules/.vite/deps/axios.js?v=2d75d5ad:3778:14)
+        at async eval (eval at evaluate (:370:30), <anonymous>:11:22)
+        at async <anonymous>:381:23
+        at http://localhost:5184/src/auth/api.ts:192:13
+        at async Axios.request (http://localhost:5184/node_modules/.vite/deps/axios.js?v=2d75d5ad:3778:14)
+        at async eval (eval at evaluate (:370:30), <anonymous>:11:22)
+        at async <anonymous>:381:23
+        at command (C:\Users\praka\Documents\webDevelopment\FoodDon\frontend\tests\browser\workflow.spec.ts:7:15)
+        at C:\Users\praka\Documents\webDevelopment\FoodDon\frontend\tests\browser\workflow.spec.ts:93:19
+
+    Error Context: test-results\browser\workflow-Realtime-workflow-732b8-ants-and-reconnect-recovery\error-context.md
+
+  1 failed
+    tests\browser\workflow.spec.ts:16:1 › Realtime workflow: three authenticated participants and reconnect recovery 
+  1 passed (1.9m)
+FAIL browser verification stage: real browser tests. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_be07df505053","cleanupVerified":true}

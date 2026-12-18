@@ -1,0 +1,110 @@
+{"liveCloudinaryCredentialsPresent":true,"outboundImages":"test provider only; live Cloudinary not exercised"}
+{"level":40,"time":1797598672617,"pid":21948,"hostname":"Prakash","requestId":"1d0aeed8-a58f-452e-be1f-f8efcaa9a9c9","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797598672625,"pid":21948,"hostname":"Prakash","requestId":"1d0aeed8-a58f-452e-be1f-f8efcaa9a9c9","method":"POST","route":"unmatched","status":401,"durationMs":78,"msg":"request"}
+{"level":30,"time":1797598679002,"pid":21948,"hostname":"Prakash","requestId":"f18ef1e9-513e-4b59-ba0f-dbd7b988150e","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":6314,"msg":"request"}
+{"level":30,"time":1797598682413,"pid":21948,"hostname":"Prakash","requestId":"8b575f7e-b6b7-4cfe-af00-cf87c315ee85","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":3401,"msg":"request"}
+{"level":40,"time":1797598683029,"pid":21948,"hostname":"Prakash","requestId":"f52fea74-092e-4f72-88ab-2f8c5c0dcd32","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797598683030,"pid":21948,"hostname":"Prakash","requestId":"f52fea74-092e-4f72-88ab-2f8c5c0dcd32","method":"POST","route":"unmatched","status":401,"durationMs":610,"msg":"request"}
+{"level":40,"time":1797598683722,"pid":21948,"hostname":"Prakash","requestId":"e0890238-a1a6-4ecb-b2a2-687b429a0f4f","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598683723,"pid":21948,"hostname":"Prakash","requestId":"e0890238-a1a6-4ecb-b2a2-687b429a0f4f","method":"POST","route":"unmatched","status":403,"durationMs":688,"msg":"request"}
+{"level":40,"time":1797598684428,"pid":21948,"hostname":"Prakash","requestId":"79c55feb-831c-4b7a-b39b-ded337a2268e","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598684429,"pid":21948,"hostname":"Prakash","requestId":"79c55feb-831c-4b7a-b39b-ded337a2268e","method":"POST","route":"unmatched","status":403,"durationMs":703,"msg":"request"}
+{"level":40,"time":1797598685068,"pid":21948,"hostname":"Prakash","requestId":"e57136ef-872d-44d7-bc09-1e3f71657cab","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598685069,"pid":21948,"hostname":"Prakash","requestId":"e57136ef-872d-44d7-bc09-1e3f71657cab","method":"POST","route":"unmatched","status":403,"durationMs":638,"msg":"request"}
+{"level":30,"time":1797598688111,"pid":21948,"hostname":"Prakash","requestId":"b87eae11-6265-4c36-8e88-c3a440de74c0","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":3039,"msg":"request"}
+{"level":30,"time":1797598689153,"pid":21948,"hostname":"Prakash","requestId":"1ed2c8fc-43af-4aaf-8038-7f5e2b7fe249","method":"POST","route":"/","status":400,"durationMs":718,"msg":"request"}
+{"level":30,"time":1797598689854,"pid":21948,"hostname":"Prakash","requestId":"d70d6872-d51b-4d99-bb34-d5f8abf9611f","method":"POST","route":"/","status":400,"durationMs":691,"msg":"request"}
+{"level":30,"time":1797598692209,"pid":21948,"hostname":"Prakash","requestId":"f47bb2e4-aae0-4a62-b99d-63ffe2d36865","method":"POST","route":"/","status":400,"durationMs":2353,"msg":"request"}
+{"level":30,"time":1797598692805,"pid":21948,"hostname":"Prakash","requestId":"305d2a85-b50e-4c70-8f6c-ef3a0927ae7d","method":"POST","route":"/","status":400,"durationMs":589,"msg":"request"}
+{"level":30,"time":1797598695397,"pid":21948,"hostname":"Prakash","requestId":"fabfd329-a6a8-4d1d-b6fa-dbf0f5841925","method":"POST","route":"/","status":400,"durationMs":2588,"msg":"request"}
+{"level":30,"time":1797598698058,"pid":21948,"hostname":"Prakash","requestId":"b25156a7-7500-41dd-94dd-3e31fba9387e","method":"POST","route":"/","status":400,"durationMs":2660,"msg":"request"}
+{"level":30,"time":1797598698878,"pid":21948,"hostname":"Prakash","requestId":"15cf033d-64ba-45fc-aaae-f915fc4b5965","method":"POST","route":"/","status":400,"durationMs":817,"msg":"request"}
+{"level":30,"time":1797598699800,"pid":21948,"hostname":"Prakash","requestId":"ed97cdf7-c371-43bf-b246-d7a9a9c12c96","method":"POST","route":"/","status":400,"durationMs":920,"msg":"request"}
+{"level":30,"time":1797598700398,"pid":21948,"hostname":"Prakash","requestId":"5785e982-bd3d-4e7e-8057-194d86458472","method":"POST","route":"/","status":400,"durationMs":595,"msg":"request"}
+{"level":30,"time":1797598701133,"pid":21948,"hostname":"Prakash","requestId":"8e93ba2c-5369-406e-a543-515100a2905d","method":"POST","route":"/","status":400,"durationMs":732,"msg":"request"}
+{"level":30,"time":1797598701743,"pid":21948,"hostname":"Prakash","requestId":"e22fb3ce-439c-48c7-b0ab-fd713713b692","method":"POST","route":"/","status":400,"durationMs":608,"msg":"request"}
+{"level":30,"time":1797598704186,"pid":21948,"hostname":"Prakash","requestId":"e92ae3c4-7172-4967-be0e-e4c28917136f","method":"POST","route":"/","status":409,"durationMs":2440,"msg":"request"}
+{"level":30,"time":1797598707835,"pid":21948,"hostname":"Prakash","requestId":"b9e13d04-ba42-4eb2-bb08-23cf939a3068","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":3646,"msg":"request"}
+{"level":40,"time":1797598710116,"pid":21948,"hostname":"Prakash","requestId":"23ed77aa-0b8b-4c81-adeb-06766aa5c504","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598710117,"pid":21948,"hostname":"Prakash","requestId":"23ed77aa-0b8b-4c81-adeb-06766aa5c504","method":"GET","route":"/:id","status":403,"durationMs":2279,"msg":"request"}
+{"level":40,"time":1797598712293,"pid":21948,"hostname":"Prakash","requestId":"5de8fd42-35d8-4579-9df4-2ca75a439184","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598712293,"pid":21948,"hostname":"Prakash","requestId":"5de8fd42-35d8-4579-9df4-2ca75a439184","method":"PATCH","route":"/:id","status":403,"durationMs":2173,"msg":"request"}
+{"level":40,"time":1797598714787,"pid":21948,"hostname":"Prakash","requestId":"3d612d57-caaa-42d6-92f6-84b7ee136355","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598714788,"pid":21948,"hostname":"Prakash","requestId":"3d612d57-caaa-42d6-92f6-84b7ee136355","method":"POST","route":"/:id/cancel","status":403,"durationMs":2493,"msg":"request"}
+{"level":40,"time":1797598717423,"pid":21948,"hostname":"Prakash","requestId":"b0c2869a-fad8-45d2-962c-16d1a8453df2","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598717424,"pid":21948,"hostname":"Prakash","requestId":"b0c2869a-fad8-45d2-962c-16d1a8453df2","method":"GET","route":"/:id/history","status":403,"durationMs":2634,"msg":"request"}
+{"level":30,"time":1797598719674,"pid":21948,"hostname":"Prakash","requestId":"9ead5864-c786-4226-a5e1-05261760f737","method":"GET","route":"/:id","status":404,"durationMs":2249,"msg":"request"}
+{"level":30,"time":1797598722328,"pid":21948,"hostname":"Prakash","requestId":"aaae6b25-bc94-4a13-bd97-3320de938e4d","method":"PATCH","route":"/:id","status":409,"durationMs":2651,"msg":"request"}
+{"level":30,"time":1797598727346,"pid":21948,"hostname":"Prakash","requestId":"c20df0f2-aa7e-461f-8042-afbdd9c9daad","method":"PATCH","route":"/api/v1/donations/:id","status":200,"durationMs":5014,"msg":"request"}
+{"level":30,"time":1797598731628,"pid":21948,"hostname":"Prakash","requestId":"1f11761b-51ae-4e93-8c89-77aa9ed76551","method":"PATCH","route":"/api/v1/donations/:id","status":200,"durationMs":4275,"msg":"request"}
+{"level":30,"time":1797598732276,"pid":21948,"hostname":"Prakash","requestId":"27f202ca-d760-4cac-8db1-1ec828884937","method":"PATCH","route":"/:id","status":409,"durationMs":4920,"msg":"request"}
+{"level":30,"time":1797598734456,"pid":21948,"hostname":"Prakash","requestId":"a2a46add-f6c0-4a63-9851-1086de9cf9cb","method":"PATCH","route":"/:id","status":400,"durationMs":2177,"msg":"request"}
+{"level":30,"time":1797598736568,"pid":21948,"hostname":"Prakash","requestId":"67e0fdae-586b-4677-99c9-39e9707630c7","method":"PATCH","route":"/:id","status":400,"durationMs":2108,"msg":"request"}
+{"level":30,"time":1797598739718,"pid":21948,"hostname":"Prakash","requestId":"7e8c5f96-483e-4cca-b9c7-6680640b9943","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":3148,"msg":"request"}
+{"level":30,"time":1797598741494,"pid":21948,"hostname":"Prakash","requestId":"27f7f54b-8c68-45ef-a037-47aca820b33a","method":"GET","route":"/api/v1/donations/","status":200,"durationMs":1772,"msg":"request"}
+{"level":30,"time":1797598743244,"pid":21948,"hostname":"Prakash","requestId":"ba5365f8-f498-4a04-ad99-39a36d6a9c76","method":"GET","route":"/api/v1/donations/","status":200,"durationMs":1749,"msg":"request"}
+{"level":30,"time":1797598744993,"pid":21948,"hostname":"Prakash","requestId":"79831575-8900-4f15-8029-f4b0a2cac792","method":"GET","route":"/api/v1/donations/","status":200,"durationMs":1748,"msg":"request"}
+{"level":30,"time":1797598747146,"pid":21948,"hostname":"Prakash","requestId":"3cb46597-2b7a-4a02-86e3-99e240c668cb","method":"GET","route":"/api/v1/donations/","status":200,"durationMs":2150,"msg":"request"}
+{"level":30,"time":1797598747741,"pid":21948,"hostname":"Prakash","requestId":"54c8ee29-a040-41be-973f-834aa325f469","method":"GET","route":"/","status":400,"durationMs":593,"msg":"request"}
+{"level":30,"time":1797598748420,"pid":21948,"hostname":"Prakash","requestId":"fa625561-2f4d-4fd8-9dc3-8c46e1e1e409","method":"GET","route":"/","status":400,"durationMs":676,"msg":"request"}
+{"level":30,"time":1797598750980,"pid":21948,"hostname":"Prakash","requestId":"6e3e69ff-400c-4b31-a9fd-bf635cf15d44","method":"GET","route":"/api/v1/donations/:id/history","status":200,"durationMs":2558,"msg":"request"}
+{"level":30,"time":1797598752728,"pid":21948,"hostname":"Prakash","requestId":"37a7a767-462e-4ded-84fc-28c5facdaed4","method":"GET","route":"/api/v1/donations/summary","status":200,"durationMs":1746,"msg":"request"}
+{"level":30,"time":1797598756225,"pid":21948,"hostname":"Prakash","requestId":"9d8ec40e-22c0-48a5-ad56-39c1b7de6364","method":"GET","route":"/api/v1/donations/","status":200,"durationMs":2043,"msg":"request"}
+{"level":30,"time":1797598758080,"pid":21948,"hostname":"Prakash","requestId":"063ca8bf-8b10-428e-8708-adb685cacb75","method":"GET","route":"/api/v1/donations/","status":200,"durationMs":1849,"msg":"request"}
+{"level":30,"time":1797598760012,"pid":21948,"hostname":"Prakash","requestId":"145360bb-36c0-4ae1-ad03-de2e8d55261e","method":"GET","route":"/api/v1/donations/","status":200,"durationMs":1929,"msg":"request"}
+{"level":30,"time":1797598761861,"pid":21948,"hostname":"Prakash","requestId":"9f9c63d3-5200-47f0-b87a-9f46a3fcd876","method":"GET","route":"/api/v1/donations/","status":200,"durationMs":1846,"msg":"request"}
+{"level":30,"time":1797598764544,"pid":21948,"hostname":"Prakash","requestId":"4b4f8890-8f32-4efc-96e3-61a8adf4764f","method":"GET","route":"/api/v1/donations/:id/history","status":200,"durationMs":2679,"msg":"request"}
+{"level":30,"time":1797598767169,"pid":21948,"hostname":"Prakash","requestId":"9a06bd8a-c400-4017-b816-ee0322e847c7","method":"GET","route":"/api/v1/donations/:id/history","status":200,"durationMs":2622,"msg":"request"}
+{"level":30,"time":1797598769611,"pid":21948,"hostname":"Prakash","requestId":"205da285-48c4-4cc3-8283-3fb8efa7d5d7","method":"GET","route":"/api/v1/donations/:id/history","status":200,"durationMs":2440,"msg":"request"}
+{"level":30,"time":1797598772084,"pid":21948,"hostname":"Prakash","requestId":"93635708-fc17-4c7c-a1c7-29264a498bc1","method":"GET","route":"/api/v1/donations/:id/history","status":200,"durationMs":2470,"msg":"request"}
+{"level":30,"time":1797598774657,"pid":21948,"hostname":"Prakash","requestId":"ba7a47f1-d622-43d1-8a4d-69b1426366a4","method":"GET","route":"/api/v1/donations/:id/history","status":200,"durationMs":2570,"msg":"request"}
+{"level":40,"time":1797598782477,"pid":21948,"hostname":"Prakash","requestId":"3afeb697-0e94-44f6-9fa8-2da7e6ebad55","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598782478,"pid":21948,"hostname":"Prakash","requestId":"3afeb697-0e94-44f6-9fa8-2da7e6ebad55","method":"POST","route":"/","status":403,"durationMs":3001,"msg":"request"}
+{"level":30,"time":1797598787456,"pid":21948,"hostname":"Prakash","requestId":"009fa9f6-338a-4a87-a023-5a0523443866","method":"PATCH","route":"/api/v1/donations/:id","status":200,"durationMs":4973,"msg":"request"}
+{"level":40,"time":1797598794305,"pid":21948,"hostname":"Prakash","requestId":"891e14fa-a0a7-413f-8377-1cdad5036894","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797598794306,"pid":21948,"hostname":"Prakash","requestId":"891e14fa-a0a7-413f-8377-1cdad5036894","method":"GET","route":"/:id","status":403,"durationMs":2137,"msg":"request"}
+{"level":30,"time":1797598796468,"pid":21948,"hostname":"Prakash","requestId":"1781469e-82f5-4f5c-ba1c-24b709c67900","method":"GET","route":"/:id","status":503,"durationMs":2157,"msg":"request"}
+{"level":30,"time":1797598816026,"pid":21948,"hostname":"Prakash","requestId":"71f9087a-7065-48e9-bdd9-ec46a0a1e2c0","method":"POST","route":"/","status":503,"durationMs":2450,"msg":"request"}
+{"level":30,"time":1797598816643,"pid":21948,"hostname":"Prakash","requestId":"52d5ba2a-6f73-4ee9-b23e-22ab70aa4df2","method":"POST","route":"/","status":415,"durationMs":608,"msg":"request"}
+{"level":30,"time":1797598817278,"pid":21948,"hostname":"Prakash","requestId":"b1c324a0-05b2-427f-b93b-54c0161a663a","method":"POST","route":"/","status":415,"durationMs":630,"msg":"request"}
+{"level":30,"time":1797598817925,"pid":21948,"hostname":"Prakash","requestId":"68501996-eed9-400d-b718-f0fa7d65d554","method":"POST","route":"/","status":400,"durationMs":644,"msg":"request"}
+{"level":30,"time":1797598818591,"pid":21948,"hostname":"Prakash","requestId":"a053d169-1cb0-40b0-81ff-b25bcdecc01a","method":"POST","route":"/","status":400,"durationMs":661,"msg":"request"}
+{"level":30,"time":1797598819430,"pid":21948,"hostname":"Prakash","requestId":"2d18e6fe-9030-4c16-a24b-283becd004be","method":"POST","route":"/","status":413,"durationMs":821,"msg":"request"}
+{"level":30,"time":1797598822915,"pid":21948,"hostname":"Prakash","requestId":"ac977f6c-5187-4be5-bd6c-1366123b406f","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":3482,"msg":"request"}
+{"level":30,"time":1797598827954,"pid":21948,"hostname":"Prakash","requestId":"1af3d66c-16ab-45ec-9675-2f5f0d9f2aa0","method":"PATCH","route":"/:id","status":409,"durationMs":2606,"msg":"request"}
+{"level":30,"time":1797598836889,"pid":21948,"hostname":"Prakash","requestId":"62c93bfa-82bc-4602-9805-cf3fd90bba28","method":"POST","route":"/api/v1/donations/:id/cancel","status":200,"durationMs":8929,"msg":"request"}
+{"level":30,"time":1797598841579,"pid":21948,"hostname":"Prakash","requestId":"6201c76f-db77-4c75-b122-a4935dcf5c58","method":"GET","route":"/api/v1/donations/:id","status":200,"durationMs":2792,"msg":"request"}
+{"level":30,"time":1797598844157,"pid":21948,"hostname":"Prakash","requestId":"c25a20ed-14f1-4f49-a26e-b3af55105e44","method":"POST","route":"/:id/cancel","status":409,"durationMs":2230,"msg":"request"}
+{"level":30,"time":1797598846310,"pid":21948,"hostname":"Prakash","requestId":"3a1a604a-afef-4d96-b8d5-340949731614","method":"PATCH","route":"/:id","status":409,"durationMs":2146,"msg":"request"}
+{"level":30,"time":1797598849094,"pid":21948,"hostname":"Prakash","requestId":"660621d7-bed1-4816-a71b-b27588f3d605","method":"POST","route":"/:id/cancel","status":409,"durationMs":2440,"msg":"request"}
+{"level":30,"time":1797598851859,"pid":21948,"hostname":"Prakash","requestId":"5a3c608d-2940-4a40-8111-a1802a95fb32","method":"PATCH","route":"/:id","status":409,"durationMs":2762,"msg":"request"}
+{"level":30,"time":1797598854849,"pid":21948,"hostname":"Prakash","requestId":"300136ba-c6bb-4eed-b653-4b41b899cacf","method":"POST","route":"/:id/cancel","status":409,"durationMs":2461,"msg":"request"}
+{"level":30,"time":1797598857390,"pid":21948,"hostname":"Prakash","requestId":"9697444e-1359-471b-95c1-880160b22448","method":"PATCH","route":"/:id","status":409,"durationMs":2537,"msg":"request"}
+{"level":30,"time":1797598860228,"pid":21948,"hostname":"Prakash","requestId":"1aa556f9-0ef0-4efd-bd97-4a0708aa6747","method":"POST","route":"/:id/cancel","status":409,"durationMs":2475,"msg":"request"}
+{"level":30,"time":1797598863942,"pid":21948,"hostname":"Prakash","requestId":"89a8d9d7-0f8d-486e-9e28-f4cc1ea0657c","method":"PATCH","route":"/:id","status":409,"durationMs":3709,"msg":"request"}
+{"level":30,"time":1797598867597,"pid":21948,"hostname":"Prakash","requestId":"6c6bdc37-4d68-482a-88ad-8dfb4fa366e8","method":"POST","route":"/:id/cancel","status":409,"durationMs":3125,"msg":"request"}
+{"level":30,"time":1797598870088,"pid":21948,"hostname":"Prakash","requestId":"ce93cb50-95b8-4dd0-89e0-7a665fe2a533","method":"PATCH","route":"/:id","status":409,"durationMs":2486,"msg":"request"}
+{"level":30,"time":1797598874182,"pid":21948,"hostname":"Prakash","requestId":"5533d149-f79d-4cf7-bb30-75d7e86eb05e","method":"POST","route":"/api/v1/donations/:id/cancel","status":200,"durationMs":4091,"msg":"request"}
+{"level":30,"time":1797598877853,"pid":21948,"hostname":"Prakash","requestId":"b10cf0f5-5ac0-48ce-8905-91432dd57f21","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":3666,"msg":"request"}
+{"level":50,"time":1797598898322,"pid":21948,"hostname":"Prakash","requestId":"c193d080-cac1-4338-b224-5a83da8e7d1a","errorType":"PrismaClientKnownRequestError","errorCode":"P1017","msg":"request failed"}
+{"level":30,"time":1797598898353,"pid":21948,"hostname":"Prakash","requestId":"c193d080-cac1-4338-b224-5a83da8e7d1a","method":"GET","route":"/","status":500,"durationMs":20160,"msg":"request"}
+node:events:496
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: read ECONNRESET
+    at TCP.onStreamRead (node:internal/stream_base_commons:216:20)
+Emitted 'error' event on Client instance at:
+    at Client._handleErrorEvent (C:\Users\praka\Documents\webDevelopment\FoodDon\backend\node_modules\pg\lib\client.js:422:10)
+    at Connection.emit (node:events:518:28)
+    at Socket.reportStreamError (C:\Users\praka\Documents\webDevelopment\FoodDon\backend\node_modules\pg\lib\connection.js:59:12)
+    at Socket.emit (node:events:518:28)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  errno: -4077,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+
+Node.js v22.17.0

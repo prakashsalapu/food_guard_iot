@@ -12,6 +12,10 @@ const id = (req: Request) => z.uuid().parse(req.params.id).toLowerCase();
 const user = (res: Response) => res.locals.principal!;
 const trace = (res: Response) => res.locals.requestId!;
 const key = (req: Request) => keySchema.parse(req.get('Idempotency-Key'));
+export const summary: RequestHandler = async (req, res) => {
+  empty.parse(req.query);
+  res.json({ data: await service.dashboardSummary(user(res)) });
+};
 export const availability: RequestHandler = async (req, res) => {
   res.json({
     data: await service.availability(user(res), s.availability.parse(req.body)),

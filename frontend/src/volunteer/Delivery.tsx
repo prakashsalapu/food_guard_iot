@@ -3,7 +3,7 @@ import { DeliveryProgress, DeliveryContact, NavigationButtons, DeliveryStageNoti
 import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { useEffect, useRef, useState } from 'react';
 import { contactLinks, navigationLink } from '../deliveries/links';
-import { useRoadRoute } from '../deliveries/roadRoute';
+import { arrivalEstimate, useRoadRoute } from '../deliveries/roadRoute';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -189,12 +189,11 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
   const [now, setNow] = useState(Date.now());
   const accepted = d.progress?.steps.find(step => step.id === 'ASSIGNED')?.timestamp;
   useEffect(() => {
-    if (!accepted) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [accepted]);
+  }, []);
   const elapsed = accepted && Number.isFinite(Date.parse(accepted)) ? Math.max(0, Math.floor((now - Date.parse(accepted)) / 60000)) : null;
-  const eta = route.data?.source === 'volunteer' && route.data.calculatedAt && Number.isFinite(Date.parse(route.data.calculatedAt)) ? new Date(Date.parse(route.data.calculatedAt) + route.data.durationSeconds * 1000) : null;
+  const eta = d.status === 'HOLD' ? null : arrivalEstimate(route.data, now);
   const pickupNavigation = navigationLink(d.pickupLat, d.pickupLng);
   const destinationNavigation = navigationLink(d.dropoffLat, d.dropoffLng);
   const progress = d.progress;
@@ -208,10 +207,10 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
       <div className="rider-use-by">Use by <time dateTime={d.useBy}>{localTime(d.useBy)}</time> <ExpiryCountdown useBy={d.useBy} /></div>
     </Card>
     {!d.iotRequired && <div className="rider-safety" role="status"><strong>Manual safety check required</strong><span>IoT monitoring is unavailable. Inspect the food and packaging during this supervised delivery.</span></div>}
-    {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.holdReason || 'An administrator must review and resume this delivery.'}</span></div>}
+    {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.holdReason || 'Safety review and an authorized resolution are required before delivery can resume.'}</span></div>}
     <Card className="rider-progress-card"><div className="rider-section-heading"><div><span className="rider-eyebrow">YOUR JOURNEY</span><h2>Delivery progress</h2></div><strong>{d.status === 'PICKED_UP' ? 'Picked Up' : progress?.label ?? label(d.status)}</strong></div>
       <DeliveryStageNotice delivery={d} />
-      {progress ? <ol className="rider-steps">{progress.steps.flatMap(step => step.id === 'DELIVERED' ? [{ id: 'ARRIVED', label: 'Arrived', state: 'pending' as const }, step] : [step]).map((step, index) => <li key={step.id} className={`rider-step is-${step.state}`} aria-current={step.state === 'active' || (step.state === 'blocked' && step.id === progress.phase) ? 'step' : undefined}><span>{step.state === 'completed' ? <Check size={17} aria-hidden="true" /> : index + 1}</span><strong>{step.id === 'HEADING_TO_PICKUP' && step.state === 'completed' ? 'Headed to pickup' : step.label}</strong></li>)}</ol> : <p>Detailed progress unavailable.</p>}
+      {progress ? <ol className="rider-steps" aria-label="Delivery progress">{progress.steps.map((step, index) => <li key={step.id} className={`rider-step is-${step.state}`} aria-current={step.state === 'active' || (step.state === 'blocked' && step.id === progress.phase) ? 'step' : undefined}><span>{step.state === 'completed' ? <Check size={17} aria-hidden="true" /> : index + 1}</span><strong>{step.id === 'HEADING_TO_PICKUP' && step.state === 'completed' ? 'Headed to pickup' : step.label}</strong></li>)}</ol> : <p>Detailed progress unavailable.</p>}
       <p className="rider-muted">Arrival is not recorded separately for this delivery.</p>
     </Card>
     <Tracking id={d.id} pickupAt={d.pickupAt} allowed={d.progressStatus === 'HEADING_TO_PICKUP' || ['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status)} pickup={d.pickupLat === undefined || d.pickupLng === undefined ? undefined : { lat: d.pickupLat, lng: d.pickupLng }} destination={d.dropoffLat === undefined || d.dropoffLng === undefined ? undefined : { lat: d.dropoffLat, lng: d.dropoffLng }} />
@@ -399,7 +398,7 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
       )}
       {d.status === 'HOLD' && (
         <p role="status">
-          On hold. An administrator must review and resume this delivery.
+          On hold. Safety review and an authorized resolution are required before delivery can resume.
         </p>
       )}
       <div className="volunteer-actions">

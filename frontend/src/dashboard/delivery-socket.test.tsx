@@ -12,7 +12,7 @@ import { keys, type Job } from '../volunteer/api';
 const connection = vi.hoisted(() => ({ defaults: { baseURL: 'http://127.0.0.1' } }));
 vi.mock('../auth/api', () => ({ accountClient: { defaults: connection.defaults, get: async () => ({ data: { data: { items: [], unread: 0 } } }) }, apiError: () => ({ message: 'Unavailable' }), refreshSession: vi.fn() }));
 vi.mock('../pwa/push', () => ({ pushConfigured: false, enablePush: vi.fn(), listenPush: vi.fn() }));
-vi.mock('../deliveries/roadRoute', () => ({ useRoadRoute: () => ({ data: undefined }) }));
+vi.mock('../deliveries/roadRoute', async importOriginal => ({ ...await importOriginal<object>(), useRoadRoute: () => ({ data: undefined }) }));
 const backendRequire = createRequire(resolve('../backend/package.json'));
 const { Server } = backendRequire('socket.io') as { Server: new (http: ReturnType<typeof createServer>, options: { path: string; cors: { origin: string } }) => { once: (name: string, fn: () => void) => void; emit: (name: string, event: object) => void; close: (fn: () => void) => void } };
 afterEach(() => { cleanup(); useAuth.setState({ user: null, accessToken: null }); vi.unstubAllEnvs(); });
@@ -40,7 +40,7 @@ it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)('%s summary updates over a
     await screen.findByText('Socket delivery');
     status = 'IN_TRANSIT';
     act(() => { socket.emit('delivery-updated', { deliveryId: 'test-delivery', eventId: 'transit' }); });
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In transit').closest('li')?.dataset.state).toBe('current'));
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In Transit').closest('li')?.dataset.state).toBe('current'));
     status = 'DELIVERED';
     act(() => { socket.emit('delivery-updated', { deliveryId: 'test-delivery', eventId: 'complete' }); });
     await screen.findByText('No active deliveries');

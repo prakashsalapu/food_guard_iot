@@ -16,14 +16,25 @@ if (process.env.PHASE4B_TEST_SCHEMA_APPROVED !== 'yes')
 // Each group starts a fresh API process with its normal in-memory rate limiter.
 // This keeps the suite within the real limits without disabling or changing them.
 if (!process.env.FG_TEST_GREP) {
+  const failedGroups: string[] = [];
   for (const group of [
-    'registration, pending',
+    'registration, dashboard',
     'login, correct dashboard',
     'invalid login, protected',
     'profile update, password',
     'actual cookie CSRF',
     'multiple tabs serialize',
-    'account approval and suspension',
+    'email verification and suspension',
+    'Startup reliability: fresh mobile',
+    'Startup reliability: independent simultaneous',
+    'Startup reliability: slow bootstrap',
+    'Startup reliability: logout network',
+    'Startup reliability: refresh limits',
+    'workspace mobile navigation',
+    'admin user list',
+    'phase5 responsive',
+    'phase5 unavailable',
+    'phase5 settings',
     'orphanage profile capacity',
   ]) {
     const child = spawn(
@@ -37,12 +48,10 @@ if (!process.env.FG_TEST_GREP) {
       },
     );
     const [code] = await once(child, 'exit');
-    if (code !== 0) process.exit(1);
+    if (code !== 0) failedGroups.push(group);
   }
-  console.log(
-    'PASS all Phase 4B browser groups with unchanged API rate limits.',
-  );
-  process.exit(0);
+  console.log(JSON.stringify({ authBrowserGroups: failedGroups.length ? 'FAIL' : 'PASS', failedGroups }));
+  process.exit(failedGroups.length ? 1 : 0);
 }
 const configured = process.env.DATABASE_URL;
 if (!configured) throw new Error('DATABASE_URL is required.');
@@ -53,6 +62,9 @@ if (
   )
 )
   throw new Error('Production-labelled target is not allowed.');
+const project = target.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/)?.[1]
+  ?? decodeURIComponent(target.username).split('.').at(-1);
+if (project !== 'vywwmvcnctkjmctrzdxl') throw new Error('Verified development database required.');
 const schema = `fg_frontend_verify_${randomBytes(6).toString('hex')}`;
 const scoped = new URL(configured);
 scoped.searchParams.set('schema', schema);
@@ -62,9 +74,10 @@ scoped.searchParams.set(
 );
 const adminConnection = {
   connectionString: configured,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 30000,
 };
 const admin = new pg.Client(adminConnection);
+admin.on('error', () => { console.error('Isolated browser fixture database connection interrupted.'); });
 let setupClosed = false;
 let created = false;
 let fixturesReady = false;
@@ -82,6 +95,8 @@ try {
     identity.rows[0]?.name,
     decodeURIComponent(target.pathname.slice(1)),
   );
+  const extensions = await admin.query<{ ready: boolean }>("SELECT count(*)=2 AS ready FROM pg_extension WHERE extname IN ('postgis','btree_gist')");
+  assert.equal(extensions.rows[0]?.ready, true, 'Required extensions must already exist; tests do not modify shared schemas.');
   stage = 'isolated schema migration';
   await admin.query(`CREATE SCHEMA "${schema}"`);
   created = true;
@@ -126,7 +141,7 @@ try {
     const email = `${role.toLowerCase()}.${randomUUID()}@example.invalid`;
     accounts[label] = email;
     await admin.query(
-      `INSERT INTO "${schema}".users(id,email,password_hash,role,approval,verified_at,policy_accepted_at) VALUES ($1,$2,$3,$4,$5,now(),now())`,
+      `INSERT INTO "${schema}".users(id,email,password_hash,role,approval,verified_at,policy_accepted_at) VALUES ($1,$2,$3,$4,$5::"Approval",CASE WHEN $5::"Approval"='PENDING' THEN NULL ELSE now() END,now())`,
       [
         id,
         email,
@@ -136,7 +151,7 @@ try {
       ],
     );
     await admin.query(
-      `INSERT INTO "${schema}".profiles(user_id,display_name,adult_contact,service_point) VALUES ($1,$2,'Synthetic adult contact',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`,
+      `INSERT INTO "${schema}".profiles(user_id,display_name,adult_contact,service_point) VALUES ($1,$2,'9000000000',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`,
       [id, `Synthetic ${role}`],
     );
   }
@@ -155,7 +170,7 @@ try {
   if (crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
     process.env.DEVICE_ENVIRONMENT = 'SIMULATED';
     await admin.query(
-      "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('COOKED','DEMO-1','{}',true,now())",
+      "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('RICE_BIRYANI','DEMO-1','{}',true,now())",
     );
   }
   if (crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
@@ -172,7 +187,18 @@ try {
   process.env.NODE_ENV = 'test';
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
   process.env.FRONTEND_ORIGIN = 'http://localhost:5184';
+  process.env.CLOUDINARY_CLOUD_NAME = 'qa-fixture';
+  process.env.CLOUDINARY_API_KEY = 'qa-fixture';
+  process.env.CLOUDINARY_API_SECRET = 'qa-fixture';
+  process.env.CLOUDINARY_ASSET_FOLDER = 'foodguard/development/e2e';
   const { app, logger } = await import('../src/app.js');
+  // The isolated browser runner owns this media transport fixture. No external
+  // provider account or application asset is written by a regression run.
+  const assets = new Map<string, Buffer>();
+  const { cloudinaryProvider } = await import('../src/donations/photos.js');
+  cloudinaryProvider.upload = async (key, buffer) => { assets.set(key, buffer); };
+  cloudinaryProvider.destroy = async key => { assets.delete(key); };
+  cloudinaryProvider.download = async key => { const bytes = assets.get(key); if (!bytes) throw new Error('Fixture image missing'); return bytes; };
   logger.level = process.env.FG_PROFILE_DB === 'yes' ? 'info' : 'error';
   disconnect = (await import('../src/database/client.js')).disconnectDatabase;
   stage = 'API startup';
@@ -265,7 +291,7 @@ try {
         for (const photo of photos.rows) {
           assert.equal(
             photo.private_asset_key,
-            `foodguard/donations/${photo.id}`,
+            `foodguard/development/e2e/${photo.id}`,
           );
           try {
             const { cloudinaryProvider } =
@@ -281,7 +307,8 @@ try {
         }
       }
       await cleanup.query(`DROP SCHEMA "${schema}" CASCADE`);
-      console.log('Removed isolated browser-test schema:', schema);
+      assert.equal((await cleanup.query('SELECT 1 FROM pg_namespace WHERE nspname=$1',[schema])).rowCount,0);
+      console.log(JSON.stringify({ schema, cleanupVerified: true }));
     } finally {
       await cleanup.end();
     }

@@ -57,3 +57,34 @@ FG_PROFILE_DB=yes enables query durations without query parameters, transaction 
 The monitored three-session browser assertions passed through DELIVERED and refresh recovery with a ten-connection test pool. Test-only GPS timestamps come from the database clock. The fixture server supplies CORS for its authenticated evaluated-reading and captured-mail endpoints. The run subsequently reported a worker shutdown timeout, so the enclosing command exited unsuccessfully. The transient DNS failure during cleanup was recovered and the generated schema was removed. Keep this command-level failure visible until worker shutdown has been diagnosed.
 
 The latest benchmark completed twenty samples without other database test workloads. Its p95 results were 2,383 ms for inbox and 4,399 ms for publication. These exceeded the earlier measurements. Query timings and read-only EXPLAIN ANALYZE evidence in PROGRESS.md document network variability and the spatial index used.
+
+
+## December 2026 QA defect regression
+
+Use only the verified non-production development project. The isolated runners confirm the database name, generate unique `fg_*_verify_*` schemas, load synthetic fixtures into that schema and verify its removal afterward. Never point these commands at application records or reset a database. Required PostgreSQL extensions must already exist. `.env.e2e.local` is ignored by Git; retain its verified database URLs locally. Runners generate synthetic JWT secrets, users, cookies and device data. The browser runner uses an in-memory media transport; monitored handover captures test email and uses evaluated telemetry fixtures without enabling MQTT.
+
+Local backend tests need `NODE_ENV=test`, a synthetic `JWT_SECRET` of at least 32 characters, and synthetic loopback `DATABASE_URL`/`DIRECT_URL` values. Set `IOT_REQUIRED=true`; only the explicit supervised child test uses `IOT_REQUIRED=false` with `SUPERVISED_DEMO=true`. These overrides belong to test processes and never change production configuration. Run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build` in frontend and backend. Windows sandbox execution must permit esbuild, Node test workers and Edge child processes.
+
+Remote commands run from backend with `node --env-file=.env.e2e.local --import tsx` followed by the runner below. Opt-in flags authorize only temporary-schema fixtures; keep `DATABASE_POOL_MAX=10` fixed for comparable runs.
+
+- `scripts/verify-donations-isolated.ts --qa-defects`, with `PHASE6A_TEST_SCHEMA_APPROVED=yes`: concurrent keyed publication/image upload, deliberately destroyed committed HTTP response, mismatched payload, separate publication, 125 equal-timestamp notifications, cursor precision, ownership and read operations.
+- `scripts/verify-donations-isolated.ts`, with `PHASE6A_TEST_SCHEMA_APPROVED=yes`: full donation integration.
+- `scripts/verify-donations-isolated.ts --allocation-only`, with `PHASE6B_TEST_SCHEMA_APPROVED=yes`: reservation and capacity races.
+- `scripts/verify-donations-isolated.ts --deliveries`, with `PHASE7A_TEST_SCHEMA_APPROVED=yes`, `IOT_REQUIRED=true` and `DEVICE_ENVIRONMENT=SIMULATED`: delivery state, pairing, holds, OTP, privacy and replay.
+- `scripts/verify-donations-isolated.ts --constraints`, with `PHASE6A_TEST_SCHEMA_APPROVED=yes`: database constraints inside the generated schema.
+- `scripts/verify-donations-isolated.ts --manual-browser`, with `PHASE6A_TEST_SCHEMA_APPROVED=yes`: explicitly supervised four-role rollback test; the runner starts its own Vite server on 5190. The test refuses public-schema fixtures. Tiles and routes are controlled fixtures.
+- `scripts/verify-frontend-auth.ts`, with `PHASE4B_TEST_SCHEMA_APPROVED=yes` and a chosen `FG_TEST_GREP`: real authenticated browser tests on 5084/5184. `Autonomous monitored custody` uses three participant sessions without an admin session; `Phase 7C` uses four independent role contexts.
+- `scripts/verify-auth-isolated.ts`, with `PHASE4_TEST_SCHEMA_APPROVED=yes`: authentication HTTP/database integration; `--google` adds synthetic provider-verification fixtures.
+
+Local browser commands from frontend:
+
+- `npx playwright test --config tests/homepage/playwright.config.ts`
+- `npx playwright test --config tests/auth-ui/playwright.config.ts`
+- `npx playwright test --config tests/performance/playwright.config.ts`
+
+The public, role-dashboard and profile checks cover 320, 375, 390, 440, 768, 1024 and 1440px. Contrast checks cover visible text on flat CSS backgrounds; image/gradient surfaces still require visual review. Edge fixtures cover long names, 4,750-character descriptions, long storage history, 999,999,999 kg, session restoration and delayed responses. Existing UI cases cover empty, pending, offline and failed requests.
+
+The performance suite serves production bundles, uses five cold contexts per width (390/1440), and records LCP, CLS session windows and event timing. `FG_PERF_BASELINE=yes` selects a temporary committed-source bundle in `.qa-baseline-dist`; remove that directory after comparison. It is an unthrottled local lab test, not field INP or a production network measurement. API benchmarks use 20 sequential inbox/publication pairs; raw profiling separates pool acquisition and transaction duration, while individual driver timings include database network latency. Do not label those driver durations as pure SQL execution or claim improvements from target failures.
+
+
+Final execution results and remaining failed commands are in QA_DEFECT_REPORT.md and qa-regression-results.json. Auth browser case recovery is tracked separately in qa-auth-retry-results.json and qa-donor-registration-final.log so the original failed enclosing command is retained. The final volunteer task regression covers retained cached data after a denied eligibility refresh. The full workflow remains failed until a later end-to-end run verifies that final fix. qa-cleanup-check.json confirms no attributable schema remained; an unattributed namespace is preserved rather than deleted.

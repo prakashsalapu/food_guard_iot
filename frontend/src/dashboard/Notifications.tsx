@@ -1,7 +1,7 @@
 import { successToastVisible, useSuccessToast } from '../components/ui/feedback';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Bell, BellOff, CheckCheck, X, RefreshCw } from 'lucide-react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -10,7 +10,7 @@ import { useAuth } from '../auth/store';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
 
 const notification = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
-const inbox = z.object({ data: z.object({ items: z.array(notification), unread: z.number() }) });
+const inbox = z.object({ data: z.object({ items: z.array(notification), unread: z.number(), nextCursor: z.string().nullable().default(null) }) });
 type Item = z.infer<typeof notification>;
 const title = (kind: string) => (({ DONATION_AVAILABLE: 'Food available nearby', DONATION_RESERVED: 'Food reserved', DELIVERY_AVAILABLE: 'Delivery task nearby', 'delivery-updated': 'Delivery updated', delivery_claimed: 'Volunteer assigned', pickup: 'Food picked up', receipt: 'Delivery completed', reject: 'Delivery rejected' }) as Record<string, string>)[kind] ?? kind.replaceAll('_', ' ').replaceAll('-', ' ');
 function path(item: Item, role: string) {
@@ -27,7 +27,6 @@ const workflowQueries = new Set(['notifications', 'admin-notifications', 'admin-
 export function Notifications() {
   const user = useAuth(s => s.user);
   const userId = useAuth(s => s.user?.id);
-  const token = useAuth(s => s.accessToken);
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [toast, setToast] = useState('');
@@ -84,61 +83,82 @@ export function Notifications() {
     setToast(message);
     toastTimer.current = window.setTimeout(() => setToast(''), 4500);
   }, []);
-  const q = useQuery({ queryKey: ['private', 'notifications'], queryFn: async () => inbox.parse((await accountClient.get('/notifications')).data).data, enabled: !!user, refetchInterval: 30000 });
+  const q = useInfiniteQuery({ queryKey: ['private', 'notifications'], initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => inbox.parse((await accountClient.get('/notifications', { params: { cursor: pageParam } })).data).data,
+    getNextPageParam: page => page.nextCursor ?? undefined, enabled: !!user, refetchInterval: 30000 });
+  const items = [...new Map(q.data?.pages.flatMap(page => page.items).map(item => [item.id, item]) ?? []).values()];
+  const firstPage = q.data?.pages[0];
   useEffect(() => {
     if (!userId || !q.data) return;
     const previous = known.current;
-    if (previous?.userId === userId && q.data.items.some(item => !previous.ids.has(item.id) && (!item.eventId || !liveEvents.current.has(item.eventId)))) {
+    if (previous?.userId === userId && q.data.pages[0].items.some(item => !previous.ids.has(item.id) && (!item.eventId || !liveEvents.current.has(item.eventId)))) {
       // REST inbox polling must also recover discovery when live transport is down.
       void cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && query.queryKey[1] !== 'notifications' && workflowQueries.has(String(query.queryKey[1]).toLowerCase()) });
     }
-    if (previous?.userId === userId && q.data.items.some(item => !item.readAt && !previous.ids.has(item.id)))
+    if (previous?.userId === userId && q.data.pages[0].items.some(item => !item.readAt && !previous.ids.has(item.id)))
       showToast('New FoodGuard update');
     // Reconcile the durable inbox after live events, reconnects and fallback
     // polling. Repeated socket events and read-state changes cannot repeat toasts.
     const ids = previous?.userId === userId ? previous.ids : new Set<string>();
-    for (const item of q.data.items) ids.add(item.id);
+    for (const item of q.data.pages[0].items) ids.add(item.id);
     known.current = { userId, ids };
   }, [q.data, userId, showToast, cache]);
   const mark = useMutation({ onError: (error) => showToast(apiError(error).message), mutationFn: (id: string) => accountClient.patch(`/notifications/${id}`, { read: true }), onSuccess: async (_response, id) => {
     await cache.cancelQueries({ queryKey: ['private', 'notifications'] });
-    cache.setQueryData<z.infer<typeof inbox>['data']>(['private', 'notifications'], old => old && ({ items: old.items.map(item => item.id === id ? { ...item, readAt: new Date().toISOString() } : item), unread: Math.max(0, old.unread - (old.items.some(item => item.id === id && !item.readAt) ? 1 : 0)) }));
+    cache.setQueryData<InfiniteData<z.infer<typeof inbox>['data']>>(['private', 'notifications'], old => old && ({ ...old, pages: old.pages.map(page => ({ ...page, items: page.items.map(item => item.id === id ? { ...item, readAt: new Date().toISOString() } : item) })) }));
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
   } });
   const all = useMutation({ onError: (error) => showToast(apiError(error).message), mutationFn: () => accountClient.post('/notifications/read-all'), onSuccess: async () => {
     await cache.cancelQueries({ queryKey: ['private', 'notifications'] });
-    cache.setQueryData<z.infer<typeof inbox>['data']>(['private', 'notifications'], old => old && ({ items: old.items.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })), unread: 0 }));
+    cache.setQueryData<InfiniteData<z.infer<typeof inbox>['data']>>(['private', 'notifications'], old => old && ({ ...old, pages: old.pages.map(page => ({ ...page, unread: 0, items: page.items.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })) })) }));
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
   } });
   useEffect(() => {
     // Production builds supply the API rewrite's backend origin for sockets.
-    if (!token || !userId) return;
+    if (!userId) return;
     const socketOrigin = import.meta.env.VITE_SOCKET_URL || new URL(
       accountClient.defaults.baseURL!, window.location.origin,
     ).origin;
-    const socket = io(socketOrigin, { path: '/api/socket.io', auth: { accessToken: token },
+    const socket = io(socketOrigin, { path: '/api/socket.io', auth: (callback) => callback({ accessToken: useAuth.getState().accessToken }),
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
+    let connectedToken = useAuth.getState().accessToken;
     let refreshing: Promise<void> | undefined;
     let refreshAgain = false;
-    const refresh = () => {
+    let recoverAll = false;
+    const changedDeliveries = new Set<string>();
+    const refresh = (deliveryId?: string) => {
+      if (deliveryId) changedDeliveries.add(deliveryId);
+      else recoverAll = true;
       refreshAgain = true;
       if (refreshing) return;
       refreshing = (async () => {
         while (refreshAgain && !disposed) {
           refreshAgain = false;
-          await cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'private' && workflowQueries.has(String(query.queryKey[1]).toLowerCase()) }, { cancelRefetch: false });
+          const recovery = recoverAll;
+          const ids = new Set(changedDeliveries);
+          recoverAll = false;
+          changedDeliveries.clear();
+          await cache.invalidateQueries({ predicate: query => {
+            const key = query.queryKey;
+            if (key[0] !== 'private' || !workflowQueries.has(String(key[1]).toLowerCase())) return false;
+            if (recovery) return true;
+            // Delivery transitions refresh lists, totals, capacity and this
+            // delivery's details. Other delivery details and maps stay cached.
+            if (key[1] === 'volunteer') return key[2] === 'list' || key[2] === 'summary' || key.some(part => ids.has(String(part)));
+            return ['notifications', 'admin-notifications', 'admin-overview', 'admin', 'food', 'profile', 'profile-donations', 'donor', 'orphanage'].includes(String(key[1]).toLowerCase());
+          } }, { cancelRefetch: false });
         }
       })().finally(() => { refreshing = undefined; if (refreshAgain && !disposed) refresh(); });
     };
-    const deliveryEvent = (event?: { eventId?: string }) => {
+    const deliveryEvent = (event?: { eventId?: string; deliveryId?: string }) => {
       if (event?.eventId) {
         if (liveEvents.current.has(event.eventId)) return;
         if (liveEvents.current.size >= 1000) liveEvents.current.clear();
         liveEvents.current.add(event.eventId);
       }
-      refresh();
+      refresh(event?.deliveryId);
     };
-    socket.on('connect', () => { socketAuthRetries.current = 0; refresh(); });
+    socket.on('connect', () => { connectedToken = useAuth.getState().accessToken; socketAuthRetries.current = 0; refresh(); });
     socket.on('notification-created', deliveryEvent);
     socket.on('donation-updated', deliveryEvent);
     // Socket.IO does not automatically reconnect after middleware rejection or
@@ -151,7 +171,11 @@ export function Notifications() {
       const delay = 1000 * 2 ** socketAuthRetries.current;
       socketAuthRetries.current += 1;
       retry = window.setTimeout(() => {
-        void refreshSession().then(() => { if (!disposed) socket.connect(); })
+        // HTTP may already have rotated the session while the server was
+        // disconnecting the old socket. Reuse that token before rotating again.
+        const currentToken = useAuth.getState().accessToken;
+        const authenticate = currentToken && currentToken !== connectedToken ? Promise.resolve() : refreshSession();
+        void authenticate.then(() => { if (!disposed) socket.connect(); })
           .catch(() => { if (!disposed && useAuth.getState().user?.id === userId) authenticateAgain(); });
       }, delay);
     };
@@ -169,11 +193,12 @@ export function Notifications() {
       if (Date.now() - (cache.getQueryState(routeKey)?.dataUpdatedAt ?? 0) >= 15000)
         void cache.invalidateQueries({ queryKey: routeKey });
     });
-    window.addEventListener('focus', refresh);
-    return () => { disposed = true; window.clearTimeout(retry); window.removeEventListener('focus', refresh); socket.disconnect(); };
-  }, [token, userId, cache, showToast]);
+    const recover = () => refresh();
+    window.addEventListener('focus', recover);
+    return () => { disposed = true; window.clearTimeout(retry); window.removeEventListener('focus', recover); socket.disconnect(); };
+  }, [userId, cache, showToast]);
   if (!user) return null;
-  const unread = q.data?.unread ?? 0;
+  const unread = firstPage?.unread ?? 0;
   const close = () => { setOpen(false); trigger.current?.focus(); };
   return (
     <div className="fg-notifications" ref={root}>
@@ -196,8 +221,8 @@ export function Notifications() {
           <div className="fg-notification-list" aria-busy={q.isPending}>
             {q.isError && <div className="fg-notification-empty"><p role="alert">{apiError(q.error).message}</p><button type="button" onClick={() => void q.refetch()}><RefreshCw size={15} /> Retry</button></div>}
             {q.isPending && <div className="fg-notification-empty" role="status">Loading notifications…</div>}
-            {!q.isError && q.data?.items.length === 0 && <div className="fg-notification-empty"><span className="fg-notification-empty-icon"><BellOff size={25} /></span><strong>No notifications yet</strong></div>}
-            {q.data?.items.map(item => (
+            {!q.isError && items.length === 0 && <div className="fg-notification-empty"><span className="fg-notification-empty-icon"><BellOff size={25} /></span><strong>No notifications yet</strong></div>}
+            {items.map(item => (
               <button type="button" key={item.id} className={`fg-notification-row ${item.readAt ? '' : 'unread'}`} onClick={() => {
                 if (!item.readAt) mark.mutate(item.id);
                 setOpen(false); navigate(path(item, user.role));
@@ -207,6 +232,7 @@ export function Notifications() {
                 {!item.readAt && <span className="fg-notification-dot" aria-label="Unread" />}
               </button>
             ))}
+            {q.hasNextPage && <button type="button" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{q.isFetchingNextPage ? 'Loading older notifications…' : 'Load older notifications'}</button>}
           </div>
         </section>
       )}

@@ -1,0 +1,15 @@
+Created isolated browser-test schema: fg_frontend_verify_9c832156bd84
+[WebServer] (node:15456) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:18456) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2868) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:131:3 › DONOR registration, dashboard and reload restoration (12.5s)
+
+  1 passed (15.8s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_9c832156bd84","cleanupVerified":true}

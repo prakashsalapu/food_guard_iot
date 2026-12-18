@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Job } from '../volunteer/api';
 import { DeliverySummary, DeliverySummaryList, isCurrentDelivery } from './DeliverySummary';
-vi.mock('./roadRoute', () => ({ useRoadRoute: () => ({ data: undefined }) }));
+vi.mock('./roadRoute', async importOriginal => ({ ...await importOriginal<object>(), useRoadRoute: () => ({ data: undefined }) }));
 const date = Date.parse('2026-12-17T12:00:00Z');
 const job = (status: Job['status'], useBy = new Date(date + 3600000).toISOString()): Job => ({ id: status, status, useBy, category: 'COOKED', description: status, quantity: '2', unit: 'KG', version: 1, distanceM: null, createdAt: new Date(date).toISOString() });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -23,18 +23,18 @@ it('closes the dashboard summary at its declared deadline without a socket event
 });
 it('animates the same stage elements from actual status updates and uses exact volunteer IDs', () => {
   const view = render(<MemoryRouter><DeliverySummary delivery={job('ASSIGNED')} role="volunteer" now={date} /></MemoryRouter>);
-  const step = within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In transit').closest('li');
+  const step = within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In Transit').closest('li');
   expect(step?.dataset.state).toBe('pending');
   view.rerender(<MemoryRouter><DeliverySummary delivery={{ ...job('IN_TRANSIT'), id: 'ASSIGNED' }} role="volunteer" now={date} /></MemoryRouter>);
-  expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In transit').closest('li')).toBe(step);
+  expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In Transit').closest('li')).toBe(step);
   expect(step?.dataset.state).toBe('current');
-  expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('Picked up').closest('li')?.dataset.state).toBe('completed');
+  expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('Picked Up').closest('li')?.dataset.state).toBe('completed');
   expect(screen.getByRole('link', { name: 'Track Delivery' }).getAttribute('href')).toBe('/volunteer/delivery?id=ASSIGNED');
 });
 it('keeps legitimate holds blocked and never pulses them as moving', () => {
   const held = { ...job('HOLD'), progress: { current: 'HOLD', phase: 'IN_TRANSIT', label: 'On Hold', timestamp: null, steps: [], events: [] } };
   const { container } = render(<MemoryRouter><DeliverySummary delivery={held} role="orphanage" now={date} /></MemoryRouter>);
-  expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In transit').closest('li')?.dataset.state).toBe('blocked');
+  expect(within(screen.getByRole('list', { name: 'Delivery progress' })).getByText('In Transit').closest('li')?.dataset.state).toBe('blocked');
   expect(container.querySelector('[data-state="current"]')).toBeNull();
   expect(screen.getByText('ETA: Paused for safety review')).toBeTruthy();
 });

@@ -137,3 +137,14 @@ Authenticated operational users can GET `/api/v1/notifications` for their latest
 The assigned volunteer posts to the existing delivery endpoints in order: claim, heading, pickup and transit. Each uses an Idempotency-Key. Heading records a milestone within ASSIGNED. Pickup validates the checklist, packaging, device and applicable rule in monitored mode. Transit accepts a valid PICKED_UP delivery. The recipient requests a receipt code and submits the inspected full-lot quantity, unit and OTP. Completion rechecks telemetry, expiry and unresolved critical alerts. An administrator can investigate a HOLD and submit a documented resolution and resume after all blockers clear.
 
 The donor donation list now includes pickupAddress for the authenticated owner's lots. Nearby discovery retains its existing location redaction. No database migration is required.
+
+
+## QA corrections: publication, inbox and dashboard contracts
+
+`POST /donations` and `POST /photos` accept `Idempotency-Key` (the existing allocation key format). Keys are scoped to the authenticated actor and route. Matching validated payloads replay the original 201 result; a changed payload returns 409 `IDEMPOTENCY_CONFLICT`. The lock, retained result and database effects share a transaction. Photo retries reuse the provider asset and publication retries do not repeat audits or notifications. The browser keeps its key, payload and uploaded image through an uncertain response. An omitted header retains legacy one-request/one-publication behavior; retrying clients must send a stable key. Separate intentional publications use new keys. No schema change is required.
+
+`GET /notifications?limit=50&cursor=...` returns `{data:{items,unread,nextCursor}}`. Limit is 1-100. Cursors preserve the descending `(created_at,id)` boundary at PostgreSQL microsecond precision. Unread counts cover the whole owned inbox, independent of page size. Existing individual-read and read-all routes retain their authorization and idempotent behavior.
+
+`GET /deliveries/summary` returns authenticated, role-scoped `{data:{active,activeRequests,completed,categories,activity}}`. Categories contain `{category,count}` for completed deliveries; activity contains six UTC calendar months with `{name,pickups,deliveries}` based on recorded pickup/completion timestamps. The existing `GET /donations/summary` preserves its status/unit totals; `?groupBy=category` returns `{data:[{category,count}]}`. Historical record endpoints remain cursor paginated. Dashboard and profile previews request one bounded page rather than collecting history.
+
+Allergens are donor declarations. `UNKNOWN` means information is unavailable or incomplete; `NONE` means none are declared, without certifying safety. Known allergens can coexist with `UNKNOWN`; `NONE` cannot coexist with other declarations. Storage history remains editable, retained and visible in details. Missing data is displayed as unknown.

@@ -177,10 +177,10 @@
   place-items: center;
   width: 32px;
   height: 36px;
-  color: #059669;
+  color: #047857;
 }
 .home-brand-period {
-  color: #059669;
+  color: #047857;
   margin-left: -7px;
 }
 .home-desktop-nav {
@@ -310,7 +310,7 @@
   display: block;
 }
 .home-hero-copy h1 span:last-child {
-  color: #059669;
+  color: #047857;
 }
 .home-hero-description {
   font-size: 15px;
@@ -334,10 +334,10 @@
   gap: 9px;
   margin-top: 26px;
   font-size: 11px;
-  color: #6c7b73;
+  color: #475e50;
 }
 .home-hero-micro svg {
-  color: #059669;
+  color: #047857;
 }
 .home-hero-visual {
   position: relative;
@@ -354,7 +354,7 @@
 }
 .home-visual-overline > span:last-child {
   margin-left: auto;
-  color: #73897e;
+  color: #475e50;
 }
 .home-hero-window {
   border: 1px solid #d3dfd8;
@@ -373,7 +373,7 @@
   background: #fff;
   border-bottom: 1px solid #e8ede9;
   padding: 0 15px;
-  color: #7a8880;
+  color: #475e50;
   font-size: 8px;
 }
 .home-window-dots {
@@ -400,7 +400,7 @@
 .home-preview-heading small {
   font-size: 7px;
   letter-spacing: 0.13em;
-  color: #738579;
+  color: #475e50;
 }
 .home-preview-heading h3 {
   font-size: 16px;
@@ -515,7 +515,7 @@
   display: block;
   font-size: 6px;
   letter-spacing: 0.12em;
-  color: #7b7969;
+  color: #475e50;
 }
 .home-floating-donation strong {
   font-size: 11px;
@@ -528,7 +528,7 @@
   align-items: center;
   gap: 4px;
   font-size: 8px;
-  color: #6a7c70;
+  color: #475e50;
 }
 .home-floating-device {
   position: absolute;
@@ -548,7 +548,7 @@
   display: grid;
   place-items: center;
   background: #e7f5ee;
-  color: #059669;
+  color: #047857;
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -600,7 +600,7 @@
 }
 .home-capabilities small {
   font-size: 7px;
-  color: #607568;
+  color: #475e50;
   background: #e7efe9;
   padding: 2px 4px;
   border-radius: 2px;
@@ -772,7 +772,7 @@
 }
 .home-network-node small {
   font-size: 10px;
-  color: #748579;
+  color: #475e50;
   margin-top: 4px;
 }
 .home-network-center > span {
@@ -788,11 +788,11 @@
 }
 .home-network-caption > span {
   margin: 0 10px;
-  color: #94b59e;
+  color: #475e50;
 }
 .home-network-caption > small {
   font-size: 10px;
-  color: #7e8d83;
+  color: #475e50;
 }
 .home-workflow-grid {
   display: grid;
@@ -822,10 +822,10 @@
 .home-step-number {
   font-size: 11px;
   padding-top: 3px;
-  color: #8a9c8f;
+  color: #475e50;
 }
 .is-selected .home-step-number {
-  color: #059669;
+  color: #047857;
 }
 .home-steps > button strong {
   font-size: 14px;
@@ -845,7 +845,7 @@
   max-width: 370px;
 }
 .home-steps > button > svg {
-  color: #059669;
+  color: #047857;
   margin-top: 3px;
 }
 .home-step-visual {
@@ -866,7 +866,7 @@
   justify-content: space-between;
   font-size: 8px;
   letter-spacing: 0.12em;
-  color: #67795e;
+  color: #475e50;
 }
 .home-workflow-orbit {
   height: 235px;
@@ -906,7 +906,7 @@
 }
 .home-step-visual-copy > p {
   font-size: 9px;
-  color: #6e8064;
+  color: #475e50;
   line-height: 1.8;
 }
 .home-step-visual-copy > h3 {
@@ -929,7 +929,7 @@
 .home-step-visual > small {
   text-align: center;
   font-size: 8px;
-  color: #6e8064;
+  color: #475e50;
 }
 .home-features {
   background: #f8faf9;
@@ -1020,7 +1020,7 @@
   display: block;
   font-size: 7px;
   letter-spacing: 0.06em;
-  color: #80907e;
+  color: #475e50;
 }
 .home-mini-lot strong {
   display: block;
@@ -1032,7 +1032,7 @@
   align-items: center;
   gap: 6px;
   font-size: 9px;
-  color: #6c7f70;
+  color: #475e50;
 }
 .home-mini-status {
   margin-left: auto;
@@ -1065,7 +1065,7 @@
   padding: 9px 0;
 }
 .home-mini-task svg {
-  color: #059669;
+  color: #047857;
 }
 .home-open-circle {
   width: 13px;
@@ -1101,12 +1101,12 @@
   margin-left: auto;
   font-size: 14px;
   font-weight: 500;
-  color: #849786;
+  color: #475e50;
 }
 .home-feature-monitoring > small {
   display: block;
   font-size: 8px;
-  color: #647d69;
+  color: #475e50;
   margin-top: 7px;
 }
 .home-mini-progress {
@@ -1123,7 +1123,7 @@
 }
 .home-mini-progress span {
   font-size: 8px;
-  color: #64826c;
+  color: #475e50;
 }
 .home-mini-history {
   margin-top: 22px;
@@ -1135,7 +1135,7 @@
   align-items: center;
   gap: 7px;
   font-size: 10px;
-  color: #6b7e6e;
+  color: #475e50;
   margin: 15px 0;
 }
 .home-mini-roles {
@@ -1149,12 +1149,12 @@
   border-radius: 3px;
   padding: 4px 8px;
   font-size: 8px;
-  color: #7b7964;
+  color: #475e50;
   background: #faf9f4;
 }
 .home-section-footnote {
   text-align: center;
-  color: #7a897e;
+  color: #475e50;
   font-size: 10px;
   margin-top: 25px;
 }
@@ -1391,7 +1391,7 @@
   font-size: 11px;
   padding: 10px 25px;
   border-radius: 4px;
-  color: #728075;
+  color: #475e50;
   transition:
     background 0.2s,
     color 0.2s;
@@ -1504,7 +1504,7 @@
 .home-demo-topline {
   display: flex;
   justify-content: space-between;
-  color: #7a8c7f;
+  color: #475e50;
   font-size: 8px;
   margin-bottom: 24px;
 }
@@ -1514,7 +1514,7 @@
 }
 .home-demo-content > p {
   font-size: 10px;
-  color: #7a8a7d;
+  color: #475e50;
   margin-top: 7px;
 }
 .home-demo-summary {
@@ -1616,7 +1616,7 @@
   margin: 17px 0;
 }
 .home-demo-activity > p > svg {
-  color: #059669;
+  color: #047857;
 }
 .home-demo-activity > small {
   display: flex;
@@ -1628,7 +1628,7 @@
 .home-demo-content > .home-demo-disclaimer {
   font-size: 8px;
   margin-top: 17px;
-  color: #7f907f;
+  color: #475e50;
 }
 .home-roles {
   background: #f8faf9;
@@ -1656,7 +1656,7 @@
 }
 .home-role-top > span {
   font-size: 9px;
-  color: #99a79d;
+  color: #475e50;
 }
 .home-role > p:first-of-type {
   font-size: 10px;
@@ -1670,7 +1670,7 @@
 }
 .home-role > p:last-of-type {
   font-size: 12px;
-  color: #758278;
+  color: #475e50;
   line-height: 1.9;
   margin-bottom: 26px;
 }
@@ -1688,7 +1688,7 @@
 }
 .home-role > small {
   font-size: 8px;
-  color: #839083;
+  color: #475e50;
   margin-top: 4px;
 }
 .home-tracking-grid {
@@ -1704,7 +1704,7 @@
 .home-tracking-grid > div:first-child > p:not(.home-kicker) {
   font-size: 13px;
   line-height: 1.9;
-  color: #758278;
+  color: #475e50;
   max-width: 420px;
 }
 .home-lifecycle {
@@ -1774,7 +1774,7 @@
 }
 .home-tracking-preview-top > span:last-child {
   font-size: 8px;
-  color: #879481;
+  color: #475e50;
 }
 .home-map-detailed {
   height: 345px;
@@ -1801,12 +1801,12 @@
 .home-tracking-info small {
   display: block;
   font-size: 8px;
-  color: #889982;
+  color: #475e50;
   margin-top: 4px;
 }
 .home-tracking-preview > p {
   padding: 12px 20px;
-  color: #8b9888;
+  color: #475e50;
   font-size: 8px;
 }
 .home-faq {
@@ -1820,7 +1820,7 @@
 }
 .home-faq-grid > div:first-child > p:last-child {
   font-size: 13px;
-  color: #758278;
+  color: #475e50;
   line-height: 1.8;
   margin-top: 22px;
 }
@@ -1875,7 +1875,7 @@
   line-height: 1.15;
 }
 .home-final h2 span {
-  color: #059669;
+  color: #047857;
 }
 .home-final .home-kicker {
   font-size: 9px;
@@ -1937,7 +1937,7 @@
   min-height: 24px;
 }
 .home-footer-top nav a:hover {
-  color: #059669;
+  color: #047857;
 }
 .home-footer-bottom {
   border-top: 1px solid #e4eae5;
@@ -3185,7 +3185,7 @@
 .foodguard-home h1, .foodguard-home h2, .foodguard-home h3 { font-weight: 700; }
 .home-header, .home-header.is-scrolled, .home-mobile-menu { background: #fffef9; border-color: #e5e4d6; }
 .home-brand, .home-text-link, .home-final h2 { color: #0c4d32; }
-.home-brand-icon, .home-brand-period, .home-kicker, .home-feature > svg, .home-feature-icon { color: #15803d; }
+.home-brand-icon, .home-brand-period, .home-kicker, .home-feature > svg, .home-feature-icon { color: #166534; }
 .home-dot, .home-desktop-nav a[aria-current]:after { background: #15803d; }
 .home-button { background: #15803d; border-radius: 8px; font-weight: 650; gap: 8px; }
 .home-button:hover { background: #126c34; transform: none; box-shadow: none; }
@@ -3211,7 +3211,7 @@
 .home-impact-art .home-kicker, .home-impact-words, .home-impact-art-bottom { color: #fffef9; }
 .home-technology { background: #093b29; }
 .home-final { background: #eaf5ed; }
-.home-final h2 span { color: #15803d; }
+.home-final h2 span { color: #166534; }
 .home-final-mark { display: none; }
 .home-footer { background: #fffef9; }
 .home-footer-top nav a { min-height: 44px; font-size: 13px; }
@@ -3302,7 +3302,7 @@
 .home-footer .home-brand-icon svg { width: 31px; height: 31px; }
 .home-footer-top > .home-footer-about > p { color: #fff4d6; font-size: 14px; line-height: 1.7; max-width: 360px; }
 .home-footer-top > .home-footer-about > .home-footer-motto { display: inline-block; padding: 6px 12px; border-radius: 8px; background: #fff4d6; color: #0d281c; font-size: 12px; font-weight: 700; }
-.home-footer-motto span { color: #d97706; padding: 0 3px; }
+.home-footer-motto span { color: #92400e; padding: 0 3px; }
 .home-footer-top nav { gap: 6px; min-width: 0; }
 .home-footer-top nav strong { color: #96F503; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 12px; }
 .home-footer-top nav strong::after { display: none; }
@@ -3319,4 +3319,10 @@
   .home-footer-top nav strong { margin-bottom: 4px; }
   .home-footer-top nav a { min-height: 32px; white-space: normal; }
   .home-footer-bottom { line-height: 1.6; }
+}
+
+/* Keep secondary text legible while preserving the green visual palette. */
+.foodguard-home :where(a, button, summary):focus-visible { outline-color: #064e3b; }
+@media (pointer: coarse) {
+  .foodguard-home :where(a, button, summary) { min-height: 44px; }
 }

@@ -5,6 +5,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { fixtureMapTiles } from '../registration';
 
 const expect = assertions.configure({ timeout: 25000 });
 const api = 'http://localhost:5084/api/v1';
@@ -17,16 +18,16 @@ test.skip(
   'Use the isolated backend browser runner.',
 );
 
-async function login(page: Page, role: 'ADMIN' | 'DONOR' | 'ORPHANAGE') {
-  await page.goto('/login');
-  await page.getByLabel('Email address', { exact: true }).fill(accounts[role]);
+async function login(page: Page, role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER') {
+  await page.goto(role === 'ADMIN' ? '/admin/login' : '/login');
+  await page.getByLabel(role === 'ADMIN' ? 'Admin email' : 'Email address', { exact: true }).fill(accounts[role]);
   await page
     .getByLabel('Password', { exact: true })
     .fill(process.env.FG_TEST_PASSWORD!);
   const response = page.waitForResponse(
     (r) => r.url() === api + '/auth/login' && r.request().method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: role === 'ADMIN' ? 'Sign in to administration' : 'Sign in', exact: true }).click();
   const result = await response;
   expect(result.status()).toBe(200);
   await expect(page).toHaveURL('/' + role.toLowerCase() + '/dashboard');
@@ -46,14 +47,14 @@ test('Phase 7C donor tracking, recipient handover and device registry', async ({
 }) => {
   test.setTimeout(300000);
   const contexts = await Promise.all(
-    Array.from({ length: 3 }, () =>
+    Array.from({ length: 4 }, () =>
       browser.newContext({
         baseURL: 'http://localhost:5184',
         viewport: { width: 320, height: 800 },
       }),
     ),
   );
-  const [admin, donor, org] = await Promise.all(
+  const [admin, donor, org, rider] = await Promise.all(
     contexts.map((context) => context.newPage()),
   );
   async function send(
@@ -75,6 +76,8 @@ test('Phase 7C donor tracking, recipient handover and device registry', async ({
     return status === 204 ? undefined : (await r.json()).data;
   }
   try {
+    await Promise.all([admin, donor, org, rider].map(fixtureMapTiles));
+    await login(rider, 'VOLUNTEER');
     await login(admin, 'ADMIN');
     await login(donor, 'DONOR');
     await login(org, 'ORPHANAGE');
@@ -120,7 +123,7 @@ test('Phase 7C donor tracking, recipient handover and device registry', async ({
     await expect(admin.getByText('Enabled', { exact: true })).toBeVisible();
 
     const lot = await send(donorJwt, '/donations', 201, {
-      category: 'COOKED',
+      category: 'RICE_BIRYANI',
       description: 'Cross-role fixture',
       quantity: '4',
       unit: 'SERVING',
@@ -173,6 +176,9 @@ test('Phase 7C donor tracking, recipient handover and device registry', async ({
       undefined,
       'DELETE',
     );
+    await send(volunteer, job + '/heading', 200, {});
+    await rider.goto('/volunteer/delivery?id=' + reservation.deliveryId);
+    await expect(rider.getByRole('list', { name: 'Delivery progress' }).getByText('Heading to Pickup', { exact: true })).toBeVisible();
     await send(volunteer, job + '/pickup', 200, {
       checklist: { identityChecked: true, packagingInspected: true },
       packagingCondition: 'INTACT',
@@ -196,14 +202,10 @@ test('Phase 7C donor tracking, recipient handover and device registry', async ({
     await donor.route('https://tile.openstreetmap.org/**', (route) =>
       route.abort(),
     );
-    await donor.goto('/donor/donations/' + lot.id);
-    await donor
-      .getByRole('link', { name: 'View delivery', exact: true })
-      .click();
+    await donor.goto('/donor/deliveries/' + reservation.deliveryId);
     await expect(
-      donor.getByText('Synthetic VOLUNTEER', { exact: true }),
+      donor.getByText('Assigned volunteer: Synthetic VOLUNTEER', { exact: true }),
     ).toBeVisible();
-    await donor.getByRole('button', { name: 'Show map' }).click();
     await expect(
       donor.getByRole('link', { name: 'OpenStreetMap contributors' }),
     ).toBeVisible();
@@ -238,7 +240,7 @@ test('Phase 7C donor tracking, recipient handover and device registry', async ({
     ).toBeVisible();
     await org.goto('/admin/devices');
     await expect(org).toHaveURL('/unauthorized');
-    for (const page of [admin, donor, org])
+    for (const page of [admin, donor, org, rider])
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

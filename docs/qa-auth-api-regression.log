@@ -1,0 +1,71 @@
+{"level":30,"time":1797599096321,"pid":20348,"hostname":"Prakash","requestId":"0f9b7f8c-6ce3-47cf-85f4-6f2fda08c3e5","method":"POST","route":"unmatched","status":307,"durationMs":39,"msg":"request"}
+{"level":30,"time":1797599096347,"pid":20348,"hostname":"Prakash","requestId":"35b2a80a-748e-4d80-8b5d-38a733fd3c0e","method":"POST","route":"/register","status":400,"durationMs":13,"msg":"request"}
+{"level":30,"time":1797599096359,"pid":20348,"hostname":"Prakash","requestId":"9b2aff1a-1f2c-400a-8c6d-20e9e328e1f7","method":"POST","route":"unmatched","status":307,"durationMs":1,"msg":"request"}
+{"level":30,"time":1797599100405,"pid":20348,"hostname":"Prakash","requestId":"cb8d74ee-e1e4-4fe7-afdb-12d508f075b4","method":"POST","route":"/api/v1/auth/register","status":201,"durationMs":4043,"msg":"request"}
+{"level":30,"time":1797599102547,"pid":20348,"hostname":"Prakash","requestId":"7682e7aa-14b3-45ea-a3cf-0d6ba7f3c816","method":"POST","route":"/api/v1/auth/register","status":201,"durationMs":2135,"msg":"request"}
+{"level":30,"time":1797599104993,"pid":20348,"hostname":"Prakash","requestId":"c01d5fc6-f7cd-4d6d-a07d-c38c1ec9ba66","method":"POST","route":"/api/v1/auth/register","status":201,"durationMs":2439,"msg":"request"}
+{"level":30,"time":1797599106389,"pid":20348,"hostname":"Prakash","requestId":"0e539c19-7e7b-4405-86f4-a2ec1e994172","method":"POST","route":"/api/v1/auth/register","status":202,"durationMs":1390,"msg":"request"}
+{"level":40,"time":1797599109285,"pid":20348,"hostname":"Prakash","requestId":"ab3d1fe8-d47c-49d5-9b63-ba2f4edfe39d","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599109286,"pid":20348,"hostname":"Prakash","requestId":"ab3d1fe8-d47c-49d5-9b63-ba2f4edfe39d","method":"POST","route":"/login","status":401,"durationMs":868,"msg":"request"}
+{"level":40,"time":1797599109979,"pid":20348,"hostname":"Prakash","requestId":"911fa395-03e2-4eba-8159-ce0f9064838c","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599109980,"pid":20348,"hostname":"Prakash","requestId":"911fa395-03e2-4eba-8159-ce0f9064838c","method":"POST","route":"/login","status":401,"durationMs":687,"msg":"request"}
+{"level":30,"time":1797599111070,"pid":20348,"hostname":"Prakash","requestId":"28f83d0c-9573-4203-b9c4-8a7c9c126f0b","method":"POST","route":"/api/v1/auth/login","status":200,"durationMs":1075,"msg":"request"}
+{"level":30,"time":1797599112227,"pid":20348,"hostname":"Prakash","requestId":"d0a79ccf-5456-40dc-a204-a4ec782d572c","method":"GET","route":"/api/v1/me/","status":200,"durationMs":681,"msg":"request"}
+{"level":40,"time":1797599112234,"pid":20348,"hostname":"Prakash","requestId":"59993214-b0d0-4a66-bfa5-0675d4f642e1","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599112234,"pid":20348,"hostname":"Prakash","requestId":"59993214-b0d0-4a66-bfa5-0675d4f642e1","method":"GET","route":"unmatched","status":401,"durationMs":3,"msg":"request"}
+{"level":40,"time":1797599112239,"pid":20348,"hostname":"Prakash","requestId":"6bb3e26e-cf83-45a4-b8b1-ec13aafdb300","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599112240,"pid":20348,"hostname":"Prakash","requestId":"6bb3e26e-cf83-45a4-b8b1-ec13aafdb300","method":"GET","route":"unmatched","status":401,"durationMs":2,"msg":"request"}
+{"level":40,"time":1797599112544,"pid":20348,"hostname":"Prakash","requestId":"26728bfc-2d37-4abe-b1c7-c8d87cdd03ec","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797599112545,"pid":20348,"hostname":"Prakash","requestId":"26728bfc-2d37-4abe-b1c7-c8d87cdd03ec","method":"POST","route":"/refresh","status":403,"durationMs":303,"msg":"request"}
+{"level":30,"time":1797599115022,"pid":20348,"hostname":"Prakash","requestId":"6b174a78-a745-4979-bd99-877275714ce1","method":"POST","route":"/api/v1/auth/refresh","status":200,"durationMs":2475,"msg":"request"}
+{"level":40,"time":1797599116260,"pid":20348,"hostname":"Prakash","requestId":"c2cbcae3-5abf-40be-bfcf-cdffae494d40","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599116261,"pid":20348,"hostname":"Prakash","requestId":"c2cbcae3-5abf-40be-bfcf-cdffae494d40","method":"POST","route":"/refresh","status":401,"durationMs":1237,"msg":"request"}
+{"level":40,"time":1797599116568,"pid":20348,"hostname":"Prakash","requestId":"cd5cf6de-ffec-4c64-8e69-fc8fb72fb28e","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599116568,"pid":20348,"hostname":"Prakash","requestId":"cd5cf6de-ffec-4c64-8e69-fc8fb72fb28e","method":"POST","route":"/refresh","status":401,"durationMs":306,"msg":"request"}
+{"level":30,"time":1797599117697,"pid":20348,"hostname":"Prakash","requestId":"61606ba8-a25c-4740-923f-ef12f181ebc5","method":"POST","route":"/api/v1/auth/login","status":200,"durationMs":1127,"msg":"request"}
+{"level":30,"time":1797599118449,"pid":20348,"hostname":"Prakash","requestId":"2e61687a-ad80-4f1f-9dc5-65f6bff9fc19","method":"POST","route":"/api/v1/auth/logout","status":204,"durationMs":749,"msg":"request"}
+{"level":40,"time":1797599119051,"pid":20348,"hostname":"Prakash","requestId":"7b8afaf5-64fb-43ca-ba22-5659dd8109a9","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599119052,"pid":20348,"hostname":"Prakash","requestId":"7b8afaf5-64fb-43ca-ba22-5659dd8109a9","method":"GET","route":"unmatched","status":401,"durationMs":601,"msg":"request"}
+{"level":30,"time":1797599120308,"pid":20348,"hostname":"Prakash","requestId":"7e348c24-8eb5-42cf-b1c6-afc635598a66","method":"POST","route":"/api/v1/auth/login","status":200,"durationMs":958,"msg":"request"}
+{"level":40,"time":1797599121089,"pid":20348,"hostname":"Prakash","requestId":"94e1549f-fbec-4216-8bf7-cae78d285921","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797599121089,"pid":20348,"hostname":"Prakash","requestId":"94e1549f-fbec-4216-8bf7-cae78d285921","method":"GET","route":"unmatched","status":403,"durationMs":779,"msg":"request"}
+{"level":30,"time":1797599122126,"pid":20348,"hostname":"Prakash","requestId":"da13ed5d-f6a8-454d-a428-8d389d04fc50","method":"PATCH","route":"/profile","status":400,"durationMs":1035,"msg":"request"}
+{"level":30,"time":1797599123838,"pid":20348,"hostname":"Prakash","requestId":"2778baf6-a9fe-46a9-88e9-0db4efbd2da8","method":"GET","route":"/api/v1/me/profile","status":200,"durationMs":1711,"msg":"request"}
+{"level":30,"time":1797599126296,"pid":20348,"hostname":"Prakash","requestId":"85167d27-2c22-4ae2-ba2c-91d89216c55c","method":"PATCH","route":"/api/v1/me/profile","status":200,"durationMs":2455,"msg":"request"}
+{"level":30,"time":1797599127653,"pid":20348,"hostname":"Prakash","requestId":"9ce9d8e9-8abe-4d1a-ac09-c479da66e3e0","method":"POST","route":"/api/v1/auth/login","status":200,"durationMs":1050,"msg":"request"}
+{"level":40,"time":1797599128753,"pid":20348,"hostname":"Prakash","requestId":"17351373-e903-4503-851b-0a5e47026a6c","code":"FORBIDDEN","status":403,"msg":"security decision"}
+{"level":30,"time":1797599128754,"pid":20348,"hostname":"Prakash","requestId":"17351373-e903-4503-851b-0a5e47026a6c","method":"GET","route":"unmatched","status":403,"durationMs":1097,"msg":"request"}
+{"level":30,"time":1797599132441,"pid":20348,"hostname":"Prakash","requestId":"23659f97-5d1c-4852-b800-7fe658bde419","method":"PATCH","route":"/api/v1/me/profile","status":200,"durationMs":3684,"msg":"request"}
+{"level":30,"time":1797599134181,"pid":20348,"hostname":"Prakash","requestId":"19765aad-b462-46aa-a28b-a4da8c60b0e2","method":"GET","route":"/api/v1/me/sessions","status":200,"durationMs":1331,"msg":"request"}
+{"level":30,"time":1797599135098,"pid":20348,"hostname":"Prakash","requestId":"9e61c45d-d979-4549-91e9-ef6455cb6d52","method":"DELETE","route":"/sessions/:id","status":404,"durationMs":914,"msg":"request"}
+{"level":30,"time":1797599136128,"pid":20348,"hostname":"Prakash","requestId":"67862e9a-b69d-4008-aab6-bede5e102a8b","method":"POST","route":"/api/v1/auth/login","status":200,"durationMs":1028,"msg":"request"}
+{"level":30,"time":1797599138994,"pid":20348,"hostname":"Prakash","requestId":"e6b6e9dc-d997-4c4a-8275-d145ed3031b3","method":"PATCH","route":"/api/v1/me/profile","status":200,"durationMs":2863,"msg":"request"}
+{"level":30,"time":1797599139944,"pid":20348,"hostname":"Prakash","requestId":"582f17f9-253d-43d6-80aa-e1a6453b965e","method":"GET","route":"/api/v1/me/sessions","status":200,"durationMs":949,"msg":"request"}
+{"level":30,"time":1797599140953,"pid":20348,"hostname":"Prakash","requestId":"8cfdfebc-008b-4305-a0ce-a86110ca85f5","method":"DELETE","route":"/api/v1/me/sessions/:id","status":204,"durationMs":1006,"msg":"request"}
+{"level":40,"time":1797599141659,"pid":20348,"hostname":"Prakash","requestId":"5742e745-76b2-4e2d-b309-1645d7dcb55f","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599141660,"pid":20348,"hostname":"Prakash","requestId":"5742e745-76b2-4e2d-b309-1645d7dcb55f","method":"GET","route":"unmatched","status":401,"durationMs":704,"msg":"request"}
+{"level":30,"time":1797599144117,"pid":20348,"hostname":"Prakash","requestId":"438798d5-8476-4361-a78c-68a4b74a76c3","method":"POST","route":"/api/v1/auth/login","status":200,"durationMs":1108,"msg":"request"}
+{"level":30,"time":1797599145548,"pid":20348,"hostname":"Prakash","requestId":"bb1e1a42-c828-4aff-9326-65c0bcfbaa36","method":"GET","route":"/api/v1/admin/users","status":200,"durationMs":1425,"msg":"request"}
+{"level":30,"time":1797599150046,"pid":20348,"hostname":"Prakash","requestId":"4391f165-f816-4b2e-a388-aae0d2f321bc","method":"PATCH","route":"/api/v1/admin/users/:id","status":200,"durationMs":4495,"msg":"request"}
+{"level":40,"time":1797599151195,"pid":20348,"hostname":"Prakash","requestId":"cb05d95f-831b-4d0e-af4c-875117e5ae20","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599151196,"pid":20348,"hostname":"Prakash","requestId":"cb05d95f-831b-4d0e-af4c-875117e5ae20","method":"GET","route":"unmatched","status":401,"durationMs":1146,"msg":"request"}
+{"level":40,"time":1797599152725,"pid":20348,"hostname":"Prakash","requestId":"e5d215d2-9e37-4786-bc03-7bd281d653d4","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599152726,"pid":20348,"hostname":"Prakash","requestId":"e5d215d2-9e37-4786-bc03-7bd281d653d4","method":"POST","route":"/change-password","status":401,"durationMs":1528,"msg":"request"}
+{"level":30,"time":1797599156279,"pid":20348,"hostname":"Prakash","requestId":"5dc519ef-2ae4-4cc4-8c63-991e05f164ad","method":"POST","route":"/api/v1/me/change-password","status":204,"durationMs":3551,"msg":"request"}
+{"level":40,"time":1797599156903,"pid":20348,"hostname":"Prakash","requestId":"d0df3d0f-1183-4dd1-b6e7-318a527f8624","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599156904,"pid":20348,"hostname":"Prakash","requestId":"d0df3d0f-1183-4dd1-b6e7-318a527f8624","method":"GET","route":"unmatched","status":401,"durationMs":620,"msg":"request"}
+{"level":40,"time":1797599158186,"pid":20348,"hostname":"Prakash","requestId":"694b2b15-82c6-44a6-88e2-417b8d9450a8","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599158187,"pid":20348,"hostname":"Prakash","requestId":"694b2b15-82c6-44a6-88e2-417b8d9450a8","method":"POST","route":"/login","status":401,"durationMs":863,"msg":"request"}
+{"level":40,"time":1797599158978,"pid":20348,"hostname":"Prakash","requestId":"6d69302a-4eb2-4a2c-9dde-7a9fb021df7c","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599158978,"pid":20348,"hostname":"Prakash","requestId":"6d69302a-4eb2-4a2c-9dde-7a9fb021df7c","method":"GET","route":"unmatched","status":401,"durationMs":790,"msg":"request"}
+{"level":40,"time":1797599159820,"pid":20348,"hostname":"Prakash","requestId":"711a9d60-7b23-40b4-ad95-d849269b75cb","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599159821,"pid":20348,"hostname":"Prakash","requestId":"711a9d60-7b23-40b4-ad95-d849269b75cb","method":"POST","route":"/login","status":401,"durationMs":840,"msg":"request"}
+{"level":40,"time":1797599160643,"pid":20348,"hostname":"Prakash","requestId":"24cb636d-44c4-45c7-95b2-6db37fab63df","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599160644,"pid":20348,"hostname":"Prakash","requestId":"24cb636d-44c4-45c7-95b2-6db37fab63df","method":"POST","route":"/login","status":401,"durationMs":821,"msg":"request"}
+{"level":40,"time":1797599161385,"pid":20348,"hostname":"Prakash","requestId":"01613f67-531e-4fc3-ad3a-d33e3c9f50cd","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599161385,"pid":20348,"hostname":"Prakash","requestId":"01613f67-531e-4fc3-ad3a-d33e3c9f50cd","method":"POST","route":"/login","status":401,"durationMs":738,"msg":"request"}
+{"level":40,"time":1797599162132,"pid":20348,"hostname":"Prakash","requestId":"1547d093-2831-4e08-baf0-d5798b4b4cfb","code":"UNAUTHENTICATED","status":401,"msg":"security decision"}
+{"level":30,"time":1797599162133,"pid":20348,"hostname":"Prakash","requestId":"1547d093-2831-4e08-baf0-d5798b4b4cfb","method":"POST","route":"/login","status":401,"durationMs":746,"msg":"request"}
+{"level":30,"time":1797599162137,"pid":20348,"hostname":"Prakash","requestId":"2ffe2303-b4a8-44e5-8e18-714d66db05b3","method":"POST","route":"/api/v1/auth/login","status":429,"durationMs":1,"msg":"request"}
+{"schema":"fg_auth_verify_9cb6d5d458d0","cleanupVerified":true}
+{"checks":["three public registrations","duplicate, atomic profiles, bcrypt hashes","login, invalid and expired access","CSRF, rotation and replay family revocation","logout and session revocation","profile, ownership and admin approval revocation","password change and session revocation","role, mass assignment and suspension","rate limit"]}

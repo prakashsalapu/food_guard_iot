@@ -1,0 +1,13 @@
+{
+  "targetVerified": true,
+  "checkedAt": "2026-12-18T13:32:34.799Z",
+  "recordedSchemas": 44,
+  "remainingSchemas": [
+    "fg_frontend_verify_c39bc24b4f28"
+  ],
+  "remainingAttributedToThisTask": [],
+  "preservedUnattributedSchemas": [
+    "fg_frontend_verify_c39bc24b4f28"
+  ],
+  "note": "Read-only namespace verification after all remote runners stopped. Unattributed schemas are preserved."
+}

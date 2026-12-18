@@ -1,0 +1,15 @@
+Created isolated browser-test schema: fg_frontend_verify_7f5177dd7d4a
+[WebServer] (node:21768) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:20260) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:9852) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:399:1 › admin user list uses the authorized account endpoint (6.2s)
+
+  1 passed (9.7s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_7f5177dd7d4a","cleanupVerified":true}

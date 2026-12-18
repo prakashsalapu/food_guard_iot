@@ -20,7 +20,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. The page checks http://localhost:5000/api/health every 30 seconds and offers retry after failure. The API also exposes /health/live; neither endpoint establishes database or broker readiness.
+Open http://localhost:5173. The page checks http://localhost:5001/api/health every 30 seconds and offers retry after failure. The API also exposes /health/live; neither endpoint establishes database or broker readiness.
 
 ```powershell
 cd simulator
@@ -30,3 +30,5 @@ npm run dev
 ```
 
 The simulator validates its configuration and exits without connecting to a broker. For each application, `npm run lint`, `npm run typecheck`, and `npm run build` perform local checks; `npm start` runs the compiled backend or simulator after building. Frontend configuration includes shadcn/ui conventions; components can be added when needed. No business workflows are implemented.
+
+Development defaults to API port 5001 and frontend port 5173. Explicit process environment variables override backend `.env`; `dev:e2e` explicitly loads the isolated `.env.e2e.local` last. Vite uses its normal mode file precedence with process variables highest. `VITE_API_URL` sets the development API root and Socket.IO derives its origin unless `VITE_SOCKET_URL` is supplied. Production retains the same-origin API rewrite and configured socket destination. Browser fixtures use separate ports 5084/5184.

@@ -1,0 +1,95 @@
+{
+  "fg_auth_verify_8de366401cf0": [
+    "qa-auth-api-regression.log"
+  ],
+  "fg_auth_verify_e0a913cf658a": [
+    "qa-google-api-regression.log"
+  ],
+  "fg_donations_verify_196a9a718f45f96f": [
+    "qa-manual-browser.log"
+  ],
+  "fg_donations_verify_3b8cd9cb7a5ab7c4": [
+    "qa-constraints-regression.log"
+  ],
+  "fg_donations_verify_5f221aa45299e79a": [
+    "qa-concurrency-pagination.log"
+  ],
+  "fg_donations_verify_82e3f07d5598d94e": [
+    "qa-benchmark-after.log"
+  ],
+  "fg_donations_verify_8a0581e606d45f0d": [
+    "qa-allocation-regression.log"
+  ],
+  "fg_donations_verify_8ed180d1d257340d": [
+    "qa-benchmark-before.log"
+  ],
+  "fg_donations_verify_ec708726e477f095": [
+    "qa-deliveries-regression.log"
+  ],
+  "fg_frontend_verify_006014d30356": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_05646c7dcb3c": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_3fa12ac4cdc4": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_536bd8c48c4c": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_624ba41d3a82": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_6b292d40406d": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_7b65a7f297f8": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_7c8a7255b6ab": [
+    "qa-realtime-browser.log"
+  ],
+  "fg_frontend_verify_877c620334c4": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_8856c60a987a": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_a777037ec8ff": [
+    "qa-four-role-browser.log"
+  ],
+  "fg_frontend_verify_bc4b5bf8d1eb": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_c8215c4cf2ec": [
+    "qa-volunteer-browser.log"
+  ],
+  "fg_frontend_verify_d575a1675098": [
+    "qa-monitored-browser.log"
+  ],
+  "fg_frontend_verify_dad0b4222b8b": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_dde68c3b34aa": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_de85ded2d3f8": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_e71b6a7faf31": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_e84602f02598": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_f2b0f374cb0e": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_fbf39e314a77": [
+    "qa-auth-browser-regression.log"
+  ],
+  "fg_frontend_verify_ff7bfbf9fe35": [
+    "qa-auth-browser-regression.log"
+  ]
+}

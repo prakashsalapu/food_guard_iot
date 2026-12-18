@@ -33,7 +33,20 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
       await expect(page.getByRole('button', { name: 'Notifications, 0 unread', exact: true })).toBeVisible();
     }
     expect((await command(volunteer, '/volunteers/me/availability', 'PATCH', { available: true })).status).toBe(200);
-    await expect.poll(() => frames.get(org)!.some(f => f.includes('40'))).toBeTruthy();
+    await org.evaluate(async () => {
+      const socketModule = '/node_modules/.vite/deps/socket__io-client.js';
+      const authModule = '/src/auth/store.ts';
+      const apiModule = '/src/auth/api.ts';
+      const [{ io }, { useAuth }, { accountClient }] = await Promise.all([import(socketModule), import(authModule), import(apiModule)]);
+      const socket = io(new URL(accountClient.defaults.baseURL, location.origin).origin, { path: '/api/socket.io', auth: { accessToken: useAuth.getState().accessToken } });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('Authenticated Socket.IO connection timed out')), 15000);
+          socket.once('connect', () => { clearTimeout(timer); resolve(); });
+          socket.once('connect_error', (error: Error) => { clearTimeout(timer); reject(error); });
+        });
+      } finally { socket.disconnect(); }
+    });
     const input = { category: 'RICE_BIRYANI', description: 'Synthetic realtime rice', quantity: '4', unit: 'SERVING',
       allergens: ['UNKNOWN'], storageHistory: 'Synthetic storage',
       preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(),
@@ -86,7 +99,7 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
     expect((await command(org, '/donations')).data).toEqual([]);
     await expect.poll(() => received(donor), { timeout: 15000 }).toBe(1);
     await expect.poll(() => received(volunteer), { timeout: 15000 }).toBe(1);
-    await expect(volunteer.getByRole('link', { name: 'Review task', exact: true })).toBeVisible();
+    await expect(volunteer.locator('a[href="/volunteer/tasks?taskId=' + reservation.data.deliveryId + '"]')).toBeVisible();
     expect((await command(volunteer, '/me/profile', 'PATCH', { servicePoint: { lat: 13, lng: 78 } })).status).toBe(200);
     expect((await command(volunteer, '/deliveries?view=nearby')).data).toEqual([]);
     expect((await command(volunteer, '/me/profile', 'PATCH', { servicePoint: { lat: 12, lng: 77 } })).status).toBe(200);
@@ -102,7 +115,7 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
     expect((await command(volunteer, job + '/claim', 'POST', {})).status).toBe(409);
     await expect.poll(() => received(donor), { timeout: 15000 }).toBe(2);
     await expect.poll(() => received(org), { timeout: 15000 }).toBe(3);
-    await expect(volunteer.getByRole('link', { name: 'Review task', exact: true })).toHaveCount(0);
+    await expect(volunteer.locator('a[href="/volunteer/tasks?taskId=' + reservation.data.deliveryId + '"]')).toHaveCount(0);
     await expect(donor.getByText(/Assigned.*Use by/)).toBeVisible();
     await expect(org.getByText(/Assigned.*Use by/)).toBeVisible();
     await expect(volunteer.getByText('Assigned', { exact: true })).toBeVisible();

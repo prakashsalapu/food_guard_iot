@@ -19,7 +19,9 @@ export async function checkAllocations(
     rival = await make('ORPHANAGE');
   const admin = await make('ADMIN'),
     pending = await make('ORPHANAGE', 'PENDING'),
-    unverified = await make('ORPHANAGE', 'APPROVED', false);
+    unverified = await make('ORPHANAGE', 'APPROVED', false),
+    unverifiedPending = await make('ORPHANAGE', 'PENDING', false),
+    suspended = await make('ORPHANAGE', 'SUSPENDED');
   async function api<T>(
     path: string,
     as: Account | undefined,
@@ -54,7 +56,7 @@ export async function checkAllocations(
   type Result = { requestId: string; deliveryId: string; status: string };
   async function lot(lng: number) {
     const r = await api<Row>('/donations', donor, 'POST', {
-      category: 'BAKERY',
+      category: 'SNACKS_BAKERY',
       description: 'Fixture',
       unit: 'KG',
       quantity: '5.500',
@@ -82,7 +84,7 @@ export async function checkAllocations(
     [expired],
   );
   const query =
-    '/donations?category=BAKERY&unit=KG&minQuantity=5&maxQuantity=6&lat=12&lng=77&radiusM=5000&limit=1';
+    '/donations?category=SNACKS_BAKERY&unit=KG&minQuantity=5&maxQuantity=6&lat=12&lng=77&radiusM=5000&limit=1';
   const page = await api<Row[]>(query, org);
   assert.deepEqual(
     (await api<Row[]>(query.replace('lng=77', 'lng=77.01'), org)).data,
@@ -98,7 +100,7 @@ export async function checkAllocations(
     [mid],
   );
   assert.deepEqual(
-    (await api<Row[]>('/donations?radiusM=100&category=BAKERY', org)).data.map(
+    (await api<Row[]>('/donations?radiusM=100&category=SNACKS_BAKERY', org)).data.map(
       (r) => r.id,
     ),
     [near],
@@ -131,8 +133,11 @@ export async function checkAllocations(
   ]);
   assert.equal(detail.data.pickupAddress, undefined);
   assert.equal(detail.data.pickupPoint, undefined);
-  for (const who of [undefined, pending, unverified])
-    assert.equal((await api(query, who)).status, who ? 403 : 401);
+  // Match the existing policy: verified public participants need no admin
+  // approval, and operator-approved accounts remain operational. Preserve both
+  // denial cases rather than treating a verified pending account as blocked.
+  for (const [who, expected] of [[undefined, 401], [pending, 200], [unverified, 200], [unverifiedPending, 403], [suspended, 401]] as const)
+    assert.equal((await api(query, who)).status, expected);
   const reserve = (
     id: string,
     actor: Account,

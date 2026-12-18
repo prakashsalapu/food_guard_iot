@@ -56,7 +56,7 @@ export function PermissionOnboarding() {
       {message && <p className="fg-permission-message" role="status">{message}</p>}
       </div>
       <div className="fg-permission-actions">
-      {message ? <button className="fg-permission-primary" onClick={finish}>Continue</button> : <button className="fg-permission-primary" disabled={busy} onClick={() => void allow()}>{busy ? 'Checking permissions…' : 'Allow permissions & continue'}</button>}
+      {message ? <button className="fg-permission-primary" onClick={finish}>Continue</button> : <button className="fg-permission-primary" disabled={busy} onClick={() => void allow()}>{busy ? 'Checking permissionsâ€¦' : 'Allow permissions & continue'}</button>}
       <button className="fg-permission-later" disabled={busy} onClick={finish}>Maybe later</button>
       </div>
     </section>

@@ -151,7 +151,7 @@ function DeliveryContent({
     <div className="volunteer-stack">
       <FoodDetails food={d}>
         {d.mode === 'SIMULATED' && <p role="status">Simulated delivery</p>}
-        {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + d.holdReason : '.'} Administrator review is required before transport can resume.</p>}
+        {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + d.holdReason : '.'} Safety review and an authorized resolution are required before transport can resume.</p>}
         {d.donationId && role === 'donor' && <Link to={'/donor/donations/' + d.donationId}>View donation and audit history</Link>}
         {d.status === 'AWAITING_CLAIM' && <p>Waiting for a volunteer to claim this delivery.</p>}
         {!d.iotRequired && <p role="status">Manual food safety verification required. Supervised demonstration/testing only.</p>}
@@ -199,7 +199,7 @@ function DeliveryContent({
                 {point
                   ? 'Volunteer location ' +
                     localTime(point.capturedAt) +
-                    ` ? Accuracy approximately ${Math.round(point.accuracyM)} m` +
+                    ` · Accuracy approximately ${Math.round(point.accuracyM)} m` +
                     (point.stale ? ' · Stale' : '')
                   : gps.isPending
                     ? 'Loading volunteer location…'

@@ -156,14 +156,14 @@ export const foodApi = {
     page('/donations', food, filters, cursor),
   detail: async (id: string) =>
     food.parse((await accountClient.get('/donations/' + id)).data.data),
-  save: async (input: FoodInput, edit?: { id: string; version: number }) =>
+  save: async (input: FoodInput, edit?: { id: string; version: number }, key?: string) =>
     food.parse(
       (edit
         ? await accountClient.patch('/donations/' + edit.id, {
             ...input,
             expectedVersion: edit.version,
           })
-        : await accountClient.post('/donations', input)
+        : await accountClient.post('/donations', input, { headers: { 'Idempotency-Key': key ?? crypto.randomUUID() } })
       ).data.data,
     ),
   cancel: (id: string, reason: string) =>
@@ -174,6 +174,8 @@ export const foodApi = {
     z
       .array(summary)
       .parse((await accountClient.get('/donations/summary')).data.data),
+  categorySummary: async () => z.array(z.object({ category: z.string(), count: z.number() }))
+    .parse((await accountClient.get('/donations/summary', { params: { groupBy: 'category' } })).data.data),
   requests: (filters: Filters, cursor?: string, lot?: string) =>
     page(
       lot ? '/donations/' + lot + '/requests' : '/requests',
@@ -195,10 +197,11 @@ export const foodApi = {
     ),
   release: (deliveryId: string, reason: string) =>
     accountClient.post('/deliveries/' + deliveryId + '/cancel', { reason }),
-  upload: async (file: File, progress: (percent: number) => void) => {
+  upload: async (file: File, progress: (percent: number) => void, key?: string) => {
     const body = new FormData();
     body.append('image', file);
     const result = await accountClient.post('/photos', body, {
+      headers: { 'Idempotency-Key': key ?? crypto.randomUUID() },
       timeout: 60000,
       onUploadProgress: (e) => {
         if (e.total) progress(Math.round((100 * e.loaded) / e.total));

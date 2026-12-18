@@ -35,6 +35,7 @@ export const donationFormSchema = z
     if (!Number.isFinite(expiry) || expiry <= now || expiry <= prepared)
       issue('useBy', 'Enter a future use-by time after preparation.');
     const allergens = v.allergens.split(',').map((x) => x.trim());
+    if (allergens.length > 1 && allergens.some(value => value.toUpperCase() === 'NONE')) issue('allergens', 'Use NONE on its own, or list known allergens and UNKNOWN when information is incomplete.');
     if (allergens.length > 50 || allergens.some((x) => !x || x.length > 100))
       issue(
         'allergens',
@@ -51,7 +52,7 @@ export function toLocalInput(iso: string) {
 export function toPayload(v: FormValues) {
   return {
     ...v,
-    allergens: v.allergens.split(',').map((s) => s.trim()),
+    allergens: v.allergens.split(',').map((s) => ['NONE', 'UNKNOWN'].includes(s.trim().toUpperCase()) ? s.trim().toUpperCase() : s.trim()),
     preparedAt: new Date(v.preparedAt).toISOString(),
     useBy: new Date(v.useBy).toISOString(),
   };

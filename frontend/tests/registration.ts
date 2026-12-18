@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 // Test-only tile fixture. Prevents automated requests to the public tile provider.
 export async function fixtureMapTiles(page: Page) {
-  await page.route('https://tile.openstreetmap.org/**', (route) =>
+  await page.route(/^https:\/\/(?:[a-z]\.)?tile\.openstreetmap\.org\//, (route) =>
     route.fulfill({
       contentType: 'image/png',
       body: Buffer.from(
@@ -14,9 +14,8 @@ export async function fixtureMapTiles(page: Page) {
 }
 
 export async function selectRegistrationPoint(page: Page) {
-  await page
-    .getByRole('button', { name: 'CHOOSE LOCATION ON MAP', exact: true })
-    .click();
+  const change = page.getByRole('button', { name: 'Change', exact: true });
+  if (await change.isVisible()) await change.click();
   const map = page.getByRole('region', { name: 'Service location map' });
   await expect(map).toBeVisible();
   await map.focus();
@@ -28,9 +27,9 @@ export async function selectRegistrationPoint(page: Page) {
   });
   await expect(choose).toBeEnabled();
   await choose.click();
-  await page.getByRole('button', { name: 'Confirm Location' }).click();
+  await page.getByRole('button', { name: /^Confirm (pickup|location)$/ }).click();
   await expect(
-    page.getByText('Service location confirmed.', { exact: true }),
+    page.locator('.fg-location-confirmed'),
   ).toBeVisible();
 }
 

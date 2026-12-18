@@ -4,11 +4,13 @@ import { AuthError } from '../auth/service.js';
 import { createSchema, updateSchema, cancelSchema, listSchema } from './schemas.js';
 import * as donations from './service.js';
 import { photoService } from './photos.js';
+import { keySchema } from '../allocation/schemas.js';
 
 const id = (req: Request) => z.uuid().parse(req.params.id);
 const photos = photoService();
 export const create = async (req: Request, res: Response) => {
-  res.status(201).json({ data: await donations.createDonation(res.locals.principal!, createSchema.parse(req.body), res.locals.requestId!) });
+  const key = req.get('Idempotency-Key');
+  res.status(201).json({ data: await donations.createDonation(res.locals.principal!, createSchema.parse(req.body), res.locals.requestId!, key === undefined ? undefined : keySchema.parse(key)) });
 };
 export const list = async (req: Request, res: Response) => {
   res.json(await donations.listDonations(res.locals.principal!, listSchema.parse(req.query)));
@@ -27,13 +29,14 @@ export const history = async (req: Request, res: Response) => {
   res.json(await donations.donationHistory(res.locals.principal!, id(req), query));
 };
 export const summary = async (req: Request, res: Response) => {
-  z.strictObject({}).parse(req.query);
-  res.json({ data: await donations.donationSummary(res.locals.principal!) });
+  const { groupBy } = z.strictObject({ groupBy: z.literal('category').optional() }).parse(req.query);
+  res.json({ data: await donations.donationSummary(res.locals.principal!, groupBy) });
 };
 export const uploadPhoto = async (req: Request, res: Response) => {
   z.strictObject({}).parse(req.body ?? {});
   if (!req.file) throw new AuthError(400, 'VALIDATION_ERROR', 'One image is required.');
-  res.status(201).json({ data: await photos.upload(res.locals.principal!, req.file.buffer, req.file.mimetype) });
+  const key = req.get('Idempotency-Key');
+  res.status(201).json({ data: await photos.upload(res.locals.principal!, req.file.buffer, req.file.mimetype, key === undefined ? undefined : keySchema.parse(key)) });
 };
 export const deletePhoto = async (req: Request, res: Response) => {
   await photos.remove(res.locals.principal!, id(req)); res.status(204).end();

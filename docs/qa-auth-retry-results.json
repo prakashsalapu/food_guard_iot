@@ -1,0 +1,11 @@
+{
+  "registration, dashboard": 1,
+  "login, correct dashboard": 0,
+  "invalid login, protected": 0,
+  "profile update, password": 0,
+  "actual cookie CSRF": 0,
+  "multiple tabs serialize": 0,
+  "email verification and suspension": 0,
+  "admin user list": 0,
+  "orphanage profile capacity": 0
+}

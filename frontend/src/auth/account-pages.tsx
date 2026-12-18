@@ -20,8 +20,9 @@ import {
 } from './form';
 import { LocationSelector } from './LocationSelector';
 import { isOperational } from './contracts';
-import { allDeliveries, allDonations } from '../dashboard/data';
-import { amount, label } from '../food/api';
+import { allDeliveries, dashboardSummaryKey } from '../dashboard/data';
+import { deliveryApi } from '../volunteer/api';
+import { amount, label, foodApi, foodKeys } from '../food/api';
 import { UserRound, MapPin, ShieldCheck, Activity, Pencil, Bell, Shield, LockKeyhole, LogOut } from 'lucide-react';
 import './profile.css';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -40,20 +41,22 @@ function QueryFailure({ error, retry }: { error: unknown; retry: () => void }) {
   );
 }
 function ProfileActivity({ role, enabled }: { role: 'DONOR' | 'VOLUNTEER' | 'ORPHANAGE'; enabled: boolean }) {
-  const donations = useQuery({ queryKey: ['private', 'profile-donations'], queryFn: allDonations, enabled: enabled && role === 'DONOR' });
+  const donations = useQuery({ queryKey: ['private', 'profile-donations'], queryFn: async () => (await foodApi.list({})).data, enabled: enabled && role === 'DONOR' });
   const deliveries = useQuery({ queryKey: ['private', role, 'profile-history'], queryFn: () => allDeliveries('history'), enabled: enabled && role !== 'DONOR' });
+  const donationTotals = useQuery({ queryKey: foodKeys.summary, queryFn: foodApi.summary, enabled: enabled && role === 'DONOR' });
+  const deliveryTotals = useQuery({ queryKey: dashboardSummaryKey, queryFn: deliveryApi.summary, enabled: enabled && role !== 'DONOR' });
   if (!enabled) return null;
   const heading = role === 'DONOR' ? 'Donation history' : role === 'VOLUNTEER' ? 'Delivery history' : 'Received donations';
   const path = role === 'DONOR' ? '/donor/history' : role === 'VOLUNTEER' ? '/volunteer/history' : '/orphanage/received';
   return <section className="account-card fg-profile-card fg-profile-activity">
     <div className="fg-profile-card-heading"><Activity size={21} /><h2>{heading}</h2><Link to={path}>View all</Link></div>
-    {role === 'DONOR' ? donations.isPending ? <p role="status">Loading donation history?</p> : donations.isError ? <QueryFailure error={donations.error} retry={() => void donations.refetch()} /> : <>
-      <div className="fg-profile-impact"><div><strong>{donations.data.length}</strong><span>Donations posted</span></div><div><strong>{donations.data.filter(row => row.status === 'DISTRIBUTED').length}</strong><span>Distributed lots</span></div></div>
-      {donations.data.length ? <ul className="fg-profile-history">{donations.data.slice(0, 3).map(row => <li key={row.id}><span>{row.description}</span><small>{amount(row.quantity, row.unit)} ? {label(row.status)}</small></li>)}</ul> : <p>No donations yet.</p>}
-    </> : deliveries.isPending ? <p role="status">Loading delivery history?</p> : deliveries.isError ? <QueryFailure error={deliveries.error} retry={() => void deliveries.refetch()} /> : (() => {
+    {role === 'DONOR' ? donations.isPending ? <p role="status">Loading donation history…</p> : donations.isError ? <QueryFailure error={donations.error} retry={() => void donations.refetch()} /> : <>
+      <div className="fg-profile-impact"><div><strong>{donationTotals.data?.reduce((sum, row) => sum + row.lots, 0) ?? 'Unavailable'}</strong><span>Donations posted</span></div><div><strong>{donationTotals.data?.filter(row => row.status === 'DISTRIBUTED').reduce((sum, row) => sum + row.lots, 0) ?? 'Unavailable'}</strong><span>Distributed lots</span></div></div>
+      {donations.data.length ? <ul className="fg-profile-history">{donations.data.slice(0, 3).map(row => <li key={row.id}><span>{row.description}</span><small>{amount(row.quantity, row.unit)} · {label(row.status)}</small></li>)}</ul> : <p>No donations yet.</p>}
+    </> : deliveries.isPending ? <p role="status">Loading delivery history…</p> : deliveries.isError ? <QueryFailure error={deliveries.error} retry={() => void deliveries.refetch()} /> : (() => {
       const completed = deliveries.data.filter(row => row.status === 'DELIVERED');
       const rows = role === 'ORPHANAGE' ? completed : deliveries.data;
-      return <><div className="fg-profile-impact"><div><strong>{completed.length}</strong><span>{role === 'VOLUNTEER' ? 'Completed deliveries' : 'Received donations'}</span></div></div>{rows.length ? <ul className="fg-profile-history">{rows.slice(0, 3).map(row => <li key={row.id}><span>{label(row.category)} ? {amount(row.quantity, row.unit)}</span><small>{label(row.status)}</small></li>)}</ul> : <p>No completed activity yet.</p>}</>;
+      return <><div className="fg-profile-impact"><div><strong>{deliveryTotals.data?.completed ?? 'Unavailable'}</strong><span>{role === 'VOLUNTEER' ? 'Completed deliveries' : 'Received donations'}</span></div></div>{rows.length ? <ul className="fg-profile-history">{rows.slice(0, 3).map(row => <li key={row.id}><span>{label(row.category)} · {amount(row.quantity, row.unit)}</span><small>{label(row.status)}</small></li>)}</ul> : <p>No completed activity yet.</p>}</>;
     })()}
   </section>;
 }
@@ -71,7 +74,7 @@ export function ProfilePage() {
   return <div className="fg-profile-page">
     <header className="fg-profile-heading"><h1>Settings</h1><p>Manage your profile and account preferences.</p></header>
     <div className="fg-settings-layout"><nav className="fg-settings-tabs" aria-label="Settings sections">{([{ name: 'Profile', icon: UserRound }, { name: 'Notifications', icon: Bell }, { name: 'Privacy', icon: Shield }, { name: 'Security', icon: LockKeyhole }] as const).map(({ name, icon: Icon }) => <button type="button" key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}><Icon size={18} aria-hidden="true" />{name}</button>)}</nav>
-    <div className="fg-settings-content">{tab === 'Profile' && (profile.isPending ? <p role="status">Loading profile?</p> : profile.isError ? <QueryFailure error={profile.error} retry={() => void profile.refetch()} /> : <>
+    <div className="fg-settings-content">{tab === 'Profile' && (profile.isPending ? <p role="status">Loading profile…</p> : profile.isError ? <QueryFailure error={profile.error} retry={() => void profile.refetch()} /> : <>
       <section className="account-card fg-profile-hero">
         <ProfileAvatar className="fg-profile-avatar" name={profile.data.displayName} imageUrl={profile.data.imageUrl} />
         <div className="fg-profile-identity"><div className="fg-profile-name"><h2>{profile.data.displayName}</h2><span>{roleNames[user.role]}</span></div><p><MapPin size={16} />{profile.data.address || 'Address not provided'}</p><p>{profile.data.adultContact}</p></div>
@@ -170,7 +173,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           maxLength={13}
           required
         />
-        <p className="field-hint">To share your phone number during assigned deliveries, enable contact sharing in Settings ? Privacy.</p>
+        <p className="field-hint">To share your phone number during assigned deliveries, enable contact sharing in Settings &gt; Privacy.</p>
         <Controller control={form.control} name="servicePoint" render={({ field, fieldState }) =>
           <LocationSelector role={user.role} value={field.value} onChange={field.onChange}
             address={form.watch('address') ?? ''} onAddressChange={address => form.setValue('address', address, { shouldDirty: true, shouldValidate: true })}

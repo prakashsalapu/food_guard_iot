@@ -21,6 +21,7 @@ const project = target.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/)?.[1]
 if (project !== 'vywwmvcnctkjmctrzdxl') throw new Error('Verified development database required for isolated tests.');
 const schema = `fg_donations_verify_${randomBytes(8).toString('hex')}`;
 const admin = new pg.Client({ connectionString: target.toString(), connectionTimeoutMillis: 30000 });
+admin.on('error', () => { console.error('Isolated fixture database connection interrupted.'); });
 let created = false;
 let server: ReturnType<(typeof import('../src/app.js'))['app']['listen']> | undefined;
 let disconnect: (() => Promise<void>) | undefined;
@@ -60,12 +61,21 @@ async function verify() {
   const { disconnectDatabase } = await import('../src/database/client.js'); disconnect = disconnectDatabase;
   const { signAccess } = await import('../src/auth/security.js');
   const { photoService, cleanupUnclaimedPhotos } = await import('../src/donations/photos.js');
-  server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const express = (await import('express')).default;
+  const fixtureApp = express();
+  if (process.argv.includes('--qa-defects')) fixtureApp.use((req, res, next) => {
+    // Drop only this synthetic response after the real controller has committed.
+    if (req.get('X-QA-Discard-Response') === 'yes') res.json = () => { res.destroy(); return res; };
+    next();
+  });
+  fixtureApp.use(app);
+  server = fixtureApp.listen(0, '127.0.0.1'); await once(server, 'listening');
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const base = `http://127.0.0.1:${address.port}/api/v1`;
-  async function http<T = Donation>(path: string, method = 'GET', body?: unknown, token?: string) {
+  async function http<T = Donation>(path: string, method = 'GET', body?: unknown, token?: string, key = randomUUID()) {
     const response = await fetch(base + path, { method, headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      'Idempotency-Key': key,
     }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const payload = response.status === 204 ? {} : await response.json() as { data?: T; code?: string; nextCursor?: string | null };
     return { status: response.status, ...payload };
@@ -74,7 +84,7 @@ async function verify() {
     const id = randomUUID(); const sessionId = randomUUID();
     await admin.query(`INSERT INTO users(id,email,password_hash,role,approval,verified_at,policy_accepted_at) VALUES ($1,$2,'not-used-in-test',$3,$4,$5,now())`,
       [id, `${id}@example.invalid`, role, approval, verified ? new Date() : null]);
-    await admin.query(`INSERT INTO profiles(user_id,display_name,adult_contact,service_point) VALUES($1,'Synthetic adult','Synthetic contact',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`, [id]);
+    await admin.query(`INSERT INTO profiles(user_id,display_name,adult_contact,service_point) VALUES($1,'Synthetic adult','9000000000',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`, [id]);
     await admin.query(`INSERT INTO sessions(id,user_id,family_id,refresh_digest,expires_at) VALUES($1,$2,$3,$4,now()+interval '1 day')`, [sessionId, id, randomUUID(), randomBytes(32).toString('hex')]);
     return { id, token: signAccess(id, sessionId), principal: { id, sessionId, role, approval, verified } };
   }
@@ -87,6 +97,33 @@ async function verify() {
     const [code] = await once(child, 'exit');
     assert.equal(code, 0);
     checks.push('PostgreSQL integrity integration executed in isolated migrated schema');
+    return;
+  }
+  if (process.argv.includes('--manual-browser')) {
+    stage = 'isolated supervised four-role browser integration';
+    const { spawn } = await import('node:child_process');
+    const origin = 'http://localhost:5190';
+    const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', 'localhost', '--port', '5190', '--strictPort'], {
+      cwd: join(process.cwd(), '..', 'frontend'), windowsHide: true, stdio: 'inherit', env: { ...process.env, VITE_API_URL: 'http://localhost:5090/api' },
+    });
+    try {
+      let ready = false;
+      for (let i = 0; i < 40; i++) {
+        try { ready = (await fetch(origin, { signal: AbortSignal.timeout(1000) })).ok; } catch { /* Wait for the fixture server. */ }
+        if (ready) break;
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      assert.equal(ready, true, 'Local browser fixture server must be ready.');
+      const child = spawn(process.execPath, ['--import', 'tsx', '--test', 'tests/manual-delivery.postgres.test.ts'], {
+        stdio: 'inherit', windowsHide: true, env: { ...process.env, NODE_ENV: 'development', IOT_REQUIRED: 'false', SUPERVISED_DEMO: 'true',
+          FG_MANUAL_DELIVERY_DB_TEST: 'yes', FG_DELIVERY_BROWSER_TEST: 'yes', FRONTEND_ORIGIN: origin },
+      });
+      const [code] = await once(child, 'exit');
+      assert.equal(code, 0);
+      checks.push('supervised four-role browser, authenticated Socket.IO events, progress and rollback in an isolated schema');
+    } finally {
+      const stopped = once(vite, 'exit'); vite.kill(); await stopped;
+    }
     return;
   }
   if (process.argv.includes('--benchmark')) {
@@ -112,6 +149,88 @@ async function verify() {
     console.log(JSON.stringify({ firstInboxMs: first, samples: reads.length, inboxP95Ms: p95(reads), publishP95Ms: p95(writes) }));
     return;
   }
+  if (process.argv.includes('--qa-defects')) {
+    stage = 'FG-01 and FG-03 isolated regression';
+    const owner = await account('DONOR');
+    const other = await account('DONOR');
+    const recipient = await account('ORPHANAGE');
+    await admin.query("INSERT INTO capacities(orphanage_id,unit,maximum) VALUES($1,'SERVING',100)",[recipient.id]);
+    stage = 'FG-04 empty dashboard aggregate';
+    try { await (await import('../src/deliveries/service.js')).dashboardSummary(owner.principal); }
+    catch(error) {
+      const known = error as { meta?: { driverAdapterError?: { cause?: { originalCode?: string; originalMessage?: string } }; code?: string; message?: string } };
+      console.error(JSON.stringify({ sqlCode: known.meta?.driverAdapterError?.cause?.originalCode ?? known.meta?.code, sqlMessage: known.meta?.driverAdapterError?.cause?.originalMessage ?? known.meta?.message }));
+      throw error;
+    }
+
+    let uploads = 0;
+    const provider: ImageProvider = { upload: async () => { uploads++; }, destroy: async () => {}, download: async () => Buffer.alloc(0) };
+    const images = photoService(provider);
+    const sample = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#ff0000' } }).png().toBuffer();
+    const uploadKey = randomUUID();
+    stage = 'FG-01 concurrent keyed image uploads';
+    const imagePair = await Promise.all([images.upload(owner.principal,sample,'image/png',uploadKey), images.upload(owner.principal,sample,'image/png',uploadKey)]);
+    assert.deepEqual(imagePair[0], imagePair[1]);
+    assert.deepEqual(await images.upload(owner.principal,sample,'image/png',uploadKey),imagePair[0]);
+    assert.equal(uploads,1);
+    const changedImage = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#0000ff' } }).png().toBuffer();
+    await assert.rejects(images.upload(owner.principal,changedImage,'image/png',uploadKey),{status:409});
+    const photoId = imagePair[0]!.id;
+    const input = { category: 'RICE_BIRYANI', description: 'Idempotent QA publication', quantity: '1', unit: 'SERVING',
+      allergens: ['UNKNOWN'], storageHistory: 'Unknown test storage', photoId,
+      preparedAt: new Date(Date.now()-60000).toISOString(), useBy: new Date(Date.now()+3600000).toISOString(),
+      pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Synthetic pickup' };
+    const key = randomUUID();
+    stage = 'FG-01 concurrent keyed publications';
+    const pair = await Promise.all([http('/donations','POST',input,owner.token,key), http('/donations','POST',input,owner.token,key)]);
+    assert.deepEqual(pair.map(r => r.status), [201,201]);
+    assert.deepEqual(pair[0]!.data, pair[1]!.data);
+    // Discard the first HTTP response: the client must recover the committed result.
+    const replay = await http('/donations','POST',input,owner.token,key);
+    assert.deepEqual(replay.data,pair[0]!.data);
+    assert.equal((await http('/donations','POST',{...input,description:'Changed'},owner.token,key)).status,409);
+    const separate = await http('/donations','POST',input,owner.token);
+    assert.equal(separate.status,201); assert.notEqual(separate.data!.id,replay.data!.id);
+    const lostKey = randomUUID();
+    await assert.rejects(fetch(base + '/donations', { method: 'POST', headers: {
+      Authorization: `Bearer ${owner.token}`, 'Content-Type': 'application/json',
+      'Idempotency-Key': lostKey, 'X-QA-Discard-Response': 'yes',
+    }, body: JSON.stringify(input) }));
+    const committed = await admin.query<{result_reference:string}>(`SELECT result_reference FROM idempotency_keys WHERE actor_id=$1 AND route='/donations' AND key=$2`,[owner.id,lostKey]);
+    assert.equal(committed.rowCount,1);
+    assert.equal((await http('/donations','POST',input,owner.token,lostKey)).data!.id,committed.rows[0]!.result_reference);
+    const effects = await admin.query<{audit:number;outbox:number;photos:number;notifications:number}>(`SELECT
+      (SELECT count(*)::int FROM audit_logs WHERE entity_type='DONATION' AND entity_id=$1) AS audit,
+      (SELECT count(*)::int FROM outbox o JOIN audit_logs a ON a.id=o.event_id WHERE a.entity_id=$1) AS outbox,
+      (SELECT count(*)::int FROM photos WHERE donor_id=$2) AS photos,
+      (SELECT count(*)::int FROM notifications WHERE resource_id=$1 AND kind='DONATION_AVAILABLE') AS notifications`, [replay.data!.id,owner.id]);
+    assert.deepEqual(effects.rows[0],{audit:1,outbox:1,photos:1,notifications:1});
+    const aggregate = await http<{active:number;completed:number}>('/deliveries/summary','GET',undefined,owner.token);
+    assert.equal(aggregate.status,200); assert.equal(aggregate.data!.active,0); assert.equal(aggregate.data!.completed,0);
+    checks.push('FG-01 simultaneous publication, discarded response retry, payload conflict, independent publication, single audit/outbox/photo');
+    stage = 'FG-03 cursor pagination and read operations';
+    await admin.query(`WITH events AS (
+      INSERT INTO audit_logs(actor_id,entity_type,entity_id,to_state,reason,request_id)
+      SELECT $1,'DONATION',$2,'AVAILABLE','QA pagination',gen_random_uuid()::text FROM generate_series(1,125) RETURNING id
+    ) INSERT INTO notifications(owner_id,event_id,kind,resource_id,created_at)
+      SELECT $1,id,'DONATION_AVAILABLE',$2,'2026-01-01T00:00:00.123456Z'::timestamptz FROM events`,[owner.id,replay.data!.id]);
+    type Inbox = { items:Array<{id:string;readAt:string|null}>; unread:number;nextCursor:string|null };
+    let cursor:string|null = null; const ids:string[]=[];
+    do {
+      const response: { status: number; data?: Inbox } = await http<Inbox>('/notifications?limit=40'+(cursor?'&cursor='+encodeURIComponent(cursor):''),'GET',undefined,owner.token);
+      assert.equal(response.status,200); assert.equal(response.data!.unread,125);
+      ids.push(...response.data!.items.map(item=>item.id)); cursor=response.data!.nextCursor;
+    } while(cursor);
+    assert.equal(ids.length,125); assert.equal(new Set(ids).size,125);
+    assert.equal((await http('/notifications?cursor=invalid','GET',undefined,owner.token)).status,400);
+    assert.equal((await http(`/notifications/${ids[0]}`,'PATCH',{read:true},other.token)).status,404);
+    for(let i=0;i<2;i++) assert.equal((await http(`/notifications/${ids[0]}`,'PATCH',{read:true},owner.token)).status,200);
+    assert.equal((await http<Inbox>('/notifications','GET',undefined,owner.token)).data!.unread,124);
+    assert.equal((await http('/notifications/read-all','POST',{},owner.token)).status,200);
+    assert.equal((await http<Inbox>('/notifications','GET',undefined,owner.token)).data!.unread,0);
+    checks.push('FG-03 125 equal-microsecond notifications, cursor traversal without duplicates, unread totals, owner authorization, repeat read and mark-all');
+    return;
+  }
   if (deliveryOnly) {
     stage = 'Phase 7A delivery commands';
     const { checkDeliveries } = await import('./delivery-checks.js');
@@ -127,7 +246,7 @@ async function verify() {
   const a = await account('DONOR'); const b = await account('DONOR'); const recipient = await account('ORPHANAGE');
   const volunteer = await account('VOLUNTEER'); const pending = await account('DONOR', 'PENDING');
   const unverified = await account('DONOR', 'APPROVED', false); const suspended = await account('DONOR', 'SUSPENDED'); const administrator = await account('ADMIN');
-  const input = { category: 'COOKED', description: 'Synthetic vegetable rice', quantity: '12', unit: 'SERVING',
+  const input = { category: 'RICE_BIRYANI', description: 'Synthetic vegetable rice', quantity: '12', unit: 'SERVING',
     preparedAt: new Date(Date.now() - 60_000).toISOString(), useBy: new Date(Date.now() + 3600_000).toISOString(),
     allergens: ['UNKNOWN'], storageHistory: 'Synthetic declared storage', pickupPoint: { lat: 12.123, lng: 77.456 }, pickupAddress: 'Fictional adult pickup' };
   stage = 'access policies';
@@ -152,7 +271,7 @@ async function verify() {
     { pickupPoint: { lat: 95, lng: 180 } }, { status: 'DISTRIBUTED' }, { donorId: b.id }, { photoId: 'bad-id' }])
     assert.equal((await http('/donations', 'POST', { ...input, ...patch }, a.token)).status, 400);
   assert.equal((await http('/donations', 'POST', { ...input, useBy: new Date(Date.now() - 1000).toISOString() }, a.token)).code, 'EXPIRED');
-  const weight = await http('/donations', 'POST', { ...input, unit: 'KG', quantity: '1.250', category: 'PRODUCE', preparedAt: new Date(Date.now() - 60_000).toISOString().replace('Z', '+00:00') }, a.token);
+  const weight = await http('/donations', 'POST', { ...input, unit: 'KG', quantity: '1.250', category: 'FRUITS_VEGETABLES', preparedAt: new Date(Date.now() - 60_000).toISOString().replace('Z', '+00:00') }, a.token);
   assert.equal(weight.status, 201); assert.ok(weight.data!.preparedAt.endsWith('Z'));
   checks.push('invalid fields, quantities, units, times, mass assignment, coordinates; KG precision and UTC');
   stage = 'ownership and updates';
@@ -173,8 +292,8 @@ async function verify() {
   const p1 = await http<Donation[]>('/donations?limit=1', 'GET', undefined, a.token); assert.equal(p1.data?.length, 1); assert.ok(p1.nextCursor);
   const p2 = await http<Donation[]>(`/donations?limit=1&cursor=${p1.nextCursor}`, 'GET', undefined, a.token);
   assert.equal(p2.data?.length, 1); assert.notEqual(p1.data![0]!.id, p2.data![0]!.id); assert.equal(p2.nextCursor, null);
-  const filtered = await http<Donation[]>('/donations?category=PRODUCE&status=AVAILABLE', 'GET', undefined, a.token);
-  const searched = await http<Donation[]>('/donations?search=produce', 'GET', undefined, a.token);
+  const filtered = await http<Donation[]>('/donations?category=FRUITS_VEGETABLES&status=AVAILABLE', 'GET', undefined, a.token);
+  const searched = await http<Donation[]>('/donations?search=fruits', 'GET', undefined, a.token);
   assert.deepEqual(searched.data?.map((r) => r.id), [weight.data!.id]);
   assert.deepEqual(filtered.data?.map((r) => r.id), [weight.data!.id]); assert.equal('pickupPoint' in filtered.data![0]!, false);
   assert.equal((await http('/donations?limit=101', 'GET', undefined, a.token)).status, 400);
@@ -316,14 +435,29 @@ async function verify() {
 }
 try { await verify(); } catch (error) {
   console.error(`Isolated donation integration failed at ${stage}; ${error instanceof assert.AssertionError ? error.message : 'provider/database details withheld'}`);
+  console.error(JSON.stringify({ errorType: error instanceof Error ? error.name : 'unknown', code: error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined }));
   process.exitCode = 1;
 } finally {
   if (server?.listening) await new Promise<void>((resolve) => server!.close(() => resolve()));
   if (disconnect) await disconnect().catch(() => { process.exitCode = 1; });
   if (created) {
     // Only this invocation's validated, random schema is ever removed.
-    try { await admin.query(`DROP SCHEMA "${schema}" CASCADE`); console.log('Isolated donation test schema removed.'); }
-    catch { console.error(`Isolated schema cleanup failed: ${schema}`); process.exitCode = 1; }
+    let cleaned = false;
+    for (let attempt = 0; attempt < 3 && !cleaned; attempt++) {
+      const cleanup = new pg.Client({ connectionString: target.toString(), connectionTimeoutMillis: 30000 });
+      cleanup.on('error', () => {});
+      try {
+        await cleanup.connect();
+        const identity = await cleanup.query<{ name: string }>('SELECT current_database() AS name');
+        assert.equal(identity.rows[0]?.name, decodeURIComponent(target.pathname.slice(1)));
+        assert.match(schema, /^fg_donations_verify_[a-f0-9]{16}$/);
+        await cleanup.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+        assert.equal((await cleanup.query('SELECT 1 FROM pg_namespace WHERE nspname=$1',[schema])).rowCount,0);
+        cleaned = true; console.log(JSON.stringify({schema,cleanupVerified:true}));
+      } catch { /* Retry only cleanup of this invocation's exact schema. */ }
+      finally { await cleanup.end().catch(() => undefined); }
+    }
+    if (!cleaned) { console.error(`Isolated schema cleanup failed: ${schema}`); process.exitCode = 1; }
   }
   await admin.end().catch(() => undefined);
   console.log(JSON.stringify({ checks }));

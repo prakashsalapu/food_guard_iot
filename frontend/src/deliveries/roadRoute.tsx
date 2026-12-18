@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { accountClient } from '../auth/api';
 import { pointSchema } from '../auth/contracts';
@@ -14,9 +15,16 @@ export function useRoadRoute(id: string, enabled: boolean) {
   });
 }
 
+export function arrivalEstimate(route: { source: string; calculatedAt?: string; durationSeconds: number } | undefined, now: number) {
+  if (route?.source !== 'volunteer' || !route.calculatedAt) return null;
+  const calculated = Date.parse(route.calculatedAt);
+  const arrival = calculated + route.durationSeconds * 1000;
+  return Number.isFinite(calculated) && now - calculated >= -5000 && now - calculated < 60000 && arrival > now ? new Date(arrival) : null;
+}
 export function RouteEstimate({ route }: { route: NonNullable<ReturnType<typeof useRoadRoute>['data']> }) {
-  const arrival = route.source === 'volunteer' && route.calculatedAt
-    ? new Date(Date.parse(route.calculatedAt) + route.durationSeconds * 1000) : null;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  const arrival = arrivalEstimate(route, now);
   return <p>{(route.distanceM / 1000).toFixed(1)} km to {route.destination === 'pickup' ? 'pickup' : 'recipient'} · Estimated driving time {Math.ceil(route.durationSeconds / 60)} min.
     {arrival && <> Estimated arrival <time dateTime={arrival.toISOString()}>{arrival.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>.</>}
     {' '}<a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Routing by Geoapify</a>. Traffic and stops may change arrival time.</p>;

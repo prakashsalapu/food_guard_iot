@@ -25,6 +25,11 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
   assert.equal(env.NODE_ENV, 'development');
   assert.equal(env.IOT_REQUIRED, false);
   assert.equal(env.SUPERVISED_DEMO, true);
+  const schema = new URL(env.DATABASE_URL!).searchParams.get('schema');
+  assert.match(schema ?? '', /^fg_donations_verify_[a-f0-9]{16}$/, 'Use the isolated schema runner; never write rollback fixtures to public.');
+  // Routing is a controlled browser fixture here; external provider timing is
+  // measured separately from delivery state synchronization.
+  env.GEOCODING_API_KEY = undefined;
   const db = getPrisma();
   const original = db.$transaction;
   const rollback = new Error('ROLLBACK_DELIVERY_TEST');
@@ -39,7 +44,7 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
         const id = randomUUID(), session = randomUUID();
         await tx.user.create({ data: { id, email: `${id}@example.invalid`, role, approval: 'APPROVED', verified_at: new Date(), policy_accepted_at: new Date() } });
         await tx.$executeRaw`INSERT INTO profiles(user_id,display_name,adult_contact,service_point,available,address) VALUES
-          (${id}::uuid,${`Supervised test ${index}`},'0000000000',ST_SetSRID(ST_MakePoint(77,12),4326)::geography,true,'Synthetic test address')`;
+          (${id}::uuid,${`Supervised test ${index}`},'9000000000',ST_SetSRID(ST_MakePoint(77,12),4326)::geography,true,'Synthetic test address')`;
         await tx.session.create({ data: { id: session, user_id: id, family_id: randomUUID(), refresh_digest: randomUUID(), expires_at: new Date(Date.now() + 3600000) } });
         actors.push({ id, role, token: signAccess(id, session) });
       }
@@ -47,7 +52,7 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
       await tx.capacity.create({ data: { orphanage_id: recipient!.id, unit: 'KG', maximum: '10', reserved: '1' } });
       const food = randomUUID();
       await tx.$executeRaw`INSERT INTO donations(id,donor_id,category,description,quantity,unit,allergens,storage_history,prepared_at,use_by,pickup_point,pickup_address,status)
-        VALUES (${food}::uuid,${donor!.id}::uuid,'COOKED','Supervised rollback test',1,'KG',ARRAY['UNKNOWN'],'Manual inspection required',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',ST_SetSRID(ST_MakePoint(77,12),4326)::geography,'Synthetic pickup','RESERVED')`;
+        VALUES (${food}::uuid,${donor!.id}::uuid,'RICE_BIRYANI','Supervised rollback test',1,'KG',ARRAY['UNKNOWN'],'Manual inspection required',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',ST_SetSRID(ST_MakePoint(77,12),4326)::geography,'Synthetic pickup','RESERVED')`;
       const request = await tx.foodRequest.create({ data: { donation_id: food, orphanage_id: recipient!.id } });
       const job = await tx.delivery.create({ data: { request_id: request.id, donation_id: food, orphanage_id: recipient!.id } });
       fixtureId = job.id;
@@ -148,6 +153,8 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
             // Disable REST fallback polling so stage checks prove socket delivery.
             await page.addInitScript(() => { const interval = window.setInterval; window.setInterval = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => interval(handler, delay && delay >= 10000 ? 600000 : delay, ...args)) as typeof window.setInterval; });
             await page.route('**/delivery-test-harness', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><script type="module">import RefreshRuntime from "/@react-refresh"; RefreshRuntime.injectIntoGlobalHook(window); window.$RefreshReg$ = () => {}; window.$RefreshSig$ = () => type => type; window.__vite_plugin_react_preamble_installed__ = true; import "/@vite/client";</script></head><body><main id="root" style="max-width:1100px;margin:auto;padding:16px"></main></body></html>' }));
+            await page.route(/https:\/\/[^/]*tile[^/]*\//, route => route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jv9sAAAAASUVORK5CYII=', 'base64') }));
+            await page.route('**/api/v1/deliveries/*/route', route => route.fulfill({ json: { data: { distanceM: 1000, durationSeconds: 300, source: 'volunteer', destination: 'pickup', calculatedAt: new Date().toISOString(), lines: [[{ lat: 12, lng: 77 }, { lat: 12.001, lng: 77.001 }]] } } }));
             await page.goto(env.FRONTEND_ORIGIN + '/delivery-test-harness');
             await page.evaluate(async input => { const modulePath = '/tests/manual-delivery-harness.tsx'; const { mountDelivery } = await import(modulePath); mountDelivery(input); }, { id: actor.id, role: actor.role, token: actor.token, base, delivery: job.id });
             pages.push(page);

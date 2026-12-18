@@ -33,7 +33,7 @@ async function anonymousApi(page: Page) {
         json: {
           data: {
             displayName: 'Synthetic adult',
-            adultContact: 'Synthetic contact',
+            adultContact: '9000000000',
             address: null,
             servicePoint: { lat: 15, lng: 30 },
             capacities: [],
@@ -55,21 +55,20 @@ test('UI-02C browser geolocation requires a click and explicit confirmation', as
   await page.goto('/register/donor');
   await fillRegistrationAccount(page, 'location@example.invalid', password);
   await page.getByLabel('Display name').fill('Synthetic donor');
-  await page.getByLabel('Phone Number').fill('9876543210');
+  await page.getByLabel('Indian mobile number').fill('9876543210');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'USE MY CURRENT LOCATION' })).toBeVisible();
-  await expect(page.getByText('No location confirmed.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'USE MY CURRENT LOCATION' }).click();
-  await expect(page.getByRole('button', { name: 'Confirm Location' })).toBeVisible();
-  await expect(page.getByText('No location confirmed.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Confirm Location' }).click();
+  await expect(page.getByRole('button', { name: 'Use my current location' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use my current location' }).click();
+  await expect(page.getByRole('button', { name: /^Confirm (pickup|location)$/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Confirm (pickup|location)$/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Review your details' })).toBeVisible();
   await page.route('**/api/v1/auth/register', route => {
     expect(route.request().postDataJSON().servicePoint).toEqual({ lat: 12.345678, lng: 77.123456 });
     return route.fulfill({ status: 201, json: { data: { accessToken: 'ui-test-access', csrfToken: 'ui-test-csrf', user: fixtureUser } } });
   });
-  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('checkbox', { name: /I agree to FoodGuard/ }).check();
+    await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/donor/dashboard');
 });
 
@@ -80,7 +79,7 @@ test('UI-02C profile editing submits a newly confirmed map point', async ({ page
   } } }));
   await page.route('**/api/v1/me/profile', route => {
     const profile = {
-      displayName: 'Synthetic adult', adultContact: 'Synthetic contact',
+      displayName: 'Synthetic adult', adultContact: '9000000000',
       address: null, servicePoint: { lat: 15, lng: 30 }, capacities: [], available: false,
     };
     if (route.request().method() === 'PATCH') submitted = route.request().postDataJSON();
@@ -94,13 +93,13 @@ test('UI-02C profile editing submits a newly confirmed map point', async ({ page
   await page.getByRole('link', { name: 'Edit profile' }).click();
   await expect(page.getByRole('heading', { name: 'Edit profile' })).toBeVisible();
   await expect(page.getByLabel(/latitude|longitude/i)).toHaveCount(0);
-  await page.getByRole('button', { name: 'CHOOSE LOCATION ON MAP' }).click();
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
   const map = page.getByRole('region', { name: 'Service location map' });
   await expect(map).toBeVisible();
   await map.focus();
   await map.press('ArrowRight');
   await page.getByRole('button', { name: 'Use map center' }).click();
-  await page.getByRole('button', { name: 'Confirm Location' }).click();
+  await page.getByRole('button', { name: /^Confirm (pickup|location)$/ }).click();
   await page.getByRole('button', { name: 'Save profile' }).click();
   await expect.poll(() => submitted).toBeTruthy();
   expect(submitted?.servicePoint).toEqual({ lat: expect.any(Number), lng: expect.any(Number) });
@@ -153,7 +152,7 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN']) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
     expect(
-      await page.evaluate(() => [localStorage.length, sessionStorage.length]),
+      await page.evaluate(() => [Object.keys(localStorage).filter(key => key !== 'foodguard-permission-onboarding-' + 'a0000000-0000-4000-8000-000000000001').length, sessionStorage.length]),
     ).toEqual([0, 0]);
   });
 }
@@ -212,13 +211,13 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
       .getByLabel('Display name', { exact: true })
       .fill('Synthetic organization');
     await page
-      .getByLabel('Phone Number', { exact: true })
+      .getByLabel('Indian mobile number', { exact: true })
       .fill('9876543210');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByLabel('Latitude', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Longitude', { exact: true })).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: 'USE MY CURRENT LOCATION' }),
+      page.getByRole('button', { name: 'Use my current location' }),
     ).toBeEnabled();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(
@@ -251,9 +250,10 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
       });
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(
-      page.getByText('Service location confirmed.', { exact: false }),
+      page.getByText('Location confirmed', { exact: false }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('checkbox', { name: /I agree to FoodGuard/ }).check();
     await page
       .getByRole('button', { name: 'Create account', exact: true })
       .click();
@@ -263,6 +263,7 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
       'displayName',
       'email',
       'password',
+      'policyAccepted',
       'role',
       'servicePoint',
     ]);
@@ -273,7 +274,7 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
     });
     expect(submitted?.password).toBe(password);
     expect(
-      await page.evaluate(() => [localStorage.length, sessionStorage.length]),
+      await page.evaluate(() => [Object.keys(localStorage).filter(key => key !== 'foodguard-permission-onboarding-' + 'a0000000-0000-4000-8000-000000000001').length, sessionStorage.length]),
     ).toEqual([0, 0]);
   });
 }
@@ -356,12 +357,13 @@ test('UI-02A registration failure preserves inputs and maps server field errors 
     .getByLabel('Display name', { exact: true })
     .fill('Synthetic donor');
   await page
-    .getByLabel('Phone Number', { exact: true })
+    .getByLabel('Indian mobile number', { exact: true })
     .fill('9876543210');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await selectRegistrationPoint(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page
+  await page.getByRole('checkbox', { name: /I agree to FoodGuard/ }).check();
+    await page
     .getByRole('button', { name: 'Create account', exact: true })
     .click();
   await expect(
@@ -451,19 +453,17 @@ test('UI-02A unavailable map tiles never assign a default registration point', a
     .getByLabel('Display name', { exact: true })
     .fill('Synthetic donor');
   await page
-    .getByLabel('Phone Number', { exact: true })
+    .getByLabel('Indian mobile number', { exact: true })
     .fill('9876543210');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'CHOOSE LOCATION ON MAP', exact: true })
-    .click();
+
   await expect(page.getByRole('alert')).toContainText(
     'Map tiles could not load.',
   );
   await expect(
     page.getByRole('button', { name: 'Use map center', exact: true }),
   ).toBeDisabled();
-  await expect(page.getByRole('status').filter({ hasText: 'No location confirmed.' })).toBeVisible();
+  await expect(page.getByText('Location confirmed', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Where you make a difference' }),

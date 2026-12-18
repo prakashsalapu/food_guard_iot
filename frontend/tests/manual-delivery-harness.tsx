@@ -6,7 +6,7 @@ import { queryClient } from '../src/lib/query-client';
 import { accountClient } from '../src/auth/api';
 import { acceptSession } from '../src/auth/store';
 import type { Role } from '../src/auth/contracts';
-import { HistoryPage } from '../src/volunteer/Delivery';
+import { ActivePage } from '../src/volunteer/Delivery';
 import { ParticipantDetail } from '../src/deliveries/Participant';
 import { Notifications } from '../src/dashboard/Notifications';
 import '../src/index.css';
@@ -22,9 +22,9 @@ export function mountDelivery(input: { id: string; role: Role; token: string; ba
   accountClient.defaults.timeout = 180000;
   acceptSession({ user: { id: input.id, role: input.role, approval: 'APPROVED', verified: true, policyAccepted: true }, accessToken: input.token, csrfToken: 'rollback-test' });
   createRoot(document.getElementById('root')!).render(
-    <QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/delivery/' + input.delivery]}>
+    <QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/delivery/' + input.delivery + '?id=' + encodeURIComponent(input.delivery)]}>
       <Notifications />
-      <Routes><Route path="/delivery/:id" element={input.role === 'VOLUNTEER' ? <HistoryPage /> : <ParticipantDetail role={input.role === 'DONOR' ? 'donor' : input.role === 'ORPHANAGE' ? 'orphanage' : 'admin'} />} /></Routes>
+      <Routes><Route path="/delivery/:id" element={input.role === 'VOLUNTEER' ? <ActivePage /> : <ParticipantDetail role={input.role === 'DONOR' ? 'donor' : input.role === 'ORPHANAGE' ? 'orphanage' : 'admin'} />} /></Routes>
     </MemoryRouter></QueryClientProvider>,
   );
 }

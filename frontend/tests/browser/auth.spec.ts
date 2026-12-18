@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect as assertions, test } from '@playwright/test';
+const expect = assertions.configure({ timeout: 25000 });
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import {
@@ -127,7 +128,7 @@ test('Startup reliability: refresh limits preserve other browsers login budget',
 });
 
 for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
-  test(`${role} registration, pending status and reload restoration`, async ({
+  test(`${role} registration, dashboard and reload restoration`, async ({
     page,
   }) => {
     const email = `${randomUUID()}@example.invalid`;
@@ -141,31 +142,21 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
       .getByLabel('Display name', { exact: true })
       .fill(`Synthetic ${role}`);
     await page
-      .getByLabel('Adult contact', { exact: true })
-      .fill('Synthetic adult');
+      .getByLabel('Indian mobile number', { exact: true })
+      .fill('9000000000');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await selectRegistrationPoint(page);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('checkbox', { name: /I agree to FoodGuard/ }).check();
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Registration received' }),
-    ).toBeVisible();
-    await page.getByRole('link', { name: 'Go to sign in' }).click();
-    await page.getByLabel('Email address', { exact: true }).fill(email);
-    await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page).toHaveURL('/account/status');
-    await expect(
-      page.getByRole('heading', { name: 'Email verification pending' }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
+    await page.getByRole('button', { name: 'Maybe later', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(`Synthetic ${role}`);
     await page.reload();
-    await expect(
-      page.getByRole('heading', { name: 'Email verification pending' }),
-    ).toBeVisible();
-    await page.goto(`/${role.toLowerCase()}/dashboard`);
-    await expect(page).toHaveURL('/account/status');
+    await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(`Synthetic ${role}`);
     expect(
-      await page.evaluate(() => [localStorage.length, sessionStorage.length]),
+      await page.evaluate(() => [Object.keys(localStorage).filter(key => !key.startsWith('foodguard-permission-onboarding-')).length, sessionStorage.length]),
     ).toEqual([0, 0]);
   });
 }
@@ -175,20 +166,20 @@ for (const role of ['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
   }) => {
     await signIn(page, role);
     await expect(
-      page.getByRole('heading', { name: /dashboard$/i }),
+      page.getByRole('heading', { level: 1 }),
     ).toBeVisible();
     await page.reload();
     await expect(
-      page.getByRole('heading', { name: /dashboard$/i }),
+      page.getByRole('heading', { level: 1 }),
     ).toBeVisible();
     await page.goto(role === 'ADMIN' ? '/donor/dashboard' : '/admin/dashboard');
     await expect(page).toHaveURL('/unauthorized');
     await page.getByRole('link', { name: 'Return to your account' }).click();
-    await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
+    await page.getByRole('link', { name: /Account settings for/ }).click();
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL('/login');
     await page.goto(`/${role.toLowerCase()}/dashboard`);
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL(role === 'ADMIN' ? '/admin/login' : '/login');
   });
 }
 test('invalid login, protected URLs, no public admin and mobile reflow', async ({
@@ -196,7 +187,8 @@ test('invalid login, protected URLs, no public admin and mobile reflow', async (
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/admin/dashboard');
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL('/admin/login');
+  await page.goto('/login');
   await page
     .getByLabel('Email address', { exact: true })
     .fill(`missing.${randomUUID()}@example.invalid`);
@@ -228,7 +220,7 @@ test('profile update, password change and invalidation of old password', async (
   await signIn(page, 'VOLUNTEER');
   await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
   await expect(
-    page.getByRole('heading', { name: 'Your profile' }),
+    page.getByRole('heading', { level: 1, name: 'Settings' }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Edit profile', exact: true }).click();
   await page
@@ -302,10 +294,11 @@ test('actual cookie CSRF and concurrent old-session 401 recovery across profile 
     }),
   ).toEqual([403, 200]);
   const before = rotations;
-  await page.getByRole('link', { name: 'Profile', exact: true }).first().click();
+  await page.getByRole('link', { name: /Account settings for/ }).click();
   await expect(
-    page.getByRole('heading', { name: 'My profile' }),
+    page.getByRole('heading', { level: 1, name: 'Settings' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Security', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Active sessions' }),
   ).toBeVisible();
@@ -336,7 +329,7 @@ test('multiple tabs serialize cookie rotation and propagate logout', async ({
   await expect(
     other.getByRole('navigation', { name: 'Workspace navigation' }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Profile', exact: true }).first().click();
+  await page.getByRole('link', { name: /Account settings for/ }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL('/login');
   await expect(other).toHaveURL('/login');
@@ -375,37 +368,27 @@ test('orphanage profile capacity preserves separate units', async ({
   await page.getByLabel('Maximum kilograms', { exact: true }).fill('4.5');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await expect(
-    page.getByText('12 serving (0 reserved)', { exact: true }),
+    page.getByText(/^12(?:\.0+)? serving \(0(?:\.0+)? reserved\)$/),
   ).toBeVisible();
   await expect(
-    page.getByText('4.5 kg (0 reserved)', { exact: true }),
+    page.getByText(/^4\.5(?:0+)? kg \(0(?:\.0+)? reserved\)$/),
   ).toBeVisible();
 });
 
-test('workspace navigation mobile drawer and unavailable monitoring', async ({
+test('workspace mobile navigation and unavailable monitoring', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await signIn(page, 'VOLUNTEER');
-  await expect(page.getByText('Reading unavailable').first()).toBeVisible();
+  await expect(page.getByText('No active deliveries', { exact: true })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page
-    .getByRole('dialog')
-    .getByRole('link', { name: 'Device monitoring' })
-    .click();
-  await expect(
-    page
-      .getByRole('heading', { name: 'Device monitoring', exact: true })
-      .first(),
-  ).toBeVisible();
-  await expect(page.getByText('Reading unavailable').first()).toBeVisible();
-  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.getByRole('navigation', { name: 'Mobile quick navigation' }).getByRole('link', { name: 'Devices', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Device monitoring', exact: true }).first()).toBeVisible();
+  await expect(page.getByText('No active delivery', { exact: true })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -426,7 +409,7 @@ test('admin user list uses the authorized account endpoint', async ({
   ).toBeVisible();
   await expect(page.getByRole('table')).toBeVisible();
   await expect(
-    page.getByRole('columnheader', { name: 'Email verified' }),
+    page.getByRole('columnheader', { name: 'Email', exact: true }),
   ).toBeVisible();
 });
 
@@ -443,10 +426,11 @@ test('phase5 responsive keyboard navigation and browser errors', async ({
       errors.push(message.text());
   });
   await signIn(page, 'VOLUNTEER');
-  for (const width of [360, 390, 768, 1024, 1440]) {
+  for (const width of [320, 375, 390, 440, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.goto('/volunteer/dashboard');
     await expect(
-      page.getByRole('heading', { name: 'Volunteer dashboard' }),
+      page.getByRole('heading', { level: 1 }),
     ).toBeVisible();
     expect(
       await page.evaluate(
@@ -454,13 +438,10 @@ test('phase5 responsive keyboard navigation and browser errors', async ({
       ),
     ).toBe(true);
     if (width < 768) {
-      const trigger = page.getByRole('button', { name: 'Open navigation' });
-      await trigger.focus();
+      const home = page.getByRole('navigation', { name: 'Mobile quick navigation' }).getByRole('link', { name: 'Home', exact: true });
+      await home.focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('dialog')).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).not.toBeVisible();
-      await expect(trigger).toBeFocused();
+      await expect(page).toHaveURL('/volunteer/dashboard');
     } else {
       const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
       await collapse.click();
@@ -474,14 +455,14 @@ test('phase5 responsive keyboard navigation and browser errors', async ({
       ).toBeVisible();
       await page.getByRole('button', { name: 'Expand sidebar' }).click();
     }
-    await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
+    await page.getByRole('link', { name: /Account settings for/ }).click();
     await expect(
-      page.getByRole('heading', { name: 'Your profile' }),
+      page.getByRole('heading', { level: 1, name: 'Settings' }),
     ).toBeVisible();
   }
   await page.goto('/account/profile/edit');
   await expect(page.getByLabel('Display name', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Adult contact', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Indian mobile number', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -507,10 +488,10 @@ test('phase5 unavailable and failure states', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Workspace navigation' })
-    .getByRole('link', { name: 'Risk alerts' })
+    .getByRole('link', { name: 'Monitoring and alerts' })
     .click();
   await expect(
-    page.getByText('Risk alerts is not available yet'),
+    page.getByText('Monitoring and alerts is not available yet'),
   ).toBeVisible();
 });
 

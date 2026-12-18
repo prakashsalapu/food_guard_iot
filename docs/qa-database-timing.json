@@ -1,0 +1,37 @@
+{
+  "targetVerified": true,
+  "connectionEstablishMs": 1842.2574,
+  "samples": [
+    {
+      "roundTripMs": 309.2273,
+      "planningMs": 0.023,
+      "sqlExecutionMs": 0.028,
+      "transportDriverAndUnmeasuredServerMs": 309.17629999999997
+    },
+    {
+      "roundTripMs": 306.62450000000035,
+      "planningMs": 0.023,
+      "sqlExecutionMs": 0.021,
+      "transportDriverAndUnmeasuredServerMs": 306.5805000000003
+    },
+    {
+      "roundTripMs": 300.05250000000024,
+      "planningMs": 0.022,
+      "sqlExecutionMs": 0.021,
+      "transportDriverAndUnmeasuredServerMs": 300.00950000000023
+    },
+    {
+      "roundTripMs": 295.50019999999995,
+      "planningMs": 0.024,
+      "sqlExecutionMs": 0.02,
+      "transportDriverAndUnmeasuredServerMs": 295.45619999999997
+    },
+    {
+      "roundTripMs": 305.89440000000013,
+      "planningMs": 0.023,
+      "sqlExecutionMs": 0.021,
+      "transportDriverAndUnmeasuredServerMs": 305.8504000000001
+    }
+  ],
+  "note": "Read-only clock query, not a representative inbox/publication SQL plan. Remainder includes transport, driver and unmeasured server overhead; it is not pure network latency."
+}

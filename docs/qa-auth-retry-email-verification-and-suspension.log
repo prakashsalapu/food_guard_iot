@@ -1,0 +1,15 @@
+Created isolated browser-test schema: fg_frontend_verify_cc989289d5f2
+[WebServer] (node:20984) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:6040) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:24332) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:337:1 › email verification and suspension states follow the actual backend (5.7s)
+
+  1 passed (9.4s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_cc989289d5f2","cleanupVerified":true}

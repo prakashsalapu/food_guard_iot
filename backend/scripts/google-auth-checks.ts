@@ -55,7 +55,7 @@ export async function googleAuthChecks(
   const details = {
     role: 'ORPHANAGE',
     displayName: 'Test organization',
-    adultContact: 'Synthetic adult',
+    adultContact: '9000000000', policyAccepted: true,
     servicePoint: { lat: 12, lng: 77 },
   };
   try {
@@ -112,7 +112,7 @@ export async function googleAuthChecks(
     assert.deepEqual(completions.map((r) => r.status).sort(), [200, 409]);
     const account = completions.find((r) => r.status === 200)!;
     assert.equal(account.data.user.role, 'ORPHANAGE');
-    assert.equal(account.data.user.approval, 'PENDING');
+    assert.equal(account.data.user.approval, 'APPROVED');
     assert.equal(account.data.user.verified, true);
     const row = (
       await sql.query(
@@ -140,7 +140,7 @@ export async function googleAuthChecks(
           Authorization: 'Bearer ' + account.data.accessToken,
         })
       ).status,
-      403,
+      200,
     );
     const cookie = account.cookies
       .find((c) => c.startsWith('fg_refresh='))!

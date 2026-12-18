@@ -14,7 +14,8 @@ it('submits the confirmed pin and complete pickup address', async () => {
   vi.stubGlobal('navigator', { onLine: true, geolocation: { getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 12, longitude: 77, accuracy: 8 } } as GeolocationPosition) } });
   vi.spyOn(authApi, 'profile').mockRejectedValue(new Error('No saved profile'));
   vi.spyOn(authTransport, 'post').mockResolvedValue({ data: { data: { address: 'Main Road, City' } } });
-  const save = vi.spyOn(foodApi, 'save').mockRejectedValue(new Error('Test stops before publishing'));
+  const save = vi.spyOn(foodApi, 'save').mockRejectedValue(new Error('Response lost'));
+  const upload = vi.spyOn(foodApi, 'upload').mockResolvedValue('33333333-3333-4333-8333-333333333333');
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><DonationEditor /></MemoryRouter></QueryClientProvider>);
   fireEvent.click(screen.getByRole('button', { name: 'Use my current location' }));
   await waitFor(() => expect((screen.getByLabelText('Pickup address') as HTMLInputElement).value).toBe('Main Road, City'));
@@ -25,9 +26,21 @@ it('submits the confirmed pin and complete pickup address', async () => {
   fireEvent.change(screen.getByLabelText('Declared use-by'), { target: { value: toLocalInput(new Date(Date.now() + 3600000).toISOString()) } });
   fireEvent.click(screen.getByRole('button', { name: 'Vegetarian' }));
   fireEvent.click(screen.getByRole('button', { name: 'Homemade' }));
+  fireEvent.change(screen.getByLabelText('Allergens', { exact: true }), { target: { value: 'MILK, PEANUTS' } });
+  fireEvent.change(screen.getByLabelText('Storage history'), { target: { value: 'Chilled since preparation' } });
+  fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['fixture'], 'food.png', { type: 'image/png' })] } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish donation' }));
   await waitFor(() => expect(save).toHaveBeenCalled());
   expect(save.mock.calls[0][0]).toMatchObject({ pickupAddress: 'Main Road, City', pickupPoint: { lat: 12, lng: 77 }, category: 'RICE_BIRYANI', foodTags: ['Vegetarian', 'Homemade'] });
+  expect(save.mock.calls[0][0]).toMatchObject({ allergens: ['MILK','PEANUTS'], storageHistory: 'Chilled since preparation', photoId: '33333333-3333-4333-8333-333333333333' });
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Publish donation' }) as HTMLButtonElement).disabled).toBe(false));
+  const retryButton = screen.getByRole('button', { name: 'Publish donation' });
+  fireEvent.click(retryButton);
+  fireEvent.click(retryButton);
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls[1]).toEqual(save.mock.calls[0]);
+  expect(save.mock.calls[0][2]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(upload).toHaveBeenCalledTimes(1);
 });
 
 it('keeps donor tag selection accessible', () => {

@@ -47,6 +47,35 @@ export function availability(
 export function listJobs(p: Principal, q: s.List) {
   return operation(p, roles, (tx) => page(tx, p, q));
 }
+export function dashboardSummary(p: Principal) {
+  return operation(p, roles, async tx => {
+    const scope = {
+      ADMIN: Prisma.sql`true`, DONOR: Prisma.sql`d.donor_id=${p.id}::uuid`,
+      ORPHANAGE: Prisma.sql`j.orphanage_id=${p.id}::uuid`,
+      VOLUNTEER: Prisma.sql`j.volunteer_id=${p.id}::uuid`,
+    }[p.role];
+    const [result] = await tx.$queryRaw<Array<{
+      active: number; activeRequests: number; completed: number;
+      categories: Array<{ category: string; count: number }>;
+      activity: Array<{ name: string; pickups: number; deliveries: number }>;
+    }>>(Prisma.sql`WITH owned AS (
+      SELECT j.status,j.pickup_at,j.completed_at,d.category,d.status AS donation_status,d.use_by
+      FROM deliveries j JOIN donations d ON d.id=j.donation_id WHERE ${scope}
+    ) SELECT count(*) FILTER (WHERE status NOT IN ('DELIVERED','REJECTED','CANCELLED'))::integer AS active,
+      count(*) FILTER (WHERE status NOT IN ('DELIVERED','REJECTED','CANCELLED') AND donation_status IN ('RESERVED','IN_DELIVERY')
+        AND (donation_status='IN_DELIVERY' OR use_by>now()))::integer AS "activeRequests",
+      count(*) FILTER (WHERE status='DELIVERED')::integer AS completed,
+      COALESCE((SELECT jsonb_agg(c) FROM (SELECT category,count(*)::integer AS count FROM owned WHERE status='DELIVERED' GROUP BY category) c),'[]'::jsonb) AS categories,
+      COALESCE((SELECT jsonb_agg(a ORDER BY a.name) FROM (
+        SELECT to_char(month,'YYYY-MM') AS name,
+          count(*) FILTER (WHERE pickup_at>=month AND pickup_at<month+interval '1 month')::integer AS pickups,
+          count(*) FILTER (WHERE status='DELIVERED' AND completed_at>=month AND completed_at<month+interval '1 month')::integer AS deliveries
+        FROM generate_series(date_trunc('month',now())-interval '5 months',date_trunc('month',now()),interval '1 month') month
+        LEFT JOIN owned ON (pickup_at>=month AND pickup_at<month+interval '1 month') OR (completed_at>=month AND completed_at<month+interval '1 month')
+        GROUP BY month) a),'[]'::jsonb) AS activity FROM owned`);
+    return result!;
+  });
+}
 export function detail(p: Principal, id: string, trace: string) {
   return operation(p, roles, async (tx) => {
     let j = await tx.delivery.findUnique({ where: { id }, include: { donation: true, request: true } });
@@ -131,6 +160,7 @@ export function detail(p: Principal, id: string, trace: string) {
       description: j.donation.description,
       foodTags: j.donation.food_tags,
       allergens: j.donation.allergens,
+      storageHistory: j.donation.storage_history,
       preparedAt: j.donation.prepared_at,
       photoId: j.donation.photo_id,
       volunteerContact: precise && volunteer?.contact_consent ? volunteer.adult_contact : null,

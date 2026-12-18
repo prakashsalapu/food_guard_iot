@@ -55,7 +55,7 @@ export function DashboardShell({ user }: { user: User }) {
     queryFn: authApi.profile,
   });
 
-  const displayName = profile.data?.displayName ?? (profile.isError ? 'Profile unavailable' : 'Loading profile…');
+  const displayName = profile.data?.displayName ?? (profile.isError ? 'Profile unavailable' : 'Loading profileâ€¦');
 
   const active = items.find(
     (item) => location.pathname.split('/')[2] === item.slug,

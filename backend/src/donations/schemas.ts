@@ -15,7 +15,7 @@ export const donationFields = z.strictObject({
   quantity: z.string().regex(/^\d{1,9}(\.\d{1,3})?$/).refine((value) => Number(value) > 0, 'Quantity must be positive.'),
   unit: z.enum(['SERVING', 'KG']),
   preparedAt: z.iso.datetime({ offset: true }), useBy: z.iso.datetime({ offset: true }),
-  allergens: z.array(text(100)).min(1).max(50), storageHistory: text(5000),
+  allergens: z.array(text(100).transform(value => ['NONE', 'UNKNOWN'].includes(value.toUpperCase()) ? value.toUpperCase() : value)).min(1).max(50).refine(values => values.length === 1 || !values.includes('NONE'), 'Use NONE alone, or list known allergens and UNKNOWN when information is incomplete.'), storageHistory: text(5000),
   foodTags: z.array(z.enum(foodTags)).max(20).refine((tags) => new Set(tags).size === tags.length && !dietaryConflict(tags), 'Choose compatible dietary tags.').optional(),
   pickupPoint: pointSchema, pickupAddress: text(1000), photoId: z.uuid().nullable().optional(),
 });

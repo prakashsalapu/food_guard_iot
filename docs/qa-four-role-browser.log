@@ -1,0 +1,47 @@
+Created isolated browser-test schema: fg_frontend_verify_5c8f91cc4bff
+[WebServer] (node:18104) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:18556) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:21588) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"level":50,"time":1797600520146,"pid":18732,"hostname":"Prakash","requestId":"e016d592-ed73-4d58-9f9e-ffaa0f919708","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+  x  1 tests\browser\cross-role.spec.ts:44:1 › Phase 7C donor tracking, recipient handover and device registry (3.7m)
+
+
+  1) tests\browser\cross-role.spec.ts:44:1 › Phase 7C donor tracking, recipient handover and device registry 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Returned to the fixture donor', { exact: true })
+    Expected: visible
+    Timeout: 25000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Returned to the fixture donor', { exact: true }) with timeout 25000ms
+      - waiting for getByText('Returned to the fixture donor', { exact: true })
+
+
+      233 |     await expect(
+      234 |       donor.getByText('Returned to the fixture donor', { exact: true }),
+    > 235 |     ).toBeVisible();
+          |       ^
+      236 |     await send(donorJwt, job + '/location', 409);
+      237 |     await org.goto('/orphanage/received');
+      238 |     await expect(
+        at C:\Users\praka\Documents\webDevelopment\FoodDon\frontend\tests\browser\cross-role.spec.ts:235:7
+
+    Error Context: test-results\browser\cross-role-Phase-7C-donor--818a4-andover-and-device-registry\error-context.md
+
+  1 failed
+    tests\browser\cross-role.spec.ts:44:1 › Phase 7C donor tracking, recipient handover and device registry 
+FAIL browser verification stage: real browser tests. No credentials or database error payloads are logged.
+(node:18732) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"level":50,"time":1797600532013,"pid":18732,"hostname":"Prakash","requestId":"9a3d24cd-d242-4b7b-b82f-f5a46b0dd9ed","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"level":50,"time":1797600532013,"pid":18732,"hostname":"Prakash","requestId":"160de086-c874-47b0-8022-ebb137ff8bde","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"schema":"fg_frontend_verify_5c8f91cc4bff","cleanupVerified":true}

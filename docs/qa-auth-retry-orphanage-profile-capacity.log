@@ -1,0 +1,18 @@
+Created isolated browser-test schema: fg_frontend_verify_04edc3b42e71
+[WebServer] (node:15592) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:4476) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:21224) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:361:1 › orphanage profile capacity preserves separate units (15.3s)
+
+  1 passed (18.8s)
+PASS isolated real-browser verification.
+{"level":50,"time":1797600248920,"pid":26664,"hostname":"Prakash","requestId":"f411e74e-d9ab-47f7-99e8-8f507a7ee97f","errorType":"Error","msg":"request failed"}
+{"level":50,"time":1797600248921,"pid":26664,"hostname":"Prakash","requestId":"0b8846cf-d7af-4f0a-aec7-9424f22ccfc9","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"level":50,"time":1797600248921,"pid":26664,"hostname":"Prakash","requestId":"152244b7-0d70-496c-8dba-be7218e4f9b9","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"schema":"fg_frontend_verify_04edc3b42e71","cleanupVerified":true}

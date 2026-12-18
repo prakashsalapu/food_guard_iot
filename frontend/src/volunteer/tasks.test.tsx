@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { Tasks } from './Board';
-import { deliveryApi, refreshDeliveries, type Job, type Delivery } from './api';
+import { deliveryApi, keys, refreshDeliveries, type Job, type Delivery } from './api';
 import { authApi } from '../auth/api';
 import { foodApi } from '../food/api';
 vi.mock('./api', async original => { const module = await original<typeof import('./api')>(); return { ...module, deliveryApi: { ...module.deliveryApi, list: vi.fn(), detail: vi.fn(), command: vi.fn() }, refreshDeliveries: vi.fn(async () => {}) }; });
@@ -47,6 +47,16 @@ it('rechecks eligibility and only claims the selected ID after explicit confirma
   expect(deliveryApi.command).toHaveBeenCalledWith(id, 'claim', expect.any(String));
   expect(refreshDeliveries).toHaveBeenCalled();
   expect(screen.getByTestId('location').textContent).toBe('/volunteer/delivery?id=' + id);
+});
+it('removes the cached claim action when eligibility refresh denies access after another volunteer wins', async () => {
+  setup();
+  await screen.findByRole('button', { name: 'Review and claim' });
+  const response = { data: { code: 'FORBIDDEN', message: 'Access denied.' }, status: 403, statusText: 'Forbidden', headers: {}, config: { headers: new AxiosHeaders() } };
+  vi.mocked(deliveryApi.detail).mockRejectedValue(new AxiosError('Forbidden', 'ERR_BAD_REQUEST', undefined, undefined, response));
+  await act(async () => { await client.invalidateQueries({ queryKey: keys.detail(id) }); });
+  await screen.findByText(/Access denied. This record/);
+  expect(screen.queryByRole('button', { name: 'Review and claim' })).toBeNull();
+  expect(deliveryApi.command).not.toHaveBeenCalled();
 });
 it('warns and blocks claiming only for a real current assignment, including safety holds', async () => {
   busy = [{ ...target, id: 'held-assignment', status: 'HOLD' }]; setup();

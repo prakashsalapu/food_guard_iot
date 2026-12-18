@@ -44,7 +44,7 @@ test('Phase 7B volunteer claim, pickup, GPS and history', async ({
       const lot = await setup.request.post(api + '/donations', {
         ...donor,
         data: {
-          category: 'COOKED',
+          category: 'RICE_BIRYANI',
           description: 'Synthetic rice',
           quantity: '4',
           unit: 'SERVING',
@@ -109,13 +109,11 @@ test('Phase 7B volunteer claim, pickup, GPS and history', async ({
     await page.getByLabel('Search radius (metres)').fill('500');
     await page.getByRole('button', { name: 'Apply radius' }).click();
     await expect(
-      page.getByText('About 0 m from your service point'),
+      page.getByText('0 m away', { exact: true }),
     ).toHaveCount(3);
     await expect(page.getByText('Synthetic contested pickup')).toHaveCount(0);
-    await page
-      .getByRole('button', { name: 'Review and claim' })
-      .first()
-      .click();
+    await page.goto('/volunteer/tasks?taskId=' + challenged);
+    await page.getByRole('region', { name: 'Selected task' }).getByRole('button', { name: 'Review and claim', exact: true }).click();
     const confirm = page.getByRole('button', { name: 'Confirm claim' });
     await expect(confirm).toBeEnabled();
     await page.route(
@@ -133,18 +131,17 @@ test('Phase 7B volunteer claim, pickup, GPS and history', async ({
       },
       { times: 1 },
     );
+    const losingClaim = page.waitForResponse(response => response.url().endsWith('/' + challenged + '/claim') && response.request().method() === 'POST');
     await confirm.click();
-    await expect(page.getByText(/no longer available to claim/)).toBeVisible();
+    expect((await losingClaim).status()).toBe(409);
     await expect(
       page.getByRole('button', { name: 'Review and claim' }),
     ).toHaveCount(2);
 
-    await page
-      .getByRole('button', { name: 'Review and claim' })
-      .first()
-      .click();
+    await page.goto('/volunteer/tasks?taskId=' + history);
+    await page.getByRole('region', { name: 'Selected task' }).getByRole('button', { name: 'Review and claim', exact: true }).click();
     await confirm.click();
-    await expect(page).toHaveURL('/volunteer/delivery');
+    await expect(page).toHaveURL(/\/volunteer\/delivery\?id=/);
     await expect(page.getByText('Synthetic historical pickup')).toBeVisible();
     const canceled = await setup.request.post(
       api + '/deliveries/' + history + '/cancel',
@@ -157,12 +154,10 @@ test('Phase 7B volunteer claim, pickup, GPS and history', async ({
       page.getByRole('link', { name: 'View delivery' }),
     ).toBeVisible();
     await page.getByRole('link', { name: 'View delivery' }).click();
-    await expect(page.getByText('Completion time unavailable')).toBeVisible();
+    await expect(page.locator('[data-status="CANCELLED"]').first()).toBeVisible();
     await page.goto('/volunteer/tasks');
-    await page
-      .getByRole('button', { name: 'Review and claim' })
-      .first()
-      .click();
+    await page.goto('/volunteer/tasks?taskId=' + main);
+    await page.getByRole('region', { name: 'Selected task' }).getByRole('button', { name: 'Review and claim', exact: true }).click();
     await confirm.click();
     await page.route('https://tile.openstreetmap.org/**', (route) =>
       route.abort(),
@@ -172,6 +167,8 @@ test('Phase 7B volunteer claim, pickup, GPS and history', async ({
     await expect(
       page.getByRole('link', { name: 'OpenStreetMap contributors' }),
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Head to pickup', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
     await page.getByLabel('Device code').fill('SIM-BROWSER');
     await page
       .getByRole('button', { name: 'Pair device', exact: true })
@@ -188,10 +185,10 @@ test('Phase 7B volunteer claim, pickup, GPS and history', async ({
       .getByRole('button', { name: 'Confirm', exact: true })
       .click();
     await expect(
-      page.getByText('In transit', { exact: true }).first(),
+      page.getByRole('status').filter({ hasText: 'Pickup confirmed' }),
     ).toBeVisible();
     const pickupTime = await page
-      .locator('.volunteer-timeline time')
+      .locator('.rider-activity time').nth(1)
       .getAttribute('datetime');
     expect(pickupTime).toBeTruthy();
     await expect

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { v2 as cloudinary } from 'cloudinary';
 import { z } from 'zod';
@@ -87,27 +87,46 @@ const photoMetadata = z.strictObject({ id: z.uuid(), key: z.string().regex(/^foo
 // Provider injection is for tests only. Production always uses the server-side Cloudinary adapter.
 export function photoService(provider: ImageProvider = cloudinaryProvider) {
   return {
-    async upload(principal: Principal, buffer: Buffer, mime: string) {
+    async upload(principal: Principal, buffer: Buffer, mime: string, key?: string) {
       const clean = await inspectImage(buffer, mime);
       const id = randomUUID();
       const metadata = photoMetadata.parse({ id, key: `${env.CLOUDINARY_ASSET_FOLDER ?? 'foodguard/donations'}/${id}`, mime, size: clean.length });
-      // Fail eligibility before any external write, then recheck it at persistence.
-      await transaction((tx) => eligibleDonor(tx, principal));
-      if (provider === cloudinaryProvider) configured();
+      const lookup = key ? { actor_id: principal.id, route: '/photos', key } : undefined;
+      const digest = createHash('sha256').update(mime).update(clean).digest('hex');
+      // Do not hold identity locks across external I/O: a suspension during an
+      // upload must be observed by the persistence check, as on the original path.
+      await transaction(tx => eligibleDonor(tx, principal));
+      let attempted = false;
       try {
-        await provider.upload(metadata.key, clean);
-        await transaction(async (tx) => {
+        return await transaction(async (tx) => {
+          if (lookup) {
+            await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify(lookup)}, 0))::text`;
+            const prior = await tx.idempotencyKey.findUnique({ where: { actor_id_route_key: lookup } });
+            if (prior) {
+              await eligibleDonor(tx, principal);
+              if (prior.request_digest !== digest) throw new AuthError(409, 'IDEMPOTENCY_CONFLICT', 'This upload key was already used for another image.');
+              return { id: prior.result_reference };
+            }
+          }
+          if (provider === cloudinaryProvider) configured();
+          attempted = true;
+          await provider.upload(metadata.key, clean);
           await eligibleDonor(tx, principal);
           await tx.photo.create({ data: { id, donor_id: principal.id, private_asset_key: metadata.key, verified_type: metadata.mime, size_bytes: metadata.size } });
+          if (lookup) await tx.idempotencyKey.create({ data: { ...lookup, request_digest: digest,
+            result_reference: id, result_body: { id }, result_status: 201, expires_at: new Date(Date.now() + 30 * 86400000) } });
+          return { id };
         });
       } catch (error) {
-        // The deterministic key also permits cleanup after an ambiguous upload timeout.
-        try { await provider.destroy(metadata.key); }
-        catch { console.error(JSON.stringify({ code: 'PHOTO_CLEANUP_REQUIRED', assetKey: metadata.key })); }
+        // Never delete an asset after an ambiguous commit without checking for
+        // its persisted record. Uncertain cleanup remains with maintenance.
+        if (attempted) try {
+          const persisted = await db().photo.findUnique({ where: { id } });
+          if (!persisted) await provider.destroy(metadata.key);
+        } catch { console.error(JSON.stringify({ code: 'PHOTO_CLEANUP_REQUIRED', assetKey: metadata.key })); }
         if (error instanceof AuthError) throw error;
         throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image upload failed.');
       }
-      return { id };
     },
     async remove(principal: Principal, id: string) {
       return transaction(async (tx) => {

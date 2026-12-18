@@ -26,6 +26,7 @@ import {
   refreshFood,
   units,
   type Food,
+  type FoodInput,
   type Point,
 } from './api';
 import {
@@ -74,6 +75,9 @@ function Editor({ initial }: { initial?: Food }) {
   const [uploadState, setUploadState] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const fileInput = useRef<HTMLInputElement>(null);
   const mounted = useRef(false);
+  const submitting = useRef(false);
+  const publication = useRef<{ key: string; input?: FoodInput; photoId?: string }>({ key: crypto.randomUUID() });
+  const uploadKey = useRef(crypto.randomUUID());
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -119,6 +123,9 @@ function Editor({ initial }: { initial?: Food }) {
     });
   };
   function remove() {
+    if (publication.current.input) return;
+    publication.current.photoId = undefined;
+    uploadKey.current = crypto.randomUUID();
     setFile(undefined);
     setRemoved(true);
     setImageError('');
@@ -126,6 +133,7 @@ function Editor({ initial }: { initial?: Food }) {
     if (fileInput.current) fileInput.current.value = '';
   }
   function selectFile(selected?: File) {
+    if (publication.current.input) return;
     if (!selected) return;
     if (!['image/png', 'image/jpeg'].includes(selected.type) || !selected.size || selected.size > 5 * 1024 * 1024) {
       if (fileInput.current) fileInput.current.value = '';
@@ -133,6 +141,8 @@ function Editor({ initial }: { initial?: Food }) {
       return;
     }
     setFile(selected);
+    publication.current.photoId = undefined;
+    uploadKey.current = crypto.randomUUID();
     setImageError('');
     setRemoved(false);
     setProgress(undefined);
@@ -141,13 +151,12 @@ function Editor({ initial }: { initial?: Food }) {
   const save = useMutation({
     mutationFn: async (v: FormValues) => {
       const actor = useAuth.getState().user?.id;
-      let uploaded: string | undefined;
       try {
-        if (file) {
+        if (file && !publication.current.photoId && !publication.current.input) {
           setProgress(0);
           setUploadState('uploading');
           try {
-            uploaded = await foodApi.upload(file, setProgress);
+            publication.current.photoId = await foodApi.upload(file, setProgress, uploadKey.current);
             setProgress(100);
             setUploadState('success');
           } catch (error) {
@@ -157,18 +166,23 @@ function Editor({ initial }: { initial?: Food }) {
         }
         if (!mounted.current || useAuth.getState().user?.id !== actor)
           throw new Error('Form closed.');
-        return await foodApi.save(
-          {
+        // An uncertain HTTP result must retry exactly the same publication,
+        // including its uploaded image, even if the form has since changed.
+        const input = publication.current.input ?? {
             ...toPayload(v),
-            photoId: uploaded ?? (removed ? null : base?.photoId),
-          },
+            photoId: publication.current.photoId ?? (removed ? null : base?.photoId),
+          };
+        if (!base && !publication.current.input) publication.current.input = structuredClone(input);
+        return await foodApi.save(
+          publication.current.input ?? input,
           base,
+          publication.current.key,
         );
       } catch (error) {
-        if (uploaded && useAuth.getState().user?.id === actor) {
-          await foodApi.removePhoto(uploaded).catch(() => undefined);
-          setUploadState('idle');
-          setProgress(undefined);
+        if (axios.isAxiosError(error) && error.response && error.response.status < 500 && ![408, 429].includes(error.response.status)) {
+          // A definitive rejection permits revising the next logical attempt.
+          publication.current.input = undefined;
+          publication.current.key = crypto.randomUUID();
         }
         throw error;
       }
@@ -206,10 +220,13 @@ function Editor({ initial }: { initial?: Food }) {
           className="food-form"
           noValidate
           onSubmit={form.handleSubmit((v) => {
-            if (!busy && connected && !imageError && !conflict) save.mutate(v);
+            if (!submitting.current && !busy && connected && !imageError && !conflict) {
+              submitting.current = true;
+              save.mutate(v, { onSettled: () => { submitting.current = false; } });
+            }
           })}
         >
-          <fieldset className="food-fields" disabled={busy}>
+          <fieldset className="food-fields" disabled={busy || (!base && !!publication.current.input)}>
             <Card className="food-editor-details">
               <h2 className="food-section-title"><span className="food-section-number">01</span><Package size={18} aria-hidden="true" />Food details</h2>
               <div className="form-grid food-detail-grid">
@@ -232,6 +249,8 @@ function Editor({ initial }: { initial?: Food }) {
                   required
                 />
               </div>
+              <Field name="allergens" label="Allergens" required maxLength={5050} hint="List known allergens separated by commas. Enter UNKNOWN if unknown, or NONE if none are declared. These declarations do not verify safety." />
+              <Field name="storageHistory" label="Storage history" required maxLength={5000} hint="Describe storage temperatures and history, or explicitly enter UNKNOWN." />
               <fieldset className="food-chip-field">
                 <legend>Food tags</legend>
                 <div className="food-tags">
@@ -258,7 +277,7 @@ function Editor({ initial }: { initial?: Food }) {
                 <span>Drag &amp; drop your image here</span><span>or</span>
                 <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}>Browse Files</Button>
                 <small>JPEG or PNG &middot; up to 5 MiB</small>
-                <input type="file" accept="image/jpeg,image/png" ref={fileInput} className="food-upload-input" onChange={(event) => selectFile(event.target.files?.[0])} />
+                <input type="file" aria-label="Food photo" accept="image/jpeg,image/png" ref={fileInput} className="food-upload-input" onChange={(event) => selectFile(event.target.files?.[0])} />
               </div>
               {(file || (base?.photoId && !removed)) && <div className="food-upload-file">
                 {preview ? <img src={preview} alt="Selected food photo preview" /> : base?.photoId ? <PrivatePhoto id={base.photoId} /> : null}
@@ -272,6 +291,7 @@ function Editor({ initial }: { initial?: Food }) {
             </Card>
           </fieldset>
           <FormError message={form.formState.errors.root?.message} />
+          {!base && publication.current.input && !save.isPending && <p role="status">The publication result is uncertain. Retry to recover the same donation before editing or publishing another.</p>}
           <ConnectionNotice ready={connected} />
           {conflict && base && (
             <Button

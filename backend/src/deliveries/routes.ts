@@ -23,6 +23,7 @@ const challengeLimit = rateLimit({
 });
 deliveryRouter.patch('/volunteers/me/availability', ...guards, c.availability);
 deliveryRouter.get('/deliveries', ...guards, c.list);
+deliveryRouter.get('/deliveries/summary', ...guards, c.summary);
 deliveryRouter.get('/deliveries/:id', ...guards, c.detail);
 // Route refreshes must not consume the recipient's receipt-attempt budget.
 const routeLimit = rateLimit({ windowMs: 60000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });

@@ -508,7 +508,7 @@ fieldset > .field-hint {
   display: flex;
   gap: 10px;
   align-items: center;
-  color: #71837a;
+  color: #52665a;
   font-size: 13px;
   min-width: 0;
 }
@@ -714,7 +714,7 @@ fieldset > .field-hint {
   gap: 10px;
 }
 .fg-badge {
-  color: #62756a;
+  color: #52665a;
   background: #f2f5f3;
   padding: 5px 9px;
   border-radius: 20px;
@@ -1072,4 +1072,13 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fg-toast.fg-toast--success, .fg-toast-check, .fg-toast-check svg { animation: none; }
+}
+
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #15552f;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
+@media (pointer: coarse) {
+  .fg-profile-page :where(button, a), .fg-notifications button { min-height: 44px; }
 }

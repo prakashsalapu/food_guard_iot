@@ -1,0 +1,44 @@
+Created isolated browser-test schema: fg_frontend_verify_ba7726424f50
+[WebServer] (node:18312) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:11524) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:21704) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 tests\browser\volunteer.spec.ts:31:1 › Phase 7B volunteer claim, pickup, GPS and history (1.5m)
+
+
+  1) tests\browser\volunteer.spec.ts:31:1 › Phase 7B volunteer claim, pickup, GPS and history ──────
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('button', { name: 'Review and claim' })
+    Expected: 2
+    Received: 3
+    Timeout:  25000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('button', { name: 'Review and claim' }) with timeout 25000ms
+      - waiting for getByRole('button', { name: 'Review and claim' })
+        53 × locator resolved to 3 elements
+           - unexpected value "3"
+
+
+      137 |     await expect(
+      138 |       page.getByRole('button', { name: 'Review and claim' }),
+    > 139 |     ).toHaveCount(2);
+          |       ^
+      140 |
+      141 |     await page.goto('/volunteer/tasks?taskId=' + history);
+      142 |     await page.getByRole('region', { name: 'Selected task' }).getByRole('button', { name: 'Review and claim', exact: true }).click();
+        at C:\Users\praka\Documents\webDevelopment\FoodDon\frontend\tests\browser\volunteer.spec.ts:139:7
+
+    Error Context: test-results\browser\volunteer-Phase-7B-volunteer-claim-pickup-GPS-and-history\error-context.md
+
+  1 failed
+    tests\browser\volunteer.spec.ts:31:1 › Phase 7B volunteer claim, pickup, GPS and history ───────
+FAIL browser verification stage: real browser tests. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_ba7726424f50","cleanupVerified":true}

@@ -1,0 +1,62 @@
+{"liveCloudinaryCredentialsPresent":true,"outboundImages":"test provider only; live Cloudinary not exercised"}
+
+  VITE v7.3.8  ready in 749 ms
+
+  ➜  Local:   http://localhost:5190/
+TAP version 13
+# (node:22532) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Checking synchronized stage: Accepted
+6:01:43 PM [vite] (client) hmr update /src/index.css
+# Checking synchronized stage: Heading to Pickup
+# Checking synchronized stage: Picked Up
+# Checking synchronized stage: In Transit
+6:07:53 PM [vite] (client) hmr update /src/index.css
+# Checking synchronized stage: Delivered
+# Subtest: PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verified handover
+not ok 1 - PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verified handover
+  ---
+  duration_ms: 760803.5714
+  type: 'test'
+  location: 'C:\\Users\\praka\\Documents\\webDevelopment\\FoodDon\\backend\\tests\\manual-delivery.postgres.test.ts:1:944'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + [
+    +   'Request failed http://localhost:63502/api/v1/deliveries/ea9277cd-9b4c-4240-bada-4442f120ddae/location: net::ERR_NETWORK_CHANGED',
+    +   'Request failed http://localhost:63502/api/v1/deliveries/ea9277cd-9b4c-4240-bada-4442f120ddae/alerts: net::ERR_NETWORK_CHANGED'
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0: 'Request failed http://localhost:63502/api/v1/deliveries/ea9277cd-9b4c-4240-bada-4442f120ddae/location: net::ERR_NETWORK_CHANGED'
+    1: 'Request failed http://localhost:63502/api/v1/deliveries/ea9277cd-9b4c-4240-bada-4442f120ddae/alerts: net::ERR_NETWORK_CHANGED'
+  operator: 'deepStrictEqual'
+  stack: |-
+    original.call.timeout (C:\Users\praka\Documents\webDevelopment\FoodDon\backend\tests\manual-delivery.postgres.test.ts:256:16)
+    async Proxy._transactionWithCallback (C:\Users\praka\Documents\webDevelopment\FoodDon\backend\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:859:18)
+    async TestContext.<anonymous> (C:\Users\praka\Documents\webDevelopment\FoodDon\backend\tests\manual-delivery.postgres.test.ts:40:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 763066.2723
+Isolated donation integration failed at isolated supervised four-role browser integration; Expected values to be strictly equal:
+
+1 !== 0
+
+{"errorType":"AssertionError","code":"ERR_ASSERTION"}
+{"schema":"fg_donations_verify_196a9a718f45f96f","cleanupVerified":true}
+{"checks":["all migrations and spatial GiST indexes in isolated schema"]}

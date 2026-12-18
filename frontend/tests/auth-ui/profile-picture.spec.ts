@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { contrastIssues } from '../accessibility';
 
 for (const role of ['DONOR', 'VOLUNTEER', 'ORPHANAGE', 'ADMIN']) {
   test(`${role} profile picture layout and controls`, async ({ page }) => {
@@ -6,7 +7,7 @@ for (const role of ['DONOR', 'VOLUNTEER', 'ORPHANAGE', 'ADMIN']) {
     let imageUrl: string | null = null;
     let uploadFails = false;
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7d8AAAAASUVORK5CYII=', 'base64');
-    const profile = () => ({ displayName: 'Test User', adultContact: '1234567890', address: null, imageUrl, servicePoint: { lat: 15, lng: 30 }, available: false, capacities: [] });
+    const profile = () => ({ displayName: 'Test User', adultContact: '9000000000', address: null, imageUrl, servicePoint: { lat: 15, lng: 30 }, available: false, capacities: [] });
     await page.route('**/api/**', route => {
       const request = route.request(); const path = new URL(request.url()).pathname;
       if (path.endsWith('/auth/csrf')) return route.fulfill({ json: { data: { csrfToken: 'test' } } });
@@ -26,6 +27,10 @@ for (const role of ['DONOR', 'VOLUNTEER', 'ORPHANAGE', 'ADMIN']) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('link', { name: /Account settings for/ }).click();
     await expect(page.locator('.fg-profile-avatar').first()).toHaveText('TU');
+    for (const width of [320, 375, 390, 440, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 850 });
+      expect(await contrastIssues(page), `${role} profile text contrast at ${width}`).toEqual([]);
+    }
     await page.getByRole('link', { name: 'Edit profile' }).click();
     for (const width of [320, 375, 390, 1440]) {
       await page.setViewportSize({ width, height: 850 });

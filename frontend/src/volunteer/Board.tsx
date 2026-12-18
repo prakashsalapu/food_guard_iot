@@ -20,9 +20,8 @@ import { amount, label, localTime } from '../food/api';
 import { Failure, More, usePages, useConnection } from '../food/shared';
 import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
 import { DeliveryActivityChart } from '../dashboard/Charts';
-import { allDeliveries } from '../dashboard/data';
+import { dashboardSummaryKey } from '../dashboard/data';
 import {
-  completedCount,
   deliveryApi,
   keys,
   refreshDeliveries,
@@ -106,10 +105,9 @@ export function VolunteerDashboard() {
     queryKey: keys.list(history),
     queryFn: () => deliveryApi.list(history),
   });
-  const fullHistory = useQuery({ queryKey: [...keys.root, 'dashboard-all-history'], queryFn: () => allDeliveries('history') });
   const completed = useQuery({
-    queryKey: [...keys.root, 'completed-count'],
-    queryFn: completedCount,
+    queryKey: dashboardSummaryKey,
+    queryFn: deliveryApi.summary,
   });
   const failures = [
     tasks,
@@ -155,7 +153,7 @@ export function VolunteerDashboard() {
           to="/volunteer/history?status=DELIVERED"
           label="Completed deliveries"
           icon={PackageCheck}
-          value={completed.isError ? 'Unavailable' : completed.data?.toString()}
+          value={completed.isError ? 'Unavailable' : completed.data?.completed.toString()}
           detail="Confirmed by the recipient"
         />
         <StatCard
@@ -189,7 +187,7 @@ export function VolunteerDashboard() {
           {delivery.isPending && current.data?.data.length ? <Skeleton label="Loading device" /> : delivery.isError ? <Failure error={delivery.error} retry={delivery.refetch} /> : delivery.data?.iotRequired === false ? <p role="status">IoT monitoring unavailable. Manual food safety verification required. Supervised demonstration/testing only.</p> : delivery.data?.assignment ? <div className="fg-device-summary"><Radio size={28} /><strong>{delivery.data.assignment.code ?? 'Assigned device'}</strong><span>Assigned {localTime(delivery.data.assignment.startAt)}</span><small>{delivery.data.assignment.mode === 'SIMULATED' ? 'Simulated device' : 'Physical device'} · {delivery.data.assignment.enabled ? 'Enabled' : 'Disabled'}</small></div> : <EmptyState title="No device assigned" description="A device can be paired during an eligible active delivery." />}
         </DashboardPanel></div>
         <div className="fg-span-7"><DashboardPanel title="Pickup and delivery overview">
-          {fullHistory.isPending ? <Skeleton label="Loading delivery chart" /> : fullHistory.isError ? <Failure error={fullHistory.error} retry={fullHistory.refetch} /> : <DeliveryActivityChart data={Array.from(new Set(fullHistory.data.map((job) => new Date(job.createdAt).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })))).slice(-6).map((name) => { const rows = fullHistory.data.filter((job) => new Date(job.createdAt).toLocaleDateString(undefined, { month: 'short', year: '2-digit' }) === name); return { name, pickups: rows.filter((job) => ['DELIVERED', 'REJECTED'].includes(job.status)).length, deliveries: rows.filter((job) => job.status === 'DELIVERED').length }; })} />}
+          {completed.isPending ? <Skeleton label="Loading delivery chart" /> : completed.isError ? <Failure error={completed.error} retry={completed.refetch} /> : <DeliveryActivityChart data={completed.data.activity} />}
         </DashboardPanel></div>
         <div className="fg-span-12"><DashboardPanel title="Recent activity" to="/volunteer/history">
           {recent.isPending ? <Skeleton label="Loading recent activity" /> : recent.isError ? <Failure error={recent.error} retry={recent.refetch} /> : recent.data.data.length ? <div className="food-grid">{recent.data.data.slice(0, 5).map(job => <FoodCard key={job.id} food={job} href={`/volunteer/history/${job.id}`} />)}</div> : <EmptyState title="No recent activity" description="Delivery outcomes will appear here." />}
@@ -235,7 +233,7 @@ export function Tasks() {
   const jobs = q.data?.pages.flatMap(page => page.data);
   const otherJobs = jobs?.filter(job => job.id !== selectedId);
   const selected = selectedTask.data;
-  const selectedClaimable = selected?.permittedActions.includes('claim') && selected.status === 'AWAITING_CLAIM' && Date.parse(selected.useBy) > Date.now() && !busy;
+  const selectedClaimable = !selectedTask.isError && selected?.permittedActions.includes('claim') && selected.status === 'AWAITING_CLAIM' && Date.parse(selected.useBy) > Date.now() && !busy;
   return <div className="volunteer-tasks-page">
     <PageHeader title="Available tasks" description="Choose a nearby food pickup and help deliver it safely." />
     <div className="volunteer-task-toolbar">

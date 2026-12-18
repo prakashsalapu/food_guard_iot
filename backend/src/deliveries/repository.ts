@@ -114,6 +114,7 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
       description: string;
       foodTags: string[];
       allergens: string[];
+      storageHistory: string;
       preparedAt: Date;
       quantity: string;
       unit: string;
@@ -128,7 +129,7 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
       completed_at: Date | null;
     }[]
   >(Prisma.sql`
-    SELECT j.id,j.status,j.version,d.category,d.description,d.food_tags AS "foodTags",d.allergens,d.prepared_at AS "preparedAt",d.quantity::text,d.unit,d.use_by AS "useBy",
+    SELECT j.id,j.status,j.version,d.category,d.description,d.food_tags AS "foodTags",d.allergens,d.storage_history AS "storageHistory",d.prepared_at AS "preparedAt",d.quantity::text,d.unit,d.use_by AS "useBy",
     j.checklist,j.pickup_at,j.completed_at, d.photo_id AS "photoId", CASE WHEN ${q.view === 'nearby'} THEN NULL ELSE donor.display_name END AS "donorName", volunteer.display_name AS "volunteerName",
     CASE WHEN j.status='AWAITING_CLAIM' AND ${p.role}='VOLUNTEER' THEN (round(ST_Distance(p.service_point,d.pickup_point)/100)*100)::int END AS "distanceM",
     to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"

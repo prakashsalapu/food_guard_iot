@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { contrastIssues } from '../accessibility';
 
 const roles = ['DONOR', 'VOLUNTEER', 'ORPHANAGE', 'ADMIN'] as const;
 for (const role of roles) {
@@ -13,6 +14,7 @@ for (const role of roles) {
     };
     await page.route('**/api/**', (route) => {
       const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/deliveries/summary')) return route.fulfill({ json: { data: { active: 0, activeRequests: 0, completed: 0, categories: [], activity: [] } } });
       if (path.endsWith('/auth/csrf'))
         return route.fulfill({ json: { data: { csrfToken: 'test-csrf' } } });
       if (path.endsWith('/auth/refresh'))
@@ -35,7 +37,7 @@ for (const role of roles) {
           json: {
             data: {
               displayName: 'Synthetic participant',
-              adultContact: 'Synthetic contact',
+              adultContact: '9000000000',
               address: null,
               servicePoint: { lat: 15, lng: 30 },
               capacities: [],
@@ -73,10 +75,10 @@ for (const role of roles) {
     }
     if (role === 'VOLUNTEER') {
       await expect(
-        page.getByRole('heading', { name: "Today's tasks" }),
+        page.getByRole('heading', { name: 'Nearby food requests' }),
       ).toBeVisible();
       await expect(
-        page.getByRole('heading', { name: 'Active route and map' }),
+        page.getByRole('heading', { name: 'Delivery tracking' }),
       ).toBeVisible();
     }
     if (role === 'ORPHANAGE') {
@@ -93,8 +95,9 @@ for (const role of roles) {
     });
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();
     await expect(page.locator('.fg-shell')).toHaveClass(/is-collapsed/);
-    for (const width of [320, 360, 390, 768, 1024, 1440, 1920]) {
+    for (const width of [320, 375, 390, 440, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 844 });
+      expect(await contrastIssues(page), `${role} text contrast at ${width}`).toEqual([]);
       await expect
         .poll(() =>
           page.evaluate(
@@ -104,22 +107,11 @@ for (const role of roles) {
         .toBe(true);
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: 'Open navigation' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    if (role === 'DONOR') {
-      const drawerBg = await page
-        .getByRole('dialog')
-        .evaluate((el) => getComputedStyle(el).backgroundColor);
-      const drawerBgImg = await page
-        .getByRole('dialog')
-        .evaluate((el) => getComputedStyle(el).backgroundImage);
-      expect(drawerBgImg).toContain('linear-gradient');
-      expect(drawerBg).not.toBe('rgb(255, 255, 255)');
-      await page.screenshot({
-        path: 'test-results/auth-ui/donor-mobile-drawer.png',
-      });
-    }
-    await page.getByRole('button', { name: 'Close navigation' }).click();
+    const mobileNav = page.getByRole('navigation', { name: 'Mobile quick navigation' });
+    await expect(mobileNav).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', `/${role.toLowerCase()}/dashboard`);
+    await mobileNav.getByRole('link', { name: 'Home', exact: true }).focus();
+    await expect(mobileNav.getByRole('link', { name: 'Home', exact: true })).toBeFocused();
     await page.screenshot({
       path: `test-results/auth-ui/${role.toLowerCase()}-mobile.png`,
       fullPage: true,
@@ -207,7 +199,7 @@ test('unverified volunteer remains on account status and can refresh verificatio
         json: {
           data: {
             displayName: 'Synthetic volunteer',
-            adultContact: 'Synthetic contact',
+            adultContact: '9000000000',
             address: null,
             servicePoint: { lat: 15, lng: 30 },
             capacities: [],
@@ -269,7 +261,7 @@ test('verified pending donor enters the dashboard when the development API grant
         json: {
           data: {
             displayName: 'Synthetic donor',
-            adultContact: 'Synthetic contact',
+            adultContact: '9000000000',
             address: null,
             servicePoint: { lat: 15, lng: 30 },
             capacities: [],
@@ -334,6 +326,7 @@ for (const role of ['DONOR', 'VOLUNTEER', 'ORPHANAGE'] as const) {
     await page.route('**/api/**', (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname;
+      if (path.endsWith('/deliveries/summary')) return route.fulfill({ json: { data: { active: 0, activeRequests: 0, completed: 1, categories: [{ category: 'COOKED', count: 1 }], activity: [{ name: '2026-12', pickups: 1, deliveries: 1 }] } } });
       if (path.endsWith('/auth/csrf'))
         return route.fulfill({ json: { data: { csrfToken: 'test-csrf' } } });
       if (path.endsWith('/auth/refresh'))
@@ -356,7 +349,7 @@ for (const role of ['DONOR', 'VOLUNTEER', 'ORPHANAGE'] as const) {
           json: {
             data: {
               displayName: 'Synthetic participant',
-              adultContact: 'Synthetic contact',
+              adultContact: '9000000000',
               address: null,
               servicePoint: { lat: 15, lng: 30 },
               capacities: [],
@@ -400,7 +393,8 @@ for (const role of ['DONOR', 'VOLUNTEER', 'ORPHANAGE'] as const) {
       .fill('Synthetic-passphrase-2026');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
-    await expect(page.locator('.fg-chart svg').first()).toBeVisible();
+    if (role === 'ORPHANAGE') await expect(page.getByRole('progressbar', { name: /Cooked meals: 1/ })).toBeVisible();
+    else await expect(page.locator('.fg-chart svg').first()).toBeVisible();
   });
 }
 
@@ -481,7 +475,7 @@ test('Donor dashboard redesign: responsive desktop/tablet/mobile layouts, real d
         json: {
           data: {
             displayName: 'Bhanu Prakash',
-            adultContact: 'Bhanu Prakash (+91-9000000000)',
+            adultContact: '+919000000000',
             address: 'Visakhapatnam',
             servicePoint: { lat: 17.6868, lng: 83.2185 },
             capacities: [],
@@ -554,13 +548,13 @@ test('Donor dashboard redesign: responsive desktop/tablet/mobile layouts, real d
   await expect(
     page.getByRole('link', { name: 'Donate Food' }).first(),
   ).toBeVisible();
-  await expect(page.locator('.fg-donation-table')).toBeVisible();
-  await expect(page.locator('.fg-donation-table')).toContainText('Veg Biryani');
-  await expect(page.locator('.fg-donation-table')).toContainText(
+  await expect(page.locator('.food-recent-grid')).toBeVisible();
+  await expect(page.locator('.food-recent-grid')).toContainText('Veg Biryani');
+  await expect(page.locator('.food-recent-grid')).toContainText(
     'ANITS, Visakhapatnam',
   );
-  await expect(page.locator('.fg-donation-table')).toContainText('20 servings');
-  await expect(page.locator('.fg-donation-cards')).toBeHidden();
+  await expect(page.locator('.food-recent-grid')).toContainText('20 servings');
+  await expect(page.locator('.food-recent-grid .food-donation-card')).toHaveCount(2);
   await page.screenshot({
     path: 'test-results/auth-ui/donor-redesign-desktop-1440.png',
     fullPage: true,
@@ -591,13 +585,13 @@ test('Donor dashboard redesign: responsive desktop/tablet/mobile layouts, real d
       )
       .toBe(true);
   }
-  await expect(page.locator('.fg-donation-cards')).toBeVisible();
+  await expect(page.locator('.food-recent-grid')).toBeVisible();
   await expect(page.locator('.fg-donation-table-wrap')).toBeHidden();
   const bottomNav = page.getByRole('navigation', {
     name: 'Mobile quick navigation',
   });
   await expect(bottomNav).toBeVisible();
-  for (const label of ['Home', 'Requests', 'Donate', 'Track', 'Settings']) {
+  for (const label of ['Home', 'Requests', 'Donate', 'Track', 'Profile']) {
     await expect(bottomNav.getByRole('link', { name: label })).toBeVisible();
   }
   // Verify Recent Donations appears above Donation Overview on mobile
@@ -617,7 +611,7 @@ test('Donor dashboard redesign: responsive desktop/tablet/mobile layouts, real d
   // Bottom navigation to Donate & Settings -> Sign out
   await bottomNav.getByRole('link', { name: 'Donate' }).click();
   await expect(page).toHaveURL('/donor/create-donation');
-  await bottomNav.getByRole('link', { name: 'Settings' }).click();
+  await bottomNav.getByRole('link', { name: 'Profile' }).click();
   await expect(page).toHaveURL('/account/profile');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Settings' }),

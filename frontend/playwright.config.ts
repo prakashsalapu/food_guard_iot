@@ -6,8 +6,10 @@ export default defineConfig({
   fullyParallel: false,
   timeout: 45000,
   reporter: 'list',
-  outputDir: './test-results',
+  outputDir: './test-results/browser',
   use: {
+    actionTimeout: 30000,
+    navigationTimeout: 45000,
     baseURL: 'http://localhost:5184',
     channel: 'msedge',
     trace: 'off',

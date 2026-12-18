@@ -1,0 +1,16 @@
+Created isolated browser-test schema: fg_frontend_verify_b39afd89fb68
+[WebServer] (node:25476) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:1908) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:17868) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:260:1 › actual cookie CSRF and concurrent old-session 401 recovery across profile requests (7.8s)
+
+  1 passed (11.3s)
+PASS isolated real-browser verification.
+{"level":50,"time":1797600111002,"pid":18256,"hostname":"Prakash","requestId":"df3aa8f1-a0c8-4c16-b6e2-4b395a454d99","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"schema":"fg_frontend_verify_b39afd89fb68","cleanupVerified":true}

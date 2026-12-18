@@ -1,4 +1,5 @@
 import { AuthError } from '../auth/service.js';
+import { createHash } from 'node:crypto';
 import type { Principal } from '../auth/middleware.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { geographyPoint } from '../database/geography.js';
@@ -49,15 +50,41 @@ async function event(tx: Tx, id: string, actor: string | null, from: string | nu
     from_state: from, to_state: to, reason, request_id: requestId } });
   await tx.outbox.create({ data: { event_id: audit.id, channel: 'SOCKET', destination: 'role:ADMIN', payload: { type: 'donation-updated' } } });
 }
-export async function createDonation(principal: Principal, input: DonationInput, requestId: string) {
+export function publicationDigest(input: DonationInput) {
+  // Fixed field order makes property ordering irrelevant after schema validation.
+  return createHash('sha256').update(JSON.stringify([
+    input.category, input.description, input.quantity, input.unit, input.allergens,
+    input.foodTags ?? [], input.storageHistory, input.preparedAt, input.useBy,
+    input.pickupPoint.lat, input.pickupPoint.lng, input.pickupAddress, input.photoId ?? null,
+  ])).digest('hex');
+}
+export async function createDonation(principal: Principal, input: DonationInput, requestId: string, key?: string) {
   return transaction(async (tx) => {
     await eligibleDonor(tx, principal);
+    const lookup = key ? { actor_id: principal.id, route: '/donations', key } : undefined;
+    const digest = publicationDigest(input);
+    if (lookup) {
+      // Serialize across processes before looking up the existing composite key.
+      // The lock and every publication side effect share the same transaction.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify(lookup)}, 0))::text`;
+      const prior = await tx.idempotencyKey.findUnique({ where: { actor_id_route_key: lookup } });
+      if (prior) {
+        if (prior.request_digest !== digest)
+          throw new AuthError(409, 'IDEMPOTENCY_CONFLICT', 'This publication key was already used with different food details.');
+        return prior.result_body as unknown as ReturnType<typeof donationDto>;
+      }
+    }
     await verifyPhoto(tx, input.photoId, principal.id);
     validateFood(input);
     const donation = await insertDonation(tx, principal.id, input, requestId);
     const id = donation.id;
     await notifyAvailableFood(tx, undefined, id);
-    return donationDto(donation, input.pickupPoint);
+    const result = donationDto(donation, input.pickupPoint);
+    if (lookup) await tx.idempotencyKey.create({ data: {
+      ...lookup, request_digest: digest, result_reference: id, result_body: result,
+      result_status: 201, expires_at: new Date(Date.now() + 30 * 86400000),
+    } });
+    return result;
   });
 }
 export async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<ReturnType<typeof lockDonation>>>, principal: Principal | null,
@@ -171,10 +198,12 @@ export async function donationHistory(principal: Principal, id: string, query: L
       nextCursor: rows.length > query.limit && last ? Buffer.from(JSON.stringify({ createdAt: last.cursor_time, id: last.id })).toString('base64url') : null };
   });
 }
-export async function donationSummary(principal: Principal) {
+export async function donationSummary(principal: Principal, groupBy?: 'category') {
   return transaction(async (tx) => {
     await eligibleDonor(tx, principal);
     // Posted totals are not distribution/waste evidence. Keep both units distinct.
+    if (groupBy === 'category') return tx.$queryRaw<Array<{ category: string; count: number }>>`
+      SELECT category,count(*)::integer AS count FROM donations WHERE donor_id=${principal.id}::uuid GROUP BY category ORDER BY category`;
     return tx.$queryRaw<Array<{ unit: string; status: string; lots: number; quantity: string }>>`
       SELECT unit, CASE WHEN status IN ('AVAILABLE','RESERVED') AND use_by <= now() THEN 'EXPIRED' ELSE status::text END AS status,
         count(*)::integer AS lots,sum(quantity)::text AS quantity FROM donations WHERE donor_id=${principal.id}::uuid GROUP BY unit,2 ORDER BY unit,2`;

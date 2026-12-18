@@ -1,0 +1,53 @@
+{
+  "before": {
+    "summary": {
+      "firstInboxMs": 2677,
+      "samples": 20,
+      "inboxP95Ms": 978,
+      "publishP95Ms": 2295
+    },
+    "medianTransactionAcquireIncludingBeginMs": 279.0,
+    "medianTransactionTotalMs": 1442.0,
+    "maxObservedPoolWaiters": 0,
+    "queryDriverMediansMs": {
+      "SELECT:sessions": 285.09,
+      "SELECT:users": 284.7,
+      "SELECT:notifications": 285.28,
+      "SELECT:users,sessions": 285.17,
+      "WITH:donations,audit_logs,published,outbox,history": 288.66,
+      "INSERT:notifications,profiles,users,capacities,donations,LATERAL,audit_logs": 285.8,
+      "COMMIT:": 281.23
+    },
+    "backendRequestMediansMs": {
+      "GET": 860,
+      "POST": 2012.5
+    }
+  },
+  "after": {
+    "summary": {
+      "firstInboxMs": 3006,
+      "samples": 20,
+      "inboxP95Ms": 1395,
+      "publishP95Ms": 4465
+    },
+    "medianTransactionAcquireIncludingBeginMs": 374.5,
+    "medianTransactionTotalMs": 2891.5,
+    "maxObservedPoolWaiters": 0,
+    "queryDriverMediansMs": {
+      "SELECT:sessions": 389.41,
+      "SELECT:users": 389.65,
+      "SELECT:notifications": 393.41,
+      "SELECT:users,sessions": 390.38,
+      "SELECT:": 381.93,
+      "SELECT:idempotency_keys": 359.26,
+      "WITH:donations,audit_logs,published,outbox,history": 382.03,
+      "INSERT:notifications,profiles,users,capacities,donations,LATERAL,audit_logs": 375.91,
+      "INSERT:idempotency_keys": 389.67,
+      "COMMIT:": 362.82
+    },
+    "backendRequestMediansMs": {
+      "GET": 1190,
+      "POST": 3643.0
+    }
+  }
+}

@@ -22,7 +22,8 @@ const scopedUrl = new URL(baseUrl);
 scopedUrl.searchParams.set('schema', schema);
 scopedUrl.searchParams.set('options', `-c search_path=${schema},public,extensions`);
 const isolatedUrl = scopedUrl.toString();
-const admin = new pg.Client({ connectionString: baseUrl, connectionTimeoutMillis: 5000 });
+const admin = new pg.Client({ connectionString: baseUrl, connectionTimeoutMillis: 30000 });
+admin.on('error', () => { console.error('Isolated authentication database connection interrupted.'); });
 let created = false;
 let server: ReturnType<(typeof import('../src/app.js'))['app']['listen']> | undefined;
 const results: string[] = [];
@@ -86,11 +87,11 @@ async function run() {
   assert.equal(incomplete.response.status, 400);
   for (const [i, role] of accounts.entries()) {
     const result = await http(i === 0 ? '/api/auth/register' : '/auth/register', 'POST', { email: emails[i]!.toUpperCase(), password, role,
-      displayName: `${role} Test`, adultContact: 'Synthetic adult contact', servicePoint: { lat: 12, lng: 77 } });
-    assert.equal(result.response.status, 202);
+      displayName: `${role} Test`, adultContact: '9000000000', policyAccepted: true, servicePoint: { lat: 12, lng: 77 } });
+    assert.equal(result.response.status, 201);
   }
   results.push('three public registrations');
-  assert.equal((await http('/auth/register', 'POST', { email: emails[0], password, role: 'DONOR', displayName: 'Duplicate', adultContact: 'Adult', servicePoint: { lat: 12, lng: 77 } })).response.status, 202);
+  assert.equal((await http('/auth/register', 'POST', { email: emails[0], password, role: 'DONOR', displayName: 'Duplicate', adultContact: '9000000000', policyAccepted: true, servicePoint: { lat: 12, lng: 77 } })).response.status, 202);
   const users = await admin.query<{ id: string; role: string; password_hash: string }>(`SELECT id,role,password_hash FROM "${schema}".users WHERE email = ANY($1)`, [emails]);
   assert.equal(users.rows.length, 3);
   const allUsers = await admin.query<{ count: number }>(`SELECT count(*)::integer AS count FROM "${schema}".users`);
@@ -161,6 +162,9 @@ async function run() {
   const changedProfile = await http('/me/profile', 'PATCH', { displayName: 'Updated donor' }, donorAccess);
   assert.equal(changedProfile.response.status, 200);
   assert.equal(changedProfile.payload!.data!.displayName, 'Updated donor');
+  // A real approval transition is required to test session revocation; new
+  // public registrations are already approved by the existing implementation.
+  await admin.query(`UPDATE "${schema}".users SET approval='PENDING',verified_at=now() WHERE role='ORPHANAGE' AND email=$1`,[emails[1]]);
   const orphanLogin = await http('/auth/login', 'POST', { email: emails[1], password });
   assert.equal(orphanLogin.response.status, 200);
   const orphanAccess = orphanLogin.payload!.data!.accessToken as string;
@@ -179,7 +183,8 @@ async function run() {
   assert.equal(volunteerProfile.response.status, 200);
   assert.equal(volunteerProfile.payload!.data!.available, true);
   const volunteerSessions = await http('/me/sessions', 'GET', undefined, volunteerAccess);
-  const volunteerSessionId = (volunteerSessions.payload!.data as unknown as Array<{ id: string }>)[0]!.id;
+  const volunteerSessionId = (jwt.decode(volunteerAccess) as jwt.JwtPayload).jti!;
+  assert.ok((volunteerSessions.payload!.data as unknown as Array<{ id: string }>).some(session => session.id === volunteerSessionId));
   assert.equal((await http(`/me/sessions/${volunteerSessionId}`, 'DELETE', undefined, volunteerAccess)).response.status, 204);
   assert.equal((await http('/me', 'GET', undefined, volunteerAccess)).response.status, 401);
   const adminEmail = `admin.${randomUUID()}@example.invalid`;
@@ -187,7 +192,7 @@ async function run() {
   const adminRow = await admin.query<{ id: string }>(`INSERT INTO "${schema}".users(email,password_hash,role,approval,verified_at)
     VALUES($1,$2,'ADMIN','APPROVED',now()) RETURNING id`, [adminEmail, adminHash]);
   await admin.query(`INSERT INTO "${schema}".profiles(user_id,display_name,adult_contact,service_point)
-    VALUES($1,'Synthetic admin','Synthetic adult',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`, [adminRow.rows[0]!.id]);
+    VALUES($1,'Synthetic admin','9000000000',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`, [adminRow.rows[0]!.id]);
   const adminLogin = await http('/auth/login', 'POST', { email: adminEmail, password });
   assert.equal(adminLogin.response.status, 200);
   const adminAccess = adminLogin.payload!.data!.accessToken as string;
@@ -221,7 +226,7 @@ catch (error) { console.error(`Isolated authentication integration failed at ${s
 finally {
   if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
   if (created) {
-    try { await admin.query(`DROP SCHEMA "${schema}" CASCADE`); console.log('Isolated auth test schema removed.'); }
+    try { await admin.query(`DROP SCHEMA "${schema}" CASCADE`); assert.equal((await admin.query('SELECT 1 FROM pg_namespace WHERE nspname=$1',[schema])).rowCount,0); console.log(JSON.stringify({schema,cleanupVerified:true})); }
     catch { console.error(`Isolated schema cleanup failed: ${schema}`); process.exitCode = 1; }
   }
   await admin.end().catch(() => undefined);

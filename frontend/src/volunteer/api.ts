@@ -5,6 +5,10 @@ import { categories, units } from '../food/api';
 import { queryClient } from '../lib/query-client';
 
 export const terminal = ['DELIVERED', 'REJECTED', 'CANCELLED'] as const;
+const dashboardSummary = z.object({ active: z.number(), activeRequests: z.number(), completed: z.number(),
+  categories: z.array(z.object({ category: z.string(), count: z.number() })),
+  activity: z.array(z.object({ name: z.string(), pickups: z.number(), deliveries: z.number() })),
+});
 export const progressSchema = z.object({
   current: z.string(), phase: z.string(), label: z.string(), timestamp: z.string().nullable(),
   steps: z.array(z.object({ id: z.string(), label: z.string(), state: z.enum(['completed', 'active', 'pending', 'blocked']), timestamp: z.string().nullable() })),
@@ -26,6 +30,7 @@ const base = z.object({
   description: z.string().optional(),
   foodTags: z.array(z.string()).optional(),
   allergens: z.array(z.string()).optional(),
+  storageHistory: z.string().optional(),
   preparedAt: z.string().optional(),
   photoId: z.uuid().nullish(),
   quantity: z.string(),
@@ -142,6 +147,7 @@ async function get<T>(url: string, schema: z.ZodType<T>) {
   return schema.parse((await accountClient.get(url)).data.data);
 }
 export const deliveryApi = {
+  summary: async () => dashboardSummary.parse((await accountClient.get('/deliveries/summary')).data.data),
   list: (filters: Filters, cursor?: string, limit = 12) =>
     page('/deliveries', job, { ...filters, cursor, limit }),
   detail: (id: string) => get(path(id), detail),
@@ -217,16 +223,5 @@ export const deliveryApi = {
 export const refreshDeliveries = () =>
   queryClient.invalidateQueries({ queryKey: root });
 export async function completedCount() {
-  let count = 0;
-  let cursor: string | undefined;
-  do {
-    const page = await deliveryApi.list(
-      { view: 'history', status: 'DELIVERED' },
-      cursor,
-      100,
-    );
-    count += page.data.length;
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor);
-  return count;
+  return (await queryClient.fetchQuery({ queryKey: [...root, 'summary'], queryFn: deliveryApi.summary, staleTime: 15000 })).completed;
 }

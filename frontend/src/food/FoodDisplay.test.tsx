@@ -4,6 +4,16 @@ import { MemoryRouter } from 'react-router-dom';
 import { FoodCard, FoodDetails, type FoodDisplayData } from './FoodDisplay';
 const published: FoodDisplayData = { description: 'Biryani', category: 'RICE_BIRYANI', quantity: '10', unit: 'KG', foodTags: ['Cooked Food'], allergens: ['MILK', 'UNKNOWN'], preparedAt: '2026-12-17T12:43:00Z', useBy: '2026-12-18T14:43:00Z', status: 'IN_TRANSIT', distanceM: 1600 };
 afterEach(cleanup);
+it.each([
+  { allergens: ['UNKNOWN'], expected: 'Unknown — allergen information unavailable' },
+  { allergens: [], expected: 'Unknown — allergen information unavailable' },
+  { allergens: ['NONE'], expected: 'None declared by donor' },
+  { allergens: ['MILK'], expected: 'Milk' },
+])('distinguishes allergen declarations: $expected', ({ allergens, expected }) => {
+  render(<MemoryRouter><FoodDetails food={{ ...published, allergens, storageHistory: 'Chilled in sealed containers' }} /></MemoryRouter>);
+  expect(screen.getByText(expected)).toBeTruthy();
+  expect(screen.getByText('Chilled in sealed containers')).toBeTruthy();
+});
 it.each(['donor', 'orphanage', 'volunteer', 'admin'])('preserves donor information and exact destination for %s', role => {
   render(<MemoryRouter><FoodCard food={published} href={`/${role}/deliveries/exact-delivery`} /></MemoryRouter>);
   for (const text of ['Biryani', 'Rice & Biryani', '10 kg', 'Cooked Food', 'In transit', '1.6 km away', 'Contains: Milk']) expect(screen.getByText(text)).toBeTruthy();

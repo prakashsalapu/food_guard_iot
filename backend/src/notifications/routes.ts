@@ -5,6 +5,8 @@ import { getPrisma } from '../database/client.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { env } from '../config/env.js';
 import { protectToken, tokenDigest } from './push-security.js';
+import { decodeCursor } from '../donations/schemas.js';
+import { AuthError } from '../auth/service.js';
 
 async function readWithConnectionRetry<T>(read: () => Promise<T>): Promise<T> {
   try { return await read(); }
@@ -47,19 +49,28 @@ notificationRouter.patch('/me/contact-consent', async (req, res, next) => {
     res.json({ data: { consent } });
   } catch (error) { next(error); }
 });
-notificationRouter.get('/notifications', async (_req, res, next) => {
+notificationRouter.get('/notifications', async (req, res, next) => {
   try {
+    const query = z.strictObject({ cursor: z.string().max(1000).optional(), limit: z.coerce.number().int().min(1).max(100).default(50) }).parse(req.query);
+    let cursor: ReturnType<typeof decodeCursor>;
+    try { cursor = decodeCursor(query.cursor); }
+    catch { throw new AuthError(400, 'VALIDATION_ERROR', 'Invalid notification cursor.'); }
     const owner_id = res.locals.principal!.id;
     const [inbox] = await readWithConnectionRetry(() => getPrisma().$queryRaw<Array<{
       items: Array<{ id: string; eventId: string; kind: string; resourceId: string; createdAt: string; readAt: string | null }>;
       unread: number;
-    }>>`SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    }>>(Prisma.sql`SELECT COALESCE(jsonb_agg(jsonb_build_object(
         'id',n.id,'eventId',n.event_id,'kind',n.kind,'resourceId',n.resource_id,
-        'createdAt',n.created_at,'readAt',n.read_at) ORDER BY n.created_at DESC,n.id DESC), '[]'::jsonb) AS items,
+        'createdAt',to_char(n.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'readAt',n.read_at) ORDER BY n.created_at DESC,n.id DESC), '[]'::jsonb) AS items,
       (SELECT count(*)::integer FROM notifications WHERE owner_id=${owner_id}::uuid AND read_at IS NULL) AS unread
       FROM (SELECT id,event_id,kind,resource_id,created_at,read_at FROM notifications
-        WHERE owner_id=${owner_id}::uuid ORDER BY created_at DESC,id DESC LIMIT 50) n`);
-    res.json({ data: inbox });
+        WHERE owner_id=${owner_id}::uuid
+        ${cursor ? Prisma.sql`AND (created_at,id)<(${cursor.createdAt}::timestamptz,${cursor.id}::uuid)` : Prisma.empty}
+        ORDER BY created_at DESC,id DESC LIMIT ${query.limit + 1}) n`));
+    const items = inbox!.items.slice(0, query.limit);
+    const last = items.at(-1);
+    const nextCursor = inbox!.items.length > query.limit && last ? Buffer.from(JSON.stringify({ createdAt: last.createdAt, id: last.id })).toString('base64url') : null;
+    res.json({ data: { items, unread: inbox!.unread, nextCursor } });
 
   } catch (error) { next(error); }
 });

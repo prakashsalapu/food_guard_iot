@@ -1,0 +1,52 @@
+Created isolated browser-test schema: fg_frontend_verify_fd09d5bfc76c
+[WebServer] (node:14080) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24188) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 1 worker
+
+(node:23008) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 tests\browser\auth.spec.ts:130:3 › DONOR registration, dashboard and reload restoration (11.3s)
+(node:24136) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 2 tests\browser\auth.spec.ts:130:3 › ORPHANAGE registration, dashboard and reload restoration (10.8s)
+  ok 3 tests\browser\auth.spec.ts:130:3 › VOLUNTEER registration, dashboard and reload restoration (9.0s)
+
+
+  1) tests\browser\auth.spec.ts:130:3 › DONOR registration, dashboard and reload restoration ───────
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('heading', { level: 1 })
+    Expected substring: "Synthetic DONOR"
+    Received string:    "Good evening, Loading profile...!"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('heading', { level: 1 }) with timeout 5000ms
+      - waiting for getByRole('heading', { level: 1 })
+        11 × locator resolved to <h1 tabindex="-1">FoodGuard</h1>
+           - unexpected value "FoodGuard"
+        3 × locator resolved to <h1 class="fg-welcome-heading">…</h1>
+          - unexpected value "Good evening, Loading profile...!"
+
+
+      154 |     await page.reload();
+      155 |     await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
+    > 156 |     await expect(page.getByRole('heading', { level: 1 })).toContainText(`Synthetic ${role}`);
+          |                                                           ^
+      157 |     expect(
+      158 |       await page.evaluate(() => [Object.keys(localStorage).filter(key => !key.startsWith('foodguard-permission-onboarding-')).length, sessionStorage.length]),
+      159 |     ).toEqual([0, 0]);
+        at C:\Users\praka\Documents\webDevelopment\FoodDon\frontend\tests\browser\auth.spec.ts:156:59
+
+    Error Context: test-results\browser\auth-DONOR-registration-dashboard-and-reload-restoration\error-context.md
+
+  1 failed
+    tests\browser\auth.spec.ts:130:3 › DONOR registration, dashboard and reload restoration ────────
+  2 passed (35.8s)
+FAIL browser verification stage: real browser tests. No credentials or database error payloads are logged.
+{"level":50,"time":1797599946263,"pid":22908,"hostname":"Prakash","requestId":"314023b9-509f-440e-a539-6e01d0ec086c","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"schema":"fg_frontend_verify_fd09d5bfc76c","cleanupVerified":true}

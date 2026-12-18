@@ -85,8 +85,8 @@ export function LocationSelector({ value, onChange, onInvalidate, error, role, a
     {results.length > 0 && <ul className="fg-location-results" aria-label="Suggested addresses">{results.map(result => <li key={`${result.address}-${result.point.lat}-${result.point.lng}`}><button type="button" onClick={() => { const complete = result.address.toLowerCase().includes(search.trim().toLowerCase()) ? result.address : `${search.trim()}, ${result.address}`; onAddressChange?.(complete.slice(0, 500)); setSearch(complete.slice(0, 500)); confirm(result.point); }}>{result.address}</button></li>)}</ul>}
     {!open && value && <p className="fg-location-confirmed"><MapPin size={16} /> Location confirmed <button type="button" onClick={() => { setOpen(true); setDraft(value); }}>Change</button></p>}
     {open && <div className={fullscreen ? 'fg-location-expanded' : undefined}>
-      <div className="fg-location-toolbar"><button type="button" onClick={locate} disabled={busy}><LocateFixed size={17} /> {busy ? 'Finding location…' : 'Use my current location'}</button><button type="button" onClick={() => setFullscreen(!fullscreen)}>{fullscreen ? 'Exit fullscreen' : 'Fullscreen map'}</button></div>
-      <Suspense fallback={<p role="status">Loading map…</p>}><LocationMap value={draft} onChange={adjusted} /></Suspense>
+      <div className="fg-location-toolbar"><button type="button" onClick={locate} disabled={busy}><LocateFixed size={17} /> {busy ? 'Finding locationâ€¦' : 'Use my current location'}</button><button type="button" onClick={() => setFullscreen(!fullscreen)}>{fullscreen ? 'Exit fullscreen' : 'Fullscreen map'}</button></div>
+      <Suspense fallback={<p role="status">Loading mapâ€¦</p>}><LocationMap value={draft} onChange={adjusted} /></Suspense>
       {accuracy !== undefined && <p>Estimated GPS accuracy: {Math.round(accuracy)} metres. Adjust the pin if needed.</p>}
       {reverseAddress && <p>Near: {reverseAddress}</p>}
       {draft && <button className="primary-button fg-location-confirm" type="button" onClick={() => confirm(draft, reverseAddress)}>Confirm {role === 'DONOR' ? 'pickup' : 'location'}</button>}

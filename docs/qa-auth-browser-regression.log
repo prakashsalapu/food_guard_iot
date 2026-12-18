@@ -1,0 +1,247 @@
+Created isolated browser-test schema: fg_frontend_verify_7b65a7f297f8
+FAIL browser verification stage: synthetic fixture. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_7b65a7f297f8","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_bc4b5bf8d1eb
+FAIL browser verification stage: synthetic fixture. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_bc4b5bf8d1eb","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_006014d30356
+FAIL browser verification stage: synthetic fixture. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_006014d30356","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_536bd8c48c4c
+FAIL browser verification stage: synthetic fixture. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_536bd8c48c4c","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_dad0b4222b8b
+FAIL browser verification stage: synthetic fixture. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_dad0b4222b8b","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_6b292d40406d
+FAIL browser verification stage: synthetic fixture. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_6b292d40406d","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_624ba41d3a82
+FAIL browser verification stage: synthetic fixture. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_624ba41d3a82","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_05646c7dcb3c
+[WebServer] (node:25144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:8384) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:23988) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:27:1 › Startup reliability: fresh mobile access, inline loader and anonymous redirect (1.8s)
+
+  1 passed (12.1s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_05646c7dcb3c","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_3fa12ac4cdc4
+[WebServer] (node:27620) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:11604) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:19688) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:46:1 › Startup reliability: independent simultaneous accounts and same-account devices (25.8s)
+
+  1 passed (30.1s)
+PASS isolated real-browser verification.
+{"level":50,"time":1797597935720,"pid":16556,"hostname":"Prakash","requestId":"c2f19e0b-a270-4dfb-82a7-5dc6416f3acc","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"level":50,"time":1797597935721,"pid":16556,"hostname":"Prakash","requestId":"cedc95a5-9d4f-49b1-97f1-007a4cafc798","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"level":50,"time":1797597936299,"pid":16556,"hostname":"Prakash","requestId":"d59fb66d-1977-486c-8fb5-ef01013fffe5","errorType":"Error","msg":"request failed"}
+{"level":50,"time":1797597936299,"pid":16556,"hostname":"Prakash","requestId":"956aff81-a242-45cc-bd67-f05a376812e7","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"level":50,"time":1797597936299,"pid":16556,"hostname":"Prakash","requestId":"edbf8394-dc6a-4da0-a59f-586706c1bf90","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"schema":"fg_frontend_verify_3fa12ac4cdc4","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_f2b0f374cb0e
+[WebServer] (node:4068) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26364) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:25064) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:63:1 › Startup reliability: slow bootstrap, bounded outage recovery and single refresh (15.7s)
+
+  1 passed (20.8s)
+PASS isolated real-browser verification.
+{"level":50,"time":1797597979602,"pid":25644,"hostname":"Prakash","requestId":"e72ad25e-e7b7-42b5-b001-f19b9a9a83a2","errorType":"PrismaClientKnownRequestError","errorCode":"P2028","msg":"request failed"}
+{"schema":"fg_frontend_verify_f2b0f374cb0e","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_e84602f02598
+[WebServer] (node:22716) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:25632) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:21664) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:95:1 › Startup reliability: logout network failure preserves session until successful retry (12.4s)
+
+  1 passed (16.9s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_e84602f02598","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_dde68c3b34aa
+[WebServer] (node:26212) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26084) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:20848) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:107:1 › Startup reliability: refresh limits preserve other browsers login budget (1.1m)
+
+  1 passed (1.2m)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_dde68c3b34aa","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_8856c60a987a
+[WebServer] (node:22924) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24680) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:21216) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:377:1 › workspace mobile navigation and unavailable monitoring (9.6s)
+
+  1 passed (16.7s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_8856c60a987a","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_fbf39e314a77
+[WebServer] (node:3572) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:27344) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:22624) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 tests\browser\auth.spec.ts:398:1 › admin user list uses the authorized account endpoint (13.4s)
+
+
+  1) tests\browser\auth.spec.ts:398:1 › admin user list uses the authorized account endpoint ───────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('columnheader', { name: 'Email verified' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('columnheader', { name: 'Email verified' }) with timeout 5000ms
+      - waiting for getByRole('columnheader', { name: 'Email verified' })
+
+
+      410 |   await expect(
+      411 |     page.getByRole('columnheader', { name: 'Email verified' }),
+    > 412 |   ).toBeVisible();
+          |     ^
+      413 | });
+      414 |
+      415 | test('phase5 responsive keyboard navigation and browser errors', async ({
+        at C:\Users\praka\Documents\webDevelopment\FoodDon\frontend\tests\browser\auth.spec.ts:412:5
+
+    Error Context: test-results\browser\auth-admin-user-list-uses-the-authorized-account-endpoint\error-context.md
+
+  1 failed
+    tests\browser\auth.spec.ts:398:1 › admin user list uses the authorized account endpoint ────────
+FAIL browser verification stage: real browser tests. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_fbf39e314a77","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_de85ded2d3f8
+[WebServer] (node:6812) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:1880) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:26036) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:415:1 › phase5 responsive keyboard navigation and browser errors (38.9s)
+
+  1 passed (44.2s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_de85ded2d3f8","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_ff7bfbf9fe35
+[WebServer] (node:25852) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:23948) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:22816) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:468:1 › phase5 unavailable and failure states (6.4s)
+
+  1 passed (12.9s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_ff7bfbf9fe35","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_e71b6a7faf31
+[WebServer] (node:27320) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:22920) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:3076) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\browser\auth.spec.ts:497:1 › phase5 settings keyboard logout (9.1s)
+
+  1 passed (15.9s)
+PASS isolated real-browser verification.
+{"schema":"fg_frontend_verify_e71b6a7faf31","cleanupVerified":true}
+Created isolated browser-test schema: fg_frontend_verify_877c620334c4
+[WebServer] (node:25612) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2356) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2880) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 tests\browser\auth.spec.ts:360:1 › orphanage profile capacity preserves separate units (13.0s)
+
+
+  1) tests\browser\auth.spec.ts:360:1 › orphanage profile capacity preserves separate units ────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('12 serving (0 reserved)', { exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('12 serving (0 reserved)', { exact: true }) with timeout 5000ms
+      - waiting for getByText('12 serving (0 reserved)', { exact: true })
+
+
+      369 |   await expect(
+      370 |     page.getByText('12 serving (0 reserved)', { exact: true }),
+    > 371 |   ).toBeVisible();
+          |     ^
+      372 |   await expect(
+      373 |     page.getByText('4.5 kg (0 reserved)', { exact: true }),
+      374 |   ).toBeVisible();
+        at C:\Users\praka\Documents\webDevelopment\FoodDon\frontend\tests\browser\auth.spec.ts:371:5
+
+    Error Context: test-results\browser\auth-orphanage-profile-capacity-preserves-separate-units\error-context.md
+
+  1 failed
+    tests\browser\auth.spec.ts:360:1 › orphanage profile capacity preserves separate units ─────────
+FAIL browser verification stage: real browser tests. No credentials or database error payloads are logged.
+{"schema":"fg_frontend_verify_877c620334c4","cleanupVerified":true}
+{"authBrowserGroups":"FAIL","failedGroups":["registration, dashboard","login, correct dashboard","invalid login, protected","profile update, password","actual cookie CSRF","multiple tabs serialize","email verification and suspension","admin user list","orphanage profile capacity"]}

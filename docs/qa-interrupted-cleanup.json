@@ -1,0 +1,9 @@
+{
+  "targetVerified": true,
+  "removed": [
+    "fg_frontend_verify_c8215c4cf2ec",
+    "fg_donations_verify_20da50eb80b252f2"
+  ],
+  "cleanupVerified": true,
+  "preservedUnattributedSchema": "fg_frontend_verify_c39bc24b4f28"
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { createSchema, updateSchema, listSchema, decodeCursor } from '../src/donations/schemas.js';
-import { validateFood, assertOwner } from '../src/donations/service.js';
+import { validateFood, assertOwner, publicationDigest } from '../src/donations/service.js';
 import { effectiveStatus } from '../src/donations/repository.js';
 import { inspectImage, MAX_IMAGE_BYTES } from '../src/donations/photos.js';
 import { autocompleteAddress, reverseGeocode } from '../src/donations/geocoding.js';
@@ -12,6 +12,21 @@ import { discoverySchema } from '../src/allocation/schemas.js';
 const input = { category: 'RICE_BIRYANI', description: 'Vegetable rice', quantity: '12', unit: 'SERVING',
   preparedAt: '2026-01-01T10:00:00+05:30', useBy: '2026-01-01T14:00:00+05:30', allergens: ['UNKNOWN'],
   storageHistory: 'Declared chilled storage', pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Synthetic pickup' };
+
+test('publication fingerprint ignores object property order and detects changed declarations and images', () => {
+  const parsed = createSchema.parse(input);
+  const digest = publicationDigest(parsed);
+  assert.equal(publicationDigest({ ...parsed, pickupPoint: { lng: 77, lat: 12 } }), digest);
+  for (const patch of [{ description: 'Different food' }, { allergens: ['MILK'] }, { storageHistory: 'Different storage' }, { photoId: 'd65be29d-88d5-4b64-bbdd-3170abafc355' }])
+    assert.notEqual(publicationDigest({ ...parsed, ...patch }), digest);
+});
+
+test('allergen sentinels remain explicit and cannot contradict a none declaration', () => {
+  assert.deepEqual(createSchema.parse({ ...input, allergens: ['unknown'] }).allergens, ['UNKNOWN']);
+  assert.deepEqual(createSchema.parse({ ...input, allergens: ['none'] }).allergens, ['NONE']);
+  assert.ok(createSchema.safeParse({ ...input, allergens: ['MILK', 'UNKNOWN'] }).success);
+  assert.equal(createSchema.safeParse({ ...input, allergens: ['MILK', 'NONE'] }).success, false);
+});
 test('donation payload uses strict approved fields, units and decimal bounds', () => {
   assert.ok(createSchema.safeParse(input).success);
   for (const changed of [{ status: 'DISTRIBUTED' }, { donorId: 'other' }, { foodName: 'unapproved field' },

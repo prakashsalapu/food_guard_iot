@@ -1,0 +1,21 @@
+{"liveCloudinaryCredentialsPresent":true,"outboundImages":"test provider only; live Cloudinary not exercised"}
+{"level":30,"time":1797596825444,"pid":13256,"hostname":"Prakash","requestId":"daf835bc-2bcf-4c91-917b-ea4d5c1447f1","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":3627,"msg":"request"}
+{"level":30,"time":1797596826071,"pid":13256,"hostname":"Prakash","requestId":"8dd9e21f-fffd-424d-ae00-c8a17a1b6b4e","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":4315,"msg":"request"}
+{"level":30,"time":1797596828154,"pid":13256,"hostname":"Prakash","requestId":"087b13f9-a9a4-4afc-a954-d48dc47fdb88","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":2078,"msg":"request"}
+{"level":30,"time":1797596830410,"pid":13256,"hostname":"Prakash","requestId":"530d6025-1285-4bb2-a002-d5dde0fcd0bb","method":"POST","route":"/","status":409,"durationMs":2253,"msg":"request"}
+{"level":30,"time":1797596834239,"pid":13256,"hostname":"Prakash","requestId":"7c6498ae-5c45-4282-b299-3cfcda12ba71","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":3822,"msg":"request"}
+{"level":30,"time":1797596840935,"pid":13256,"hostname":"Prakash","requestId":"33478483-7081-4db1-8b86-2fbf0d688b78","method":"POST","route":"/api/v1/donations/","status":201,"durationMs":2526,"msg":"request"}
+{"level":30,"time":1797596843003,"pid":13256,"hostname":"Prakash","requestId":"95f77ff7-b71e-474b-b484-57c9b84eb325","method":"GET","route":"/api/v1/deliveries/summary","status":200,"durationMs":1783,"msg":"request"}
+{"level":30,"time":1797596844253,"pid":13256,"hostname":"Prakash","requestId":"91cc06c6-4ed9-42b8-bacb-b16931351618","method":"GET","route":"/api/v1/notifications","status":200,"durationMs":921,"msg":"request"}
+{"level":30,"time":1797596845173,"pid":13256,"hostname":"Prakash","requestId":"1127d4e3-c5e8-4364-82dc-30b89c379fb7","method":"GET","route":"/api/v1/notifications","status":200,"durationMs":915,"msg":"request"}
+{"level":30,"time":1797596846075,"pid":13256,"hostname":"Prakash","requestId":"2629c7b2-cfe2-486d-ae8b-5cc5475d2e6b","method":"GET","route":"/api/v1/notifications","status":200,"durationMs":899,"msg":"request"}
+{"level":30,"time":1797596846981,"pid":13256,"hostname":"Prakash","requestId":"6debf4b8-e47a-4e10-9eea-85af94ef3f6f","method":"GET","route":"/api/v1/notifications","status":200,"durationMs":904,"msg":"request"}
+{"level":30,"time":1797596847597,"pid":13256,"hostname":"Prakash","requestId":"9e0dac57-2aa2-49e9-9062-b37e7a7782a9","method":"GET","route":"/notifications","status":400,"durationMs":613,"msg":"request"}
+{"level":30,"time":1797596848947,"pid":13256,"hostname":"Prakash","requestId":"826b7d7c-4739-49b1-acad-ec9aeb68ac4b","method":"PATCH","route":"/api/v1/notifications/:id","status":404,"durationMs":1348,"msg":"request"}
+{"level":30,"time":1797596850488,"pid":13256,"hostname":"Prakash","requestId":"e5ef29c0-b72d-4b55-9fa1-6b7d2448d845","method":"PATCH","route":"/api/v1/notifications/:id","status":200,"durationMs":1537,"msg":"request"}
+{"level":30,"time":1797596851684,"pid":13256,"hostname":"Prakash","requestId":"9126e576-2c47-4065-ad3b-e438fcc60917","method":"PATCH","route":"/api/v1/notifications/:id","status":200,"durationMs":1195,"msg":"request"}
+{"level":30,"time":1797596852595,"pid":13256,"hostname":"Prakash","requestId":"df7d008b-cf0d-4f2a-a454-d39ad22ce26a","method":"GET","route":"/api/v1/notifications","status":200,"durationMs":908,"msg":"request"}
+{"level":30,"time":1797596853506,"pid":13256,"hostname":"Prakash","requestId":"e521c3a8-1b8a-4d0d-9687-de6f635d369c","method":"POST","route":"/api/v1/notifications/read-all","status":200,"durationMs":908,"msg":"request"}
+{"level":30,"time":1797596854411,"pid":13256,"hostname":"Prakash","requestId":"8f2b27af-6f9a-47ca-b6e1-82073d963a86","method":"GET","route":"/api/v1/notifications","status":200,"durationMs":904,"msg":"request"}
+{"schema":"fg_donations_verify_5f221aa45299e79a","cleanupVerified":true}
+{"checks":["all migrations and spatial GiST indexes in isolated schema","FG-01 simultaneous publication, discarded response retry, payload conflict, independent publication, single audit/outbox/photo","FG-03 125 equal-microsecond notifications, cursor traversal without duplicates, unread totals, owner authorization, repeat read and mark-all"]}
