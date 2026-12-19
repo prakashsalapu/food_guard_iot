@@ -15,6 +15,8 @@ import {
   Bike,
   Building2,
   Check,
+  Eye,
+  EyeOff,
   HeartHandshake,
   LockKeyhole,
   Mail,
@@ -157,18 +159,21 @@ function SignupVerification({ role, stage, setStage, emailValue, setEmail, retry
 }) {
   const [code, setCode] = useState('');
   const [codeInvalid, setCodeInvalid] = useState(false);
+  const [emailInvalid, setEmailInvalid] = useState(false);
   const [passwordValue, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [error, setError] = useState(() => { const message = sessionStorage.getItem('foodguard-signup-error') ?? ''; sessionStorage.removeItem('foodguard-signup-error'); return message; });
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   async function send() {
     const parsed = registrationSchema.shape.email.safeParse(emailValue);
-    if (!parsed.success) { setError('Enter a valid email address.'); return; }
-    setBusy(true); setError(''); setCodeInvalid(false);
+    if (!parsed.success) { setError('Enter a valid email address.'); setEmailInvalid(true); return; }
+    setBusy(true); setError(''); setCodeInvalid(false); setEmailInvalid(false);
     try { await authApi.sendSignupCode(parsed.data); setEmail(parsed.data); setStage('code'); setRetryAt(Date.now() + 60_000); }
-    catch (e) { setError(apiError(e).message); }
+    catch (e) { const problem = apiError(e); setError(problem.message); setEmailInvalid(['EMAIL_DISPOSABLE', 'EMAIL_DOMAIN_INVALID', 'VALIDATION_ERROR'].includes(problem.code)); }
     finally { setBusy(false); }
   }
   async function submit(event: React.FormEvent) {
@@ -191,11 +196,11 @@ function SignupVerification({ role, stage, setStage, emailValue, setEmail, retry
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
   return <AuthFrame title="Create your account" description="Verify your email to join FoodGuard.">
     <div className="auth-registration-role"><span>{roleNames[role]} account</span><button type="button" className="auth-signup-change-role" disabled={busy} onClick={onBack}>Change role</button></div>
-    <form className="auth-signup-form" onSubmit={event => void submit(event)}>
-      {stage === 'email' && <div className="form-field"><label htmlFor="signup-email">Email address</label><input id="signup-email" type="email" autoComplete="email" required value={emailValue} onChange={event => setEmail(event.target.value)} /></div>}
-      {stage === 'code' && <><p className="auth-signup-note">Enter the six-digit code sent to <strong>{emailValue}</strong>. It expires after 10 minutes.</p><OtpInput value={code} onChange={value => { setCode(value); setCodeInvalid(false); }} invalid={codeInvalid} disabled={busy} /><div className="auth-signup-actions"><button type="button" disabled={busy || remaining > 0} onClick={() => void send()}>{remaining ? `Resend in ${remaining}s` : 'Resend code'}</button><button type="button" disabled={busy} onClick={() => { sessionStorage.removeItem('foodguard-signup-verified-email'); setStage('email'); setCode(''); setCodeInvalid(false); setError(''); }}>Change email</button></div></>}
-      {stage === 'password' && <><p className="auth-signup-note">Email verified. Create your password to continue.</p><div className="form-field"><label htmlFor="signup-password">Password</label><input id="signup-password" type="password" autoComplete="new-password" required value={passwordValue} onChange={event => setPassword(event.target.value)} /></div><div className="form-field"><label htmlFor="signup-confirm-password">Confirm password</label><input id="signup-confirm-password" type="password" autoComplete="new-password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} /></div><div className="auth-signup-actions"><button type="button" disabled={busy} onClick={() => { sessionStorage.removeItem('foodguard-signup-verified-email'); setStage('email'); setPassword(''); setConfirmation(''); setError(''); }}>Start again</button></div></>}
-      {error && <p className="error-notice" role="alert">{error}</p>}
+    <form className="auth-signup-form" noValidate onSubmit={event => void submit(event)}>
+      {stage === 'email' && <div className="form-field"><label htmlFor="signup-email">Email address</label><input id="signup-email" type="email" autoComplete="email" required aria-invalid={emailInvalid} aria-describedby={emailInvalid ? 'signup-error' : undefined} value={emailValue} onChange={event => { setEmail(event.target.value); setEmailInvalid(false); setError(''); }} /></div>}
+      {stage === 'code' && <><p className="auth-signup-note">If this address can be used, a six-digit code was sent to <strong>{emailValue}</strong>. It expires after 10 minutes.</p><OtpInput value={code} onChange={value => { setCode(value); setCodeInvalid(false); }} invalid={codeInvalid} disabled={busy} /><div className="auth-signup-actions"><button type="button" disabled={busy || remaining > 0} onClick={() => void send()}>{remaining ? `Resend in ${remaining}s` : 'Resend code'}</button><button type="button" disabled={busy} onClick={() => { sessionStorage.removeItem('foodguard-signup-verified-email'); setStage('email'); setCode(''); setCodeInvalid(false); setError(''); }}>Change email</button></div></>}
+      {stage === 'password' && <><p className="auth-signup-note">Create a strong, mixed-character password.</p><div className="form-field"><label htmlFor="signup-password">Password</label><div className="password-field"><input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required value={passwordValue} onChange={event => setPassword(event.target.value)} /><button className="password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></div><div className="form-field"><label htmlFor="signup-confirm-password">Confirm password</label><div className="password-field"><input id="signup-confirm-password" type={showConfirmation ? 'text' : 'password'} autoComplete="new-password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} /><button className="password-toggle" type="button" aria-label={showConfirmation ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={showConfirmation} onClick={() => setShowConfirmation(!showConfirmation)}>{showConfirmation ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></div><div className="auth-signup-actions"><button type="button" disabled={busy} onClick={() => { sessionStorage.removeItem('foodguard-signup-verified-email'); setStage('email'); setPassword(''); setConfirmation(''); setError(''); }}>Start again</button></div></>}
+      {error && <p id="signup-error" className="error-notice" role="alert">{error}</p>}
       <button className="primary-button" type="submit" disabled={busy || (stage === 'code' && code.length !== 6)}><span>{busy ? 'Please wait...' : stage === 'email' ? 'Send verification code' : stage === 'code' ? 'Verify code' : 'Continue'}</span>{submitArrow}</button>
     </form>
     <GoogleButton signup role={role} />
@@ -329,8 +334,8 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
     defaultValues: {
       role,
       email: sessionStorage.getItem('foodguard-signup-email') ?? '',
-      password: 'verified-password',
-      confirmPassword: 'verified-password',
+      password: 'Verified-Password1!',
+      confirmPassword: 'Verified-Password1!',
       displayName: '',
       adultContact: '',
     },

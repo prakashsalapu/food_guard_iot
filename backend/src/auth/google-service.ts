@@ -7,6 +7,7 @@ import { AuthError, issueSession, type SessionContext } from './service.js';
 import { csrfFor, digest, newRefresh } from './security.js';
 import { verifyGoogle } from './google-verifier.js';
 import { registerSchema } from './schemas.js';
+import { isDisposableEmail, validateEmailDomain } from './email-policy.js';
 
 export const onboardingSchema = registerSchema.omit({
   email: true,
@@ -103,6 +104,9 @@ export async function exchangeGoogle(
     audience(),
     csrfFor(binding.id, binding.browser_digest),
   );
+  await validateEmailDomain(identity.email);
+  const linkedIdentity = await db().providerIdentity.findUnique({ where: { provider_subject: { provider: 'GOOGLE', subject: identity.subject } }, include: { user: { select: { email: true } } } });
+  if (linkedIdentity) await validateEmailDomain(linkedIdentity.user.email);
   return db().$transaction(async (tx) => {
     // Claim the nonce once, including across API workers and concurrent callbacks.
     const changed = await tx.googleFlow.updateMany({
@@ -117,6 +121,8 @@ export async function exchangeGoogle(
     });
     if (linked) {
       let user = await eligibleUser(tx, linked.user_id);
+      if (isDisposableEmail(user.email)) throw new AuthError(403, 'EMAIL_DISPOSABLE', 'Enter a permanent email address.');
+      if (user.password_hash && user.password_policy_version < 1) throw new AuthError(403, 'PASSWORD_RESET_REQUIRED', 'Please reset your password before signing in.');
       if (!user.verified_at && identity.authoritative_email && user.email.toLowerCase() === identity.email.toLowerCase()) {
         user = await tx.user.update({ where: { id: user.id }, data: { verified_at: new Date() } });
       }
@@ -159,6 +165,7 @@ export async function completeGoogle(binding: FlowBinding, input: Completion, co
             'GOOGLE_LINK_DENIED',
             'Unable to link with those credentials.',
           );
+        if (user.password_policy_version < 1) throw new AuthError(403, 'PASSWORD_RESET_REQUIRED', 'Please reset your password before signing in.');
         if (!user.verified_at && flow.authoritative_email)
           user = await tx.user.update({
             where: { id: user.id },

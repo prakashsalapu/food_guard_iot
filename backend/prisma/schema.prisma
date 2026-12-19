@@ -100,6 +100,7 @@ model User {
   id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email            String             @unique
   password_hash    String?
+  password_policy_version Int              @default(0)
   identities       ProviderIdentity[]
   role             Role
   approval         Approval           @default(PENDING)

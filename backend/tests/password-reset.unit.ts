@@ -41,6 +41,7 @@ mock.module('../src/auth/repository.js', { namedExports: { db: () => database, l
 mock.module('../src/config/env.js', { namedExports: { env: { JWT_SECRET: 'a-test-secret-with-at-least-32-characters', GMAIL_SENDER: 'foodguard.iot@gmail.com', GMAIL_CLIENT_ID: 'id', GMAIL_CLIENT_SECRET: 'secret', GMAIL_REFRESH_TOKEN: 'refresh' } } });
 mock.module('../src/auth/signup-verification.js', { namedExports: { deliver: async (_email: string, code: string) => { delivered = code; } } });
 mock.module('../src/auth/service.js', { namedExports: { AuthError: class AuthError extends Error { constructor(public status: number, public code: string, message: string) { super(message); } } } });
+mock.module('../src/auth/password-policy.js', { namedExports: { validatePassword: async () => {} } });
 const recovery = await import('../src/auth/password-reset.js');
 
 test('reset code expires, limits attempts and yields a single-use authorization', async () => {

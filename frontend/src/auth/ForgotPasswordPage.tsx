@@ -15,6 +15,7 @@ type Passwords = z.infer<typeof passwords>;
 export function ForgotPasswordPage() {
   const [stage, setStage] = useState<'email' | 'code' | 'password' | 'success'>('email');
   const [email, setEmail] = useState('');
+  const [emailInvalid, setEmailInvalid] = useState(false);
   const [code, setCode] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,13 +27,13 @@ export function ForgotPasswordPage() {
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
   async function send() {
     const parsed = loginSchema.shape.email.safeParse(email);
-    if (!parsed.success) { setError('Enter a valid email address.'); return; }
-    setBusy(true); setError(''); setInvalid(false);
+    if (!parsed.success) { setError('Enter a valid email address.'); setEmailInvalid(true); return; }
+    setBusy(true); setError(''); setInvalid(false); setEmailInvalid(false);
     try {
       await authApi.sendResetCode(parsed.data);
       setEmail(parsed.data); setCode(''); setStage('code');
       const time = Date.now(); setNow(time); setRetryAt(time + 60_000);
-    } catch (failure) { setError(apiError(failure).message); }
+    } catch (failure) { const problem = apiError(failure); setError(problem.message); setEmailInvalid(['EMAIL_DISPOSABLE', 'EMAIL_DOMAIN_INVALID', 'VALIDATION_ERROR'].includes(problem.code)); }
     finally { setBusy(false); }
   }
   async function verify(event: React.FormEvent) {
@@ -46,14 +47,18 @@ export function ForgotPasswordPage() {
   async function reset(values: Passwords) {
     setBusy(true); setError('');
     try { await authApi.completePasswordReset(values.password); form.reset(); setStage('success'); }
-    catch (failure) { setError(apiError(failure).message); }
+    catch (failure) {
+      const problem = apiError(failure);
+      if (problem.details?.some(detail => detail.field === 'password')) form.setError('password', { message: problem.message });
+      else setError(problem.message);
+    }
     finally { setBusy(false); }
   }
   const title = stage === 'success' ? 'Password reset' : stage === 'password' ? 'Create a new password' : stage === 'code' ? 'Check your email' : 'Forgot your password?';
-  const description = stage === 'success' ? 'Your password has been updated.' : stage === 'password' ? 'Choose a new password for your account.' : stage === 'code' ? 'If an eligible account exists, a code has been sent to that email address.' : 'Enter your email address and we’ll help you reset your password.';
+  const description = stage === 'success' ? 'Your password has been updated.' : stage === 'password' ? 'Create a strong, mixed-character password.' : stage === 'code' ? 'If an eligible account exists, a code has been sent to that email address.' : 'Enter your email address and we’ll help you reset your password.';
   return <AuthFrame title={title} description={description}>
-    {stage === 'email' && <form className="auth-signup-form" onSubmit={event => { event.preventDefault(); void send(); }}>
-      <div className="form-field"><label htmlFor="reset-email">Email address</label><input id="reset-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></div>
+    {stage === 'email' && <form className="auth-signup-form" noValidate onSubmit={event => { event.preventDefault(); void send(); }}>
+      <div className="form-field"><label htmlFor="reset-email">Email address</label><input id="reset-email" type="email" autoComplete="email" required aria-invalid={emailInvalid} value={email} onChange={event => { setEmail(event.target.value); setEmailInvalid(false); setError(''); }} /></div>
       <FormError message={error} /><Submit pending={busy}>Send OTP</Submit>
     </form>}
     {stage === 'code' && <form className="auth-signup-form" onSubmit={event => void verify(event)}>

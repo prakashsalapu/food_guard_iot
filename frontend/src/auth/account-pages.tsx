@@ -231,7 +231,7 @@ export function ChangePasswordPage() {
             label="New password"
             type="password"
             autoComplete="new-password"
-            hint="At least 8 characters."
+            hint="Create a strong, mixed-character password."
             required
           />
           <FormError message={form.formState.errors.root?.message} />

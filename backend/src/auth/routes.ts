@@ -13,6 +13,8 @@ import { db, lockSessionFamily } from './repository.js';
 import * as google from './google-controller.js';
 import * as signup from './signup-verification.js';
 import * as recovery from './password-reset.js';
+import { isDisposableEmail, validateEmailDomain } from './email-policy.js';
+import { consumeLoginBudget } from './login-rate-limit.js';
 import { env } from '../config/env.js';
 import { adminReadRouter } from '../admin/routes.js';
 import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
@@ -39,7 +41,8 @@ const requireOrigin = (req: Request) => { if (!approvedOrigin(req)) throw new Au
 async function cookieSession(req: Request, allowConsumed = false) {
   const token = req.cookies?.[REFRESH_COOKIE] as string | undefined;
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
-  const session = await db().session.findUnique({ where: { refresh_digest: digest(token) } });
+  const session = await db().session.findUnique({ where: { refresh_digest: digest(token) }, include: { user: { select: { email: true } } } });
+  if (session && isDisposableEmail(session.user.email)) throw new AuthError(403, 'EMAIL_DISPOSABLE', 'This email address cannot be used to access FoodGuard.');
   if (session?.revoked_reason === 'REPLACED') throw replaced();
   if (!session || session.revoked_at || (!allowConsumed && session.consumed_at) || session.expires_at <= new Date()) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
   return { token, session };
@@ -62,8 +65,9 @@ authRouter.post('/email-availability', availabilityLimiter, wrap(async (req, res
   requireOrigin(req);
   res.set('Cache-Control', 'no-store');
   const value = z.strictObject({ email }).parse(req.body).email;
-  const existing = await db().user.findFirst({ where: { email: { equals: value, mode: 'insensitive' } }, select: { id: true } });
-  res.json({ data: { available: !existing } });
+  await validateEmailDomain(value);
+  // Do not disclose whether an account exists.
+  res.json({ data: { available: true } });
 }));
 const signupCookie = 'fg_signup';
 const signupCookieOptions = { httpOnly: true, secure: env.NODE_ENV === 'production' || env.FRONTEND_ORIGIN.startsWith('https://'), sameSite: env.COOKIE_SAME_SITE, path: '/api/v1/auth' } as const;
@@ -84,6 +88,7 @@ function resetProof(req: Request) {
 authRouter.use('/password-reset', (req, res, next) => { res.set('Cache-Control', 'no-store'); requireOrigin(req); next(); });
 authRouter.post('/password-reset/send', resetSendLimiter, resetAccountLimiter, wrap(async (req, res) => {
   const input = z.strictObject({ email }).parse(req.body);
+  await validateEmailDomain(input.email);
   const cookie = await recovery.sendResetCode(input.email);
   res.cookie(resetCookie, cookie, { ...resetCookieOptions, maxAge: 10 * 60_000 });
   res.json({ data: { sent: true } });
@@ -108,6 +113,7 @@ function signupProof(req: Request) {
 authRouter.post('/signup/send', signupSendLimiter, wrap(async (req, res) => {
   requireOrigin(req);
   const body = z.strictObject({ email }).parse(req.body);
+  await validateEmailDomain(body.email);
   const cookie = await signup.sendCode(body.email);
   res.cookie(signupCookie, cookie, { ...signupCookieOptions, maxAge: 40 * 60_000 });
   res.json({ data: { sent: true } });
@@ -127,6 +133,7 @@ authRouter.post('/signup/password', signupVerifyLimiter, wrap(async (req, res) =
 authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
   requireOrigin(req);
   const input = signupCompletionSchema.parse(req.body);
+  await validateEmailDomain(input.email);
   const result = await register(input, signupProof(req), { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
   res.clearCookie(signupCookie, signupCookieOptions);
   setRefreshCookie(res, result.token);
@@ -135,6 +142,8 @@ authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
 authRouter.post('/login', limiter, accountLimiter, wrap(async (req, res) => {
   requireOrigin(req);
   const input = loginSchema.parse(req.body);
+  await validateEmailDomain(input.email);
+  await consumeLoginBudget(input.email);
   const result = await login(input.email, input.password, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
   setRefreshCookie(res, result.token);
   res.json({ data: result.data });
@@ -322,6 +331,6 @@ export function authError(error: unknown, requestId: string | undefined) {
     });
     return { status: 400, body: { code: 'VALIDATION_ERROR', message: 'Invalid input.', requestId, details } };
   }
-  if (error instanceof AuthError) return { status: error.status, body: { code: error.code, message: error.message, requestId } };
+  if (error instanceof AuthError) return { status: error.status, body: { code: error.code, message: error.message, requestId, ...(error.field ? { details: [{ field: error.field, message: error.message }] } : {}) } };
   return null;
 }

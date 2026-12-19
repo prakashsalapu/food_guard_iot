@@ -22,14 +22,24 @@ it('uses the generic email response, verifies the OTP and resets a matching pass
   fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
   const password = await screen.findByLabelText('New password');
   expect(verify).toHaveBeenCalledWith('123456');
-  fireEvent.change(password, { target: { value: 'new-password' } });
-  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'different-password' } });
+  fireEvent.change(password, { target: { value: 'New-password1!' } });
+  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Different-password1!' } });
   fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
   expect(await screen.findByText('Passwords do not match.')).toBeTruthy();
   expect(reset).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'new-password' } });
+  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'New-password1!' } });
   fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
   await screen.findByText('Your password has been updated.');
-  expect(reset).toHaveBeenCalledWith('new-password');
+  expect(reset).toHaveBeenCalledWith('New-password1!');
   expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login');
+});
+
+it('shows a disposable email error inline', async () => {
+  vi.spyOn(authApi, 'sendResetCode').mockRejectedValue({ isAxiosError: true, response: { data: { code: 'EMAIL_DISPOSABLE', message: 'Enter a permanent email address.' } } });
+  render(<MemoryRouter><ForgotPasswordPage /></MemoryRouter>);
+  const email = screen.getByLabelText('Email address');
+  fireEvent.change(email, { target: { value: 'person@mailinator.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Enter a permanent email address.');
+  expect(email.getAttribute('aria-invalid')).toBe('true');
 });

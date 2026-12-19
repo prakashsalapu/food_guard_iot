@@ -33,7 +33,7 @@ test('database outages return 503 without misclassifying a valid bearer as expir
 });
 
 test('public registration excludes admin and rejects mass assignment', () => {
-  const input = { policyAccepted: true, email: '  PERSON@Example.Org ', password: 'a secure password', role: 'DONOR', displayName: 'Person', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
+  const input = { policyAccepted: true, email: '  PERSON@Example.Org ', password: 'A-secure-password1!', role: 'DONOR', displayName: 'Person', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
   assert.equal(registerSchema.safeParse({ ...input, policyAccepted: false }).success, false);
   assert.equal(registerSchema.safeParse({ ...input, policyAccepted: undefined }).success, false);
   const parsed = registerSchema.parse(input);
@@ -45,7 +45,8 @@ test('public registration excludes admin and rejects mass assignment', () => {
   for (const role of ['ADMIN', 'UNKNOWN', undefined])
     assert.equal(signupCompletionSchema.safeParse({ ...details, role }).success, false);
   assert.equal(registerSchema.safeParse({ ...input, approval: 'APPROVED' }).success, false);
-  assert.equal(password.safeParse('12345678').success, true);
+  assert.equal(password.safeParse('12345678').success, false);
+  assert.equal(password.safeParse('Stronger-Password1!').success, true);
   assert.equal(password.safeParse('1234567').success, false);
   assert.equal(password.safeParse('😀'.repeat(20)).success, false);
 });

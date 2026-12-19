@@ -100,7 +100,7 @@ describe('session transport', () => {
     authTransport.defaults.adapter = async (config) => response(config, { data: {
       ...session, user: { ...user, verified: false, operational: true },
     } }, 201);
-    const result = await authApi.register({ policyAccepted: true, email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
+    const result = await authApi.register({ policyAccepted: true, email: 'adult@example.invalid', password: 'Strong-Password1!', role: 'DONOR',
       displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } });
     expect(result?.user.verified).toBe(false);
     expect(useAuth.getState().user?.id).toBe(user.id);
@@ -108,7 +108,7 @@ describe('session transport', () => {
   });
   it('does not open a session for an unexpected registration receipt', async () => {
     authTransport.defaults.adapter = async (config) => response(config, { data: { message: 'Received.' } }, 202);
-    await expect(authApi.register({ policyAccepted: true, email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
+    await expect(authApi.register({ policyAccepted: true, email: 'adult@example.invalid', password: 'Strong-Password1!', role: 'DONOR',
       displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } })).rejects.toThrow();
     expect(useAuth.getState().user).toBeNull();
   });
@@ -710,14 +710,14 @@ describe('routing and validation', () => {
     const valid = {
       policyAccepted: true,
       email: 'adult@example.invalid',
-      password: 'test-password-long',
+      password: 'Test-password-long1!',
       role: 'DONOR',
       displayName: 'Test',
       adultContact: '9876543210',
       servicePoint: { lat: 12, lng: 77 },
     };
     expect(registrationSchema.safeParse(valid).success).toBe(true);
-    expect(registrationSchema.safeParse({ ...valid, password: '12345678' }).success).toBe(true);
+    expect(registrationSchema.safeParse({ ...valid, password: '12345678' }).success).toBe(false);
     expect(registrationSchema.safeParse({ ...valid, password: '1234567' }).success).toBe(false);
     expect(
       registrationSchema.safeParse({ ...valid, role: 'ADMIN' }).success,

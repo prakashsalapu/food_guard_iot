@@ -5,6 +5,7 @@ import { db, lockedUser, type Tx } from './repository.js';
 import { digest, newRefresh } from './security.js';
 import { AuthError } from './service.js';
 import { deliver } from './signup-verification.js';
+import { validatePassword } from './password-policy.js';
 
 const lifetime = 10 * 60_000;
 const cooldown = 60_000;
@@ -76,6 +77,7 @@ export async function verifyResetCode(cookie: string, code: string) {
 }
 
 export async function resetPassword(cookie: string, password: string) {
+  await validatePassword(password);
   const browser = digest(cookie);
   const hash = await bcrypt.hash(password, 12);
   const result = await db().$transaction(async tx => {
@@ -86,7 +88,7 @@ export async function resetPassword(cookie: string, password: string) {
     if (!current || current.browser_digest !== browser || !current.verified_at || current.code_digest || !current.password_hash || current.expires_at <= new Date()) return false;
     const user = await lockedUser(tx, current.password_hash);
     if (!user || user.role === 'ADMIN' || user.email.toLowerCase() !== row.email.slice('password-reset:'.length)) return false;
-    await tx.user.update({ where: { id: user.id }, data: { password_hash: hash } });
+    await tx.user.update({ where: { id: user.id }, data: { password_hash: hash, password_policy_version: 1 } });
     await tx.session.updateMany({ where: { user_id: user.id, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'PASSWORD_RESET' } });
     await tx.authToken.updateMany({ where: { user_id: user.id, consumed_at: null }, data: { consumed_at: new Date() } });
     await tx.signupVerification.delete({ where: { email: row.email } });

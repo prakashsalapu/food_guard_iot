@@ -13,7 +13,11 @@ export const passwordSchema = z
   .refine(
     (value) => new TextEncoder().encode(value).length <= 72,
     'Use at most 72 UTF-8 bytes.',
-  );
+  )
+  .refine(value => /[A-Z]/.test(value), 'Include an uppercase letter.')
+  .refine(value => /[a-z]/.test(value), 'Include a lowercase letter.')
+  .refine(value => /[0-9]/.test(value), 'Include a number.')
+  .refine(value => /[^A-Za-z0-9\s]/.test(value), 'Include a special character.');
 export const pointSchema = z.strictObject({
   lat: z.number('Enter a latitude.').finite().min(-90).max(90),
   lng: z.number('Enter a longitude.').finite().min(-180).max(180),

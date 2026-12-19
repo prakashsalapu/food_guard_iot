@@ -26,8 +26,8 @@ async function verifyEmail() {
   await screen.findByLabelText('Password', { exact: true });
 }
 function createPassword() {
-  fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'secure-password' } });
-  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'secure-password' } });
+  fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'Secure-password1!' } });
+  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Secure-password1!' } });
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 }
 
@@ -48,7 +48,7 @@ it.each(['Donor', 'Orphanage', 'Volunteer'])('keeps the selected %s role through
   expect(screen.queryByRole('radio', { name: /Donor/i })).toBeNull();
   expect(send).toHaveBeenCalledWith('new@example.com');
   expect(verify).toHaveBeenCalledWith('123456');
-  expect(password).toHaveBeenCalledWith('secure-password');
+  expect(password).toHaveBeenCalledWith('Secure-password1!');
   expect(JSON.stringify(sessionStorage)).not.toContain('secure-password');
   fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Test adult' } });
   fireEvent.change(screen.getByLabelText('Mobile Number'), { target: { value: '9876543210' } });

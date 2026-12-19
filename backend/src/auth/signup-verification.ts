@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 import { db, type Tx } from './repository.js';
 import { digest, newRefresh } from './security.js';
 import { AuthError } from './service.js';
+import { validatePassword } from './password-policy.js';
 
 const codeLifetime = 10 * 60_000;
 const proofLifetime = 30 * 60_000;
@@ -88,22 +89,21 @@ export async function sendCode(email: string) {
   const browser = digest(cookie);
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   const now = new Date();
-  await db().$transaction(async tx => {
+  const existing = await db().$transaction(async tx => {
     await lock(tx, email);
     const existing = await tx.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true } });
-    if (existing) throw new AuthError(409, 'EMAIL_EXISTS', 'An account with this email already exists.');
     const previous = await tx.signupVerification.findUnique({ where: { email } });
     if (previous && +now - +previous.sent_at < cooldown) throw new AuthError(429, 'RESEND_COOLDOWN', 'Please wait one minute before requesting another code.');
     const sameWindow = previous && +now - +previous.window_start < hour;
     if (sameWindow && previous.send_count >= 5) throw new AuthError(429, 'RATE_LIMITED', 'Too many codes requested. Please try again later.');
     const data = { browser_digest: browser, code_digest: codeDigest(email, code), expires_at: new Date(+now + codeLifetime), sent_at: now, window_start: sameWindow ? previous.window_start : now, send_count: sameWindow ? previous.send_count + 1 : 1, attempts: 0, verified_at: null, password_hash: null };
     await tx.signupVerification.upsert({ where: { email }, create: { email, ...data }, update: data });
+    return !!existing;
   });
-  try { await deliver(email, code); }
-  catch (error) {
+  // The same response and timing apply to existing and new addresses.
+  if (!existing) void deliver(email, code).catch(async () => {
     await db().signupVerification.updateMany({ where: { email, browser_digest: browser }, data: { code_digest: null } });
-    throw error;
-  }
+  }).catch(() => {});
   return cookie;
 }
 export async function verifyCode(cookie: string, code: string) {
@@ -125,6 +125,7 @@ export async function verifyCode(cookie: string, code: string) {
   if (!result) throw invalid();
 }
 export async function setSignupPassword(cookie: string, password: string) {
+  await validatePassword(password);
   const browser = digest(cookie);
   const hash = await bcrypt.hash(password, 12);
   const now = new Date();

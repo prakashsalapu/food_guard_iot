@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { getPrisma } from '../database/client.js';
 import { operationalEligibility } from '../auth/eligibility.js';
 import { notificationPath, revealToken } from './push-security.js';
+import { isDisposableEmail } from '../auth/email-policy.js';
 
 // Fan out the existing committed inbox. No Firebase calls occur inside domain transactions.
 export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPrisma>; send?: (message: TokenMessage) => Promise<unknown> } = {}) {
@@ -25,7 +26,7 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
       const device = await db.pushToken.findUnique({ where: { id: row.destination }, include: { owner: true } });
       const payload = row.payload as { notificationId: string };
       const notification = await db.notification.findUnique({ where: { id: payload.notificationId }, include: { event: { select: { timestamp: true, to_state: true, from_state: true } } } });
-      let eligible = !!device && !!notification && device.owner_id === notification.owner_id && operationalEligibility({ role: device.owner.role, approval: device.owner.approval, verified: !!device.owner.verified_at });
+      let eligible = !!device && !!notification && !isDisposableEmail(device.owner.email) && device.owner_id === notification.owner_id && operationalEligibility({ role: device.owner.role, approval: device.owner.approval, verified: !!device.owner.verified_at });
       if (eligible && device) eligible = !!device.session_family_id && !!await db.session.findFirst({ where: { user_id: device.owner_id, family_id: device.session_family_id, revoked_at: null, consumed_at: null, expires_at: { gt: new Date() } }, select: { id: true } });
       if (eligible && notification && device) {
         if (notification.kind === 'DONATION_AVAILABLE') {

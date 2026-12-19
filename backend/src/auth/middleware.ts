@@ -3,6 +3,7 @@ import { db } from './repository.js';
 import { AuthError, replaced } from './service.js';
 import { verifyAccess } from './security.js';
 import { operationalEligibility } from './eligibility.js';
+import { isDisposableEmail } from './email-policy.js';
 
 export type Principal = { id: string; sessionId?: string; familyId?: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
 declare module 'express-serve-static-core' { interface Locals { principal?: Principal; requestId?: string; refreshContext?: { token: string; familyId: string } } }
@@ -15,9 +16,10 @@ export const authenticate: RequestHandler = async (req, res, next) => {
   } catch { next(new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.')); return; }
   try {
     const { userId, sessionId } = identity;
-    const session = await db().session.findUnique({ where: { id: sessionId }, select: { user_id: true, family_id: true, revoked_at: true, revoked_reason: true, consumed_at: true, expires_at: true, last_seen_at: true, user: { select: { role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
+    const session = await db().session.findUnique({ where: { id: sessionId }, select: { user_id: true, family_id: true, revoked_at: true, revoked_reason: true, consumed_at: true, expires_at: true, last_seen_at: true, user: { select: { email: true, role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
     if (session?.user_id === userId && session.revoked_reason === 'REPLACED') throw replaced();
     if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED') throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
+    if (isDisposableEmail(session.user.email)) throw new AuthError(403, 'EMAIL_DISPOSABLE', 'This email address cannot be used to access FoodGuard.');
     if (session.user.role !== 'ADMIN' && !session.user.policy_accepted_at && !(req.baseUrl === '/api/v1/me' && req.path === '/policy-acceptance')) throw new AuthError(403, 'POLICY_ACCEPTANCE_REQUIRED', 'Please accept the Privacy Policy and Terms of Service.');
     const verificationRoute = req.baseUrl === '/api/v1/me' && (
       (req.method === 'GET' && req.path === '/') ||

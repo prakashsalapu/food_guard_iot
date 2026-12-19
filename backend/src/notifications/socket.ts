@@ -7,6 +7,7 @@ import { env } from '../config/env.js';
 import { getPrisma } from '../database/client.js';
 import { verifyAccess } from '../auth/security.js';
 import { operationalEligibility } from '../auth/eligibility.js';
+import { isDisposableEmail } from '../auth/email-policy.js';
 
 export function startRealtime(server: HttpServer) {
   const io = new Server(server, { path: '/api/socket.io', cors: { origin: env.FRONTEND_ORIGIN, credentials: true } });
@@ -14,8 +15,8 @@ export function startRealtime(server: HttpServer) {
     if (typeof token !== 'string') return null;
     try {
       const { userId, sessionId } = verifyAccess(token);
-      const session = await getPrisma().session.findUnique({ where: { id: sessionId }, select: { user_id: true, revoked_at: true, consumed_at: true, expires_at: true, user: { select: { role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
-      if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED' ||
+      const session = await getPrisma().session.findUnique({ where: { id: sessionId }, select: { user_id: true, revoked_at: true, consumed_at: true, expires_at: true, user: { select: { email: true, role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
+      if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED' || isDisposableEmail(session.user.email) ||
           (!monitor && ((session.user.role !== 'ADMIN' && !session.user.policy_accepted_at) || !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })))) return null;
       return { id: userId, role: session.user.role };
     } catch { return null; }
@@ -28,8 +29,8 @@ export function startRealtime(server: HttpServer) {
     }
     if (!tokens.size) return new Map<string, { id: string; role: string }>();
     const ids = [...new Set([...tokens.values()].map(token => token.sessionId))];
-    const sessions = await getPrisma().$queryRaw<Array<{ session_id: string; id: string; role: string; approval: string; verified: boolean; policy_accepted: boolean; revoked_reason: string | null; active: boolean }>>(Prisma.sql`
-      SELECT s.id AS session_id,u.id,u.role,u.approval,(u.verified_at IS NOT NULL) AS verified,
+    const sessions = await getPrisma().$queryRaw<Array<{ session_id: string; id: string; email: string; role: string; approval: string; verified: boolean; policy_accepted: boolean; revoked_reason: string | null; active: boolean }>>(Prisma.sql`
+      SELECT s.id AS session_id,u.id,u.email,u.role,u.approval,(u.verified_at IS NOT NULL) AS verified,
         (u.policy_accepted_at IS NOT NULL) AS policy_accepted, s.revoked_reason, (s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>clock_timestamp()) AS active
       FROM sessions s JOIN users u ON u.id=s.user_id
       WHERE s.id IN (${Prisma.join(ids.map(id => Prisma.sql`${id}::uuid`))})`);
@@ -38,8 +39,8 @@ export function startRealtime(server: HttpServer) {
     for (const [socketId, token] of tokens) {
       const user = bySession.get(token.sessionId);
       const socket = io.sockets.sockets.get(socketId);
-      if (user?.id === token.userId && user.active && user.approval !== 'SUSPENDED' && socket?.data.monitor) continue;
-      if (user?.id === token.userId && user.active && (user.role === 'ADMIN' || user.policy_accepted) && operationalEligibility(user)) authorized.set(socketId, user);
+      if (user?.id === token.userId && user.active && !isDisposableEmail(user.email) && user.approval !== 'SUSPENDED' && socket?.data.monitor) continue;
+      if (user?.id === token.userId && user.active && !isDisposableEmail(user.email) && (user.role === 'ADMIN' || user.policy_accepted) && operationalEligibility(user)) authorized.set(socketId, user);
       else {
         if (user?.id === token.userId && user.revoked_reason === 'REPLACED') socket?.emit('session-replaced');
         socket?.disconnect(true);
