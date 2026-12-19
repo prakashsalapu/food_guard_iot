@@ -231,26 +231,3 @@ export function AuthLayout({
     </MotionConfig>
   );
 }
-
-export function GoogleUnavailable({ signup = false }: { signup?: boolean }) {
-  return (
-    <div className="auth-social">
-      <div className="auth-divider">
-        <span />
-        OR CONTINUE WITH
-        <span />
-      </div>
-      <button
-        className="auth-google-button"
-        type="button"
-        disabled
-        aria-describedby="auth-google-unavailable"
-      >
-        Continue with Google
-      </button>
-      <p id="auth-google-unavailable">
-        Google {signup ? 'sign-up' : 'sign-in'} isn’t configured yet.
-      </p>
-    </div>
-  );
-}

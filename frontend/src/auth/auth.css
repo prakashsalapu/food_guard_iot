@@ -530,28 +530,13 @@
   background: #e7ece7;
   flex: 1;
 }
-.auth-google-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-  height: 49px;
-  border: 1px solid #e2e8e4;
-  border-radius: 40px;
-  background: #fff;
-  color: #657368;
-  font-size: 12px;
-  font-weight: 500;
-}
-.auth-experience .auth-google-button:disabled {
-  opacity: 1;
-  cursor: not-allowed;
-  background: #fcfcfb;
+.auth-form-content:has(.gis-button) {
+  width: min(100%, 400px);
+  margin-inline: auto;
 }
 .gis-button {
-  max-width: 400px;
-  margin-inline: auto;
+  width: 100%;
+  min-height: 40px;
 }
 .auth-social > p {
   font-size: 9px;
@@ -1341,10 +1326,6 @@
     margin: 27px 0 19px;
     font-size: 8px;
   }
-  .auth-google-button {
-    height: 50px;
-    font-size: 12px;
-  }
   .auth-social > p {
     font-size: 9px;
   }
@@ -1546,6 +1527,7 @@
 .auth-experience--compact .auth-form-panel { padding: clamp(20px, 3dvh, 30px) clamp(28px, 4vw, 56px); border-radius: 0 22px 22px 0; }
 .auth-experience--compact .auth-form-content { margin-block: clamp(14px, 2.8dvh, 26px) 0; flex: 0 0 auto; }
 .auth-experience--compact .auth-introduction { margin: 9px 0 18px; line-height: 1.6; }
+.auth-experience--login .auth-introduction { margin-bottom: 30px; }
 .auth-experience--compact .form-field { margin-bottom: 11px; }
 .auth-experience--compact .form-field label { margin-bottom: 5px; }
 .auth-experience--compact .form-field input { height: 46px; min-height: 46px; padding-block: 10px; }
@@ -1555,7 +1537,6 @@
 .auth-experience--compact .field-error { margin-top: 3px; line-height: 1.4; }
 .auth-experience--compact form > .primary-button { min-height: 46px; margin-top: 10px; }
 .auth-experience--compact .auth-divider { margin: 15px 0 12px; }
-.auth-experience--compact .auth-google-button { height: 46px; }
 .auth-experience--compact .auth-switch { margin-top: 12px; }
 .auth-experience--compact .auth-form-footnote { margin-top: auto; padding-top: 12px; }
 .auth-experience--compact .auth-page-footer { padding-top: 10px; }

@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.check.json",
     "build": "tsc",
     "dev": "node scripts/dev-server.mjs",
+    "dev:local": "node scripts/dev-server.mjs --with-frontend",
     "dev:e2e": "node scripts/dev-server.mjs --e2e",
     "start": "node dist/server.js",
     "prisma:validate": "prisma validate",

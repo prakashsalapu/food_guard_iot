@@ -4,7 +4,7 @@
 
 1. In Google Cloud Console, select the development project in the project picker, or choose **New project**, create it, and select it. Open **Google Auth Platform → Branding**. Choose **Get started** if prompted. Enter FoodGuard as the app name, a monitored support email, and a developer contact email. Save the configuration. [Google Auth Platform setup](https://developers.google.com/workspace/guides/configure-oauth-consent)
 2. Under **Audience**, choose **External** for public FoodGuard participants. **Internal** limits access to the project's Workspace organization. For an external project in testing, add the intended testers under **Test users** when applicable. Under **Data Access**, use only basic OpenID profile and email identification. This flow requires no Google service API or offline grants. [Google consent configuration](https://developers.google.com/workspace/guides/configure-oauth-consent)
-3. Under **Clients → Create client**, choose **Web application** and name it FoodGuard development. In **Authorized JavaScript origins**, add both `http://localhost` and `http://localhost:5173`. Save the client. Leave **Authorized redirect URIs** empty. GIS delivers the ID token to the JavaScript popup callback on the page that rendered the button. Port 5000 serves FoodGuard's API. The `/register/google` route collects FoodGuard profile details after credential exchange. [Google web client setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+3. Under **Clients → Create client**, choose **Web application** and name it FoodGuard development. In **Authorized JavaScript origins**, add both `http://localhost` and `http://localhost:5173`. Save the client. Leave **Authorized redirect URIs** empty. GIS delivers the ID token to the JavaScript popup callback on the page that rendered the button. Port 5001 serves FoodGuard's API. The `/register/google` route collects FoodGuard profile details after credential exchange. [Google web client setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
 4. Copy the published **Client ID** into both private local environment files. The same value must appear in each. The placeholders below illustrate the expected configuration.
 
    ```dotenv
@@ -14,7 +14,7 @@
 
    # frontend/.env.local
    VITE_GOOGLE_CLIENT_ID=YOUR_WEB_CLIENT_ID.apps.googleusercontent.com
-   VITE_API_URL=http://localhost:5000/api
+   VITE_API_URL=http://localhost:5001/api
    ```
 
 5. Keep the existing backend database and JWT configuration. On a new environment, install the locked dependencies, generate the Prisma client, and deploy reviewed migrations to the intended database. Restart the API and Vite (`npm run dev` in each project). Open `http://localhost:5173/login` using that exact hostname. The popup flow uses only the public web client ID. A client secret has no role in either environment.

@@ -1,5 +1,6 @@
-/* global process, URL */
+/* global process, URL, fetch, AbortSignal */
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import dotenv from 'dotenv';
 
@@ -17,8 +18,41 @@ if (isolated) {
   }
   isolatedEnvironment = database;
 }
-const child = spawn(process.execPath, ['--import', 'tsx', '--watch', 'src/server.ts'], {
+async function hasLocalFrontend() {
+  try {
+    const response = await fetch('http://localhost:5173', { redirect: 'error', signal: AbortSignal.timeout(2000) });
+    const html = await response.text();
+    return response.ok && html.includes('<title>FoodGuard</title>') && html.includes('/@vite/client');
+  } catch {
+    return false;
+  }
+}
+const withFrontend = process.argv.includes('--with-frontend');
+const reuseFrontend = withFrontend && await hasLocalFrontend();
+if (reuseFrontend) process.stdout.write('Using the running FoodGuard frontend on localhost:5173.\n');
+// Keep in-flight sign-ins alive in the paired local stack, including during builds.
+const watchArgs = withFrontend ? [] : ['--watch'];
+const child = spawn(process.execPath, ['--import', 'tsx', ...watchArgs, 'src/server.ts'], {
   stdio: 'inherit', env: { ...local, ...process.env, ...isolatedEnvironment },
 });
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
-child.on('exit', (code, signal) => { process.exitCode = signal ? 1 : code ?? 1; });
+const children = [child];
+if (withFrontend && !reuseFrontend) {
+  const frontend = fileURLToPath(new URL('../../frontend/', import.meta.url));
+  children.push(spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', 'localhost'], {
+    cwd: frontend, stdio: 'inherit', env: process.env,
+  }));
+}
+let stopping = false;
+function stop(code) {
+  if (stopping) return;
+  stopping = true;
+  process.exitCode = code;
+  for (const service of children) {
+    if (service.exitCode === null && service.signalCode === null) service.kill('SIGTERM');
+  }
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop(0));
+for (const service of children) {
+  service.once('error', error => { process.stderr.write(error.message + '\n'); stop(1); });
+  service.once('exit', (code, signal) => stop(signal ? 1 : code ?? 1));
+}

@@ -57,7 +57,7 @@ async function main() {
     await tx.auditLog.create({ data: { actor_id: user.id, entity_type: 'ADMIN_PROVISION', entity_id: user.id,
       to_state: 'APPROVED', reason: 'Out-of-band administrator provisioning', request_id: 'admin-provision' } });
     return 'created';
-  });
+  }, { timeout: 30000 });
   console.log(outcome === 'created' ? 'Administrator provisioned.' : outcome === 'password-reset' ? 'Administrator password updated and sessions revoked.' : 'Administrator already provisioned; credentials were not changed.');
 }
 main().catch((error: unknown) => { const fields = error instanceof z.ZodError ? error.issues.map(issue => issue.path.join('.')) : []; const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : undefined; console.error('Administrator provisioning failed.', fields.length ? `Invalid fields: ${fields.join(', ')}.` : `Stage: ${stage}; cause: ${error instanceof Error ? error.name : 'unknown'}${code ? ` (${code})` : ''}.`); process.exitCode = 1; })

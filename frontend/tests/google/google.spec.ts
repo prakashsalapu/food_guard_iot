@@ -16,15 +16,15 @@ test('Google popup cancellation, role preservation, reload and session acceptanc
       window.google = { accounts: { id: {
         initialize(options) { config = options; },
         renderButton(host, options) {
-          for (const choice of ['Close test chooser', 'Choose test identity']) {
-            const control = document.createElement('button');
-            control.textContent = choice;
-            control.onclick = () => {
-              options.click_listener();
-              if (choice === 'Choose test identity') config.callback({credential: 'signed-fixture-' + config.nonce});
-            };
-            host.append(control);
-          }
+          const control = document.createElement('button');
+          control.textContent = 'Continue with Google';
+          control.style.width = options.width + 'px';
+          let cancelled = false;
+          control.onclick = () => {
+            if (cancelled) config.callback({credential: 'signed-fixture-' + config.nonce});
+            cancelled = true;
+          };
+          host.append(control);
         }
       } } };`,
   }));
@@ -44,11 +44,12 @@ test('Google popup cancellation, role preservation, reload and session acceptanc
     }
     if (path === '/auth/google/context') return route.fulfill({ json: { data: next } });
     if (path === '/auth/google/register') {
-      expect(req.postDataJSON()).toEqual({ role: 'ORPHANAGE', displayName: next.displayName, adultContact: '9876543210',
+      expect(req.postDataJSON()).toEqual({ policyAccepted: true, address: expect.any(String), role: 'ORPHANAGE', displayName: next.displayName, adultContact: '9876543210',
         servicePoint: { lat: expect.any(Number), lng: expect.any(Number) } });
       issued = true;
       return route.fulfill({ json: { data: { step: 'authenticated', user, accessToken: 'foodguard-test-access', csrfToken: 'test-csrf' } } });
     }
+    if (path === '/location/reverse') return route.fulfill({ json: { data: { address: 'Test address' } } });
     if (path === '/me') {
       expect(issued).toBe(true);
       expect(req.headers().authorization).toBe('Bearer foodguard-test-access');
@@ -57,20 +58,25 @@ test('Google popup cancellation, role preservation, reload and session acceptanc
     return route.fulfill({ json: { data: [] } });
   });
   await page.goto('/register/orphanage');
-  await page.getByRole('button', { name: 'Close test chooser' }).click();
-  await expect(page.getByText(/Google did not return a sign-in response/)).toBeVisible({ timeout: 20000 });
+  const button = page.getByRole('button', { name: 'Continue with Google' });
+  await expect(button).toBeVisible();
+  await expect(button).toHaveCount(1);
+  expect(starts).toBe(1);
   expect(credentials).toBe(0);
-  await page.getByRole('button', { name: 'Continue with Google' }).click();
-  await expect.poll(() => starts).toBeGreaterThan(1);
-  await page.getByRole('button', { name: 'Choose test identity' }).click();
+  await button.click(); // Google closes a cancelled chooser without delivering a credential.
+  expect(credentials).toBe(0);
+  await button.click();
+  expect(starts).toBe(1);
   await expect(page).toHaveURL('/register/google');
   await page.reload();
   await expect(page.getByLabel('Organization name')).toHaveValue(next.displayName);
   await expect(page.getByText(next.email)).toBeVisible();
-  await page.getByLabel('Phone Number').fill('9876543210');
+  await page.getByLabel('Mobile Number').fill('9876543210');
   await selectRegistrationPoint(page);
+  await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/orphanage/dashboard');
   expect(credentials).toBe(1);
-  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+  expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(['foodguard-notification-sound', `foodguard-permission-onboarding-${flowId}`]);
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
 });

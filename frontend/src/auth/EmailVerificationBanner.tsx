@@ -10,16 +10,18 @@ export function EmailVerificationBanner() {
   const [codeInvalid, setCodeInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
+  function report(error: unknown) { setFailed(true); setMessage(apiError(error).message); }
   async function send() {
-    setBusy(true); setMessage(''); setCodeInvalid(false);
+    setBusy(true); setFailed(false); setMessage(''); setCodeInvalid(false);
     try { await authApi.sendAccountCode(); setSent(true); setMessage('A code was sent to your account email.'); }
-    catch (error) { setMessage(apiError(error).message); }
+    catch (error) { report(error); }
     finally { setBusy(false); }
   }
   async function verify(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage('');
+    event.preventDefault(); setBusy(true); setFailed(false); setMessage('');
     try { await authApi.verifyAccountCode(code); }
-    catch (error) { setMessage(apiError(error).message); setCodeInvalid(true); }
+    catch (error) { report(error); setCodeInvalid(true); }
     finally { setBusy(false); }
   }
   return <main className="verify-screen">
@@ -36,8 +38,8 @@ export function EmailVerificationBanner() {
           <button className="verify-primary" type="submit" disabled={busy || code.length !== 6}>{busy ? 'Please wait…' : 'Verify and continue'}</button>
           <button className="verify-link" type="button" disabled={busy} onClick={() => void send()}>Resend code</button>
         </form>}
-      {message && <p className={`verify-message${message === 'Please wait Server is Busy!' ? ' verify-message-error' : ''}`} role="status">{message}</p>}
-      <div className="verify-footer">Wrong account? <button type="button" disabled={busy} onClick={() => { void authApi.logout().catch(error => setMessage(apiError(error).message)); }}>Sign out</button></div>
+      {message && <p className={`verify-message${failed ? ' verify-message-error' : ''}`} role="status">{message}</p>}
+      <div className="verify-footer">Wrong account? <button type="button" disabled={busy} onClick={() => { void authApi.logout().catch(report); }}>Sign out</button></div>
     </section>
   </main>;
 }

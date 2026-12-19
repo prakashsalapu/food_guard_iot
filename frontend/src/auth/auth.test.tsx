@@ -15,7 +15,7 @@ import { acceptSession, clearSession, useAuth } from './store';
 import { homePath, registrationSchema } from './contracts';
 import type { Role, SessionResult, User } from './contracts';
 import { AppEntry, RequireAuth, RequireRole, SessionBoundary } from './routes';
-import { LoginPage, RegistrationPage } from './public-pages';
+import { AccountSelectionPage, LoginPage } from './public-pages';
 import { queryClient } from '../lib/query-client';
 import { AppErrorBoundary, StartupScreen } from './StartupScreen';
 
@@ -76,23 +76,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('shows a duplicate email on blur and lets the user correct it', async () => {
-  const check = vi.spyOn(authApi, 'emailAvailable').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-  render(<MemoryRouter initialEntries={['/register/donor']}><Routes>
-    <Route path="/register/:role" element={<RegistrationPage />} />
-  </Routes></MemoryRouter>);
+it('lets a participant restart email verification after a duplicate registration is rejected', async () => {
+  // Registration returns to role selection with the server error after EMAIL_EXISTS.
+  sessionStorage.setItem('foodguard-signup-error', 'An account with this email already exists.');
+  const send = vi.spyOn(authApi, 'sendSignupCode').mockResolvedValue(undefined);
+  render(<MemoryRouter initialEntries={['/register?role=donor']}><AccountSelectionPage /></MemoryRouter>);
   const keyboard = userEvent.setup();
-  const input = screen.getByLabelText('Email address', { exact: true });
-  await keyboard.type(input, 'EXISTING@example.org');
-  await keyboard.tab();
-  expect(await screen.findByText('An account with this email already exists.')).toBeTruthy();
-  expect(input.getAttribute('aria-invalid')).toBe('true');
-  expect((screen.getByRole('button', { name: /^continue$/i }) as HTMLButtonElement).disabled).toBe(true);
-  await keyboard.clear(input);
-  await keyboard.type(input, 'new@example.org');
-  await keyboard.tab();
-  await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
-  await vi.waitFor(() => expect(screen.queryByText('An account with this email already exists.')).toBeNull());
+  await keyboard.click(screen.getByRole('button', { name: /^Continue$/ }));
+  expect(screen.getByRole('alert').textContent).toBe('An account with this email already exists.');
+  await keyboard.type(screen.getByLabelText('Email address'), 'new@example.org');
+  await keyboard.click(screen.getByRole('button', { name: 'Send verification code' }));
+  expect(send).toHaveBeenCalledWith('new@example.org');
+  expect(screen.getByRole('button', { name: 'Verify code' })).toBeTruthy();
 });
 
 describe('session transport', () => {
@@ -289,12 +284,13 @@ describe('session transport', () => {
     expect(queryClient.getQueryData(['private', 'profile'])).toEqual({ contact: 'test' });
   });
   it('distinguishes an unavailable service from an anonymous session during bootstrap', async () => {
-    authTransport.defaults.adapter = async () => {
-      throw new AxiosError('offline');
-    };
+    const offline = vi.fn(async () => { throw new AxiosError('offline'); });
+    authTransport.defaults.adapter = offline;
     await initializeSession();
+    await initializeSession();
+    expect(offline).toHaveBeenCalledOnce();
     expect(useAuth.getState().initialized).toBe(false);
-    expect(useAuth.getState().error).toContain('Please wait Server is Busy!');
+    expect(useAuth.getState().error).toContain('Cannot connect to FoodGuard. Check your connection and try again.');
     authTransport.defaults.adapter = async (config) => {
       throw denied(config);
     };
@@ -339,11 +335,11 @@ describe('session transport', () => {
     const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => { throw denied(config, 503); });
     authTransport.defaults.adapter = adapter;
     await initializeSession();
-    expect(adapter).toHaveBeenCalledTimes(3);
+    expect(adapter).toHaveBeenCalledOnce();
     render(<MemoryRouter><AppEntry /></MemoryRouter>);
     window.dispatchEvent(new Event('online'));
     await initializeSession();
-    expect(adapter).toHaveBeenCalledTimes(3);
+    expect(adapter).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Go to sign in' }).getAttribute('href')).toBe('/login?recovery=1');
   });
   it('pauses authenticated recovery after an ambiguous refresh until explicit retry', async () => {
@@ -361,7 +357,7 @@ describe('session transport', () => {
     await refreshSession(true);
     expect(useAuth.getState().recoveryError).toBeNull();
   });
-  it('bounds cold-start retries and shares them across initializers', async () => {
+  it('shares one cold-start request across initializers during an outage', async () => {
     vi.useFakeTimers();
     const adapter = vi.fn(async () => { throw new AxiosError('offline'); });
     authTransport.defaults.adapter = adapter;
@@ -371,7 +367,7 @@ describe('session transport', () => {
       expect(first).toBe(second);
       await vi.runAllTimersAsync();
       await first;
-      expect(adapter).toHaveBeenCalledTimes(3);
+      expect(adapter).toHaveBeenCalledOnce();
       expect(useAuth.getState()).toMatchObject({ loading: false, reconnecting: false, initialized: false });
     } finally { vi.useRealTimers(); }
   });
@@ -490,7 +486,7 @@ describe('session transport', () => {
     await expect(
       authApi.changePassword({
         currentPassword: 'wrong',
-        newPassword: 'new-test-password',
+        newPassword: 'New-Test-Password2!',
       }),
     ).rejects.toBeInstanceOf(AxiosError);
     expect(commands).toBe(1);
@@ -567,7 +563,7 @@ describe('routing and validation', () => {
     render(<MemoryRouter initialEntries={['/login']}>
       <SessionBoundary><LoginPage /></SessionBoundary>
     </MemoryRouter>);
-    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Please wait Server is Busy!');
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Cannot connect to FoodGuard. Check your connection and try again.');
     const keyboard = userEvent.setup();
     await keyboard.type(screen.getByLabelText('Email address', { exact: true }), 'adult@example.invalid');
     await keyboard.type(screen.getByLabelText('Password', { exact: true }), 'test-password');
@@ -583,7 +579,7 @@ describe('routing and validation', () => {
     render(<MemoryRouter initialEntries={['/donor/dashboard']}>
       <SessionBoundary><Routes><Route element={<RequireAuth />}><Route path="/donor/dashboard" element={<p>Private dashboard</p>} /></Route></Routes></SessionBoundary>
     </MemoryRouter>);
-    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Please wait Server is Busy!');
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Cannot connect to FoodGuard. Check your connection and try again.');
     expect(screen.queryByText('Private dashboard')).toBeNull();
     expect(useAuth.getState().initialized).toBe(false);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
@@ -683,10 +679,11 @@ describe('routing and validation', () => {
     guards('/protected');
     expect(screen.getByText('Protected dashboard')).toBeTruthy();
   });
-  it('allows an unverified public participant into the dashboard', () => {
+  it('requires email verification before opening the dashboard', () => {
     acceptSession({ ...session, user: { ...user, verified: false } });
     guards('/protected');
-    expect(screen.getByText('Protected dashboard')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeTruthy();
+    expect(screen.queryByText('Protected dashboard')).toBeNull();
   });
   it('blocks a pending administrator', () => {
     acceptSession({ ...session, user: { ...user, role: 'ADMIN', approval: 'PENDING' } });

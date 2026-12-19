@@ -272,7 +272,7 @@ export function AccountSelectionPage() {
           {submitArrow}
         </button>
       </form>
-      {!google && selected && <GoogleButton signup role={selected} />}
+      {!google && <GoogleButton signup role={selected} />}
       <p className="auth-switch">
         Already part of FoodGuard?{' '}
         <Link to="/login">

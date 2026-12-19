@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { googleApi } from './api';
-import { GoogleUnavailable } from './AuthLayout';
+import { Link, useNavigate } from 'react-router-dom';
+import { apiError, googleApi } from './api';
 import { homePath, type RegistrationInput } from './contracts';
 
 type IdentityClient = {
@@ -16,12 +15,13 @@ type IdentityClient = {
   renderButton(
     element: HTMLElement,
     options: {
+      shape: 'pill';
       type: 'standard';
       theme: 'outline';
       size: 'large';
       text: 'continue_with';
       width: number;
-      click_listener: () => void;
+      logo_alignment: 'center';
     },
   ): void;
 };
@@ -72,128 +72,99 @@ export function GoogleButton({
 }) {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
   const container = useRef<HTMLDivElement>(null);
-  const selected = useRef(role);
-  useEffect(() => {
-    selected.current = role;
-  }, [role]);
   const navigate = useNavigate();
-  const [message, setMessage] = useState('');
-  const [retry, setRetry] = useState(false);
-  const [buttonReady, setButtonReady] = useState(false);
+  const destination = useRef({ role, navigate });
+  const [attempt, setAttempt] = useState(0);
+  const [verifying, setVerifying] = useState(false);
+  const [error, setError] = useState('');
+  const [offerReset, setOfferReset] = useState(false);
+
+  useEffect(() => { destination.current = { role, navigate }; }, [role, navigate]);
+
   useEffect(() => {
-    const element = container.current;
-    if (!clientId || !element) return;
+    const host = container.current;
+    if (!clientId || !host) return;
     let active = true;
-    let exchanging = false;
-    let initializationStage = 'sdk';
-    let chooserTimer: number | undefined;
-    const stopWaiting = () => {
-      if (chooserTimer !== undefined) window.clearTimeout(chooserTimer);
-      chooserTimer = undefined;
-    };
-    const report = (message: string) => {
-      if (active) {
-        setMessage(message);
-        setRetry(true);
-      }
-    };
-    async function initialize() {
-      setMessage('Loading Google sign-in…');
-      setRetry(false);
-      setButtonReady(false);
+    let exchanged = false;
+    let observer: ResizeObserver | undefined;
+    setError('');
+    setOfferReset(false);
+    setVerifying(false);
+
+    async function prepare() {
       const sdk = await loadGoogle();
-      if (!active) return;
-      initializationStage = 'start';
+      // Strict Mode may already have disposed this mount while the SDK was loading.
+      if (!active || !host) return;
       const flow = await googleApi.start();
-      if (!active || !element) return;
+      if (!active) return;
       if (flow.clientId !== clientId) {
-        report('Google sign-in configuration does not match this service.');
+        setError('Google sign-in configuration does not match this service.');
         return;
       }
-      initializationStage = 'render';
       sdk.initialize({
-        client_id: clientId,
+        client_id: flow.clientId,
         nonce: flow.nonce,
         ux_mode: 'popup',
         auto_select: false,
         button_auto_select: false,
-        callback: ({ credential }) => {
-          if (!active || exchanging) return;
-          stopWaiting();
-          if (!credential) {
-            report('Google sign-in was not completed. Try again.');
-            return;
+        callback: async ({ credential }) => {
+          if (!active || exchanged || !credential) return;
+          exchanged = true;
+          setVerifying(true);
+          try {
+            const result = await googleApi.exchange(flow.flowId, credential);
+            if (!active) return;
+            const { navigate, role } = destination.current;
+            if (result.step === 'authenticated') navigate(homePath(result.user), { replace: true });
+            else navigate(result.step === 'onboard' && !role ? '/register' : '/register/google',
+              { state: { flowId: flow.flowId, role }, replace: true });
+          } catch (failure) {
+            if (active) {
+              setVerifying(false);
+              const problem = apiError(failure);
+              setError(problem.message);
+              setOfferReset(problem.code === 'PASSWORD_RESET_REQUIRED' && problem.message === 'Please reset your password before signing in.');
+            }
           }
-          exchanging = true;
-          element.replaceChildren();
-          setButtonReady(false);
-          setRetry(false);
-          setMessage('Verifying your Google account…');
-          void googleApi
-            .exchange(flow.flowId, credential)
-            .then((result) => {
-              if (!active) return;
-              if (result.step === 'authenticated')
-                navigate(homePath(result.user), { replace: true });
-              else {
-                const role = selected.current;
-                navigate(
-                  result.step === 'onboard' && !role
-                    ? '/register'
-                    : '/register/google',
-                  { state: { flowId: flow.flowId, role }, replace: true },
-                );
-              }
-            })
-            .catch(() => report('Google sign-in could not finish. Try again.'));
         },
       });
-      sdk.renderButton(element, {
-        type: 'standard',
-        theme: 'outline',
-        size: 'large',
-        text: 'continue_with',
-        width: Math.min(400, element.clientWidth || 240),
-        click_listener: () => {
-          stopWaiting();
-          setMessage('Waiting for your Google account selection…');
-          setRetry(false);
-          chooserTimer = window.setTimeout(() => {
-            if (!exchanging)
-              report('Google did not return a sign-in response. Try again.');
-          }, 15000);
-        },
-      });
-      setButtonReady(true);
-      setMessage('');
-      setRetry(false);
+
+      let renderedWidth = 0;
+      function render(width: number) {
+        if (!host || !active || exchanged || width === renderedWidth || width <= 0) return;
+        renderedWidth = width;
+        host.replaceChildren();
+        sdk.renderButton(host, {
+          type: 'standard', shape: 'pill', theme: 'outline', size: 'large',
+          text: 'continue_with', logo_alignment: 'center', width,
+        });
+      }
+      const fitButton = () => render(Math.min(400, host.clientWidth));
+      fitButton();
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(fitButton);
+        observer.observe(host);
+      }
     }
-    void initialize().catch(() => {
-      if (active) console.warn('[FoodGuard auth] Google initialization failed', { stage: initializationStage });
-      report('Google sign-in could not start. Try again.');
+    void prepare().catch((failure: unknown) => {
+      if (active) setError(failure instanceof Error && failure.message.startsWith('Google could not load')
+        ? failure.message : apiError(failure).message);
     });
     return () => {
       active = false;
-      stopWaiting();
-      element.replaceChildren();
+      observer?.disconnect();
+      host.replaceChildren();
     };
-  }, [clientId, navigate]);
-  if (!clientId) return <GoogleUnavailable signup={signup} />;
+  }, [clientId, attempt]);
+
   return (
     <div className="auth-social">
-      <div className="auth-divider">
-        <span />
-        OR CONTINUE WITH
-        <span />
-      </div>
-      <div ref={container} className="gis-button" style={retry ? { display: 'none' } : undefined} />
-      {(!buttonReady || retry) && (
-        <button type="button" className="auth-google-button" disabled={!retry}
-          onClick={() => window.location.reload()}>
-          Continue with Google
-        </button>
-      )}
-      {message && <p role="status">{message}</p>}
+      <div className="auth-divider"><span />OR CONTINUE WITH<span /></div>
+      <div ref={container} className="gis-button" hidden={!clientId || !!error} inert={verifying} />
+      {!clientId && <p>Google {signup ? 'sign-up' : 'sign-in'} is unavailable.</p>}
+      {verifying && <p role="status">Verifying your Google account...</p>}
+      {error && <p role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
+      {offerReset && <p><Link to="/forgot-password">Reset your password</Link></p>}
     </div>
   );
 }

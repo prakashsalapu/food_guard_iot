@@ -9,7 +9,7 @@ export function SessionMonitor() {
     if (!userId) return;
     const origin = import.meta.env.VITE_SOCKET_URL || new URL(accountClient.defaults.baseURL!, window.location.origin).origin;
     let token = useAuth.getState().accessToken;
-    const socket = io(origin, { path: '/api/socket.io', auth: callback => { token = useAuth.getState().accessToken; callback({ accessToken: token, monitor: true }); },
+    const socket = io(origin, { path: '/api/socket.io', reconnectionAttempts: 3, auth: callback => { token = useAuth.getState().accessToken; callback({ accessToken: token, monitor: true }); },
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     let stopped = false;
     let retry: number | undefined;

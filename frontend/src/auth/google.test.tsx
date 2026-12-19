@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -41,6 +42,7 @@ vi.mock('./LocationMap', () => ({
 
 beforeEach(() => {
   sessionStorage.clear();
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
   vi.spyOn(authTransport, 'post').mockImplementation(async (path) => { if (path === '/location/reverse') return { data: { data: { address: 'Test address' } } }; throw new Error('Location lookup unavailable'); });
   clearSession();
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client');
@@ -48,17 +50,19 @@ beforeEach(() => {
   window.google = {
     accounts: {
       id: {
-        initialize: (options) => {
+        initialize: vi.fn((options) => {
           expect(options.nonce).toBe('test-nonce');
           expect(options.auto_select).toBe(false);
+          expect(options).not.toHaveProperty('use_fedcm_for_button');
           expect(options.button_auto_select).toBe(false);
           credential = options.callback;
-        },
+        }),
         renderButton: (element, options) => {
           const button = document.createElement('button');
-          button.textContent = 'Test Google chooser';
+          expect(options).toMatchObject({ shape: 'pill', theme: 'outline', text: 'continue_with', width: 360 });
+          button.textContent = 'Continue with Google';
           button.onclick = () => {
-            options.click_listener();
+            credential({ credential: 'test-credential' });
             credential({ credential: 'test-credential' });
           };
           element.append(button);
@@ -82,12 +86,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 async function chooseGoogle() {
-  const chooser = await screen.findByText('Test Google chooser');
-  await act(async () => { fireEvent.click(chooser); });
+  const button = await screen.findByRole('button', { name: 'Continue with Google' });
+  expect(googleApi.start).toHaveBeenCalledTimes(1);
+  expect(window.google?.accounts?.id?.initialize).toHaveBeenCalledTimes(1);
+  expect(googleApi.exchange).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await act(async () => { fireEvent.click(button); });
+  expect(googleApi.exchange).toHaveBeenCalledTimes(1);
 }
 function visit(path: string) {
   render(
-    <MemoryRouter initialEntries={[path]}>
+    <StrictMode><MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<AccountSelectionPage />} />
@@ -99,7 +108,7 @@ function visit(path: string) {
           element={<h1>Orphanage dashboard</h1>}
         />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter></StrictMode>,
   );
 }
 it('completes passwordless onboarding from login after explicit role, contact and location selection', async () => {
@@ -174,7 +183,8 @@ it('offers a new attempt when the credential exchange fails', async () => {
   vi.mocked(googleApi.exchange).mockRejectedValue(new Error('network'));
   visit('/login');
   await chooseGoogle();
-  await screen.findByText(/Google sign-in could not finish/);
-  expect(screen.getByRole('button', { name: 'Continue with Google' })).not.toBeNull();
-  expect(googleApi.start).toHaveBeenCalledTimes(1);
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  expect(googleApi.start).toHaveBeenCalledTimes(2);
 });

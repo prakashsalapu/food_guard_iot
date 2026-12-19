@@ -62,12 +62,14 @@ export function apiError(error: unknown) {
     axios.isAxiosError(error) ? error.response?.data : undefined,
   );
   if (body.success) return body.data;
-  return {
-    code: 'UNAVAILABLE',
-    message:
-      'Please wait Server is Busy!',
-    details: undefined,
-  };
+  if (axios.isAxiosError(error)) {
+    if (['ETIMEDOUT', 'ECONNABORTED'].includes(error.code ?? ''))
+      return { code: 'TIMEOUT', message: 'FoodGuard took too long to respond. Please try again.', details: undefined };
+    if (!error.response)
+      return { code: 'CONNECTION_FAILED', message: 'Cannot connect to FoodGuard. Check your connection and try again.', details: undefined };
+    return { code: 'HTTP_ERROR', message: `FoodGuard returned an error (HTTP ${error.response.status}). Please try again.`, details: undefined };
+  }
+  return { code: 'UNAVAILABLE', message: 'The request could not be completed. Please try again.', details: undefined };
 }
 function diagnoseAuthFailure(stage: string, error: unknown) {
   console.warn('[FoodGuard auth]', stage, {
@@ -222,7 +224,7 @@ export function refreshSession(retry = false): Promise<void> {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     // Always bootstrap inside the lock: another tab may have rotated the shared cookie.
-    const bootstrap = await bootstrapSession(started);
+    const bootstrap = await authTransport.get('/auth/csrf', { timeout: 10000 });
     if (epoch !== started) return;
     if (bootstrap.status === 204) throw new MissingSession();
     const csrf = z
@@ -261,21 +263,6 @@ export function refreshSession(retry = false): Promise<void> {
       useAuth.setState({ reconnecting: false });
     });
   return refreshing;
-}
-// Retry only the read before rotation. Replaying a timed-out refresh POST can
-// reuse a consumed token and revoke its family when the first response was lost.
-async function bootstrapSession(started: number) {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await authTransport.get('/auth/csrf', { timeout: 10000 });
-    } catch (error) {
-      const transient = axios.isAxiosError(error) && !axios.isCancel(error) &&
-        (!error.response || [408, 500, 502, 503, 504].includes(error.response.status));
-      if (!transient || attempt >= 2 || epoch !== started) throw error;
-      useAuth.setState({ reconnecting: true });
-      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
-    }
-  }
 }
 export function initializeSession(retry = false): Promise<void> {
   if (initializing) return initializing;

@@ -4,7 +4,9 @@ Phase 2 initializes the web client, API and isolated simulator. Use Node.js 22 L
 
 Phase 3 adds Prisma/PostgreSQL architecture. See the [database implementation guide](docs/DATABASE_IMPLEMENTATION.md) for configuration, migrations and pending live verification. No database has been migrated yet. Run `npm run prisma:generate` after backend installation before development; builds and type checking generate the client automatically. `/health/ready` separately reports database connectivity, returning 503 when unavailable.
 
-In separate terminals:
+For an existing local checkout, start the API and frontend together from the repository root with `npm --prefix backend run dev:local`. Keep that terminal open while using FoodGuard. Restart this command after backend source changes. The frontend still updates live.
+
+For first-time setup, in separate terminals:
 
 ```powershell
 cd backend
