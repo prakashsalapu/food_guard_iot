@@ -12,6 +12,12 @@ worker.addEventListener('activate', event => event.waitUntil((async () => {
 })()));
 worker.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
+  // Manifest metadata must follow the deployment, including older versioned URLs.
+  // Never serve an application shell or cached HTML in place of the manifest.
+  if (url.origin === worker.location.origin && url.pathname === '/manifest.webmanifest') {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+    return;
+  }
   if (event.request.mode !== 'navigate' || url.origin !== worker.location.origin || url.pathname.startsWith('/api/')) return;
   event.respondWith(fetch(event.request, { cache: 'no-store' }).catch(() => new Response(
     '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#15552f"><title>FoodGuard offline</title><body style="background:#faf8ef;color:#15552f;font:18px system-ui;padding:24px"><h1>FoodGuard</h1><p>You are offline. Reconnect to view your account and make changes.</p><button onclick="location.reload()">Try again</button></body></html>',

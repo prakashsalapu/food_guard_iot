@@ -7,6 +7,7 @@ import { PolicyPage } from './landing/Policies';
 
 import {
   AccountLayout,
+  AppEntry,
   AccountStatusPage,
   RequireAuth,
   RequireRole,
@@ -14,6 +15,7 @@ import {
   UnauthorizedPage,
 } from './auth/routes';
 import type { Role } from './auth/contracts';
+import { StartupScreen } from './auth/StartupScreen';
 
 import './food/food.css';
 import './volunteer/volunteer.css';
@@ -68,8 +70,9 @@ export default function App() {
       <RouteFocus />
       <SuccessToastHost />
       <PermissionOnboarding />
-      <Suspense fallback={<div role="status">Loading page...</div>}>
+      <Suspense fallback={<StartupScreen message="Opening FoodGuard..." />}>
       <Routes>
+        <Route path="/app" element={<AppEntry />} />
         <Route path="/" element={<LandingPage />} />
         <Route path="/privacy" element={<PolicyPage kind="privacy" />} />
         <Route path="/terms" element={<PolicyPage kind="terms" />} />

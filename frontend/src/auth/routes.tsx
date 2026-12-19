@@ -12,14 +12,49 @@ import { StartupScreen } from './StartupScreen';
 
 const DashboardShell = lazy(() => import('../dashboard/Shell').then(module => ({ default: module.DashboardShell })));
 
-// Public authentication forms may restore a previous session in the background.
-// Landing, policy and unknown routes never depend on backend availability.
+const installedDisplayModes = ['standalone', 'minimal-ui'];
+function isStandalone() {
+  return installedDisplayModes.some(mode => window.matchMedia(`(display-mode: ${mode})`).matches) ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+// Reuse the cookie-based session initializer, including its in-flight request guard.
+export function AppEntry() {
+  const { user, initialized, error, reconnecting } = useAuth();
+  useEffect(() => {
+    if (initialized) return;
+    const restore = () => { void initializeSession(); };
+    restore();
+    window.addEventListener('online', restore);
+    return () => window.removeEventListener('online', restore);
+  }, [initialized]);
+  if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />;
+  return <Navigate to={user ? homePath(user) : '/login'} replace />;
+}
+
+// Browser landing pages remain public; installed launches restore before routing.
 export function SessionBoundary({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
+  const { initialized, error, reconnecting } = useAuth();
+  const [standalone, setStandalone] = useState(isStandalone);
+  useEffect(() => {
+    const modes = installedDisplayModes.map(mode => window.matchMedia(`(display-mode: ${mode})`));
+    const update = () => setStandalone(isStandalone());
+    modes.forEach(mode => mode.addEventListener('change', update));
+    window.addEventListener('pageshow', update);
+    update();
+    return () => {
+      modes.forEach(mode => mode.removeEventListener('change', update));
+      window.removeEventListener('pageshow', update);
+    };
+  }, []);
   const authPage = pathname === '/login' || pathname === '/admin/login' || pathname === '/register' || pathname.startsWith('/register/');
   useEffect(() => {
     if (authPage) void initializeSession();
   }, [authPage]);
+  // Older installations can retain their original start_url of "/".
+  if (standalone && pathname === '/') return <AppEntry />;
+  if (standalone && authPage && !initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />;
   return children;
 }
 export function RequireAuth() {

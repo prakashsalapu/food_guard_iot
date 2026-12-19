@@ -12,6 +12,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>FoodGuard</title>
+    <script>
+      // Installed apps may retain "/" as their launch URL after a manifest update.
+      // Resolve that entry before React can mount the public landing page.
+      if (location.pathname === '/' && (
+        navigator.standalone === true ||
+        ['standalone', 'minimal-ui'].some(mode => matchMedia(`(display-mode: ${mode})`).matches)
+      )) {
+        history.replaceState(history.state, '', '/app' + location.search + location.hash);
+      }
+    </script>
     <!-- Inline so startup and module-load failures remain styled before JS/CSS loads. -->
     <style>
       body { margin: 0; }

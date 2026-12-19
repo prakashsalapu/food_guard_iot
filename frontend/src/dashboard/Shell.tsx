@@ -57,6 +57,8 @@ export function DashboardShell({ user }: { user: User }) {
 
   const displayName = profile.data?.displayName ?? (profile.isError ? 'Profile unavailable' : 'Loading profile…');
 
+  const firstName = profile.data?.displayName.trim().split(/\s+/)[0] || (profile.isError ? 'Profile unavailable' : 'Loading profile');
+
   const active = items.find(
     (item) => location.pathname.split('/')[2] === item.slug,
   );
@@ -317,11 +319,11 @@ export function DashboardShell({ user }: { user: User }) {
             <Link
               to="/account/profile"
               className="fg-user-chip"
-              aria-label={`Account settings for ${displayName}`}
-              title={displayName}
+              aria-label={`Account settings for ${firstName}`}
+              title={firstName}
             >
               <ProfileAvatar className="fg-avatar" name={displayName} imageUrl={profile.data?.imageUrl} />
-              <span className="fg-user-name">{displayName}</span>
+              <span className="fg-user-name">{firstName}</span>
             </Link>
           </div>
         </header>

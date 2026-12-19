@@ -136,8 +136,9 @@
   outline: 3px solid #059669;
   outline-offset: 5px;
 }
-.foodguard-home h1[tabindex='-1']:focus-visible {
+.foodguard-home .home-hero-copy h1[tabindex='-1']:focus {
   outline: none;
+  box-shadow: none;
 }
 .home-header {
   height: 88px;
@@ -665,7 +666,10 @@
   display: block;
 }
 .home-impact-words > span:last-child {
-  color: #244e37;
+  color: #fff;
+}
+.home-impact-words > span:last-child .home-orange-dot {
+  color: inherit;
 }
 .home-impact-words > svg {
   margin: 16px 0;
@@ -1194,10 +1198,10 @@
   align-items: center;
   justify-content: space-between;
   margin: 55px 0 36px;
-  border: 1px solid #2c5042;
+  border: 1px solid #42745e;
   border-radius: 8px;
   padding: 35px 30px;
-  background: #07372a;
+  background: #174f3d;
 }
 .home-hardware {
   width: 200px;
