@@ -14,10 +14,10 @@ import {
 import { acceptSession, clearSession, useAuth } from './store';
 import { homePath, registrationSchema } from './contracts';
 import type { Role, SessionResult, User } from './contracts';
-import { RequireAuth, RequireRole, SessionBoundary } from './routes';
+import { AppEntry, RequireAuth, RequireRole, SessionBoundary } from './routes';
 import { LoginPage } from './public-pages';
 import { queryClient } from '../lib/query-client';
-import { AppErrorBoundary } from './StartupScreen';
+import { AppErrorBoundary, StartupScreen } from './StartupScreen';
 
 const user: User = {
   id: 'a0000000-0000-4000-8000-000000000001',
@@ -53,6 +53,9 @@ function denied(config: InternalAxiosRequestConfig, status = 401) {
 const originalAuthAdapter = authTransport.defaults.adapter;
 const originalAccountAdapter = accountClient.defaults.adapter;
 beforeEach(() => {
+  Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: vi.fn(() => ({
+    matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  })) });
   // jsdom has no cross-tab Web Locks; real browser tests cover serialization.
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
@@ -62,6 +65,7 @@ beforeEach(() => {
     },
   });
   clearSession();
+  localStorage.clear();
   useAuth.setState({ initialized: false });
   queryClient.clear();
 });
@@ -197,6 +201,34 @@ describe('session transport', () => {
       3,
     );
   });
+  it.each([
+    { name: 'reuses a live peer session', csrf: 'peer-csrf', expired: false, rotations: 0 },
+    { name: 'rejects a peer from a different cookie', csrf: 'different-csrf', expired: false, rotations: 1 },
+    { name: 'rotates an expired peer session', csrf: 'peer-csrf', expired: true, rotations: 1 },
+  ])('$name under the cookie lock', async ({ csrf, expired, rotations }) => {
+    const peer = { ...session, csrfToken: 'peer-csrf', accessToken: `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + (expired ? -1 : 600) }))}.signature` };
+    let localChannel: BroadcastChannel | undefined;
+    const post = vi.spyOn(window.BroadcastChannel.prototype, 'postMessage').mockImplementation(function (this: BroadcastChannel, message: { type?: string }) {
+      if (message?.type === 'session-request') {
+        localChannel = this;
+        this.onmessage?.(new MessageEvent('message', { data: { type: 'session', session: peer } }));
+      }
+    });
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => response(config, {
+      data: config.url === '/auth/csrf' ? { csrfToken: csrf } : session,
+    }));
+    authTransport.defaults.adapter = adapter;
+    try {
+      await Promise.all([initializeSession(), initializeSession()]);
+      expect(adapter.mock.calls.filter(([config]) => config.url === '/auth/refresh')).toHaveLength(rotations);
+      expect(useAuth.getState().accessToken).toBe(rotations ? session.accessToken : peer.accessToken);
+      expect(localStorage.length).toBe(0);
+      expect(sessionStorage.length).toBe(0);
+    } finally {
+      localChannel?.onmessage?.(new MessageEvent('message', { data: 'signed-out' }));
+      post.mockRestore();
+    }
+  });
   it('does not rotate again for a late old-token response', async () => {
     acceptSession(session);
     let rotations = 0;
@@ -248,9 +280,68 @@ describe('session transport', () => {
     authTransport.defaults.adapter = async (config) => {
       throw denied(config);
     };
-    await initializeSession();
+    await initializeSession(true);
     expect(useAuth.getState().initialized).toBe(true);
     expect(useAuth.getState().user).toBeNull();
+  });
+  it.each(['60', new Date(Date.now() + 60000).toUTCString(), 'invalid'])(
+    'honors Retry-After %s across concurrent calls, manual retries and reload state', async retryAfter => {
+      vi.useFakeTimers();
+      const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+        if (config.url === '/auth/csrf') return response(config, { data: { csrfToken: 'csrf' } });
+        const error = denied(config, 429);
+        error.response!.headers['retry-after'] = retryAfter;
+        throw error;
+      });
+      authTransport.defaults.adapter = adapter;
+      try {
+        const restoring = Promise.all([initializeSession(), initializeSession()]);
+        await vi.advanceTimersByTimeAsync(100);
+        await restoring;
+        expect(adapter).toHaveBeenCalledTimes(2);
+        const deadline = useAuth.getState().retryAt;
+        expect(deadline).toBeGreaterThan(Date.now());
+        await initializeSession(true);
+        expect(adapter).toHaveBeenCalledTimes(2);
+        clearSession();
+        useAuth.setState({ initialized: false });
+        await initializeSession();
+        expect(adapter).toHaveBeenCalledTimes(2);
+        expect(useAuth.getState().retryAt).toBe(deadline);
+        await vi.advanceTimersByTimeAsync(61000);
+        authTransport.defaults.adapter = async config => response(config, null, 204);
+        const restored = initializeSession(true);
+        await vi.advanceTimersByTimeAsync(100);
+        await restored;
+        expect(useAuth.getState()).toMatchObject({ initialized: true, user: null, retryAt: 0 });
+      } finally { vi.useRealTimers(); }
+    },
+  );
+  it('does not restart a failed restoration on remount or an online event', async () => {
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => { throw denied(config, 503); });
+    authTransport.defaults.adapter = adapter;
+    await initializeSession();
+    expect(adapter).toHaveBeenCalledTimes(3);
+    render(<MemoryRouter><AppEntry /></MemoryRouter>);
+    window.dispatchEvent(new Event('online'));
+    await initializeSession();
+    expect(adapter).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole('link', { name: 'Go to sign in' }).getAttribute('href')).toBe('/login?recovery=1');
+  });
+  it('pauses authenticated recovery after an ambiguous refresh until explicit retry', async () => {
+    acceptSession(session);
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/auth/csrf') return response(config, { data: { csrfToken: 'csrf' } });
+      throw new AxiosError('response lost');
+    });
+    authTransport.defaults.adapter = adapter;
+    await expect(refreshSession()).rejects.toBeInstanceOf(AxiosError);
+    await expect(refreshSession()).rejects.toBeInstanceOf(AxiosError);
+    expect(adapter).toHaveBeenCalledTimes(2);
+    expect(useAuth.getState().user).toEqual(user);
+    authTransport.defaults.adapter = async config => response(config, { data: config.url === '/auth/csrf' ? { csrfToken: 'new-csrf' } : session });
+    await refreshSession(true);
+    expect(useAuth.getState().recoveryError).toBeNull();
   });
   it('bounds cold-start retries and shares them across initializers', async () => {
     vi.useFakeTimers();
@@ -394,9 +485,38 @@ describe('routing and validation', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     function BrokenPage(): never { throw new Error('Render failed'); }
     render(<AppErrorBoundary><BrokenPage /></AppErrorBoundary>);
-    expect(screen.getByRole('heading', { name: 'FoodGuard' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'FoodGuard' })).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('could not open');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+  it('disables recovery retries until the cooldown ends', async () => {
+    vi.useFakeTimers();
+    useAuth.setState({ retryAt: Date.now() + 2000 });
+    const retry = vi.fn();
+    try {
+      render(<StartupScreen error="Please wait" retry={retry} />);
+      expect(screen.getByRole('button', { name: 'Try again in 2s' }).hasAttribute('disabled')).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(screen.getByRole('button', { name: 'Try again' }).hasAttribute('disabled')).toBe(false);
+      expect(retry).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+  it('opens installed-mode sign-in recovery without another restoration request', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList);
+    const adapter = vi.fn();
+    authTransport.defaults.adapter = adapter;
+    render(<MemoryRouter initialEntries={['/login?recovery=1']}><SessionBoundary><LoginPage /></SessionBoundary></MemoryRouter>);
+    expect(screen.getByLabelText('Email address', { exact: true })).toBeTruthy();
+    expect(adapter).not.toHaveBeenCalled();
+  });
+  it.each(['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)('restores an installed %s launch before opening its dashboard', async role => {
+    authTransport.defaults.adapter = async config => response(config, { data: config.url === '/auth/csrf' ? { csrfToken: 'csrf' } : { ...session, user: { ...user, role } } });
+    render(<MemoryRouter initialEntries={['/app']}><Routes>
+      <Route path="/app" element={<AppEntry />} />
+      <Route path={`/${role.toLowerCase()}/dashboard`} element={<p>Restored dashboard</p>} />
+    </Routes></MemoryRouter>);
+    expect(screen.queryByText('Restored dashboard')).toBeNull();
+    expect(await screen.findByText('Restored dashboard')).toBeTruthy();
   });
   it.each(['/admin/login', '/register', '/register/donor', '/register/google'])(
     'keeps public auth route %s available during backend failure', async path => {

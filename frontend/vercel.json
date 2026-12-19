@@ -72,7 +72,10 @@
         {
           "key": "x-vercel-enable-rewrite-caching",
           "value": "0"
-        }
+        },
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "CDN-Cache-Control", "value": "no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" }
       ]
     },
     {

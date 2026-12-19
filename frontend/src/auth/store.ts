@@ -9,6 +9,8 @@ type AuthState = {
   loading: boolean;
   reconnecting: boolean;
   error: string | null;
+  retryAt: number;
+  recoveryError: string | null;
 };
 const empty = { user: null, accessToken: null, csrfToken: null };
 export const useAuth = create<AuthState>(() => ({
@@ -17,10 +19,12 @@ export const useAuth = create<AuthState>(() => ({
   loading: false,
   reconnecting: false,
   error: null,
+  retryAt: 0,
+  recoveryError: null,
 }));
 export function acceptSession(session: SessionResult) {
-  useAuth.setState({ ...session, initialized: true, error: null, reconnecting: false });
+  useAuth.setState({ ...session, initialized: true, error: null, recoveryError: null, reconnecting: false });
 }
 export function clearSession(error: string | null = null) {
-  useAuth.setState({ ...empty, initialized: true, loading: false, reconnecting: false, error });
+  useAuth.setState({ ...empty, initialized: true, loading: false, reconnecting: false, recoveryError: null, retryAt: 0, error });
 }

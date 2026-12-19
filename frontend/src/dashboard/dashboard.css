@@ -323,7 +323,10 @@
   gap: 9px;
   min-height: 40px;
   padding: 3px 8px 3px 4px;
+  border: 0;
   border-radius: 999px;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
   color: var(--fg-text);
   text-decoration: none;
   font-size: 13px;
@@ -335,18 +338,40 @@
   background: #f2f5eb;
 }
 
+.fg-user-chip:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.fg-user-chip:focus-visible {
+  outline: 3px solid var(--fg-primary);
+  outline-offset: 3px;
+}
+
 .fg-avatar {
   width: 34px;
   height: 34px;
+  aspect-ratio: 1;
+  box-sizing: border-box;
   display: grid;
   place-items: center;
   border-radius: 50%;
+  overflow: hidden;
   background: linear-gradient(135deg, #dcf5b4, #bde588);
   color: #14532d;
   font-weight: 800;
   font-size: 12px;
   flex-shrink: 0;
   border: 1px solid rgba(21, 128, 61, 0.22);
+}
+
+.fg-avatar > img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  object-fit: cover;
 }
 
 .fg-user-name {

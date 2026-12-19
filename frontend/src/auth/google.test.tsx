@@ -112,7 +112,7 @@ it('completes passwordless onboarding from login after explicit role, contact an
       .value,
   ).toBe(next.displayName);
   expect(screen.queryByLabelText('Password')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Phone Number'), {
+  fireEvent.change(screen.getByLabelText('Mobile Number'), {
     target: { value: '9876543210' },
   });
   expect((screen.getByRole('button', { name: 'Create account' }) as HTMLButtonElement).disabled).toBe(true);

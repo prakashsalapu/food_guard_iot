@@ -3,7 +3,7 @@ import { lazy, useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
-import { apiError, authApi, initializeSession } from './api';
+import { apiError, authApi, initializeSession, refreshSession } from './api';
 import { useAuth } from './store';
 import { homePath, isOperational } from './contracts';
 import type { Role } from './contracts';
@@ -23,18 +23,16 @@ export function AppEntry() {
   const { user, initialized, error, reconnecting } = useAuth();
   useEffect(() => {
     if (initialized) return;
-    const restore = () => { void initializeSession(); };
-    restore();
-    window.addEventListener('online', restore);
-    return () => window.removeEventListener('online', restore);
+    void initializeSession();
   }, [initialized]);
-  if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />;
+  if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
   return <Navigate to={user ? homePath(user) : '/login'} replace />;
 }
 
 // Browser landing pages remain public; installed launches restore before routing.
 export function SessionBoundary({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const recovery = pathname === '/login' && new URLSearchParams(search).get('recovery') === '1';
   const { initialized, error, reconnecting } = useAuth();
   const [standalone, setStandalone] = useState(isStandalone);
   useEffect(() => {
@@ -50,11 +48,11 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
   }, []);
   const authPage = pathname === '/login' || pathname === '/admin/login' || pathname === '/register' || pathname.startsWith('/register/');
   useEffect(() => {
-    if (authPage) void initializeSession();
-  }, [authPage]);
+    if (authPage && !recovery) void initializeSession();
+  }, [authPage, recovery]);
   // Older installations can retain their original start_url of "/".
   if (standalone && pathname === '/') return <AppEntry />;
-  if (standalone && authPage && !initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />;
+  if (standalone && authPage && !initialized && !recovery) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
   return children;
 }
 export function RequireAuth() {
@@ -66,11 +64,8 @@ export function RequireAuth() {
   useEffect(() => {
     if (initialized) return;
     void initializeSession();
-    const restore = () => { void initializeSession(); };
-    window.addEventListener('online', restore);
-    return () => window.removeEventListener('online', restore);
   }, [initialized]);
-  if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession()} />;
+  if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
   if (user && user.role !== 'ADMIN' && user.policyAccepted === false) return <main className="session-screen"><section className="account-card"><h1>Privacy Policy and Terms of Service</h1><PolicyConsent checked={accepted} onChange={event => setAccepted(event.target.checked)} /><p><button className="primary-button" disabled={!accepted || saving} onClick={async () => { setSaving(true); setPolicyError(''); try { await authApi.acceptPolicy(); } catch (error) { setPolicyError(apiError(error).message); } finally { setSaving(false); } }}>Continue</button></p>{policyError && <p role="alert">{policyError}</p>}<button type="button" onClick={() => void authApi.logout()}>Sign out</button></section></main>;
   return user ? <Outlet /> : <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
 }
@@ -83,15 +78,22 @@ export function RequireRole({ role }: { role: Role }) {
 }
 export function AccountLayout() {
   const user = useAuth((state) => state.user);
+  const recoveryError = useAuth(state => state.recoveryError);
+  const loading = useAuth(state => state.loading);
   const current = useQuery({
     queryKey: ['private', 'current-user', user?.id],
     initialData: user ?? undefined,
     staleTime: 15000,
     queryFn: authApi.currentUser,
+    enabled: !recoveryError,
     networkMode: 'always',
     refetchOnWindowFocus: true,
     refetchInterval: 60000,
   });
+  if (recoveryError) return <StartupScreen error={loading ? null : recoveryError} message="Restoring your session..." retry={() => {
+    useAuth.setState({ loading: true });
+    void refreshSession(true).catch(() => {}).finally(() => useAuth.setState({ loading: false }));
+  }} />;
   if (current.isPending)
     return (
       <StartupScreen message="Checking account access..." />

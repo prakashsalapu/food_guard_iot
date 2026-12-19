@@ -38,7 +38,7 @@
 @media (min-width:768px) { .fg-profile-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } .fg-profile-hero { flex-wrap:nowrap } }
 .fg-profile-card-heading a, .fg-profile-details a { display:inline-flex; align-items:center; min-height:44px }
 .fg-profile-form .leaflet-container { max-width:100% }
-.fg-profile-avatar img, .fg-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.fg-profile-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .fg-picture-editor { display:grid; gap:12px; min-width:0; padding:0 0 16px; margin-bottom:4px; border-bottom:1px solid #e1e8e2; }
 .fg-picture-row { display:flex; align-items:center; gap:16px; min-width:0; }
 .fg-picture-editor .fg-picture-avatar { width:72px; height:72px; box-sizing:border-box; overflow:hidden; border:1px solid #e1e8e2; background:#eaf4e9; color:#166534; font-size:23px; }

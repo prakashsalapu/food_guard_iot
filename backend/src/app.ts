@@ -20,7 +20,7 @@ export const logger = pino();
 export const app = express();
 app.disable('etag');
 app.use(helmet());
-app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === env.FRONTEND_ORIGIN), credentials: true }));
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === env.FRONTEND_ORIGIN), credentials: true, exposedHeaders: ['Retry-After', 'X-Request-Id'] }));
 app.use((req, res, next) => {
   const requestId = randomUUID(); res.locals.requestId = requestId; res.setHeader('X-Request-Id', requestId);
   const start = Date.now(); res.on('finish', () => logger.info({ requestId, method: req.method,

@@ -534,16 +534,6 @@ fieldset > .field-hint {
 .fg-profile-menu summary::-webkit-details-marker {
   display: none;
 }
-.fg-avatar {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #e5f4e9;
-  color: #126243;
-  font-weight: 700;
-}
 .fg-menu {
   position: absolute;
   right: 0;

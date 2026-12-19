@@ -82,7 +82,32 @@ function isExpired(error: unknown) {
 let epoch = 0;
 let refreshing: Promise<void> | null = null;
 let initializing: Promise<void> | null = null;
-// Web Locks also serialize rotating-cookie commands across tabs. No token is persisted or broadcast.
+let refreshFailure: unknown;
+const retryStorageKey = 'foodguard-refresh-retry-at';
+function storedRetryAt() {
+  try { return Number(localStorage.getItem(retryStorageKey)) || 0; } catch { return 0; }
+}
+function blockRefresh(error: unknown) {
+  refreshFailure = error;
+  if (useAuth.getState().user) useAuth.setState({ recoveryError: apiError(error).message });
+  if (axios.isAxiosError(error) && error.response?.status === 429) {
+    const value = String(error.response.headers['retry-after'] ?? '').trim();
+    const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+    const retryAt = Date.now() + (Number.isFinite(delay) && delay >= 0 ? Math.max(1000, delay) : 60000);
+    useAuth.setState({ retryAt });
+    try { localStorage.setItem(retryStorageKey, String(retryAt)); } catch { /* Storage can be unavailable. */ }
+    channel?.postMessage({ type: 'refresh-blocked', retryAt });
+  }
+}
+function checkRefreshAllowed(retry: boolean) {
+  if (!useAuth.getState().recoveryError && !useAuth.getState().error) refreshFailure = undefined;
+  const retryAt = Math.max(useAuth.getState().retryAt, storedRetryAt());
+  useAuth.setState({ retryAt });
+  if (retryAt > Date.now()) throw new Error('Session recovery is temporarily limited. Wait for the countdown, then try again.');
+  if (refreshFailure && !retry) throw refreshFailure;
+  refreshFailure = undefined;
+}
+// Web Locks serialize rotating-cookie commands across tabs. Refresh tokens stay HttpOnly.
 async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
     const controller = new AbortController();
@@ -118,11 +143,29 @@ async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
   );
 }
 const channel =
-  typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
-    ? new BroadcastChannel('foodguard-session')
+  typeof window !== 'undefined' && typeof window.BroadcastChannel !== 'undefined'
+    ? new window.BroadcastChannel('foodguard-session')
     : null;
+let peerSession: z.infer<typeof sessionResultSchema> | null = null;
+// Only live, same-origin contexts share short-lived access state in memory.
+// A fresh CSRF read under the cookie lock must match before a peer result is used.
+function publishSession() {
+  const result = sessionResultSchema.safeParse(useAuth.getState());
+  if (result.success) channel?.postMessage({ type: 'session', session: result.data });
+}
+function usablePeerSession(csrfToken: string) {
+  if (!peerSession || peerSession.csrfToken !== csrfToken || peerSession.accessToken === useAuth.getState().accessToken) return null;
+  try {
+    const payload = JSON.parse(atob(peerSession.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: number };
+    return typeof payload.exp === 'number' && payload.exp * 1000 > Date.now() + 30000 ? peerSession : null;
+  } catch { return null; }
+}
 function forget(message: string | null = null, broadcast = false) {
   epoch += 1;
+  peerSession = null;
+  refreshFailure = undefined;
+  useAuth.setState({ retryAt: 0 });
+  try { localStorage.removeItem(retryStorageKey); } catch { /* No credentials are stored here. */ }
   clearSession(message);
   void queryClient.cancelQueries();
   queryClient.clear();
@@ -132,6 +175,14 @@ if (channel)
   channel.onmessage = (event: MessageEvent<unknown>) => {
     if (event.data === 'signed-out')
       forget('You have signed out in another tab.');
+    const data = event.data as { type?: string; session?: unknown; retryAt?: unknown } | null;
+    if (data?.type === 'session-request') publishSession();
+    if (data?.type === 'session') {
+      const result = sessionResultSchema.safeParse(data.session);
+      if (result.success) peerSession = result.data;
+    }
+    if (data?.type === 'refresh-blocked' && typeof data.retryAt === 'number' && Number.isFinite(data.retryAt))
+      useAuth.setState({ retryAt: Math.max(useAuth.getState().retryAt, data.retryAt) });
   };
 
 if (import.meta.hot)
@@ -140,12 +191,17 @@ if (import.meta.hot)
     channel?.close();
   });
 
-export function refreshSession(): Promise<void> {
+export function refreshSession(retry = false): Promise<void> {
   if (refreshing) return refreshing;
   const started = epoch;
   const hadSession = !!useAuth.getState().user;
   refreshing = cookieLock(async () => {
     if (epoch !== started) return;
+    checkRefreshAllowed(retry);
+    if (channel && !peerSession) {
+      channel.postMessage({ type: 'session-request' });
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
     // Always bootstrap inside the lock: another tab may have rotated the shared cookie.
     const bootstrap = await bootstrapSession(started);
     if (epoch !== started) return;
@@ -153,7 +209,7 @@ export function refreshSession(): Promise<void> {
     const csrf = z
       .object({ csrfToken: z.string().min(1) })
       .parse(bootstrap.data.data);
-    const result = sessionResultSchema.parse(
+    const result = usablePeerSession(csrf.csrfToken) ?? sessionResultSchema.parse(
       (
         await authTransport.post(
           '/auth/refresh',
@@ -166,6 +222,10 @@ export function refreshSession(): Promise<void> {
       const previous = useAuth.getState().user;
       if (previous && previous.id !== result.user.id) forget();
       acceptSession(result);
+      refreshFailure = undefined;
+      useAuth.setState({ retryAt: 0 });
+      try { localStorage.removeItem(retryStorageKey); } catch { /* Optional cooldown persistence. */ }
+      publishSession();
     }
   })
     .catch((error: unknown) => {
@@ -173,6 +233,7 @@ export function refreshSession(): Promise<void> {
         forget(
           hadSession ? 'Your session has expired. Please sign in again.' : null,
         );
+      else if (epoch === started) blockRefresh(error);
       throw error;
     })
     .finally(() => {
@@ -196,12 +257,13 @@ async function bootstrapSession(started: number) {
     }
   }
 }
-export function initializeSession(): Promise<void> {
+export function initializeSession(retry = false): Promise<void> {
   if (initializing) return initializing;
   if (useAuth.getState().initialized) return Promise.resolve();
+  if (useAuth.getState().error && !retry) return Promise.resolve();
   const hadSession = !!useAuth.getState().user;
   useAuth.setState({ loading: true, error: null });
-  initializing = refreshSession()
+  initializing = refreshSession(retry)
     .catch((error: unknown) => {
       if (isExpired(error)) {
         // A missing/expired refresh cookie is the normal anonymous state. Make
@@ -248,7 +310,7 @@ accountClient.interceptors.response.use(
     const config = error.config as RetryConfig;
     if (config.authEpoch !== epoch) throw error;
     // A wrong current password is a command failure, not an expired access token.
-    if (config.url === '/me/change-password') throw error;
+    if (config.url === '/me/change-password' || config.url?.startsWith('/auth/')) throw error;
     if (config.authRetried) {
       // Another tab can rotate again before this retry arrives. A rejected
       // bearer alone does not prove the shared refresh session has expired.
