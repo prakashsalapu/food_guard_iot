@@ -47,6 +47,7 @@
 /* Compact shared cards: vertical density only; widths and grids stay intact. */
 .food-display.food-donation-card.fg-card { padding-block: 0; gap: 0; }
 .food-display.food-donation-card .food-display-image { aspect-ratio: 16 / 9; }
+.food-display.food-donation-card:not(.food-display--details) .food-display-image { max-height:180px; }
 .food-display.food-donation-card .food-display-body { padding-block: 10px; gap: 6px; align-content: start; }
 .food-display.food-donation-card .food-display-category { row-gap: 4px; line-height: 1.25; }
 .food-display.food-donation-card.fg-card h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 0; margin: 0; line-height: 1.25; }
@@ -60,7 +61,11 @@
 .food-display.food-donation-card .food-display-warning { padding-top: 6px; line-height: 1.3; }
 .food-display.food-donation-card .food-display-actions { padding-block: 0 10px; gap: 6px; }
 .food-display.food-donation-card .food-display-actions > p { margin-block: 0; font-size: 12px; line-height: 1.3; color: #5f7066; }
-.food-display.food-donation-card .food-display-actions .fg-button { min-height: 38px; padding-block: 6px; line-height: 1.3; }
+.food-display.food-donation-card .food-display-actions .fg-button { min-height: 44px; padding-block: 6px; line-height: 1.3; }
 
 .food-photo-unavailable { display: grid; place-content: center; justify-items: center; gap: 6px; padding: 12px; font-size: 12px; line-height: 1.4; color: #5f7066; }
 .food-photo-unavailable button { padding: 5px 9px; border: 1px solid #b9cdbd; border-radius: 8px; background: #fffef9; color: #166534; cursor: pointer; }
+.food-request-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; color:#526452; font-size:12px; }
+.food-request-meta > span { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.food-display.food-donation-card .food-display-actions > .fg-button { display:flex; align-items:center; justify-content:center; min-height:44px; }
+.food-display.food-donation-card.fg-card h2 { display:block; overflow-wrap:anywhere; overflow:visible; }

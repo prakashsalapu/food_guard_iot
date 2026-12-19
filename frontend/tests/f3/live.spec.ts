@@ -73,9 +73,9 @@ test('F3 live four-role workflow through device prerequisite', async ({ browser 
     await expect(orphanage).toHaveURL(`/orphanage/donations/${lot}`);
     await expect(orphanage.locator('img.food-photo')).toBeVisible({ timeout: 30000 });
     await expect.poll(() => orphanage.locator('img.food-photo').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    await orphanage.getByRole('button', { name: 'Request full lot' }).click();
+    await orphanage.getByRole('button', { name: 'Request food' }).click();
     const reserved = orphanage.waitForResponse(r => r.url().endsWith(`/api/v1/donations/${lot}/requests`) && r.request().method() === 'POST');
-    await orphanage.getByRole('button', { name: 'Confirm request full lot' }).click();
+    await orphanage.getByRole('button', { name: 'Confirm food request' }).click();
     const reservation = await reserved;
     expect(reservation.status()).toBe(201);
     const deliveryId = (await reservation.json()).data.deliveryId as string;

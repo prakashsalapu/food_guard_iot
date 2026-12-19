@@ -6,6 +6,7 @@ const tones: Record<string, string> = {
   IN_DELIVERY: 'in-delivery', IN_TRANSIT: 'in-delivery', RESUMED: 'in-delivery',
   DELIVERED: 'delivered', DISTRIBUTED: 'delivered', HOLD: 'hold', ON_HOLD: 'hold',
   EXPIRED: 'expired', CANCELLED: 'cancelled', REJECTED: 'rejected',
+  APPROVED: 'available', SUSPENDED: 'rejected', PENDING: 'reserved',
 };
 export function StatusBadge({ status, children }: { status: string; children?: ReactNode }) {
   const key = status.trim().toUpperCase().replace(/[ -]+/g, '_');

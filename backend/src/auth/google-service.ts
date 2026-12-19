@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Prisma } from '../generated/prisma/client.js';
 import { env } from '../config/env.js';
 import { activeGoogleFlow, createGoogleFlow, createProfile, db, lockedUser, type FlowBinding, type Tx } from './repository.js';
-import { AuthError, issueSession } from './service.js';
+import { AuthError, issueSession, type SessionContext } from './service.js';
 import { csrfFor, digest, newRefresh } from './security.js';
 import { verifyGoogle } from './google-verifier.js';
 import { registerSchema } from './schemas.js';
@@ -92,6 +92,7 @@ async function eligibleUser(tx: Tx, id: string) {
 export async function exchangeGoogle(
   binding: FlowBinding,
   credential: string,
+  context: SessionContext = {},
 ): Promise<GoogleResult> {
   const available = await db().googleFlow.findFirst({
     where: { ...activeGoogleFlow(binding), subject: null },
@@ -117,7 +118,7 @@ export async function exchangeGoogle(
     if (linked) {
       const user = await eligibleUser(tx, linked.user_id);
       await consume(tx, binding);
-      return { session: await issueSession(user, tx) };
+      return { session: await issueSession(user, tx, context) };
     }
     const existing = await tx.user.findUnique({
       where: { email: identity.email },
@@ -136,7 +137,7 @@ export async function exchangeGoogle(
 
 type Completion =
   { details: z.infer<typeof onboardingSchema> } | { password: string };
-export async function completeGoogle(binding: FlowBinding, input: Completion) {
+export async function completeGoogle(binding: FlowBinding, input: Completion, context: SessionContext = {}) {
   try {
     return await db().$transaction(async (tx) => {
       const flow = await pending(tx, binding);
@@ -189,7 +190,7 @@ export async function completeGoogle(binding: FlowBinding, input: Completion) {
           email: flow.email,
         },
       });
-      return await issueSession(user, tx);
+      return await issueSession(user, tx, context);
     });
   } catch (error) {
     if (

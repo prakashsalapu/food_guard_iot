@@ -224,9 +224,9 @@ export const amount = (quantity: string, unit: string) =>
   ' ' +
   (unit === 'KG' ? 'kg' : Number(quantity) === 1 ? 'serving' : 'servings');
 export const localTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, {
+  new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium',
-    timeStyle: 'long',
+    timeStyle: 'short',
   }).format(new Date(value));
 export const shortDateTime = (value: string) =>
   new Intl.DateTimeFormat(undefined, {

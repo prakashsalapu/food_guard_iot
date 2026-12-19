@@ -68,7 +68,7 @@ export function DonorDashboard() {
             error={summary.isError}
           />
           <StatCard
-            label="Available lots"
+            label="Available donations"
             value={lots('AVAILABLE')}
             icon={Box}
             tone="lime"
@@ -77,7 +77,7 @@ export function DonorDashboard() {
             error={summary.isError}
           />
           <StatCard
-            label="Reserved lots"
+            label="Reserved donations"
             value={lots('RESERVED')}
             icon={CalendarCheck2}
             tone="orange"
@@ -85,7 +85,7 @@ export function DonorDashboard() {
             error={summary.isError}
           />
           <StatCard
-            label="Distributed lots"
+            label="Distributed donations"
             value={lots('DISTRIBUTED')}
             icon={PackageCheck}
             tone="rose"
@@ -123,9 +123,9 @@ export function DonorDashboard() {
         <div className="fg-span-8">
           <DashboardPanel
             title="Donation overview"
-            subtitle="Posted lots by current status"
+            subtitle="Donations by current status"
             icon={Leaf}
-            badge="All posted lots"
+            badge="All donations"
           >
             {summary.isPending ? (
               <Skeleton label="Loading donation chart" />
@@ -163,7 +163,7 @@ export function DonorDashboard() {
         <div className="fg-span-4">
           <DashboardPanel
             title="Your impact"
-            subtitle="Confirming lot outcomes"
+            subtitle="Confirming donation outcomes"
             icon={Sprout}
             className="fg-impact-panel"
           >
@@ -183,7 +183,7 @@ export function DonorDashboard() {
                     </span>
                     <div>
                       <strong>{lots('DISTRIBUTED') ?? 0}</strong>
-                      <span>Distributed lots</span>
+                      <span>Distributed donations</span>
                     </div>
                   </div>
                   <div className="fg-impact-pill fg-impact-pill--saffron">
@@ -192,7 +192,7 @@ export function DonorDashboard() {
                     </span>
                     <div>
                       <strong>{lots('RESERVED') ?? 0}</strong>
-                      <span>Reserved lots</span>
+                      <span>Reserved donations</span>
                     </div>
                   </div>
                 </div>
@@ -279,7 +279,7 @@ export function DonorDashboard() {
                       {label(row.status)} ·{' '}
                       {row.unit === 'KG' ? 'Kilograms' : 'Servings'}
                     </strong>
-                    <small>{row.lots} lots</small>
+                    <small>{row.lots} donations</small>
                   </div>
                   <b>{amount(row.quantity, row.unit)}</b>
                 </li>

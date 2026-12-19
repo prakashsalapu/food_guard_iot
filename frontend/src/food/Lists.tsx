@@ -1,5 +1,7 @@
 import { deliveryApi, keys as deliveryKeys } from '../volunteer/api';
+import { StatusBadge } from '../components/ui/StatusBadge';
 import { FoodCard } from './FoodDisplay';
+import { InlineSelect } from './DonationForm';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -39,7 +41,7 @@ function DiscoveryMap({ radius, lots }: { radius?: string; lots: Food[] }) {
       <h2>Search area</h2>
       <p>
         Centred on your registered service point. Rings show the approximate
-        distances of the listed lots. Pickup addresses appear after allocation.
+        distances of the listed donations. Pickup addresses appear after allocation.
       </p>
       {org.data ? (
         <FoodMap
@@ -71,6 +73,8 @@ export function LotList({
   });
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
+  const [categoryDraft, setCategoryDraft] = useState(() => params.get('category') ?? '');
+  const [unitDraft, setUnitDraft] = useState(() => params.get('unit') ?? '');
   const filters: Filters = {};
   if (!nearby && search.trim()) filters.search = search.trim();
   const allowed = nearby
@@ -113,10 +117,10 @@ export function LotList({
         title={title}
         description={
           nearby
-            ? 'Eligible full lots, nearest first.'
+            ? 'Eligible food donations, nearest first.'
             : history
               ? 'Open a donation to review its recorded changes and outcome.'
-              : 'Manage your published food lots.'
+              : 'Manage your published food donations.'
         }
       />
       {nearby &&
@@ -172,17 +176,7 @@ export function LotList({
             setParams(next);
           }}
         >
-          <label>
-            Category
-            <select name="category" defaultValue={filters.category} onChange={nearby ? undefined : (e) => { const next = new URLSearchParams(params); if (e.target.value) next.set('category', e.target.value); else next.delete('category'); setParams(next); }}>
-              <option value="">All categories</option>
-              {selectableCategories.map((c) => (
-                <option key={c} value={c}>
-                  {label(c)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div><input type="hidden" name="category" value={categoryDraft} /><InlineSelect required={false} label="Category" value={categoryDraft} options={[{ value: '', label: 'All categories' }, ...selectableCategories.map(value => ({ value, label: label(value) }))]} onChange={value => { setCategoryDraft(value); if (!nearby) { const next = new URLSearchParams(params); if (value) next.set('category', value); else next.delete('category'); setParams(next); } }} /></div>
           {nearby ? (
             <>
               <label>
@@ -196,14 +190,7 @@ export function LotList({
                   defaultValue={filters.radiusM}
                 />
               </label>
-              <label>
-                Unit
-                <select name="unit" defaultValue={filters.unit}>
-                  <option value="">All units</option>
-                  <option value="SERVING">Servings</option>
-                  <option value="KG">Kilograms</option>
-                </select>
-              </label>
+              <div><input type="hidden" name="unit" value={unitDraft} /><InlineSelect required={false} label="Unit" value={unitDraft} options={[{ value: '', label: 'All units' }, { value: 'SERVING', label: 'Servings' }, { value: 'KG', label: 'Kilograms' }]} onChange={setUnitDraft} /></div>
               <label>
                 Minimum quantity
                 <input
@@ -243,17 +230,7 @@ export function LotList({
               </label>
             </>
           ) : (
-            <label>
-              Status
-              <select name="status" defaultValue={filters.status} onChange={(e) => { const next = new URLSearchParams(params); if (e.target.value) next.set('status', e.target.value); else next.delete('status'); setParams(next); }}>
-                <option value="">All statuses</option>
-                {statuses.map((s) => (
-                  <option key={s} value={s}>
-                    {label(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <fieldset className="food-status-filters" aria-label="Donation status"><legend>Status</legend><input type="hidden" name="status" value={filters.status ?? ''} />{['', ...statuses].map(value => <button type="button" key={value} aria-pressed={(filters.status ?? '') === value} onClick={() => { const next = new URLSearchParams(params); if (value) next.set('status', value); else next.delete('status'); setParams(next); }}>{value ? label(value) : 'All statuses'}</button>)}</fieldset>
           )}
           {nearby && <Button>Apply filters</Button>}
           <Button
@@ -262,6 +239,7 @@ export function LotList({
             onClick={(e) => {
               e.currentTarget.form?.reset();
               setParams({});
+              setCategoryDraft(''); setUnitDraft('');
               setSearch('');
               setValidation('');
             }}
@@ -272,7 +250,7 @@ export function LotList({
         {validation && <p role="alert">{validation}</p>}
       </Card>
       <label className="food-search">
-        {nearby ? 'Search loaded lots' : 'Search donations'}
+        {nearby ? 'Search loaded donations' : 'Search donations'}
         <input
           type="search"
           placeholder="Description, category or tag"
@@ -299,7 +277,7 @@ export function LotList({
               description={
                 nearby
                   ? 'Check your filters, registered location and available capacity.'
-                  : 'Published lots matching your filters appear here.'
+                  : 'Published donations matching your filters appear here.'
               }
             />
           )}
@@ -366,22 +344,15 @@ export function Requests({
           eyebrow={label(role) + ' workspace'}
           description={
             mode === 'received'
-              ? 'Accepted lots recorded as distributed.'
+              ? 'Accepted donations recorded as distributed.'
               : mode === 'allocated'
-                ? 'Your active full-lot allocations.'
-                : 'The first eligible request reserves the entire lot automatically.'
+                ? 'Your active food reservations.'
+                : 'The first eligible food request reserves the entire donation automatically.'
           }
         />
       )}
       {(mode === 'requests' || mode === 'history') && (
-        <label className="food-search">
-          Request status
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All requests</option>
-            <option value="ACCEPTED">Accepted</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-        </label>
+        <div className="delivery-tabs food-status-filters" role="group" aria-label="Request status">{[['', 'All requests'], ['ACCEPTED', 'Accepted'], ['CANCELLED', 'Cancelled']].map(([value, text]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{text}</button>)}</div>
       )}
       {q.isError ? (
         <Failure error={q.error} retry={q.refetch} />
@@ -393,8 +364,9 @@ export function Requests({
             <div className="food-grid">
               {rows.map((r) => (
                 <RequestFoodCard key={r.id} deliveryId={r.deliveryId} href={'/' + role + '/requests/' + r.id}>
+                  <div className="food-request-meta"><span>Request <StatusBadge status={r.status} /></span><time dateTime={r.createdAt}>{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(r.createdAt))}</time></div>
                   <Link className="fg-button fg-button--primary" to={'/' + role + '/requests/' + r.id}>View request</Link>
-                  <Link to={'/' + role + '/deliveries/' + r.deliveryId}>View delivery</Link>
+                  <Link className="fg-button fg-button--secondary" to={'/' + role + '/deliveries/' + r.deliveryId}>View delivery</Link>
                 </RequestFoodCard>
               ))}
             </div>

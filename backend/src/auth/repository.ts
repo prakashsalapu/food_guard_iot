@@ -3,6 +3,11 @@ import { getPrisma } from '../database/client.js';
 
 export const db = () => getPrisma();
 export type Tx = Prisma.TransactionClient;
+export async function lockSessionFamily(tx: Tx, family: string) {
+  // Serialize refresh and revocation across API workers, including tokens whose
+  // replacement row has not committed when revocation begins.
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${family}, 0))`;
+}
 export async function createGoogleFlow(browserDigest: string, expiresAt: Date) {
   await db().googleFlow.deleteMany({ where: { expires_at: { lte: new Date() } } });
   return db().googleFlow.create({ data: { browser_digest: browserDigest, expires_at: expiresAt } });

@@ -277,7 +277,7 @@ function Features() {
             </span>
             <h3>Surplus, meet opportunity.</h3>
             <p>
-              Publish donations with the details that matter. Manage full lots
+              Publish donations with the details that matter. Manage food donations
               from availability to recorded outcome.
             </p>
             <div className="home-mini-lot">
@@ -286,7 +286,7 @@ function Features() {
               </span>
               <div>
                 <small>DONATION MANAGEMENT · EXAMPLE</small>
-                <strong>A full lot. A fresh possibility.</strong>
+                <strong>A food donation. A fresh possibility.</strong>
                 <span>
                   Details <ArrowRight size={12} /> Reservation{' '}
                   <ArrowRight size={12} /> Delivery

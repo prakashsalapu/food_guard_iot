@@ -34,17 +34,19 @@ deliveryRouter.get('/deliveries/:id/route', ...guards, routeLimit, async (req, r
   const p = points.data;
   let origin = { lat: p.pickupLat, lng: p.pickupLng };
   let source = 'pickup';
+  let locationCapturedAt: Date | undefined;
   const heading = 'progressStatus' in delivery && delivery.progressStatus === 'HEADING_TO_PICKUP';
   if ('status' in delivery && ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(String(delivery.status))) {
     const latest = await locations(res.locals.principal!, z.uuid().parse(req.params.id), paging.parse({}), true);
     if (latest.data && !Array.isArray(latest.data) && !latest.data.stale) {
       origin = { lat: latest.data.lat, lng: latest.data.lng };
       source = 'volunteer';
+      locationCapturedAt = latest.data.capturedAt;
     }
   }
   const destination = heading ? { lat: p.pickupLat, lng: p.pickupLng } : { lat: p.dropoffLat, lng: p.dropoffLng };
   if (heading && source !== 'volunteer') throw new AuthError(409, 'LOCATION_UNAVAILABLE', 'Share a current GPS location to calculate the pickup route.');
-  res.json({ data: { ...await roadRoute(origin, destination), source, destination: heading ? 'pickup' : 'dropoff', calculatedAt: new Date().toISOString() } });
+  res.json({ data: { ...await roadRoute(origin, destination), source, locationCapturedAt, destination: heading ? 'pickup' : 'dropoff', calculatedAt: new Date().toISOString() } });
 });
 for (const action of [
   'claim',

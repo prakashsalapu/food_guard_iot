@@ -6,7 +6,7 @@ import { localTime, type Point } from '../food/api';
 import { Failure } from '../food/shared';
 import { useAuth } from '../auth/store';
 import { deliveryApi, keys, refreshDeliveries } from './api';
-import { RouteEstimate, useRoadRoute } from '../deliveries/roadRoute';
+import { RouteEstimate, useRoadRoute, useTrackingClock, isFreshLocation } from '../deliveries/roadRoute';
 
 const MapCanvas = lazy(() => import('../food/MapCanvas'));
 const uploadInterval = 10000;
@@ -25,6 +25,7 @@ export function Tracking({
   pickupAt?: string | null;
 }) {
   const [consent, setConsent] = useState(false);
+  const now = useTrackingClock();
   const [refreshKey, setRefreshKey] = useState(0);
   const route = useRoadRoute(id, !!pickup && !!destination);
   const [visible, setVisible] = useState(!document.hidden);
@@ -149,7 +150,7 @@ export function Tracking({
   const stale =
     sent &&
     ((sent === latest.data?.capturedAt && latest.data.stale) ||
-      Date.now() - Date.parse(sent) > 60000);
+      !isFreshLocation(sent, now));
   return (
     <Card className="volunteer-panel rider-map">
       <h2>Delivery map and location sharing</h2>

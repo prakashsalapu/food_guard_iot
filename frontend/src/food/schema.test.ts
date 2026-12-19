@@ -41,6 +41,7 @@ describe('Donation form contract', () => {
     { allergens: 'Milk, ' },
     { category: 'INVALID' },
     { foodTags: ['Not a food tag'] },
+    { useBy: '2026-11-30T10:00:00Z' },
   ])('rejects invalid donation field %j', (patch) => {
     expect(donationFormSchema.safeParse({ ...valid, ...patch }).success).toBe(
       false,

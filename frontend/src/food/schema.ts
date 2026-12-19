@@ -39,6 +39,8 @@ export const donationFormSchema = z
       issue('preparedAt', 'Enter a preparation time in the past or present.');
     if (!Number.isFinite(expiry) || expiry <= now || expiry <= prepared)
       issue('useBy', 'Enter a future use-by time after preparation.');
+    if (['COOKED', 'PREPARED_MEALS'].includes(v.category) && expiry - prepared > 24 * 3600000)
+      issue('useBy', 'Cooked food use-by must be within 24 hours of preparation. Storage conditions may require a much shorter interval.');
     const allergens = v.allergens.split(',').map((x) => x.trim());
     if (allergens.length > 1 && allergens.some(value => value.toUpperCase() === 'NONE')) issue('allergens', 'Use NONE on its own, or list known allergens and UNKNOWN when information is incomplete.');
     if (allergens.length > 50 || allergens.some((x) => !x || x.length > 100))

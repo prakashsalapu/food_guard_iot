@@ -28,8 +28,9 @@ export function DeliverySummary({ delivery, role, now = Date.now() }: { delivery
     <div className="fg-delivery-summary-heading"><div><h3>{delivery.description || 'Food donation'}</h3><span>{amount(delivery.quantity, delivery.unit)}</span></div><StatusBadge status={delivery.status} /></div>
     <p className="fg-delivery-summary-eta">ETA: {eta}</p>
     <ol className="fg-delivery-summary-progress" aria-label="Delivery progress">{stages.map(([id, title], index) => {
-      const state = index < current ? 'completed' : index === current ? held ? 'blocked' : 'current' : 'pending';
-      return <li key={id} data-state={state} aria-current={index === current ? 'step' : undefined}><span className="fg-delivery-summary-dot" aria-hidden="true">{state === 'completed' ? <Check size={14} /> : <span />}</span><span>{title}</span></li>;
+      const recorded = delivery.progress?.steps.find(step => step.id === id);
+      const state = recorded ? recorded.state === 'active' ? held ? 'blocked' : 'current' : recorded.state : index < current ? 'completed' : index === current ? held ? 'blocked' : 'current' : 'pending';
+      return <li key={id} data-state={state} aria-current={index === current ? 'step' : undefined}><span className="fg-delivery-summary-dot" aria-hidden="true">{state === 'completed' ? <Check size={14} /> : <span />}</span><span>{title}</span>{recorded?.timestamp && <time dateTime={recorded.timestamp}>{new Date(recorded.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>}</li>;
     })}</ol>
     {held && <p className="fg-delivery-summary-safety">Transport is blocked pending safety review.</p>}
     <div className="fg-delivery-summary-footer"><span>{held ? 'Safety review required' : 'Updates automatically'}</span><Link className="fg-button fg-button--primary" to={href}>Track Delivery</Link></div>

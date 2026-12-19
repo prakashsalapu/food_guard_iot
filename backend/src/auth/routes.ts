@@ -9,7 +9,7 @@ import { registerSchema, loginSchema, profileSchema, passwordChangeSchema } from
 import { AuthError, changePassword, getProfile, login, logout, refresh, register, updateProfile } from './service.js';
 import { operationalEligibility } from './eligibility.js';
 import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie } from './security.js';
-import { db } from './repository.js';
+import { db, lockSessionFamily } from './repository.js';
 import * as google from './google-controller.js';
 import { adminReadRouter } from '../admin/routes.js';
 import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
@@ -55,7 +55,7 @@ authRouter.post('/google/link', limiter, wrap(google.link));
 authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
   requireOrigin(req);
   const input = registerSchema.parse(req.body);
-  const result = await register(input);
+  const result = await register(input, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
   if (!result) { res.status(202).json({ data: { message: 'If eligible, account registration has been received.' } }); return; }
   setRefreshCookie(res, result.token);
   res.status(201).json({ data: result.data });
@@ -63,7 +63,7 @@ authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
 authRouter.post('/login', limiter, accountLimiter, wrap(async (req, res) => {
   requireOrigin(req);
   const input = loginSchema.parse(req.body);
-  const result = await login(input.email, input.password);
+  const result = await login(input.email, input.password, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
   setRefreshCookie(res, result.token);
   res.json({ data: result.data });
 }));
@@ -136,13 +136,31 @@ meRouter.post('/change-password', limiter, wrap(async (req, res) => {
 }));
 meRouter.get('/sessions', wrap(async (_req, res) => {
   const sessions = await db().session.findMany({ where: { user_id: res.locals.principal!.id, consumed_at: null, revoked_at: null, expires_at: { gt: new Date() } },
-    select: { id: true, expires_at: true } });
-  res.json({ data: sessions.map((s) => ({ id: s.id, expiresAt: s.expires_at.toISOString() })), nextCursor: null });
+    orderBy: [{ last_seen_at: 'desc' }, { id: 'asc' }],
+    select: { id: true, expires_at: true, created_at: true, last_seen_at: true, user_agent: true } });
+  res.json({ data: sessions.map((s) => ({ id: s.id, current: s.id === res.locals.principal!.sessionId,
+    userAgent: s.user_agent, createdAt: s.created_at?.toISOString() ?? null,
+    lastActivityAt: s.last_seen_at?.toISOString() ?? null, expiresAt: s.expires_at.toISOString() })), nextCursor: null });
+}));
+meRouter.delete('/sessions/others', wrap(async (_req, res) => {
+  const principal = res.locals.principal!;
+  await db().$transaction(async tx => {
+    const current = await tx.session.findUnique({ where: { id: principal.sessionId! } });
+    if (!current || current.user_id !== principal.id) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
+    const others = await tx.session.findMany({ where: { user_id: principal.id, family_id: { not: current.family_id }, consumed_at: null, revoked_at: null, expires_at: { gt: new Date() } }, select: { family_id: true }, orderBy: { family_id: 'asc' } });
+    for (const family of new Set(others.map(session => session.family_id))) await lockSessionFamily(tx, family);
+    await tx.session.updateMany({ where: { user_id: principal.id, family_id: { not: current.family_id }, revoked_at: null }, data: { revoked_at: new Date() } });
+  });
+  res.status(204).end();
 }));
 meRouter.delete('/sessions/:id', wrap(async (req, res) => {
   const id = z.uuid().parse(req.params.id);
-  const result = await db().session.updateMany({ where: { id, user_id: res.locals.principal!.id, revoked_at: null }, data: { revoked_at: new Date() } });
-  if (!result.count) throw new AuthError(404, 'NOT_FOUND', 'Session not found.');
+  await db().$transaction(async tx => {
+    const target = await tx.session.findFirst({ where: { id, user_id: res.locals.principal!.id, revoked_at: null } });
+    if (!target) throw new AuthError(404, 'NOT_FOUND', 'Session not found.');
+    await lockSessionFamily(tx, target.family_id);
+    await tx.session.updateMany({ where: { user_id: target.user_id, family_id: target.family_id, revoked_at: null }, data: { revoked_at: new Date() } });
+  });
   res.status(204).end();
 }));
 adminRouter.use(authenticate, requireOperational, requireRole('ADMIN'));

@@ -12,6 +12,7 @@ import {
 } from '../components/ui/foundation';
 import { Dialog } from '../components/ui/feedback';
 import { localTime } from '../food/api';
+import { InlineSelect } from '../food/DonationForm';
 import { Failure, More, useConnection, usePages } from '../food/shared';
 import { deliveryApi, keys } from '../volunteer/api';
 import {
@@ -49,6 +50,9 @@ export function Registry() {
   const [filters, setFilters] = useState<DeviceFilters>({});
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [modeDraft, setModeDraft] = useState('');
+  const [enabledDraft, setEnabledDraft] = useState('');
+  const [registrationMode, setRegistrationMode] = useState('PHYSICAL');
   const q = usePages([...registry, 'list', filters], (cursor) =>
     devices.list(filters, cursor),
   );
@@ -57,6 +61,8 @@ export function Registry() {
     onSuccess: async () => {
       setOpen(false);
       setFilters({});
+      setModeDraft('');
+      setEnabledDraft('');
       setNotice('Device registered.');
       await refreshRegistry();
     },
@@ -94,23 +100,8 @@ export function Registry() {
               pattern="[A-Za-z0-9_\\-]+"
             />
           </label>
-          <label>
-            Mode
-            <select name="mode" defaultValue={filters.mode ?? ''}>
-              <option value="">All modes</option>
-              {modes.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Availability
-            <select name="enabled" defaultValue={filters.enabled ?? ''}>
-              <option value="">All devices</option>
-              <option value="true">Enabled</option>
-              <option value="false">Disabled</option>
-            </select>
-          </label>
+          <div><input type="hidden" name="mode" value={modeDraft} /><InlineSelect required={false} label="Mode" value={modeDraft} options={[{ value: '', label: 'All modes' }, ...modes.map(value => ({ value, label: value === 'PHYSICAL' ? 'Physical' : 'Simulated' }))]} onChange={setModeDraft} /></div>
+          <div><input type="hidden" name="enabled" value={enabledDraft} /><InlineSelect required={false} label="Availability" value={enabledDraft} options={[{ value: '', label: 'All devices' }, { value: 'true', label: 'Enabled' }, { value: 'false', label: 'Disabled' }]} onChange={setEnabledDraft} /></div>
           <Button type="submit">Apply filters</Button>
           <Button
             type="button"
@@ -176,13 +167,7 @@ export function Registry() {
                 pattern="[A-Za-z0-9][A-Za-z0-9_\\-]{0,79}"
               />
             </label>
-            <label>
-              Device mode
-              <select name="mode">
-                <option value="PHYSICAL">Physical</option>
-                <option value="SIMULATED">Simulated</option>
-              </select>
-            </label>
+            <div><input type="hidden" name="mode" value={registrationMode} /><InlineSelect label="Device mode" value={registrationMode} options={[{ value: 'PHYSICAL', label: 'Physical' }, { value: 'SIMULATED', label: 'Simulated' }]} onChange={setRegistrationMode} /></div>
             <label>
               Secret-manager reference
               <input

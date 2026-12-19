@@ -59,7 +59,7 @@ export function CountBarChart({
             axisLine={false}
             tickLine={false}
           />
-          <Tooltip formatter={(value) => [value, 'Lots']} />
+          <Tooltip formatter={(value) => [value, 'Donations']} />
           <Bar
             dataKey="count"
             fill={color}

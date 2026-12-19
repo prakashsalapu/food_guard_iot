@@ -22,7 +22,7 @@ import { LocationSelector } from './LocationSelector';
 import { isOperational } from './contracts';
 import { allDeliveries, dashboardSummaryKey } from '../dashboard/data';
 import { deliveryApi } from '../volunteer/api';
-import { amount, label, foodApi, foodKeys } from '../food/api';
+import { amount, label, localTime, foodApi, foodKeys } from '../food/api';
 import { UserRound, MapPin, ShieldCheck, Activity, Pencil, Bell, Shield, LockKeyhole, LogOut } from 'lucide-react';
 import './profile.css';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -51,7 +51,7 @@ function ProfileActivity({ role, enabled }: { role: 'DONOR' | 'VOLUNTEER' | 'ORP
   return <section className="account-card fg-profile-card fg-profile-activity">
     <div className="fg-profile-card-heading"><Activity size={21} /><h2>{heading}</h2><Link to={path}>View all</Link></div>
     {role === 'DONOR' ? donations.isPending ? <p role="status">Loading donation history…</p> : donations.isError ? <QueryFailure error={donations.error} retry={() => void donations.refetch()} /> : <>
-      <div className="fg-profile-impact"><div><strong>{donationTotals.data?.reduce((sum, row) => sum + row.lots, 0) ?? 'Unavailable'}</strong><span>Donations posted</span></div><div><strong>{donationTotals.data?.filter(row => row.status === 'DISTRIBUTED').reduce((sum, row) => sum + row.lots, 0) ?? 'Unavailable'}</strong><span>Distributed lots</span></div></div>
+      <div className="fg-profile-impact"><div><strong>{donationTotals.data?.reduce((sum, row) => sum + row.lots, 0) ?? 'Unavailable'}</strong><span>Donations posted</span></div><div><strong>{donationTotals.data?.filter(row => row.status === 'DISTRIBUTED').reduce((sum, row) => sum + row.lots, 0) ?? 'Unavailable'}</strong><span>Distributed donations</span></div></div>
       {donations.data.length ? <ul className="fg-profile-history">{donations.data.slice(0, 3).map(row => <li key={row.id}><span>{row.description}</span><small>{amount(row.quantity, row.unit)} · {label(row.status)}</small></li>)}</ul> : <p>No donations yet.</p>}
     </> : deliveries.isPending ? <p role="status">Loading delivery history…</p> : deliveries.isError ? <QueryFailure error={deliveries.error} retry={() => void deliveries.refetch()} /> : (() => {
       const completed = deliveries.data.filter(row => row.status === 'DELIVERED');
@@ -83,7 +83,7 @@ export function ProfilePage() {
       <div className="fg-profile-grid">
         <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><UserRound size={21} /><h2>{user.role === 'ORPHANAGE' ? 'Organization information' : 'Personal information'}</h2></div><dl className="fg-profile-details"><div><dt>{user.role === 'ORPHANAGE' ? 'Organization name' : 'Display name'}</dt><dd>{profile.data.displayName}</dd></div><div><dt>{user.role === 'ORPHANAGE' ? 'Contact phone' : 'Phone number'}</dt><dd>{profile.data.adultContact}</dd></div><div><dt>Role</dt><dd>{roleNames[user.role]}</dd></div></dl></section>
         <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><MapPin size={21} /><h2>{user.role === 'DONOR' ? 'Pickup location' : user.role === 'VOLUNTEER' ? 'Address & service area' : 'Address & location'}</h2></div><dl className="fg-profile-details"><div><dt>Address</dt><dd>{profile.data.address || 'Not provided'}</dd></div><div><dt>Service point</dt><dd>{profile.data.servicePoint.lat}, {profile.data.servicePoint.lng}</dd></div>{user.role === 'VOLUNTEER' && <div><dt>Availability</dt><dd>{profile.data.available ? 'Available' : 'Unavailable'}</dd></div>}{user.role === 'ORPHANAGE' && <div><dt>Receiving capacity</dt><dd>{profile.data.capacities.length ? profile.data.capacities.map(capacity => <div key={capacity.unit}>{capacity.maximum} {capacity.unit.toLowerCase()} ({capacity.reserved} reserved)</div>) : 'Not configured'}</dd></div>}</dl></section>
-        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><ShieldCheck size={21} /><h2>Account & security</h2></div><dl className="fg-profile-details"><div><dt>Account status</dt><dd>{label(user.approval)}</dd></div><div><dt>Email verification</dt><dd>{user.verified ? 'Verified' : 'Pending'}</dd></div><div><dt>Password</dt><dd><Link to="/account/password">Change password</Link></dd></div>{user.role === 'ADMIN' && <div><dt>Access</dt><dd>Administrator</dd></div>}</dl></section>
+        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><ShieldCheck size={21} /><h2>Account & security</h2></div><dl className="fg-profile-details"><div><dt>Account status</dt><dd>{label(user.approval)}</dd></div>{user.role !== 'ADMIN' && <div><dt>Email verification</dt><dd>{user.verified ? 'Verified' : 'Pending'}</dd></div>}<div><dt>Password</dt><dd><Link to="/account/password">Change password</Link></dd></div>{user.role === 'ADMIN' && <div><dt>Access</dt><dd>Administrator</dd></div>}</dl></section>
         {user.role !== 'ADMIN' && <ProfileActivity role={user.role} enabled={isOperational(user)} />}
         <section className="account-card fg-profile-card fg-session-card"><div className="fg-profile-card-heading"><LogOut size={21} /><h2>Account session</h2></div><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button fg-session-signout" disabled={loading} onClick={signOut}><LogOut size={17} aria-hidden="true" />{loading ? 'Signing out…' : 'Sign out'}</button>{signOutError && <p role="alert" className="error-notice">Sign out failed: {signOutError}</p>}</section>
       </div>
@@ -174,6 +174,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           required
         />
         <p className="field-hint">To share your phone number during assigned deliveries, enable contact sharing in Settings &gt; Privacy.</p>
+        {user.role === 'DONOR' && <p className="field-hint">This is your default pickup address. Each donation keeps its own pickup address; editing a donation does not update your profile.</p>}
         <Controller control={form.control} name="servicePoint" render={({ field, fieldState }) =>
           <LocationSelector role={user.role} value={field.value} onChange={field.onChange}
             address={form.watch('address') ?? ''} onAddressChange={address => form.setValue('address', address, { shouldDirty: true, shouldValidate: true })}
@@ -274,12 +275,23 @@ function SessionList() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const rows = sessions.data ?? [];
+  const sorted = [...rows].sort((a, b) => Number(b.current) - Number(a.current));
+  const revoke = async (id: string) => {
+    setBusy(true); setError(undefined);
+    try {
+      if (id === 'others') await authApi.revokeOtherSessions();
+      else await authApi.revokeSession(id);
+      setConfirming(null); await sessions.refetch();
+    } catch (error) { if (useAuth.getState().user) setError(apiError(error).message); }
+    finally { setBusy(false); }
+  };
   return (
     <section className="account-card">
       <h2>Active sessions</h2>
       <p className="field-hint">
-        The API provides expiry times only. Revoking your current session signs
-        you out.
+        Device details come from the browser at sign-in. Older sessions may have no device or activity information.
       </p>
       {sessions.isPending ? (
         <p role="status">Loading sessions…</p>
@@ -292,33 +304,21 @@ function SessionList() {
         <p>No active sessions.</p>
       ) : (
         <ul className="session-list">
-          {sessions.data.map((session, index) => (
+          {(expanded ? sorted : sorted.slice(0, 5)).map((session, index) => (
             <li key={session.id}>
               <span>
-                Session {index + 1}
+                <strong>{session.current ? 'This browser · Current session' : sessionDevice(session.userAgent)}</strong>
+                <small>Last activity: {session.lastActivityAt ? localTime(session.lastActivityAt) : 'Unavailable'}</small>
                 <small>
-                  Expires {new Date(session.expiresAt).toLocaleString()}
+                  Expires {localTime(session.expiresAt)}
                 </small>
               </span>
-              {confirming === session.id ? (
+              {session.current ? <span className="fg-session-current">Current</span> : confirming === session.id ? (
                 <div className="action-row">
                   <button
                     className="danger-button"
                     disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      setError(undefined);
-                      try {
-                        await authApi.revokeSession(session.id);
-                        setConfirming(null);
-                        await sessions.refetch();
-                      } catch (error) {
-                        if (useAuth.getState().user)
-                          setError(apiError(error).message);
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
+                    onClick={() => void revoke(session.id)}
                   >
                     {busy ? 'Revoking…' : 'Confirm revoke'}
                   </button>
@@ -333,6 +333,7 @@ function SessionList() {
               ) : (
                 <button
                   className="secondary-button"
+                  disabled={busy}
                   onClick={() => setConfirming(session.id)}
                   aria-label={`Revoke session ${index + 1}`}
                 >
@@ -343,6 +344,8 @@ function SessionList() {
           ))}
         </ul>
       )}
+      {rows.length > 5 && <button className="secondary-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer sessions' : `Show all ${rows.length} sessions`}</button>}
+      {rows.some(row => !row.current) && (confirming === 'others' ? <div className="action-row"><button className="danger-button" disabled={busy} onClick={() => void revoke('others')}>Confirm sign out other sessions</button><button className="secondary-button" disabled={busy} onClick={() => setConfirming(null)}>Cancel</button></div> : <button className="secondary-button" disabled={busy} onClick={() => setConfirming('others')}>Sign out all other sessions</button>)}
       {error && (
         <p role="alert" className="error-notice">
           {error}
@@ -351,3 +354,11 @@ function SessionList() {
     </section>
   );
 }
+
+function sessionDevice(agent?: string | null) {
+  if (!agent) return 'Device information unavailable';
+  const browser = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : 'Browser';
+  const device = /Android/.test(agent) ? 'Android' : /iPhone|iPad/.test(agent) ? 'iOS' : /Windows/.test(agent) ? 'Windows' : /Macintosh/.test(agent) ? 'macOS' : /Linux/.test(agent) ? 'Linux' : 'Unknown device';
+  return `${browser} · ${device}`;
+}
+

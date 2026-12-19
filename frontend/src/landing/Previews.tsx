@@ -158,7 +158,7 @@
             <small>A LITTLE SURPLUS, A LOT OF PURPOSE</small>
             <strong>Freshly prepared. Ready to share.</strong>
             <span>
-              Full-lot donation <ChevronRight size={12} aria-hidden="true" />{' '}
+              Food donation <ChevronRight size={12} aria-hidden="true" />{' '}
               Coordinated pickup
             </span>
           </div>
@@ -186,9 +186,9 @@
     const preview = previews[selected];
     const role = preview.role;
     const stats = role === 'Donor'
-      ? [['Donations posted', '12', HeartHandshake], ['Available lots', '4', Box], ['Reserved lots', '5', ClipboardList], ['Distributed lots', '3', PackageCheck]]
+      ? [['Donations posted', '12', HeartHandshake], ['Available donations', '4', Box], ['Reserved donations', '5', ClipboardList], ['Distributed donations', '3', PackageCheck]]
       : role === 'Orphanage'
-        ? [['Active requests', '3', ClipboardList], ['Nearby lots shown', '8', Box], ['Incoming deliveries', '2', Truck], ['Received donations', '14', PackageCheck]]
+        ? [['Active requests', '3', ClipboardList], ['Nearby donations shown', '8', Box], ['Incoming deliveries', '2', Truck], ['Received donations', '14', PackageCheck]]
         : [['Nearby tasks', '6', Box], ['Active delivery', '1', Truck], ['Completed deliveries', '18', PackageCheck], ['Assigned device', 'Paired', Radio]];
     const navigation = role === 'Donor'
       ? ['Dashboard', 'Incoming food requests', 'Create donation', 'My donations', 'Delivery tracking', 'Donation history']

@@ -172,7 +172,7 @@ allergens: ['UNKNOWN'], storageHistory: 'Synthetic fixture',           preparedA
       .getByRole('button', { name: 'Pair device', exact: true })
       .click();
     await expect(page.getByText('SIM-BROWSER', { exact: true })).toBeVisible();
-    await page.getByLabel('I verified the donor and lot').check();
+    await page.getByLabel('I verified the donor and food').check();
     await page.getByLabel('I inspected the packaging').check();
     await page.getByLabel('The packaging is intact').check();
     await page

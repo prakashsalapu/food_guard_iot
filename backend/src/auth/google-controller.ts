@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { env } from '../config/env.js';
-import { digest, setRefreshCookie } from './security.js';
+import { digest, setRefreshCookie, REFRESH_COOKIE } from './security.js';
 import { AuthError, type issueSession } from './service.js';
 import {
   completeGoogle,
@@ -55,7 +55,7 @@ export async function exchange(req: Request, res: Response) {
   const { credential } = z
     .strictObject({ credential: z.string().min(1).max(16384) })
     .parse(req.body);
-  const result = await exchangeGoogle(binding(req), credential);
+  const result = await exchangeGoogle(binding(req), credential, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
   if ('session' in result) signedIn(res, result.session);
   else {
     res.cookie(cookieName, req.cookies[cookieName], {
@@ -73,12 +73,12 @@ export async function register(req: Request, res: Response) {
     res,
     await completeGoogle(binding(req), {
       details: onboardingSchema.parse(req.body),
-    }),
+    }, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] }),
   );
 }
 export async function link(req: Request, res: Response) {
   const { password } = z
     .strictObject({ password: z.string().min(1).max(1024) })
     .parse(req.body);
-  signedIn(res, await completeGoogle(binding(req), { password }));
+  signedIn(res, await completeGoogle(binding(req), { password }, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] }));
 }

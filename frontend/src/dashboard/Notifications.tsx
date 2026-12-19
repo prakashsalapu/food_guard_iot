@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { accountClient, apiError, refreshSession } from '../auth/api';
 import { useAuth } from '../auth/store';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
+import { localTime } from '../food/api';
 
 const notification = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
 const inbox = z.object({ data: z.object({ items: z.array(notification), unread: z.number(), nextCursor: z.string().nullable().default(null) }) });
@@ -228,7 +229,7 @@ export function Notifications() {
                 setOpen(false); navigate(path(item, user.role));
               }}>
                 <span className="fg-notification-row-icon"><Bell size={17} /></span>
-                <span className="fg-notification-row-copy"><strong>{title(item.kind)}</strong><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></span>
+                <span className="fg-notification-row-copy"><strong>{title(item.kind)}</strong><time dateTime={item.createdAt}>{localTime(item.createdAt)}</time></span>
                 {!item.readAt && <span className="fg-notification-dot" aria-label="Unread" />}
               </button>
             ))}

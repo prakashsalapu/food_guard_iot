@@ -3,6 +3,15 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import { createSchema, updateSchema, listSchema, decodeCursor } from '../src/donations/schemas.js';
 import { validateFood, assertOwner, publicationDigest } from '../src/donations/service.js';
+
+test('cooked-food declarations cannot exceed the documented refrigerated ceiling', () => {
+  const now = new Date('2026-12-19T10:00:00Z');
+  const food = { category: 'COOKED', unit: 'KG' as const, quantity: '1', preparedAt: now.toISOString(), useBy: new Date(+now + 24 * 3600000).toISOString() };
+  assert.doesNotThrow(() => validateFood(food, now));
+  assert.throws(() => validateFood({ ...food, useBy: new Date(+now + 24 * 3600000 + 1).toISOString() }, now));
+  assert.throws(() => validateFood({ ...food, category: 'PREPARED_MEALS', useBy: new Date(+now + 48 * 3600000).toISOString() }, now));
+  assert.doesNotThrow(() => validateFood({ ...food, category: 'CANNED_FOODS', useBy: new Date(+now + 48 * 3600000).toISOString() }, now));
+});
 import { effectiveStatus } from '../src/donations/repository.js';
 import { inspectImage, MAX_IMAGE_BYTES } from '../src/donations/photos.js';
 import { autocompleteAddress, reverseGeocode } from '../src/donations/geocoding.js';

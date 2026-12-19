@@ -1,6 +1,7 @@
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { FoodCard, FoodDetails } from '../food/FoodDisplay';
 import { DashboardDeliveryTracking } from '../deliveries/DeliverySummary';
+import { InlineSelect } from '../food/DonationForm';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -292,22 +293,7 @@ export function History() {
         description={review ? "Held and overdue assignments remain blocked until safely resolved." : "Review completed, rejected, and cancelled assignments."}
       />
       {!review && (<Card>
-        <label>
-          Delivery status{' '}
-          <select
-            value={status ?? ''}
-            onChange={(e) =>
-              setStatus(terminal.find((s) => s === e.target.value))
-            }
-          >
-            <option value="">All outcomes</option>
-            {terminal.map((s) => (
-              <option key={s} value={s}>
-                {label(s)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <InlineSelect required={false} label="Delivery status" value={status ?? ''} options={[{ value: '', label: 'All outcomes' }, ...terminal.map(value => ({ value, label: label(value) }))]} onChange={value => setStatus(terminal.find(s => s === value))} />
       </Card>)}
       {q.isPending && <Skeleton label="Loading delivery history" />}
       {q.isError && <Failure error={q.error} retry={q.refetch} />}

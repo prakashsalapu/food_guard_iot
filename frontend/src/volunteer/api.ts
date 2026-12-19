@@ -93,7 +93,7 @@ const detail = base.extend({
   risk: z.string().optional(),
   permittedActions: z.array(z.string()),
 });
-const location = pointSchema.extend({
+export const locationSchema = pointSchema.extend({
   id: z.uuid(),
   capturedAt: z.string(),
   accuracyM: z.number(),
@@ -153,7 +153,7 @@ export const deliveryApi = {
   detail: (id: string) => get(path(id), detail),
   alerts: (id: string, cursor?: string) =>
     page(path(id) + '/alerts', alert, { cursor, limit: 12 }),
-  latest: (id: string) => get(path(id) + '/location', location.nullable()),
+  latest: (id: string) => get(path(id) + '/location', locationSchema.nullable()),
   availability: (available: boolean) =>
     accountClient.patch('/volunteers/me/availability', { available }),
   pair: async (id: string, code: string) =>

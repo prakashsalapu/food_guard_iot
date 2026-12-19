@@ -56,7 +56,7 @@ export function DonationEditor() {
     return (
       <Card>
         <h1>Editing unavailable</h1>
-        <p>Only available lots can be edited.</p>
+        <p>Only available donations can be edited.</p>
         <Link to={'/donor/donations/' + id}>View donation</Link>
       </Card>
     );
@@ -213,7 +213,7 @@ function Editor({ initial }: { initial?: Food }) {
       <PageHeader
         eyebrow="Donor workspace"
         title={base ? 'Edit donation' : 'Create donation'}
-        description="Publish one food lot for a nearby organization to request in full."
+        description="Publish a food donation for a nearby organization to request."
       />
       <FormProvider {...form}>
         <form
@@ -249,6 +249,7 @@ function Editor({ initial }: { initial?: Food }) {
                   required
                 />
               </div>
+              {['COOKED', 'PREPARED_MEALS'].includes(form.watch('category')) && <p className="field-hint">Cooked food: use-by must be within 24 hours of preparation. This refrigerated upper limit does not establish safety; storage conditions may require a much shorter interval. <a href="https://sharefood.eatrightindia.gov.in/guidance-for-fresh-cooked-food.html" target="_blank" rel="noopener noreferrer">Food storage guidance</a></p>}
               <fieldset className="food-chip-field">
                 <legend>Food tags</legend>
                 <div className="food-tags">
@@ -259,6 +260,10 @@ function Editor({ initial }: { initial?: Food }) {
                 </div>
                 <p className="field-hint">Donor-declared tags. Allergen safety not verified.</p>
               </fieldset>
+              <div className="form-grid">
+                <Field name="allergens" label="Allergens" hint="Comma-separated allergens. Use UNKNOWN when information is incomplete; use NONE only when confirmed." required maxLength={5050} />
+                <Field name="storageHistory" label="Storage history" hint="Describe storage and temperature handling. Use UNKNOWN if it cannot be verified." required maxLength={5000} />
+              </div>
             </Card>
             <Card className="food-editor-location">
               <h2 className="food-section-title"><span className="food-section-number">02</span><MapPin size={18} aria-hidden="true" />Pickup location</h2>
@@ -342,7 +347,7 @@ function Editor({ initial }: { initial?: Food }) {
   );
 }
 
-function InlineSelect({ label: title, value, options, onChange }: { label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void }) {
+export function InlineSelect({ label: title, value, options, onChange, required = true }: { label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void; required?: boolean }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const id = useId();
@@ -362,7 +367,7 @@ function InlineSelect({ label: title, value, options, onChange }: { label: strin
     else if (open && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); choose(active); }
     else if (open && event.key === 'Tab') setOpen(false);
   }}>
-    <span>{title} <span className="food-required" aria-hidden="true">*</span></span>
+    <span>{title} {required && <span className="food-required" aria-hidden="true">*</span>}</span>
     <button ref={trigger} type="button" className="food-select-trigger" role="combobox" aria-label={title} aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-activedescendant={open ? `${id}-${active}` : undefined} onClick={() => { setActive(Math.max(0, options.findIndex((option) => option.value === value))); setOpen(!open); }}>
       {options.find((option) => option.value === value)?.label ?? label(value)}<ChevronDown size={16} className={open ? 'is-open' : ''} aria-hidden="true" />
     </button>

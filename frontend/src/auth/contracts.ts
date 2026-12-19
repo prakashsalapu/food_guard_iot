@@ -88,7 +88,8 @@ export const profileSchema = z.object({
   ),
 });
 export const sessionsSchema = z.array(
-  z.object({ id: z.uuid(), expiresAt: z.iso.datetime() }),
+  z.object({ id: z.uuid(), expiresAt: z.iso.datetime(), current: z.boolean().default(false),
+    userAgent: z.string().nullish(), createdAt: z.iso.datetime().nullish(), lastActivityAt: z.iso.datetime().nullish() }),
 );
 export type User = z.infer<typeof userSchema>;
 export type SessionResult = z.infer<typeof sessionResultSchema>;

@@ -19,13 +19,18 @@ export async function eligibleActor(tx: Tx, principal: Principal, roles: Princip
   if (!session || session.user_id !== principal.id || session.revoked_at || session.consumed_at || session.expires_at <= new Date())
     throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
 }
-export function validateFood(input: Pick<DonationInput, 'quantity' | 'unit' | 'preparedAt' | 'useBy'>, now = new Date()) {
+export function validateFood(input: Pick<DonationInput, 'quantity' | 'unit' | 'preparedAt' | 'useBy'> & { category?: string }, now = new Date()) {
   if (input.unit === 'SERVING' && !Number.isInteger(Number(input.quantity)))
     throw new AuthError(400, 'VALIDATION_ERROR', 'Servings must be whole numbers.');
   const prepared = new Date(input.preparedAt); const expiry = new Date(input.useBy);
   if (!Number.isFinite(+prepared) || !Number.isFinite(+expiry) || prepared > now || expiry <= prepared)
     throw new AuthError(400, 'VALIDATION_ERROR', 'Invalid preparation or use-by time.');
   if (expiry <= now) throw new AuthError(409, 'EXPIRED', 'Declared use-by time has passed.');
+  // IFSA/FSSAI cooked-food guidance lists 12–24h refrigerated. This is an
+  // absolute ceiling, never a guarantee of safety or proof of refrigeration.
+  // https://sharefood.eatrightindia.gov.in/guidance-for-fresh-cooked-food.html
+  if (['COOKED', 'PREPARED_MEALS'].includes(input.category ?? '') && +expiry - +prepared > 24 * 3600000)
+    throw new AuthError(400, 'VALIDATION_ERROR', 'Cooked food use-by must be within 24 hours of preparation. Storage conditions may require a much shorter interval.');
 }
 export function assertOwner(ownerId: string, principal: Principal) {
   if (ownerId !== principal.id) throw new AuthError(403, 'FORBIDDEN', 'Access denied.');
@@ -140,7 +145,7 @@ export async function updateDonation(principal: Principal, id: string, input: Do
     if (donation.status !== 'AVAILABLE') throw new AuthError(409, 'STATE_CONFLICT', 'Only available donations may be edited.');
     if (donation.version !== input.expectedVersion) throw new AuthError(409, 'VERSION_CONFLICT', 'Donation has changed.');
     await verifyPhoto(tx, input.photoId, principal.id);
-    validateFood({ quantity: input.quantity ?? donation.quantity.toString(), unit: input.unit ?? donation.unit,
+    validateFood({ category: input.category ?? donation.category, quantity: input.quantity ?? donation.quantity.toString(), unit: input.unit ?? donation.unit,
       preparedAt: input.preparedAt ?? donation.prepared_at.toISOString(), useBy: input.useBy ?? donation.use_by.toISOString() });
     // Explicit field projection prevents status, ownership and quantity allocation mass assignment.
     await tx.donation.update({ where: { id }, data: {

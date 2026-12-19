@@ -51,7 +51,7 @@ test('public previews, keyboard tabs, workflow, FAQ and existing auth routes', a
     page.getByRole('tab', { name: 'Orphanage', exact: true }),
   ).toBeFocused();
   await expect(page.getByRole('tabpanel')).toContainText(
-    'Find nearby lots, reserve within capacity and review incoming deliveries.',
+    'Find nearby food, reserve within capacity and review incoming deliveries.',
   );
   await page.getByRole('tab', { name: 'Orphanage', exact: true }).press('End');
   await expect(page.getByRole('tabpanel')).toContainText('Device monitoring');

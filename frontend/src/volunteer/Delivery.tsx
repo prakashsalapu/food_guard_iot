@@ -1,5 +1,5 @@
 import { FoodDetails } from '../food/FoodDisplay';
-import { DeliveryProgress, DeliveryContact, NavigationButtons, DeliveryStageNotice } from '../deliveries/Enhancements';
+import { DeliveryProgress, DeliveryContact, NavigationButtons, DeliveryStageNotice, DeliveryAlert, safetyExplanation } from '../deliveries/Enhancements';
 import { ExpiryCountdown } from '../food/ExpiryCountdown';
 import { useEffect, useRef, useState } from 'react';
 import { contactLinks, navigationLink } from '../deliveries/links';
@@ -207,7 +207,7 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
       <div className="rider-use-by">Use by <time dateTime={d.useBy}>{localTime(d.useBy)}</time> <ExpiryCountdown useBy={d.useBy} /></div>
     </Card>
     {!d.iotRequired && <div className="rider-safety" role="status"><strong>Manual safety check required</strong><span>IoT monitoring is unavailable. Inspect the food and packaging during this supervised delivery.</span></div>}
-    {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.holdReason || 'Safety review and an authorized resolution are required before delivery can resume.'}</span></div>}
+    {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.holdReason ? safetyExplanation(d.holdReason) : 'Safety review and an authorized resolution are required before delivery can resume.'}</span></div>}
     <Card className="rider-progress-card"><div className="rider-section-heading"><div><span className="rider-eyebrow">YOUR JOURNEY</span><h2>Delivery progress</h2></div><strong>{d.status === 'PICKED_UP' ? 'Picked Up' : progress?.label ?? label(d.status)}</strong></div>
       <DeliveryStageNotice delivery={d} />
       {progress ? <ol className="rider-steps" aria-label="Delivery progress">{progress.steps.map((step, index) => <li key={step.id} className={`rider-step is-${step.state}`} aria-current={step.state === 'active' || (step.state === 'blocked' && step.id === progress.phase) ? 'step' : undefined}><span>{step.state === 'completed' ? <Check size={17} aria-hidden="true" /> : index + 1}</span><strong>{step.id === 'HEADING_TO_PICKUP' && step.state === 'completed' ? 'Headed to pickup' : step.label}</strong></li>)}</ol> : <p>Detailed progress unavailable.</p>}
@@ -375,7 +375,7 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
               checked={identity}
               onChange={(e) => setIdentity(e.target.checked)}
             />
-            I verified the donor and lot
+            I verified the donor and food
           </label>
           <label className="volunteer-check">
             <input
@@ -451,7 +451,7 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
               mutation.mutate({ action, ...(reason ? { reason } : {}) });
             }}
           >
-            {action === 'heading' || action === 'transit' ? <p>{action === 'heading' ? 'Confirm you are heading to the donor pickup.' : 'Confirm you are transporting the inspected lot to the recipient.'}</p> : action === 'pickup' ? (
+            {action === 'heading' || action === 'transit' ? <p>{action === 'heading' ? 'Confirm you are heading to the donor pickup.' : 'Confirm you are transporting the inspected food to the recipient.'}</p> : action === 'pickup' ? (
               <p>Start {d.iotRequired ? "monitored" : "manually verified"} custody for {amount(d.quantity, d.unit)}.</p>
             ) : (
               <label>
@@ -513,14 +513,7 @@ function Alerts({ id }: { id: string }) {
       {q.isPending && <Skeleton label="Loading alerts" />}
       {q.isError && <Failure error={q.error} retry={q.refetch} />}
       {alerts?.length === 0 && <p>No alerts recorded.</p>}
-      <ul>
-        {alerts?.map((a) => (
-          <li key={a.id}>
-            {label(a.cause)} · {label(a.severity)} · {label(a.status)} ·{' '}
-            {localTime(a.createdAt)}
-          </li>
-        ))}
-      </ul>
+        {alerts?.map(a => <DeliveryAlert key={a.id} alert={a} />)}
       <More
         more={q.hasNextPage}
         busy={q.isFetchingNextPage}

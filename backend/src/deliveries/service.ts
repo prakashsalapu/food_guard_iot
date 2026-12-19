@@ -282,7 +282,11 @@ export function locations(
       AND captured_at>=COALESCE(${started}::timestamptz,clock_timestamp())
       ${c ? Prisma.sql`AND (captured_at,id)<(${c.createdAt}::timestamptz,${c.id}::uuid)` : Prisma.empty}
       ORDER BY captured_at DESC,id DESC LIMIT ${latest ? 1 : q.limit + 1}`);
-    return latest ? { data: rows[0] ?? null } : paginated(rows, q.limit);
+    // Cursor metadata belongs to history pagination, not the strict public GPS
+    // point contract consumed by donor and volunteer tracking.
+    const point = rows[0];
+    return latest ? { data: point ? { id: point.id, capturedAt: point.capturedAt,
+      accuracyM: point.accuracyM, lat: point.lat, lng: point.lng, stale: point.stale } : null } : paginated(rows, q.limit);
   });
 }
 export function alerts(p: Principal, id: string, q: z.output<typeof paging>) {

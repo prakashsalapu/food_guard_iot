@@ -368,9 +368,10 @@ export const authApi = {
     ),
   sessions: async () =>
     sessionsSchema.parse((await accountClient.get('/me/sessions')).data.data),
+  revokeOtherSessions: () => accountClient.delete('/me/sessions/others'),
   revokeSession: async (id: string) => {
     await accountClient.delete(`/me/sessions/${z.uuid().parse(id)}`);
-    // The API deliberately does not identify the current session: recheck after any revocation.
+    // Recheck in case an explicitly selected session was this browser's session.
     await authApi.currentUser();
   },
   changePassword: async (input: PasswordInput) => {

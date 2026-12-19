@@ -67,7 +67,7 @@ function Action({
   return (
     <>
       <Button
-        variant={reason ? 'secondary' : 'primary'}
+        variant={reason ? 'danger' : 'primary'}
         disabled={disabled || !online || mutation.isPending}
         onClick={() => {
           mutation.reset();
@@ -97,12 +97,13 @@ function Action({
         )}
         {mutation.isError && <Failure error={mutation.error} />}
         <Button
+          variant={reason ? 'danger' : 'primary'}
           disabled={
             disabled || !online || mutation.isPending || (reason && !why.trim())
           }
           onClick={() => mutation.mutate()}
         >
-          {mutation.isPending ? 'Saving…' : 'Confirm ' + title.toLowerCase()}
+          {mutation.isPending ? 'Savingâ€¦' : title === 'Request food' ? 'Confirm food request' : 'Confirm ' + title.toLowerCase()}
         </Button>
       </Dialog>
       {mutation.isError && !open && <Failure error={mutation.error} />}
@@ -128,7 +129,7 @@ function History({ id }: { id: string }) {
               .map((e) => (
                 <li key={e.id}>
                   <strong>
-                    {e.fromState ? label(e.fromState) + ' → ' : ''}
+                    {e.fromState ? label(e.fromState) + ' â†’ ' : ''}
                     {e.toState ? label(e.toState) : 'Event'}
                   </strong>
                   <p>{e.reason}</p>
@@ -206,7 +207,7 @@ function LotActions({
     );
   return available ? (
     <Action
-      title="Request full lot"
+      title="Request food"
       description={
         'Reserve all ' +
         amount(lot.quantity, lot.unit) +
@@ -287,7 +288,7 @@ export function RequestDetails({ role }: { role: Workspace }) {
       r.deliveryStatus,
     );
   return (
-    <>
+    <div className="food-request-details">
       <Link to={'/' + role + '/requests'}>Back to requests</Link>
       <PageHeader
         eyebrow={label(role) + ' workspace'}
@@ -296,26 +297,29 @@ export function RequestDetails({ role }: { role: Workspace }) {
       {delivery.isPending ? <Skeleton label="Loading allocated food" /> : delivery.isError ? <Failure error={delivery.error} retry={delivery.refetch} /> : <FoodDetails food={delivery.data} />}
       <Card>
         <div className="food-row">
-          <h2>{active ? 'Allocated full lot' : 'Food request'}</h2>
+          <h2>{active ? 'Reserved food' : 'Food request'}</h2>
           <StatusBadge status={r.status} />
         </div>
         <dl className="food-facts">
-          <dt>Current lot quantity</dt>
+          <dt>Food quantity</dt>
           <dd>{amount(r.quantity, r.unit)}</dd>
           <dt>Requested</dt>
           <dd>{localTime(r.createdAt)}</dd>
-          <dt>Allocation outcome</dt>
-          <dd>{label(r.deliveryStatus)}</dd>
+          <dt>Request acceptance</dt>
+          <dd><StatusBadge status={r.status} /></dd>
+          <dt>Delivery assignment</dt>
+          <dd><StatusBadge status={delivery.data?.status ?? r.deliveryStatus} /></dd>
         </dl>
-        <Link to={'/' + role + '/deliveries/' + r.deliveryId}>View delivery</Link>
+        <div className="food-actions"><Link className="fg-button fg-button--primary" to={'/' + role + '/deliveries/' + r.deliveryId}>View delivery</Link>
         {(role === 'donor' || active) && (
-          <Link to={'/' + role + '/donations/' + r.donationId}>
+          <Link className="fg-button fg-button--secondary" to={'/' + role + '/donations/' + r.donationId}>
             View donation
           </Link>
         )}
+        </div>
         {role === 'orphanage' &&
           r.status === 'ACCEPTED' &&
-          ['AWAITING_CLAIM', 'ASSIGNED'].includes(r.deliveryStatus) && (
+          ['AWAITING_CLAIM', 'ASSIGNED'].includes(delivery.data?.status ?? r.deliveryStatus) && !delivery.isError && (
             <div className="food-actions">
               <Action
                 title="Cancel reservation"
@@ -330,6 +334,6 @@ export function RequestDetails({ role }: { role: Workspace }) {
             </div>
           )}
       </Card>
-    </>
+    </div>
   );
 }

@@ -69,8 +69,8 @@ test('Phase 6C allocation workflow with two authenticated organizations', async 
     await org.goto('/orphanage/nearby');
     await org.getByRole('link', { name: 'Roasted lentil tray', exact: true }).click();
     await expect(org.getByText('Fixture kitchen, north entrance', { exact: true })).toHaveCount(0);
-    await org.getByRole('button', { name: 'Request full lot', exact: true }).click();
-    await org.getByRole('button', { name: 'Confirm request full lot', exact: true }).click();
+    await org.getByRole('button', { name: 'Request food', exact: true }).click();
+    await org.getByRole('button', { name: 'Confirm food request', exact: true }).click();
     await expect(org).toHaveURL(/\/orphanage\/requests\/[0-9a-f-]+$/);
     await org.getByRole('button', { name: 'Cancel reservation', exact: true }).click();
     await org.getByLabel('Reason', { exact: true }).fill('Synthetic reservation withdrawal');

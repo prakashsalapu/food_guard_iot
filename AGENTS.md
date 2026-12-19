@@ -1,5 +1,3 @@
-Update the existing AGENTS.md with the following mandatory execution rules. Do not modify any other file.
-
 ## Strict Scope and Token Efficiency
 
 - Execute only the explicitly requested task.

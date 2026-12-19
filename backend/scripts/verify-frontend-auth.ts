@@ -176,7 +176,8 @@ try {
       "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('RICE_BIRYANI','DEMO-1','{}',true,now())",
     );
   }
-  if (manualSession || crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
+  const donorOverhaul = process.env.FG_TEST_GREP?.includes('Donor overhaul');
+  if (manualSession || donorOverhaul || crossRole || process.env.FG_TEST_GREP?.includes('Phase 7B')) {
     await admin.query(
       "INSERT INTO capacities(orphanage_id,unit,maximum) SELECT id,'SERVING',100 FROM users WHERE email=$1",
       [accounts.ORPHANAGE],
@@ -186,7 +187,7 @@ try {
       [accounts.ORPHANAGE],
     );
   }
-  if (manualSession) {
+  if (manualSession || donorOverhaul) {
     process.env.IOT_REQUIRED = 'false';
     process.env.SUPERVISED_DEMO = 'true';
     await admin.query("UPDATE profiles SET available=true,address=COALESCE(address,'Synthetic test kitchen')");

@@ -15,9 +15,9 @@ export function DeliveryContact({ delivery: d }: { delivery: Delivery }) {
     { name: d.volunteer?.displayName ? `Volunteer: ${d.volunteer.displayName}` : 'Volunteer', phone: role === 'VOLUNTEER' ? undefined : d.volunteerContact },
   ].flatMap(contact => { const links = contactLinks(contact.phone); return links ? [{ ...contact, ...links }] : []; });
   if (!contacts.length) return <section><h3>Delivery contacts</h3><p>Contact numbers are unavailable or sharing has not been enabled.</p></section>;
-  return <section><h3>Delivery contacts</h3><p>Use these contacts only to coordinate this delivery. WhatsApp opens an external service.</p>
-    <button type="button" className="secondary-button" onClick={() => setShow(!show)}>{show ? 'Hide contact options' : 'Show contact options'}</button>
-    {show && contacts.map(contact => <p key={contact.name}>{contact.name}: {contact.phone} <Phone size={14} aria-hidden="true" /> <a className="delivery-contact-action" href={contact.call}>Call</a>{' · '}{contact.whatsapp ? <a className="delivery-contact-action" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a> : <span>WhatsApp requires an international phone number</span>}</p>)}
+  return <section className="delivery-contacts"><div className="delivery-contacts-heading"><h3>Delivery contacts</h3><button type="button" className="secondary-button" aria-expanded={show} onClick={() => setShow(!show)}>{show ? 'Hide contacts' : 'Show contacts'}</button></div>
+    {show && contacts.map(contact => <div className="delivery-contact-row" key={contact.name}><span><strong>{contact.name}</strong><small>{contact.phone}</small></span><div><a className="delivery-contact-action" href={contact.call}><Phone size={14} aria-hidden="true" />Call</a>{contact.whatsapp && <a className="delivery-contact-action" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></div>)}
+    <p className="field-hint">For this delivery only. WhatsApp opens an external service.</p>
   </section>;
 }
 export function NavigationButtons({ delivery: d }: { delivery: Delivery }) {
@@ -41,6 +41,18 @@ export function DeliveryProgress({ delivery }: { delivery: Pick<Delivery, 'progr
       <div><strong>{step.id === 'HEADING_TO_PICKUP' && step.state === 'completed' ? 'Headed to pickup' : step.label}</strong><small>{({ completed: 'Completed', active: 'Active', pending: 'Pending', blocked: 'Blocked' })[step.state]}</small>
         {step.timestamp ? <time dateTime={step.timestamp}>{localTime(step.timestamp)}</time> : <small>{step.state === 'completed' || step.state === 'active' ? 'Recorded time unavailable' : ''}</small>}</div>
     </li>)}</ol>
-    {progress.events.length > 0 && <ul className="delivery-state-events" aria-label="Delivery interruptions and outcomes">{progress.events.map((event, index) => <li key={index}><strong>{({ HOLD: 'On Hold', RESUMED: 'Resumed', CANCELLED: 'Cancelled', REJECTED: 'Rejected' } as Record<string, string>)[event.state] ?? label(event.state)}</strong>{event.timestamp && <time dateTime={event.timestamp}><Clock size={14} aria-hidden="true" /> {localTime(event.timestamp)}</time>}</li>)}</ul>}
+    {progress.events.length > 0 && <details className="delivery-audit"><summary>View interruptions and outcomes ({progress.events.length})</summary><ul className="delivery-state-events" aria-label="Delivery interruptions and outcomes">{progress.events.map((event, index) => <li key={index}><strong>{({ HOLD: 'On Hold', RESUMED: 'Resumed', CANCELLED: 'Cancelled', REJECTED: 'Rejected' } as Record<string, string>)[event.state] ?? label(event.state)}</strong>{event.timestamp && <time dateTime={event.timestamp}><Clock size={14} aria-hidden="true" /> {localTime(event.timestamp)}</time>}</li>)}</ul></details>}
   </section>;
+}
+
+export function safetyExplanation(cause: string) {
+  return ({ EXPIRED: 'The declared use-by time has passed. Do not continue delivery; arrange safe review or disposal.',
+    MONITORING_UNAVAILABLE: 'Food monitoring is unavailable. An authorized safety review is required.',
+    MONITORING_STALE: 'Food monitoring has stopped updating. Restore monitoring before safety review.',
+    MONITORING_DEGRADED: 'Food monitoring is incomplete. Check the device and request safety review.',
+    MONITORING_UNREVIEWED: 'Monitoring has not been evaluated under this delivery’s safety rule.',
+    SPOILAGE: 'Possible spoilage was reported. Stop transport and request a safety review.' } as Record<string, string>)[cause] ?? label(cause);
+}
+export function DeliveryAlert({ alert }: { alert: { cause: string; severity: string; status: string; createdAt: string } }) {
+  return <article className="delivery-alert" data-severity={alert.severity.toLowerCase()}><div><strong>{label(alert.cause)}</strong><span>{label(alert.severity)} · {label(alert.status)}</span></div><p>{safetyExplanation(alert.cause)}</p><time dateTime={alert.createdAt}>{localTime(alert.createdAt)}</time></article>;
 }

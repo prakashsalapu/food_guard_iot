@@ -19,7 +19,7 @@ export const navigation = [
 export const steps = [
   {
     title: 'Donate food',
-    text: 'Publish a surplus lot with its quantity, pickup location, allergens and declared use-by time.',
+    text: 'Publish surplus food with its quantity, pickup location, allergens and declared use-by time.',
     Icon: HandHeart,
     screen: 'A little surplus. A new possibility.',
     detail: 'One donation · One full lot',
@@ -27,7 +27,7 @@ export const steps = [
   },
   {
     title: 'Discover & reserve',
-    text: 'Eligible orphanages find nearby donations and reserve the full lot within their receiving capacity.',
+    text: 'Eligible orphanages find nearby donations and reserve the food within their receiving capacity.',
     Icon: Search,
     screen: 'The right connection, closer to home.',
     detail: 'Nearby discovery · Capacity-aware reservation',
@@ -43,7 +43,7 @@ export const steps = [
   },
   {
     title: 'Collect & transport',
-    text: 'The volunteer pairs a registered device, completes the pickup checklist and transports the full lot.',
+    text: 'The volunteer pairs a registered device, completes the pickup checklist and transports the food.',
     Icon: PackageCheck,
     screen: 'Every handover has a clear next step.',
     detail: 'Device pairing · Recorded pickup checklist',
@@ -62,7 +62,7 @@ export const steps = [
     text: 'The recipient inspects the delivery, then confirms with an OTP when monitoring requirements are met, or records a rejection.',
     Icon: Building2,
     screen: 'A documented outcome. A complete journey.',
-    detail: 'Recipient inspection · Full-lot outcome',
+    detail: 'Recipient inspection · Donation outcome',
     status: 'Delivered or rejected after review',
   },
 ] as const;
@@ -72,12 +72,12 @@ export const previews = [
     role: 'Donor',
     title: 'Give your surplus a next chapter.',
     subtitle:
-      'Manage donations and follow each reserved lot through its journey.',
+      'Manage donations and follow each reserved donation through its journey.',
     label: 'Your donations',
     items: [
-      'Cooked food · Full lot',
-      'Bakery · Full lot',
-      'Produce · Full lot',
+      'Cooked food · Food donation',
+      'Bakery · Food donation',
+      'Produce · Food donation',
     ],
     states: ['Available', 'Reserved', 'In delivery'],
   },
@@ -85,7 +85,7 @@ export const previews = [
     role: 'Orphanage',
     title: 'Discover food. Coordinate with confidence.',
     subtitle:
-      'Find nearby lots, reserve within capacity and review incoming deliveries.',
+      'Find nearby food, reserve within capacity and review incoming deliveries.',
     label: 'Nearby donations',
     items: ['Cooked food · Nearby', 'Bakery · Nearby', 'Produce · Nearby'],
     states: ['Available', 'Available', 'Available'],
@@ -103,7 +103,7 @@ export const previews = [
 export const faqs = [
   [
     'What is FoodGuard?',
-    'FoodGuard coordinates surplus food donations between donors, eligible orphanages and volunteers. It brings discovery, full-lot reservations, delivery tasks and device management into one platform.',
+    'FoodGuard coordinates surplus food donations between donors, eligible orphanages and volunteers. It brings discovery, food reservations, delivery tasks and device management into one platform.',
   ],
   [
     'Who can join the platform?',
@@ -111,7 +111,7 @@ export const faqs = [
   ],
   [
     'Can an organization reserve part of a donation?',
-    'Reservations are for the complete donation lot. Receiving capacity is checked in the same unit as the donation, with servings and kilograms kept separate.',
+    'Reservations are for the complete food donation. Receiving capacity is checked in the same unit as the donation, with servings and kilograms kept separate.',
   ],
   [
     'Is live IoT monitoring available?',

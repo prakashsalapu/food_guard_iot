@@ -1074,3 +1074,13 @@ Ran PHASE6A_TEST_SCHEMA_APPROVED=yes node --env-file=.env.e2e.local --import tsx
 ### Manual isolated login session
 
 Extended the existing verified-development browser runner with an opt-in, one-hour manual session using environment-supplied credentials. Credentials are not persisted in source or logs; password hashes and three requested role accounts exist only in generated schema fg_frontend_verify_1dcb7da31e6b on verified non-production project vywwmvcnctkjmctrzdxl. Manual mode has synthetic shared service points, availability and recipient capacity, fixture-only image transport and existing supervised OTP mode. Frontend localhost:5184 targets isolated API localhost:5084. Backend typecheck passed. Session remains running for manual login; cleanup is scheduled on expiry or graceful termination and is not yet verified. Production accounts and existing 5173 sessions were not changed.
+
+
+### Isolated login repair
+
+Port 5184 was serving VITE_API_URL=localhost:5001/api and port 5084 was offline, causing cross-origin CSRF/login failures against the regular backend. Added npm run dev:isolated and nonsecret .env.isolated with API/socket localhost:5084; restarted only the verified test frontend process. Recreated the one-hour synthetic manual session on verified non-production schema fg_frontend_verify_c825590bd5c5, including short admin@example.invalid. Served API target and actual synthetic logins verified over HTTP; CORS allows precisely localhost:5184. No production credentials/configuration/records modified. Temporary session remains active pending expiry/cleanup.
+
+
+### Food request terminology
+
+Replaced user-facing lot terminology with food/donation wording across role dashboards, discovery, reservation dialog, donation/request details, volunteer instructions and landing previews. Main action is Request food with Confirm food request; full-donation reservation behavior, internal identifiers and API/database contracts remain unchanged. Updated matching existing browser selectors. Frontend typecheck and diff whitespace check passed.

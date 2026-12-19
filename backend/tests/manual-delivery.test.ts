@@ -60,7 +60,9 @@ test('manual monitoring SQL bypasses only hardware gates and retains expiry and 
     assert.equal((await enforceHold(tx, job(), 'trace')).quality, null);
     assert.equal(updates, 0);
     cause = 'EXPIRED'; await enforceHold(tx, job(), 'trace'); assert.equal(updates, 1);
-    cause = null; critical = true; await enforceHold(tx, job(), 'trace'); assert.equal(updates, 2);
+    cause = null; critical = true; const held = job(); await enforceHold(tx, held, 'trace'); assert.equal(updates, 2);
+    await enforceHold(tx, held, 'trace-retry');
+    assert.equal(updates, 2, 'Repeated evaluations must not write duplicate hold transitions');
   } finally { env.IOT_REQUIRED = previous; }
 });
 

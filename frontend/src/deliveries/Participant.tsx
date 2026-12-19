@@ -1,6 +1,6 @@
 import { FoodCard, FoodDetails } from '../food/FoodDisplay';
-import { DeliveryProgress, DeliveryContact, NavigationButtons } from './Enhancements';
-import { RouteEstimate, useRoadRoute } from './roadRoute';
+import { DeliveryProgress, DeliveryContact, DeliveryAlert, safetyExplanation } from './Enhancements';
+import { RouteEstimate, useRoadRoute, useTrackingClock, isFreshLocation } from './roadRoute';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -118,6 +118,7 @@ function DeliveryContent({
   delivery: Delivery;
 }) {
   const custody = ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status);
+  const now = useTrackingClock();
   const gps = useQuery({
     queryKey: keys.location(d.id),
     queryFn: () => deliveryApi.latest(d.id),
@@ -131,6 +132,7 @@ function DeliveryContent({
   const [map, setMap] = useState(true);
   const route = useRoadRoute(d.id, map && d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
   const point = custody && !gps.isError ? gps.data : undefined;
+  const fresh = point && !point.stale && isFreshLocation(point.capturedAt, now);
   const markers: NonNullable<MapProps['markers']> = [];
   if (d.pickupLat !== undefined && d.pickupLng !== undefined)
     markers.push({
@@ -145,13 +147,13 @@ function DeliveryContent({
       color: '#2563a1',
     });
   if (point)
-    markers.push({ point, label: 'Last volunteer location', color: '#a9431f' });
+    markers.push({ point, label: fresh ? 'Volunteer · Live GPS' : 'Volunteer · Stale GPS', color: fresh ? '#047857' : '#a9431f' });
   const incidents = alerts.data?.pages.flatMap((p) => p.data);
   return (
     <div className="volunteer-stack">
       <FoodDetails food={d}>
         {d.mode === 'SIMULATED' && <p role="status">Simulated delivery</p>}
-        {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + d.holdReason : '.'} Safety review and an authorized resolution are required before transport can resume.</p>}
+        {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + safetyExplanation(d.holdReason) : '.'} Safety review and an authorized resolution are required before transport can resume.</p>}
         {d.donationId && role === 'donor' && <Link to={'/donor/donations/' + d.donationId}>View donation and audit history</Link>}
         {d.status === 'AWAITING_CLAIM' && <p>Waiting for a volunteer to claim this delivery.</p>}
         {!d.iotRequired && <p role="status">Manual food safety verification required. Supervised demonstration/testing only.</p>}
@@ -197,13 +199,13 @@ function DeliveryContent({
             {custody && (
               <p>
                 {point
-                  ? 'Volunteer location ' +
+                  ? (fresh ? 'Live GPS · ' : 'Stale GPS · ') +
                     localTime(point.capturedAt) +
                     ` · Accuracy approximately ${Math.round(point.accuracyM)} m` +
-                    (point.stale ? ' · Stale' : '')
+                    (!fresh ? ' · Waiting for a fresh update' : '')
                   : gps.isPending
                     ? 'Loading volunteer location…'
-                    : 'Volunteer location unavailable'}
+                    : 'No shared GPS location yet. The volunteer must enable location sharing for this delivery.'}
               </p>
             )}
             {custody && <Button variant="secondary" disabled={gps.isFetching} onClick={() => void gps.refetch()}>Refresh volunteer location</Button>}
@@ -224,7 +226,6 @@ function DeliveryContent({
             )}
             {route.data && <RouteEstimate route={route.data} />}
             {route.isError && <p role="status">Road route is temporarily unavailable.</p>}
-            <NavigationButtons delivery={d} />
           </Card>
         )}
       </div>
@@ -235,12 +236,7 @@ function DeliveryContent({
           <Failure error={alerts.error} retry={alerts.refetch} />
         )}
         {incidents?.length === 0 && <p>No alerts recorded.</p>}
-        {incidents?.map((a) => (
-          <p key={a.id}>
-            {label(a.cause)} · {label(a.severity)} · {label(a.status)} ·{' '}
-            {localTime(a.createdAt)}
-          </p>
-        ))}
+        {incidents?.map(a => <DeliveryAlert key={a.id} alert={a} />)}
         <More
           more={alerts.hasNextPage}
           busy={alerts.isFetchingNextPage}

@@ -9,7 +9,7 @@ import {
   Skeleton,
 } from '../components/ui/foundation';
 import { apiError } from '../auth/api';
-import { foodApi, refreshFood, type Page } from './api';
+import { foodApi, localTime, refreshFood, type Page } from './api';
 
 export function Failure({
   error,
@@ -91,7 +91,7 @@ export function ConnectionNotice({
     <p role="status">
       Offline or reconnecting.{' '}
       {updated
-        ? 'Last updated ' + new Date(updated).toLocaleString() + '. '
+        ? 'Last updated ' + localTime(new Date(updated).toISOString()) + '. '
         : ''}
       Changes require a connection.
     </p>
