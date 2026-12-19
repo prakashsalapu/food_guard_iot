@@ -1,5 +1,6 @@
 ﻿import { createHmac, randomInt } from 'node:crypto';
 import bcrypt from 'bcrypt';
+import MailComposer from 'nodemailer/lib/mail-composer';
 import { env } from '../config/env.js';
 import { db, type Tx } from './repository.js';
 import { digest, newRefresh } from './security.js';
@@ -18,6 +19,46 @@ function codeDigest(email: string, code: string) {
 async function lock(tx: Tx, email: string) {
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`signup:${email}`}, 0))`;
 }
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+}
+async function verificationMessage(sender: string, email: string, code: string) {
+  const heading = 'Verify your email';
+  const introduction = 'Enter this code to finish creating your FoodGuard account.';
+  const expiry = `This code expires in ${codeLifetime / 60_000} minutes.`;
+  const safety = 'If you didn’t request this code, you can safely ignore this email. Never share your verification code with anyone.';
+  const text = [heading, '', introduction, '', code, '', expiry, '', safety, '', 'FoodGuard · Account security'].join('\n');
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(heading)}</title></head>
+<body style="margin:0;padding:0;background-color:#f3f7f4;font-family:Arial,Helvetica,sans-serif;color:#183c2e;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;background-color:#f3f7f4;">
+    <tr><td align="center" style="padding:32px 16px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate;max-width:560px;background-color:#ffffff;border:1px solid #dce8df;border-radius:16px;">
+        <tr><td style="padding:32px 28px 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>
+            <td style="padding-right:10px;"><img src="https://food-guard-iot.vercel.app/icons/icon-192.png" width="36" height="36" alt="" style="display:block;border:0;border-radius:8px;"></td>
+            <td style="font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:bold;letter-spacing:-0.4px;color:#123c2c;">FoodGuard<span style="color:#69a944;">.</span></td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="padding:36px 28px 0;font-family:Arial,Helvetica,sans-serif;">
+          <h1 style="margin:0 0 14px;font-size:26px;line-height:1.25;letter-spacing:-0.5px;color:#123c2c;">${escapeHtml(heading)}</h1>
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#496458;">${escapeHtml(introduction)}</p>
+        </td></tr>
+        <tr><td style="padding:28px 28px 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate;background-color:#f0f8f1;border:1px solid #d6ead8;border-radius:12px;">
+            <tr><td align="center" style="padding:22px 12px;font-family:Arial,Helvetica,sans-serif;font-size:36px;font-weight:bold;line-height:1.2;letter-spacing:6px;color:#174c33;">${escapeHtml(code)}</td></tr>
+          </table>
+        </td></tr>
+        <tr><td style="padding:16px 28px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#42624f;">${escapeHtml(expiry)}</td></tr>
+        <tr><td style="padding:28px 28px 32px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.65;color:#62766a;">${escapeHtml(safety)}</td></tr>
+        <tr><td style="padding:20px 28px;border-top:1px solid #e8efea;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#7a8e81;">FoodGuard &middot; Account security</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+  return new MailComposer({ from: { name: 'FoodGuard', address: sender }, to: email,
+    subject: 'Your FoodGuard verification code', text, html, textEncoding: 'base64' }).compile().build();
+}
 async function deliver(email: string, code: string) {
   const { GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN } = env;
   if (GMAIL_SENDER?.toLowerCase() !== 'foodguard.iot@gmail.com' || !GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN) throw unavailable();
@@ -30,10 +71,10 @@ async function deliver(email: string, code: string) {
     if (!tokenResponse.ok) throw new Error('OAuth failed');
     const token = await tokenResponse.json() as { access_token?: unknown };
     if (typeof token.access_token !== 'string') throw new Error('Missing token');
-    const message = [`From: ${GMAIL_SENDER}`, `To: ${email}`, 'Subject: Your FoodGuard verification code', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', '', `Your FoodGuard verification code is ${code}. It expires in 10 minutes.`, 'If you did not request this code, you can ignore this email.'].join('\r\n');
+    const message = await verificationMessage(GMAIL_SENDER, email, code);
     const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST', headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ raw: Buffer.from(message).toString('base64url') }), signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ raw: message.toString('base64url') }), signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error('Gmail failed');
   } catch { throw unavailable(); }

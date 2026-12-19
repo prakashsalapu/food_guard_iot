@@ -14,6 +14,15 @@ const { sendCode, verifyCode, setSignupPassword } = await import('../src/auth/si
 const { app } = await import('../src/app.ts');
 const { register, login } = await import('../src/auth/service.ts');
 
+function decodeAlternative(part) {
+  const [headers, ...body] = part.trim().split('\r\n\r\n');
+  const content = body.join('\r\n\r\n').trim();
+  const encoding = headers.match(/Content-Transfer-Encoding:\s*([^\r\n]+)/i)?.[1].toLowerCase();
+  if (encoding === 'base64') return Buffer.from(content.replace(/\s/g, ''), 'base64').toString('utf8');
+  if (encoding === 'quoted-printable') return Buffer.from(content.replace(/=\r\n/g, '').replace(/=([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))), 'latin1').toString('utf8');
+  return content;
+}
+
 test('signup, incorrect code, expiry, resend, one-time proof, login and delivery failure', async () => {
   let row = null, user = null, code = '', fail = false;
   const originalFetch = globalThis.fetch;
@@ -21,7 +30,29 @@ test('signup, incorrect code, expiry, resend, one-time proof, login and delivery
     if (String(url).includes('oauth2.googleapis.com')) return Response.json({ access_token: 'fake' });
     if (fail) return new Response(null, { status: 503 });
     const { raw } = JSON.parse(init.body);
-    code = Buffer.from(raw, 'base64url').toString().match(/code is (\d{6})/)[1];
+    const message = Buffer.from(raw, 'base64url').toString('utf8');
+    assert.match(message, /From: FoodGuard <foodguard\.iot@gmail\.com>/);
+    assert.match(message, /Subject: Your FoodGuard verification code/);
+    assert.match(message, /Content-Type: multipart\/alternative;/i);
+    const boundary = message.match(/boundary="([^"]+)"/i)?.[1];
+    assert.ok(boundary);
+    const parts = message.split(`--${boundary}`).slice(1, -1);
+    assert.equal(parts.length, 2);
+    const plainPart = parts.find(part => /Content-Type: text\/plain;/i.test(part));
+    const htmlPart = parts.find(part => /Content-Type: text\/html;/i.test(part));
+    assert.ok(plainPart && htmlPart);
+    const plain = decodeAlternative(plainPart);
+    const html = decodeAlternative(htmlPart);
+    code = plain.match(/(?:^|\n)(\d{6})(?:\r?\n|$)/)?.[1];
+    assert.ok(code);
+    for (const content of [plain, html]) {
+      assert.ok(content.includes('Verify your email'));
+      assert.ok(content.includes('Enter this code to finish creating your FoodGuard account.'));
+      assert.ok(content.includes('This code expires in 10 minutes.'));
+      assert.ok(content.includes('If you didn’t request this code, you can safely ignore this email. Never share your verification code with anyone.'));
+      assert.ok(content.includes(code));
+    }
+    assert.ok(html.includes(`>${code}</td>`));
     return Response.json({ id: 'fake' });
   };
   const match = where => row && (!where.email || row.email === where.email) && (!where.browser_digest || row.browser_digest === where.browser_digest) && (!where.expires_at || row.expires_at > where.expires_at.gt) && (!where.verified_at || row.verified_at) && (where.password_hash !== null || row.password_hash === null);
