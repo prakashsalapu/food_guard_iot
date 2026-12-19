@@ -13,7 +13,9 @@ for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
 Object.assign(process.env, settings, {
   DOTENV_CONFIG_PATH: '.env.e2e.local', DOTENV_CONFIG_OVERRIDE: 'true',
 });
-const { register, login, updateProfile } = await import('../src/auth/service.js');
+const { login, issueSession, updateProfile } = await import('../src/auth/service.js');
+const { createProfile } = await import('../src/auth/repository.js');
+const bcrypt = (await import('bcrypt')).default;
 const { getPrisma, disconnectDatabase } = await import('../src/database/client.js');
 const accounts = [
   { role: 'DONOR', name: 'Donor Doom E2E', phone: '9000000002', lat: 17.783436, lng: 82.780013 },
@@ -27,10 +29,10 @@ try {
     if (!password) throw new Error(`Missing development password for ${account.role}.`);
     const prior = await getPrisma().user.findUnique({ where: { email } });
     if (prior && prior.role !== account.role) throw new Error('Existing test-account role mismatch.');
-    const result = prior ? await login(email, password) : await register({
-      email, password, role: account.role, displayName: account.name,
-      adultContact: account.phone, policyAccepted: true,
-      servicePoint: { lat: account.lat, lng: account.lng },
+    const result = prior ? await login(email, password) : await getPrisma().$transaction(async tx => {
+      const user = await tx.user.create({ data: { email, password_hash: await bcrypt.hash(password, 12), role: account.role, approval: 'APPROVED', policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
+      await createProfile(tx, user.id, account.name, account.phone, { lat: account.lat, lng: account.lng });
+      return issueSession(user, tx);
     });
     if (!result) throw new Error('Unable to provision development account.');
     const profile = await updateProfile(result.data.user.id, account.role, {

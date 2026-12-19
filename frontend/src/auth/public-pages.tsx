@@ -33,6 +33,7 @@ import {
   homePath,
   loginSchema,
   publicRoleSchema,
+  passwordSchema,
   registrationSchema,
   roleNames,
 } from './contracts';
@@ -140,8 +141,59 @@ const roles = [
   },
 ] as const;
 
+function SignupVerification({ onReady }: { onReady: () => void }) {
+  const [stage, setStage] = useState<'email' | 'code' | 'password'>('email');
+  const [emailValue, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [passwordValue, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [error, setError] = useState(() => { const message = sessionStorage.getItem('foodguard-signup-error') ?? ''; sessionStorage.removeItem('foodguard-signup-error'); return message; });
+  const [busy, setBusy] = useState(false);
+  const [retryAt, setRetryAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  async function send() {
+    const parsed = registrationSchema.shape.email.safeParse(emailValue);
+    if (!parsed.success) { setError('Enter a valid email address.'); return; }
+    setBusy(true); setError('');
+    try { await authApi.sendSignupCode(parsed.data); setEmail(parsed.data); setStage('code'); setRetryAt(Date.now() + 60_000); }
+    catch (e) { setError(apiError(e).message); }
+    finally { setBusy(false); }
+  }
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (stage === 'email') { await send(); return; }
+    setError('');
+    if (stage === 'code' && !/^\d{6}$/.test(code)) { setError('Enter the six-digit code.'); return; }
+    if (stage === 'password') {
+      const parsed = passwordSchema.safeParse(passwordValue);
+      if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Enter a valid password.'); return; }
+      if (passwordValue !== confirmation) { setError('Passwords do not match.'); return; }
+    }
+    setBusy(true);
+    try {
+      if (stage === 'code') { await authApi.verifySignupCode(code); setCode(''); setStage('password'); }
+      else { await authApi.setSignupPassword(passwordValue); setPassword(''); setConfirmation(''); sessionStorage.setItem('foodguard-signup-email', emailValue); onReady(); }
+    } catch (e) { setError(apiError(e).message); }
+    finally { setBusy(false); }
+  }
+  const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
+  return <AuthFrame title="Create your account" description="Verify your email to join FoodGuard.">
+    <form onSubmit={event => void submit(event)}>
+      {stage === 'email' && <div className="form-field"><label>Email address<input type="email" autoComplete="email" required value={emailValue} onChange={event => setEmail(event.target.value)} /></label></div>}
+      {stage === 'code' && <><p>Enter the six-digit code sent to {emailValue}. It expires after 10 minutes.</p><div className="form-field"><label>Verification code<input inputMode="numeric" autoComplete="one-time-code" required value={code} maxLength={6} onChange={event => setCode(event.target.value)} /></label></div><p><button type="button" disabled={busy || remaining > 0} onClick={() => void send()}>{remaining ? `Resend in ${remaining}s` : 'Resend code'}</button></p><button type="button" disabled={busy} onClick={() => { setStage('email'); setCode(''); setError(''); }}>Change email</button></>}
+      {stage === 'password' && <><p>Email verified. Create your password to continue.</p><div className="form-field"><label>Password<input type="password" autoComplete="new-password" required value={passwordValue} onChange={event => setPassword(event.target.value)} /></label></div><div className="form-field"><label>Confirm password<input type="password" autoComplete="new-password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label></div><button type="button" disabled={busy} onClick={() => { setStage('email'); setPassword(''); setConfirmation(''); setError(''); }}>Start again</button></>}
+      {error && <p role="alert">{error}</p>}
+      <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Please wait...'  : stage === 'email' ? 'Send verification code' : stage === 'code' ? 'Verify code' : 'Continue'}</button>
+    </form>
+    <GoogleButton signup />
+    <p className="auth-switch">Already have an account? <Link to="/login">Sign in</Link></p>
+  </AuthFrame>;
+}
+
 export function AccountSelectionPage() {
   const google = readGoogleRoute(useLocation().state);
+  const [verified, setVerified] = useState(() => Boolean(sessionStorage.getItem('foodguard-signup-email')));
   const [params] = useSearchParams();
   const remembered = publicRoleSchema.safeParse(
     params.get('role')?.toUpperCase(),
@@ -150,6 +202,7 @@ export function AccountSelectionPage() {
     RegistrationInput['role'] | undefined
   >(remembered.success ? remembered.data : undefined);
   const navigate = useNavigate();
+  if (!google && !verified) return <SignupVerification onReady={() => setVerified(true)} />;
   return (
     <AuthFrame
       title="Choose your role"
@@ -211,7 +264,7 @@ export function AccountSelectionPage() {
 export function RegistrationPage() {
   const { role: routeRole } = useParams();
   const role = publicRoleSchema.safeParse(routeRole?.toUpperCase());
-  if (!role.success) return <Navigate to="/register" replace />;
+  if (!role.success || !sessionStorage.getItem('foodguard-signup-email')) return <Navigate to="/register" replace />;
   return <RegistrationForm key={role.data} role={role.data} />;
 }
 
@@ -253,15 +306,15 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
   const [duplicate, setDuplicate] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
   const emailCheck = useRef(0);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(1);
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useForm<RegistrationFormInput>({
     resolver: zodResolver(registrationFormSchema),
     defaultValues: {
       role,
-      email: '',
-      password: '',
-      confirmPassword: '',
+      email: sessionStorage.getItem('foodguard-signup-email') ?? '',
+      password: 'verified-password',
+      confirmPassword: 'verified-password',
       displayName: '',
       adultContact: '',
     },
@@ -323,12 +376,12 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
     });
     try {
       const result = await authApi.register(payload);
-      beginPermissionOnboarding(result.user.id); navigate(homePath(result.user), { replace: true });
+      sessionStorage.removeItem('foodguard-signup-email'); beginPermissionOnboarding(result.user.id); navigate(homePath(result.user), { replace: true });
     } catch (error) {
-      if (apiError(error).code === 'EMAIL_EXISTS') {
-        setDuplicate(true);
-        form.setError('email', { type: 'duplicate', message: 'An account with this email already exists.' });
-        setStep(0);
+      if (apiError(error).code === 'VERIFICATION_REQUIRED' || apiError(error).code === 'EMAIL_EXISTS') {
+        sessionStorage.removeItem('foodguard-signup-email');
+        sessionStorage.setItem('foodguard-signup-error', apiError(error).message);
+        navigate('/register', { replace: true });
         return;
       }
       showFormError(form, error, [
@@ -517,7 +570,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
               </div>
               <FormError message={form.formState.errors.root?.message} />
               <div className="auth-step-actions">
-                {step > 0 && (
+                {step > 1 && (
                   <button
                     type="button"
                     className="auth-step-back"

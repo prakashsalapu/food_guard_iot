@@ -395,9 +395,13 @@ export const authApi = {
     const user = useAuth.getState().user;
     if (user) useAuth.setState({ user: { ...user, policyAccepted: true } });
   },
+  sendSignupCode: async (email: string) => { await authTransport.post('/auth/signup/send', { email }, { timeout: 40000 }); },
+  verifySignupCode: async (code: string) => { await authTransport.post('/auth/signup/verify', { code }); },
+  setSignupPassword: async (password: string) => { await authTransport.post('/auth/signup/password', { password }); },
   emailAvailable: async (email: string) => z.object({ available: z.boolean() }).parse((await authTransport.post('/auth/email-availability', { email })).data.data).available,
   register: async (input: RegistrationInput) => cookieLock(async () => {
-    const response = await authTransport.post('/auth/register', registrationSchema.parse(input));
+    const { password: _password, ...details } = registrationSchema.parse(input);
+    const response = await authTransport.post('/auth/register', details);
     const result = sessionResultSchema.parse(response.data.data);
     forget(null, true);
     acceptSession(result);

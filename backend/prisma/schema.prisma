@@ -157,6 +157,22 @@ model GoogleFlow {
   @@map("google_auth_flows")
 }
 
+model SignupVerification {
+  email         String   @id
+  browser_digest String
+  code_digest   String?
+  expires_at    DateTime @db.Timestamptz(6)
+  sent_at       DateTime @db.Timestamptz(6)
+  window_start  DateTime @db.Timestamptz(6)
+  send_count    Int      @default(1)
+  attempts      Int      @default(0)
+  verified_at   DateTime? @db.Timestamptz(6)
+  password_hash String?
+  @@index([expires_at])
+  @@index([browser_digest])
+  @@map("signup_verifications")
+}
+
 model Profile {
   user_id       String                                @id @db.Uuid
   display_name  String

@@ -19,6 +19,8 @@ import { notificationRouter } from './notifications/routes.js';
 export const logger = pino();
 export const app = express();
 app.disable('etag');
+// Render terminates TLS at one trusted reverse proxy.
+if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use(helmet());
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === env.FRONTEND_ORIGIN), credentials: true, exposedHeaders: ['Retry-After', 'X-Request-Id'] }));
 app.use((req, res, next) => {

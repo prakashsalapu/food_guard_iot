@@ -1,0 +1,102 @@
+﻿import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL = 'postgresql://test:test@127.0.0.1:5432/test';
+process.env.JWT_SECRET = 'test-only-signup-secret-at-least-thirty-two-characters';
+process.env.GMAIL_SENDER = 'foodguard.iot@gmail.com';
+process.env.GMAIL_CLIENT_ID = 'client';
+process.env.GMAIL_CLIENT_SECRET = 'secret';
+process.env.GMAIL_REFRESH_TOKEN = 'refresh';
+const { getPrisma, disconnectDatabase } = await import('../src/database/client.ts');
+const { sendCode, verifyCode, setSignupPassword } = await import('../src/auth/signup-verification.ts');
+const { app } = await import('../src/app.ts');
+const { register, login } = await import('../src/auth/service.ts');
+
+test('signup, incorrect code, expiry, resend, one-time proof, login and delivery failure', async () => {
+  let row = null, user = null, code = '', fail = false;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('oauth2.googleapis.com')) return Response.json({ access_token: 'fake' });
+    if (fail) return new Response(null, { status: 503 });
+    const { raw } = JSON.parse(init.body);
+    code = Buffer.from(raw, 'base64url').toString().match(/code is (\d{6})/)[1];
+    return Response.json({ id: 'fake' });
+  };
+  const match = where => row && (!where.email || row.email === where.email) && (!where.browser_digest || row.browser_digest === where.browser_digest) && (!where.expires_at || row.expires_at > where.expires_at.gt) && (!where.verified_at || row.verified_at) && (where.password_hash !== null || row.password_hash === null);
+  const model = {
+    deleteMany: async () => ({ count: 0 }),
+    findUnique: async ({ where }) => match(where) ? { ...row } : null,
+    findFirst: async ({ where }) => match(where) ? { ...row } : null,
+    upsert: async ({ create, update }) => row = row?.email === create.email ? { ...row, ...update } : { ...create },
+    update: async ({ data }) => { const attempts = typeof data.attempts === 'object' ? row.attempts + data.attempts.increment : row.attempts; row = { ...row, ...data, attempts }; return row; },
+    updateMany: async ({ where, data }) => { if (!match(where)) return { count: 0 }; row = { ...row, ...data }; return { count: 1 }; },
+    delete: async () => { row = null; },
+  };
+  const tx = { $queryRaw: async () => [], $executeRaw: async () => 1, signupVerification: model,
+    user: { findFirst: async () => user, create: async ({ data }) => user = { id: randomUUID(), ...data } },
+    session: { create: async ({ data }) => ({ id: randomUUID(), ...data }) } };
+  const client = getPrisma();
+  Object.assign(client, { $transaction: async callback => callback(tx) });
+  Object.assign(client.signupVerification, model);
+  Object.assign(client.user, { findFirst: tx.user.findFirst });
+  const codeError = error => error.code === 'CODE_INVALID';
+  const proofError = error => error.code === 'VERIFICATION_REQUIRED';
+  try {
+    let cookie = await sendCode('new@example.com');
+    assert.notEqual(row.code_digest, code);
+    await assert.rejects(sendCode('new@example.com'), e => e.code === 'RESEND_COOLDOWN');
+    await assert.rejects(verifyCode(cookie, code === '000000' ? '000001' : '000000'), codeError);
+    await assert.rejects(setSignupPassword(cookie, 'password-123'), proofError);
+    await verifyCode(cookie, code);
+    await assert.rejects(verifyCode(cookie, code), codeError);
+    await setSignupPassword(cookie, 'password-123');
+    assert.notEqual(row.password_hash, 'password-123');
+    const details = { email: 'new@example.com', role: 'DONOR', displayName: 'Test User', adultContact: '9876543210', policyAccepted: true, servicePoint: { lat: 12, lng: 77 } };
+    await assert.rejects(register(details, 'invalid'), proofError);
+    const registered = await register(details, cookie);
+    assert.equal(registered.data.user.verified, true);
+    await assert.rejects(register(details, cookie), proofError);
+    assert.equal((await login('new@example.com', 'password-123')).data.user.id, registered.data.user.id);
+    await assert.rejects(login('new@example.com', 'wrong'), e => e.code === 'UNAUTHENTICATED');
+    user = null;
+    cookie = await sendCode('expire@example.com');
+    row.expires_at = new Date(Date.now() - 1);
+    await assert.rejects(verifyCode(cookie, code), codeError);
+    row.sent_at = new Date(Date.now() - 61_000);
+    const oldCookie = cookie;
+    cookie = await sendCode('expire@example.com');
+    await assert.rejects(verifyCode(oldCookie, code), codeError);
+    await verifyCode(cookie, code);
+    cookie = await sendCode('attempts@example.com');
+    for (let i = 0; i < 5; i++) await assert.rejects(verifyCode(cookie, code === '000000' ? '000001' : '000000'), codeError);
+    await assert.rejects(verifyCode(cookie, code), codeError);
+    await sendCode('rate@example.com');
+    for (let i = 0; i < 4; i++) { row.sent_at = new Date(Date.now() - 61_000); await sendCode('rate@example.com'); }
+    row.sent_at = new Date(Date.now() - 61_000);
+    await assert.rejects(sendCode('rate@example.com'), e => e.code === 'RATE_LIMITED');
+    fail = true;
+    await assert.rejects(sendCode('fail@example.com'), e => e.code === 'EMAIL_UNAVAILABLE');
+    assert.equal(row.code_digest, null);
+    fail = false; user = null;
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const address = server.address();
+      const base = `http://127.0.0.1:${address.port}/api/v1/auth`;
+      async function post(path, body, cookie) {
+        const response = await originalFetch(base + path, { method: 'POST', headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
+        return { response, body: await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0] };
+      }
+      const sent = await post('/signup/send', { email: 'http@example.com' });
+      assert.equal(sent.response.status, 200); assert.ok(sent.cookie); assert.ok(!JSON.stringify(sent.body).includes(code));
+      assert.equal((await post('/signup/verify', { code }, sent.cookie)).response.status, 200);
+      assert.equal((await post('/signup/password', { password: 'password-123' }, sent.cookie)).response.status, 200);
+      const details = { email: 'http@example.com', role: 'DONOR', displayName: 'Test User', adultContact: '9876543210', policyAccepted: true, servicePoint: { lat: 12, lng: 77 } };
+      assert.equal((await post('/register', details)).response.status, 403);
+      assert.equal((await post('/register', details, sent.cookie)).response.status, 201);
+      assert.equal((await post('/login', { email: details.email, password: 'password-123' })).response.status, 200);
+    } finally { await new Promise(resolve => server.close(resolve)); }
+  } finally { globalThis.fetch = originalFetch; await disconnectDatabase(); }
+});

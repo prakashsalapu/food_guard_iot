@@ -12,6 +12,7 @@ export const registerSchema = z.strictObject({
   servicePoint: point,
   address: z.string().trim().max(500).optional(),
 });
+export const signupCompletionSchema = registerSchema.omit({ password: true });
 export const loginSchema = z.strictObject({ email, password: z.string() });
 export const profileSchema = z.strictObject({
   displayName: z.string().trim().min(1).max(160).optional(),

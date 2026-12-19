@@ -5,12 +5,14 @@ import { readProfileImage, removeProfileImage, replaceProfileImage } from './pro
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { ZodError, z } from 'zod';
 import { authenticate, requireOperational, requireRole } from './middleware.js';
-import { registerSchema, loginSchema, profileSchema, passwordChangeSchema, email } from './schemas.js';
+import { signupCompletionSchema, loginSchema, profileSchema, passwordChangeSchema, email, password } from './schemas.js';
 import { AuthError, changePassword, getProfile, login, logout, refresh, register, updateProfile } from './service.js';
 import { operationalEligibility } from './eligibility.js';
 import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie } from './security.js';
 import { db, lockSessionFamily } from './repository.js';
 import * as google from './google-controller.js';
+import * as signup from './signup-verification.js';
+import { env } from '../config/env.js';
 import { adminReadRouter } from '../admin/routes.js';
 import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -61,10 +63,40 @@ authRouter.post('/email-availability', availabilityLimiter, wrap(async (req, res
   const existing = await db().user.findFirst({ where: { email: { equals: value, mode: 'insensitive' } }, select: { id: true } });
   res.json({ data: { available: !existing } });
 }));
+const signupCookie = 'fg_signup';
+const signupCookieOptions = { httpOnly: true, secure: env.NODE_ENV === 'production' || env.FRONTEND_ORIGIN.startsWith('https://'), sameSite: env.COOKIE_SAME_SITE, path: '/api/v1/auth' } as const;
+const signupLimitHandler: RequestHandler = (_req, res) => { res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts. Please try again later.', requestId: res.locals.requestId }); };
+const signupSendLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, handler: signupLimitHandler });
+const signupVerifyLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, handler: signupLimitHandler });
+function signupProof(req: Request) {
+  const parsed = z.string().regex(/^[A-Za-z0-9_-]{43}$/).safeParse(req.cookies?.[signupCookie]);
+  if (!parsed.success) throw new AuthError(403, 'VERIFICATION_REQUIRED', 'Verify your email before continuing signup.');
+  return parsed.data;
+}
+authRouter.post('/signup/send', signupSendLimiter, wrap(async (req, res) => {
+  requireOrigin(req);
+  const body = z.strictObject({ email }).parse(req.body);
+  const cookie = await signup.sendCode(body.email);
+  res.cookie(signupCookie, cookie, { ...signupCookieOptions, maxAge: 40 * 60_000 });
+  res.json({ data: { sent: true } });
+}));
+authRouter.post('/signup/verify', signupVerifyLimiter, wrap(async (req, res) => {
+  requireOrigin(req);
+  const { code } = z.strictObject({ code: z.string().regex(/^\d{6}$/) }).parse(req.body);
+  await signup.verifyCode(signupProof(req), code);
+  res.json({ data: { verified: true } });
+}));
+authRouter.post('/signup/password', signupVerifyLimiter, wrap(async (req, res) => {
+  requireOrigin(req);
+  const input = z.strictObject({ password }).parse(req.body);
+  await signup.setSignupPassword(signupProof(req), input.password);
+  res.json({ data: { ready: true } });
+}));
 authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
   requireOrigin(req);
-  const input = registerSchema.parse(req.body);
-  const result = await register(input, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
+  const input = signupCompletionSchema.parse(req.body);
+  const result = await register(input, signupProof(req), { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
+  res.clearCookie(signupCookie, signupCookieOptions);
   setRefreshCookie(res, result.token);
   res.status(201).json({ data: result.data });
 }));

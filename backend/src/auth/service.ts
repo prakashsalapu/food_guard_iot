@@ -4,7 +4,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import { db, createProfile, readProfile, profilePoint, lockSessionFamily, type Tx } from './repository.js';
 import { csrfFor, digest, newRefresh, refreshLifetimeMs, signAccess } from './security.js';
 import type { z } from 'zod';
-import type { registerSchema, profileSchema } from './schemas.js';
+import type { signupCompletionSchema, profileSchema } from './schemas.js';
+import { consumeVerification } from './signup-verification.js';
 import { operationalEligibility } from './eligibility.js';
 import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
 
@@ -16,13 +17,12 @@ export const publicUser = (user: { id: string; role: string; approval: string; v
   ({ policyAccepted: user.role === 'ADMIN' || !!user.policy_accepted_at, id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null,
     operational: operationalEligibility({ role: user.role, approval: user.approval, verified: user.verified_at !== null }) });
 export type SessionContext = { userAgent?: string; previousToken?: string };
-export async function register(input: z.output<typeof registerSchema>, context: SessionContext = {}) {
-  const existing = await db().user.findFirst({ where: { email: { equals: input.email, mode: 'insensitive' } }, select: { id: true } });
-  if (existing) throw new AuthError(409, 'EMAIL_EXISTS', 'An account with this email already exists.');
-  const passwordHash = await bcrypt.hash(input.password, 12);
+export async function register(input: z.output<typeof signupCompletionSchema>, proof: string, context: SessionContext = {}) {
   try {
     return await db().$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { email: input.email, password_hash: passwordHash, role: input.role, approval: 'APPROVED', policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
+      const verified = await consumeVerification(tx, proof);
+      if (verified.email !== input.email) throw new AuthError(403, 'VERIFICATION_REQUIRED', 'This signup no longer matches the verified email. Start again.');
+      const user = await tx.user.create({ data: { email: verified.email, password_hash: verified.passwordHash, verified_at: verified.verifiedAt, role: input.role, approval: 'APPROVED', policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
       await createProfile(tx, user.id, input.displayName, input.adultContact, input.servicePoint, input.address);
       return issueSession(user, tx, context);
     });

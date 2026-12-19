@@ -113,12 +113,12 @@ test('HTTP rejects unauthorized access, invalid registration and excessive login
       body: JSON.stringify({ name: 'Test Donor', email: 'testdonor@example.com', password: 'DevOnly@12345', role: 'DONOR' }) });
     assert.equal(sample.status, 400);
     const sampleBody = await sample.json() as { details: Array<{ field: string; message: string }> };
-    assert.deepEqual(new Set(sampleBody.details.map((issue) => issue.field)), new Set(['name', 'displayName', 'adultContact', 'servicePoint', 'policyAccepted']));
+    assert.deepEqual(new Set(sampleBody.details.map((issue) => issue.field)), new Set(['name', 'password', 'displayName', 'adultContact', 'servicePoint', 'policyAccepted']));
     assert.equal(JSON.stringify(sampleBody).includes('DevOnly@12345'), false);
-    const validRegistration = { email: 'new@example.org', password: 'secure password', role: 'DONOR', displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
+    const validRegistration = { email: 'new@example.org', policyAccepted: true, role: 'DONOR', displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } };
     for (const [body, field] of [
       [{ ...validRegistration, email: 'invalid-email' }, 'email'],
-      [{ ...validRegistration, password: 'short' }, 'password'],
+      [{ ...validRegistration, password: 'unexpected' }, 'password'],
       [{ ...validRegistration, servicePoint: { lat: 91, lng: 77 } }, 'servicePoint.lat'],
       [{ ...validRegistration, role: 'UNKNOWN' }, 'role'],
       [{ email: 'new@example.org', password: 'secure password', role: 'DONOR' }, 'displayName'],
