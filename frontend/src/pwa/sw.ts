@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { initializeApp } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
+import { claimNotification, isFreshNotification, isLiveNotification, readSoundPreference } from './notification-state';
 
 declare const __FIREBASE_CONFIG__: Record<string, string>;
 const worker = self as unknown as ServiceWorkerGlobalScope;
@@ -42,27 +43,20 @@ if (Object.values(__FIREBASE_CONFIG__).every(Boolean)) {
   onBackgroundMessage(getMessaging(initializeApp(__FIREBASE_CONFIG__)), async payload => {
     const id = payload.data?.eventId;
     if (!id) return;
-    // IndexedDB records event IDs only, never tokens, notification bodies or account data.
-    const first = await new Promise<boolean>((resolve, reject) => {
-      const request = indexedDB.open('foodguard-push-events', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('seen', { keyPath: 'id' });
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const tx = db.transaction('seen', 'readwrite');
-        const store = tx.objectStore('seen');
-        const prior = store.get(id);
-        let fresh = false;
-        prior.onsuccess = () => { fresh = !prior.result; if (fresh) store.put({ id, at: Date.now() }); };
-        const cursor = store.openCursor();
-        cursor.onsuccess = () => { const item = cursor.result; if (item) { if (item.value.at < Date.now() - 7 * 86400000) item.delete(); item.continue(); } };
-        tx.oncomplete = () => { db.close(); resolve(fresh); };
-        tx.onerror = () => { db.close(); reject(tx.error); };
-      };
-    });
-    if (first) await worker.registration.showNotification('FoodGuard update', {
+    // Legacy payloads remain visible, but cannot make a sound without freshness metadata.
+    const event = isLiveNotification(payload.data) ? payload.data : { eventId: id, ownerId: 'legacy', createdAt: new Date(0).toISOString() };
+    let first = true;
+    let sound = false;
+    try {
+      const claim = await claimNotification(event, true);
+      first = claim.display;
+      sound = claim.sound && isFreshNotification(event) && await readSoundPreference() === true;
+    } catch { /* Preserve visible notifications but fail quiet if storage is blocked. */ }
+    if (first) await worker.registration.showNotification(event.severity === 'CRITICAL' ? 'FoodGuard food safety alert' : 'FoodGuard update', {
       body: 'Open FoodGuard to view your update.', icon: '/icons/icon-192.png?v=foodguard-20261219', badge: '/icons/icon-192.png?v=foodguard-20261219',
-      tag: id, data: { path: payload.data?.path },
+      // null permits the platform's default sound and respects its silent/DND settings.
+      silent: sound ? null : true,
+      tag: `${event.ownerId}:${id}`, data: { path: payload.data?.path },
     });
   });
 }

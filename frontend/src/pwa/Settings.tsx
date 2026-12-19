@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { accountClient } from '../auth/api';
 import { disablePush, enablePush, pushConfigured, pushOptedIn } from './push';
 import { requestLocation } from './PermissionOnboarding';
+import { notificationSoundEnabled, setNotificationSound, unlockNotificationAudio } from './notification-sound';
 
 interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
 let prompt: InstallPrompt | null = null;
@@ -12,6 +13,13 @@ export function AppSettings({ section }: { section: 'notifications' | 'privacy' 
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(() => pushOptedIn());
+  const [soundEnabled, setSoundEnabled] = useState(notificationSoundEnabled);
+  useEffect(() => {
+    const update = () => setSoundEnabled(notificationSoundEnabled());
+    window.addEventListener('storage', update);
+    window.addEventListener('foodguard-notification-sound-change', update);
+    return () => { window.removeEventListener('storage', update); window.removeEventListener('foodguard-notification-sound-change', update); };
+  }, []);
   const [locationStatus, setLocationStatus] = useState('Checking');
   const [notificationStatus, setNotificationStatus] = useState('Checking');
   const [permissionRevision, setPermissionRevision] = useState(0);
@@ -48,6 +56,12 @@ export function AppSettings({ section }: { section: 'notifications' | 'privacy' 
     {available ? <button className="secondary-button" onClick={async () => { if (prompt) { await prompt.prompt(); await prompt.userChoice; prompt = null; setAvailable(false); } }}>Install FoodGuard</button>
       : <p>Install FoodGuard from your browser menu. On iPhone or iPad, use Safari: Share → Add to Home Screen. Availability depends on your browser.</p>}
 <label className="fg-settings-row"><span><strong>Push notifications on this device</strong><br />Browser permission: {notificationStatus}. {notificationStatus === 'denied' && 'Change this in your browser settings.'}</span><input className="fg-settings-switch" type="checkbox" role="switch" checked={pushEnabled && notificationStatus === 'granted'} disabled={busy || !pushConfigured || notificationStatus === 'Unsupported' || (notificationStatus === 'denied' && !pushEnabled)} onChange={event => void push(event.target.checked)} /></label>
+    <label className="fg-settings-row"><span><strong>Notification sound</strong><br />Play a short chime for new updates and a warning for critical food safety alerts while FoodGuard is open. Background sounds follow your device settings. Allow browser notifications to hear sounds.</span><input className="fg-settings-switch" type="checkbox" role="switch" checked={soundEnabled} disabled={busy} onChange={event => {
+      const value = event.target.checked;
+      if (value) unlockNotificationAudio(true);
+      setBusy(true);
+      void setNotificationSound(value).then(() => { setSoundEnabled(value); setMessage(value ? 'Notification sound enabled on this device.' : 'Notification sound disabled on this device.'); }).catch(() => setMessage('Unable to save notification sound. Please try again.')).finally(() => setBusy(false));
+    }} /></label>
     {!pushConfigured && <p>Push notifications are not configured. Your notification inbox remains available.</p>}
     </>}
     {section === 'privacy' && <div className="fg-settings-row"><span><strong>Location on this device</strong><br />Browser permission: {locationStatus}. {locationStatus === 'denied' || locationStatus === 'granted' ? 'Change access in your browser or device settings.' : locationStatus === 'Unknown' ? 'This browser cannot report its permission state.' : 'Enable location for nearby results and delivery tracking.'}</span><button className="secondary-button" disabled={busy || locationStatus === 'Checking' || locationStatus === 'Unsupported' || locationStatus === 'denied' || locationStatus === 'granted'} onClick={async () => { setBusy(true); try { setMessage(await requestLocation()); } finally { setBusy(false); setPermissionRevision(value => value + 1); } }}>{busy ? 'Checking location…' : locationStatus === 'granted' ? 'Location allowed' : 'Allow location'}</button></div>}

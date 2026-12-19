@@ -11,6 +11,8 @@ import { AppErrorBoundary } from './auth/StartupScreen';
 import './index.css';
 import { registerWorker } from './pwa/push';
 import { OfflineNotice } from './pwa/Settings';
+import { installNotificationAudio } from './pwa/notification-sound';
+installNotificationAudio();
 void registerWorker()?.catch(() => {});
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

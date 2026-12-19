@@ -22,7 +22,7 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
     try {
       const device = await db.pushToken.findUnique({ where: { id: row.destination }, include: { owner: true } });
       const payload = row.payload as { notificationId: string };
-      const notification = await db.notification.findUnique({ where: { id: payload.notificationId } });
+      const notification = await db.notification.findUnique({ where: { id: payload.notificationId }, include: { event: { select: { timestamp: true, to_state: true, from_state: true } } } });
       let eligible = !!device && !!notification && device.owner_id === notification.owner_id && operationalEligibility({ role: device.owner.role, approval: device.owner.approval, verified: !!device.owner.verified_at });
       if (eligible && notification && device) {
         if (notification.kind === 'DONATION_AVAILABLE') {
@@ -50,9 +50,13 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
       }
       if (eligible && device && notification) {
         const send = dependencies.send ?? ((message: TokenMessage) => getMessaging(getApps()[0] ?? initializeApp({ credential: applicationDefault() })).send(message));
+        const critical = notification.event.to_state === 'HOLD' && notification.event.from_state !== 'HOLD';
         await send({ token: revealToken(device.protected_token, env.JWT_SECRET),
-          data: { eventId: notification.id, path: notificationPath(notification.kind, notification.resource_id, device.owner.role) },
-          webpush: { headers: { TTL: '3600', Urgency: 'normal' } } });
+          data: { eventId: notification.event_id, notificationId: notification.id, ownerId: notification.owner_id,
+            createdAt: notification.event.timestamp.toISOString(), severity: critical ? 'CRITICAL' : 'NORMAL',
+            path: notificationPath(notification.kind, notification.resource_id, device.owner.role) },
+          // Keep data-only messages: the worker owns display and sound preference handling.
+          webpush: { headers: { TTL: '3600', Urgency: critical ? 'high' : 'normal' } } });
       }
       await db.outbox.update({ where: { id: row.id }, data: { sent_at: new Date(), lease_until: null, last_error: null } });
     } catch (error) {

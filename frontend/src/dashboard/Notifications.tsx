@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { accountClient, apiError, refreshSession } from '../auth/api';
 import { useAuth } from '../auth/store';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
+import { soundForNotification } from '../pwa/notification-sound';
 
 export const notificationSchema = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
 const inbox = z.object({ data: z.object({ items: z.array(notificationSchema), unread: z.number(), nextCursor: z.string().nullable().default(null) }) });
@@ -97,12 +98,17 @@ export function Notifications() {
   useEffect(() => { socketAuthRetries.current = 0; }, [userId]);
   useEffect(() => {
     if (!userId || !pushConfigured) return;
+    const listeningSince = Date.now();
     let stopped = false;
     let unsubscribe = () => {};
     const refresh = () => { void cache.invalidateQueries({ predicate: q => q.queryKey[0] === 'private' && workflowQueries.has(String(q.queryKey[1]).toLowerCase()) }); };
     const sync = () => { if ('Notification' in window && Notification.permission === 'granted') void enablePush(false).catch(() => {}); };
     sync();
-    void listenPush(refresh).then(stop => { if (stopped) stop(); else unsubscribe = stop; }).catch(() => {});
+    void listenPush(payload => {
+      if (stopped || useAuth.getState().user?.id !== userId) return;
+      refresh();
+      void soundForNotification(payload.data, userId, listeningSince, () => !stopped && useAuth.getState().user?.id === userId);
+    }).then(stop => { if (stopped) stop(); else unsubscribe = stop; }).catch(() => {});
     window.addEventListener('focus', sync);
     return () => { stopped = true; unsubscribe(); window.removeEventListener('focus', sync); };
   }, [userId, cache]);
@@ -174,6 +180,7 @@ export function Notifications() {
     const socket = io(socketOrigin, { path: '/api/socket.io', auth: (callback) => callback({ accessToken: useAuth.getState().accessToken }),
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     let connectedToken = useAuth.getState().accessToken;
+    let connectedAt = Date.now();
     let refreshing: Promise<void> | undefined;
     let refreshAgain = false;
     let recoverAll = false;
@@ -210,9 +217,10 @@ export function Notifications() {
       }
       refresh(event?.deliveryId);
     };
-    socket.on('connect', () => { connectedToken = useAuth.getState().accessToken; socketAuthRetries.current = 0; refresh(); });
-    socket.on('notification-created', deliveryEvent);
-    socket.on('donation-updated', deliveryEvent);
+    const sound = (event: unknown) => void soundForNotification(event, userId, connectedAt, () => !disposed && useAuth.getState().user?.id === userId);
+    socket.on('connect', () => { connectedAt = Date.now(); connectedToken = useAuth.getState().accessToken; socketAuthRetries.current = 0; refresh(); });
+    socket.on('notification-created', event => { deliveryEvent(event); sound(event); });
+    socket.on('donation-updated', event => { deliveryEvent(event); sound(event); });
     // Socket.IO does not automatically reconnect after middleware rejection or
     // an explicit server disconnect (for example after access-token expiry).
     let retry: number | undefined;
@@ -234,7 +242,7 @@ export function Notifications() {
     socket.on('connect_error', error => { if (error.message === 'UNAUTHENTICATED') authenticateAgain(); });
     socket.on('disconnect', reason => { if (reason === 'io server disconnect') authenticateAgain(); });
     socket.onAny((eventName, event) => {
-      if (eventName !== 'location-updated' && eventName !== 'notification-created' && event?.deliveryId) deliveryEvent(event);
+      if (eventName !== 'location-updated' && eventName !== 'notification-created' && event?.deliveryId) { deliveryEvent(event); sound(event); }
     });
     socket.on('location-updated', (event: { deliveryId?: string }) => {
       if (!event?.deliveryId) return;

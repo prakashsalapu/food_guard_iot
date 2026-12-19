@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { deleteToken, getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
+import { deleteToken, getMessaging, getToken, isSupported, onMessage, type MessagePayload } from 'firebase/messaging';
 import { accountClient } from '../auth/api';
 
 export const firebaseConfig = {
@@ -66,7 +66,7 @@ export async function disablePush() {
     currentToken = undefined;
   } finally { disabling = false; }
 }
-export async function listenPush(refresh: () => void) {
+export async function listenPush(refresh: (payload: MessagePayload) => void) {
   if (!pushConfigured || !await isSupported()) return () => {};
   return onMessage(await messaging(), refresh);
 }

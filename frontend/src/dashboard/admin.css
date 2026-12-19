@@ -52,8 +52,8 @@
 .fg-admin-filters .food-select-trigger, .fg-admin-filters input { min-height:44px; }
 .fg-admin-confirm .fg-button--danger, .fg-admin-user-table .fg-button--danger { display:inline-flex; align-items:center; justify-content:center; gap:7px; color:white; background:#dc2626; border-color:#dc2626; }
 .fg-admin-confirm .fg-button--danger:hover:not(:disabled), .fg-admin-user-table .fg-button--danger:hover:not(:disabled) { background:#b91c1c; border-color:#b91c1c; }
-.fg-admin-user-identity { min-width:0; }
-.fg-admin-user-identity a { overflow-wrap:anywhere; }
+.fg-admin-user-identity { display:flex; align-items:center; gap:10px; min-width:0; }
+.fg-admin-user-identity a { min-width:0; overflow-wrap:anywhere; }
 .fg-admin-user-identity .fg-avatar { flex:none; }
 .fg-admin-pagination button { min-height:44px; }
 .fg-admin-detail { grid-template-columns:minmax(0,12rem) minmax(0,1fr); }

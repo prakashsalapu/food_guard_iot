@@ -40,7 +40,6 @@ export const navigation: Record<Role, NavigationItem[]> = {
     item('Deliveries', 'deliveries', Truck, 'Follow delivery lifecycle and custody.'),
     item('Notifications', 'notifications', Gauge, 'View your administrative inbox.'),
     item('Monitoring and alerts', 'monitoring', CircleAlert, 'Telemetry and incident monitoring will be available with IoT integration.'),
-    item('Settings', 'settings', Users, 'Review account settings and profile.'),
     item(
       'IoT devices',
       'devices',

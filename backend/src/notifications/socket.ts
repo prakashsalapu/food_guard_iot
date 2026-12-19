@@ -88,7 +88,7 @@ export function startRealtime(server: HttpServer) {
         const rows = await getPrisma().notification.findMany({
           where: { owner_id: { in: owners }, created_at: { gt: since, lte: end } },
           orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-          select: { id: true, owner_id: true, event_id: true, created_at: true },
+          select: { id: true, owner_id: true, event_id: true, created_at: true, event: { select: { timestamp: true, to_state: true, from_state: true } } },
           ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
           take: 500,
         });
@@ -98,7 +98,10 @@ export function startRealtime(server: HttpServer) {
           for (const socketId of room ?? []) {
             const socket = io.sockets.sockets.get(socketId);
             const principal = principals.get(socketId);
-            if (socket && principal?.id === row.owner_id) socket.emit('notification-created', { id: row.id, eventId: row.event_id });
+            if (socket && principal?.id === row.owner_id) socket.emit('notification-created', {
+              id: row.id, notificationId: row.id, eventId: row.event_id, ownerId: row.owner_id,
+              createdAt: row.event.timestamp.toISOString(), severity: row.event.to_state === 'HOLD' && row.event.from_state !== 'HOLD' ? 'CRITICAL' : 'NORMAL',
+            });
             else socket?.disconnect(true);
           }
           seen.set(row.id, +row.created_at);
@@ -116,7 +119,7 @@ export function startRealtime(server: HttpServer) {
     if (dispatching) return;
     dispatching = true;
     try {
-      const rows = await getPrisma().outbox.findMany({ where: { channel: 'SOCKET', sent_at: null, next_attempt_at: { lte: new Date() } }, orderBy: { id: 'asc' }, take: 100 });
+      const rows = await getPrisma().outbox.findMany({ where: { channel: 'SOCKET', sent_at: null, next_attempt_at: { lte: new Date() } }, include: { event: { select: { timestamp: true, to_state: true, from_state: true } } }, orderBy: { id: 'asc' }, take: 100 });
       for (const row of rows) {
         const deliveryId = row.destination.startsWith('delivery:') ? row.destination.slice(9) : null;
         const adminUpdate = row.destination === 'role:ADMIN';
@@ -131,7 +134,8 @@ export function startRealtime(server: HttpServer) {
           if (principal.role !== 'ADMIN' && !recipients.includes(principal.id)) continue;
           const payload = row.payload as Record<string, unknown>;
           const event = typeof payload.type === 'string' ? payload.type : 'delivery-updated';
-          socket.emit(event, { eventId: row.event_id, deliveryId, data: payload });
+          socket.emit(event, { eventId: row.event_id, ownerId: principal.id, createdAt: row.event.timestamp.toISOString(),
+            severity: row.event.to_state === 'HOLD' && row.event.from_state !== 'HOLD' ? 'CRITICAL' : 'NORMAL', deliveryId, data: payload });
         }
         await getPrisma().outbox.updateMany({ where: { id: row.id, sent_at: null }, data: { sent_at: new Date() } });
       }

@@ -38,7 +38,7 @@ test('push leases, current authorization, invalid-token removal and retry isolat
           update: async (value: { data: Record<string, unknown> }) => { updates.push(value); },
         },
         pushToken: { findUnique: async () => device, deleteMany: async () => { deleted++; } },
-        notification: { findUnique: async () => ({ id: 'notification', owner_id: 'donor', kind: 'delivery-updated', resource_id: 'delivery' }) },
+        notification: { findUnique: async () => ({ id: 'notification', event_id: 'event', owner_id: 'donor', kind: 'delivery-updated', resource_id: 'delivery', event: { timestamp: new Date(), from_state: 'PICKED_UP', to_state: 'IN_TRANSIT' } }) },
         delivery: { findUnique: async () => ({ donation: { donor_id: 'donor' }, orphanage_id: 'recipient', volunteer_id: null }) },
       } as unknown as ReturnType<typeof getPrisma>;
       await dispatchPush({ db, send: async message => {

@@ -65,6 +65,7 @@ export function DashboardShell({ user }: { user: User }) {
   const onSettingsRoute =
     location.pathname.startsWith('/account/profile') ||
     location.pathname === '/account/password' ||
+    location.pathname === '/admin/settings' ||
     location.pathname === '/donor/settings';
 
   const title =
