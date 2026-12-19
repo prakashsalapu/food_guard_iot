@@ -1,7 +1,7 @@
 import { FoodCard, FoodDetails } from '../food/FoodDisplay';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { accountClient, apiError } from '../auth/api';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../components/ui/foundation';
@@ -11,6 +11,7 @@ import { ParticipantDetail } from '../deliveries/Participant';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { InlineSelect } from '../food/DonationForm';
 import { label, localTime } from '../food/api';
+import { NotificationGroups, notificationPath, notificationSchema } from './Notifications';
 
 type Kind = 'donations' | 'requests' | 'deliveries';
 type RecordPage = { data: (AdminDonation | AdminRequest | AdminDelivery)[]; total: number; page: number; pages: number };
@@ -48,8 +49,13 @@ function AdministrativeRecordDetail({ kind }: { kind: 'donations' | 'users' | 'd
     </Card>}</>;
 }
 export function AdminNotifications() {
-  const schema = z.object({ data: z.object({ items: z.array(z.object({ id: z.uuid(), kind: z.string(), createdAt: z.string(), readAt: z.string().nullable() })), unread: z.number() }) });
+  const schema = z.object({ data: z.object({ items: z.array(notificationSchema), unread: z.number() }) });
+  const navigate = useNavigate();
+  const cache = useQueryClient();
   const query = useQuery({ queryKey: ['private', 'admin-notifications'], queryFn: async () => schema.parse((await accountClient.get('/notifications')).data) });
-  return <><PageHeader eyebrow="Administrator workspace" title="Notifications" description="Events addressed to your administrator account." /><Card>{query.isPending ? <Skeleton label="Loading notifications" /> : query.isError ? <ErrorState message={apiError(query.error).message} retry={() => query.refetch()} /> : query.data?.data.items.length ? <ul className="fg-record-list">{query.data.data.items.map(item => <li key={item.id}>{item.kind} · {date(item.createdAt)} · {item.readAt ? 'Read' : 'Unread'}</li>)}</ul> : <EmptyState title="No notifications" />}</Card></>;
+  const refresh = () => { void cache.invalidateQueries({ queryKey: ['private', 'admin-notifications'] }); void cache.invalidateQueries({ queryKey: ['private', 'notifications'] }); };
+  const mark = useMutation({ mutationFn: (id: string) => accountClient.patch(`/notifications/${id}`, { read: true }), onSuccess: refresh });
+  const all = useMutation({ mutationFn: () => accountClient.post('/notifications/read-all'), onSuccess: refresh });
+  return <><PageHeader eyebrow="Administrator workspace" title="Notifications" description="Events addressed to your administrator account." /><Card className="fg-notification-page">{query.isPending ? <Skeleton label="Loading notifications" /> : query.isError ? <ErrorState message={apiError(query.error).message} retry={() => query.refetch()} /> : <><div className="fg-notification-toolbar"><span>{query.data?.data.unread ?? 0} unread</span><button type="button" disabled={!query.data?.data.unread || all.isPending || mark.isPending} onClick={() => all.mutate()}>Mark all read</button></div>{(mark.isError || all.isError) && <p role="alert">{apiError(mark.error || all.error).message}</p>}{query.data?.data.items.length ? <NotificationGroups items={query.data.data.items} onOpen={item => { if (!item.readAt) mark.mutate(item.id); navigate(notificationPath(item, 'ADMIN')); }} /> : <EmptyState title="No notifications" />}</>}</Card></>;
 }
 
