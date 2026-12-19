@@ -1879,6 +1879,12 @@
     color: #14532d;
     font-weight: 700;
   }
+
+  .fg-bottom-nav--orphanage .fg-bottom-nav-item {
+    min-width: 0;
+    font-size: clamp(6px, 2.5vw, 10.5px);
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 420px) {

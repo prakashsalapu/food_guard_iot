@@ -49,7 +49,7 @@ export function DashboardShell({ user }: { user: User }) {
   const items = operational ? navigation[user.role] : [];
   const roleBottomLinks = user.role === 'VOLUNTEER'
     ? [{ to: '/volunteer/tasks', label: 'Tasks', icon: ClipboardList }, { to: '/volunteer/delivery', label: 'Delivery', icon: Truck }, { to: '/volunteer/monitoring', label: 'Devices', icon: Radio }]
-    : [{ to: '/orphanage/requests', label: 'Requests', icon: ClipboardList }, { to: '/orphanage/received', label: 'Donations', icon: Box }, { to: '/orphanage/deliveries', label: 'Deliveries', icon: Truck }];
+    : [{ to: '/orphanage/requests', label: 'Requests', icon: ClipboardList }, { to: '/orphanage/nearby', label: 'Discover Food', icon: Search }, { to: '/orphanage/deliveries', label: 'Deliveries', icon: Truck }];
   const profile = useQuery({
     queryKey: ['private', 'profile'],
     queryFn: authApi.profile,
@@ -337,7 +337,7 @@ export function DashboardShell({ user }: { user: User }) {
           </nav>
         )}
         {operational && !isDonor && user.role !== 'ADMIN' && (
-          <nav className="fg-bottom-nav" aria-label="Mobile quick navigation">
+          <nav className={`fg-bottom-nav ${user.role === 'ORPHANAGE' ? 'fg-bottom-nav--orphanage' : ''}`} aria-label="Mobile quick navigation">
             <NavLink to={homePath(user)} end className={({ isActive }) => `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`}><Home size={20} /><span>Home</span></NavLink>
             {roleBottomLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `fg-bottom-nav-item ${isActive ? 'is-active' : ''}`}><Icon size={20} /><span>{label}</span></NavLink>)}
             <NavLink to="/account/profile" className={`fg-bottom-nav-item ${onSettingsRoute ? 'is-active' : ''}`}><Settings size={20} /><span>Profile</span></NavLink>

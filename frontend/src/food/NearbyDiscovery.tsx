@@ -104,7 +104,7 @@ export function NearbyDiscovery({ LotCard }: { LotCard: ComponentType<{ lot: Foo
       <h2>{results.isFetching ? 'Searching nearby' : 'Find food near you'}</h2><p>{results.isFetching ? 'Looking for available donations around your location.' : 'Discover available surplus food from donors around your location.'}</p>
       <Button type="button" className="nearby-discover-button" disabled={results.isFetching} onClick={() => { if (started) void results.refetch(); else setStarted(true); }}><Radar size={18} /> {results.isFetching ? 'Searching…' : 'Discover Nearby Food'}</Button>
     </section> : results.isError ? <Failure error={results.error} retry={() => results.refetch()} /> : <section className="nearby-results"><div className="nearby-results-heading"><div><p className="nearby-eyebrow">YOUR LOCAL COMMUNITY</p><h2>Available nearby</h2><p>{rows.length} {rows.length === 1 ? 'donation' : 'donations'} found</p></div><button type="button" onClick={() => void results.refetch()}><Radar size={16} /> Search again</button></div>
-      {rows.length ? <div className="food-grid">{rows.map(lot => <LotCard key={lot.id} lot={lot} role="orphanage" />)}</div> : <EmptyState title="No matching donations nearby" description="Try adjusting your search or filters, or return later." />}
+      {rows.length ? <div className="food-grid">{rows.map(lot => <LotCard key={lot.id} lot={lot} role="orphanage" />)}</div> : <EmptyState title="No matching donations nearby" description="No food donations available nearby. Check again later." />}
     </section>}
   </div>;
 }
