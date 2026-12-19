@@ -177,22 +177,26 @@ export function VolunteerDashboard() {
         (q, i) =>
           q.isError && <Failure key={i} error={q.error} retry={q.refetch} />,
       )}
-      <div className="fg-dashboard-grid fg-tracking-row">
-        <div className="fg-span-7"><DashboardPanel title="Nearby food requests" icon={Box} subtitle="Available tasks near your service point" to="/volunteer/tasks" linkLabel="Find tasks">
+      <div className="volunteer-dashboard-panels">
+        <div className="volunteer-dashboard-column">
+        <div className="volunteer-dashboard-nearby"><DashboardPanel title="Nearby food requests" icon={Box} subtitle="Available tasks near your service point" to="/volunteer/tasks" linkLabel="Find tasks">
           {tasks.isPending ? <Skeleton label="Loading tasks" /> : tasks.isError ? <Failure error={tasks.error} retry={tasks.refetch} /> : tasks.data.data.length ? <div className="food-grid">{tasks.data.data.slice(0, 4).map(job => <FoodCard key={job.id} food={job} href={'/volunteer/tasks?taskId=' + encodeURIComponent(job.id)} />)}</div> : <EmptyState title="No claimable tasks nearby" description="New opportunities will appear when food is reserved near your service point." />}
         </DashboardPanel></div>
-        <div className="fg-span-5"><DashboardPanel title="Delivery tracking" icon={Truck}>
-          <DashboardDeliveryTracking role="volunteer" />
-        </DashboardPanel></div>
-        <div className="fg-span-5"><DashboardPanel title="Assigned IoT device" to="/volunteer/monitoring" linkLabel="View device">
+        <div className="volunteer-dashboard-device"><DashboardPanel title="Assigned IoT device" to="/volunteer/monitoring" linkLabel="View device">
           {delivery.isPending && current.data?.data.length ? <Skeleton label="Loading device" /> : delivery.isError ? <Failure error={delivery.error} retry={delivery.refetch} /> : delivery.data?.iotRequired === false ? <p role="status">IoT monitoring unavailable. Manual food safety verification required. Supervised demonstration/testing only.</p> : delivery.data?.assignment ? <div className="fg-device-summary"><Radio size={28} /><strong>{delivery.data.assignment.code ?? 'Assigned device'}</strong><span>Assigned {localTime(delivery.data.assignment.startAt)}</span><small>{delivery.data.assignment.mode === 'SIMULATED' ? 'Simulated device' : 'Physical device'} · {delivery.data.assignment.enabled ? 'Enabled' : 'Disabled'}</small></div> : <EmptyState title="No device assigned" description="A device can be paired during an eligible active delivery." />}
         </DashboardPanel></div>
-        <div className="fg-span-7"><DashboardPanel title="Pickup and delivery overview">
+        <div className="volunteer-dashboard-recent"><DashboardPanel title="Recent activity" to="/volunteer/history">
+          {recent.isPending ? <Skeleton label="Loading recent activity" /> : recent.isError ? <Failure error={recent.error} retry={recent.refetch} /> : recent.data.data.length ? <ul className="volunteer-recent-list">{recent.data.data.slice(0, 5).map(job => <li key={job.id}><div><Link to={`/volunteer/history/${job.id}`}>{job.description || label(job.category)}</Link><span>{amount(job.quantity, job.unit)} · {label(job.category)}</span></div><StatusBadge status={job.status} /><Link className="volunteer-recent-action" to={`/volunteer/history/${job.id}`}>View details<span className="sr-only"> for {job.description || label(job.category)}</span></Link></li>)}</ul> : <EmptyState title="No recent activity" description="Delivery outcomes will appear here." />}
+        </DashboardPanel></div>
+        </div>
+        <div className="volunteer-dashboard-column">
+        <div className="volunteer-dashboard-delivery"><DashboardPanel title="Delivery tracking" icon={Truck}>
+          <DashboardDeliveryTracking role="volunteer" />
+        </DashboardPanel></div>
+        <div className="volunteer-dashboard-chart"><DashboardPanel title="Pickup and delivery overview">
           {completed.isPending ? <Skeleton label="Loading delivery chart" /> : completed.isError ? <Failure error={completed.error} retry={completed.refetch} /> : <DeliveryActivityChart data={completed.data.activity} />}
         </DashboardPanel></div>
-        <div className="fg-span-12"><DashboardPanel title="Recent activity" to="/volunteer/history">
-          {recent.isPending ? <Skeleton label="Loading recent activity" /> : recent.isError ? <Failure error={recent.error} retry={recent.refetch} /> : recent.data.data.length ? <div className="food-grid">{recent.data.data.slice(0, 5).map(job => <FoodCard key={job.id} food={job} href={`/volunteer/history/${job.id}`} />)}</div> : <EmptyState title="No recent activity" description="Delivery outcomes will appear here." />}
-        </DashboardPanel></div>
+        </div>
       </div>
     </div>
   );

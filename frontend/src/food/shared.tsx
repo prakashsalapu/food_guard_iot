@@ -16,7 +16,7 @@ export function Failure({
   retry,
 }: {
   error: unknown;
-  retry?: () => void;
+  retry?: () => unknown;
 }) {
   const status = axios.isAxiosError(error) ? error.response?.status : undefined;
   return (

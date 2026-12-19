@@ -1719,20 +1719,37 @@
   .fg-welcome {
     padding: 18px;
     min-height: 164px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
   }
 
   .fg-welcome-copy {
-    max-width: 72%;
-    padding-left: 8px;
+    max-width: 100%;
+    padding-left: 0;
   }
 
   .fg-welcome-food-gallery {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
-    width: 176px;
-    height: 84px;
-    opacity: 0.92;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0.12;
+    pointer-events: none;
+  }
+
+  .fg-welcome-role-image {
+    object-fit: cover;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .fg-welcome--donor .fg-welcome-copy > .fg-button {
+    display: none;
+  }
+
+  .fg-welcome--donor .fg-welcome-copy p {
+    margin-bottom: 0;
   }
 
   .fg-welcome-dish--secondary,
@@ -1844,10 +1861,6 @@
   .fg-welcome-copy {
     max-width: 100%;
   }
-  .fg-welcome-food-gallery {
-    opacity: 0.24;
-    right: 8px;
-  }
   .fg-welcome-art {
     display: block;
     right: -88px;
@@ -1894,6 +1907,7 @@
 
 .fg-content h1[tabindex="-1"]:focus {
   outline: none;
+  box-shadow: none;
 }
 
 .fg-donor-layout .fg-donor-recent { order: 2; }
@@ -1916,8 +1930,8 @@
 .fg-shell { width: 100%; min-width: 0; }
 .fg-shell[class] { display: grid; grid-template-columns: var(--fg-sidebar-width) minmax(0, 1fr); }
 .fg-shell.is-collapsed { --fg-sidebar-width: 74px; }
-.fg-shell .fg-sidebar { width: var(--fg-sidebar-width); box-sizing: border-box; overflow-y: auto; overflow-x: hidden; }
-.fg-shell .fg-workspace, .fg-shell.is-collapsed .fg-workspace { grid-column: 2; width: auto; min-width: 0; margin-left: 0; }
+.fg-shell .fg-sidebar { position: sticky; top: 0; inset-inline-start: auto; grid-column: 1; grid-row: 1; align-self: start; height: 100dvh; width: 100%; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; }
+.fg-shell .fg-workspace, .fg-shell.is-collapsed .fg-workspace { grid-column: 2; grid-row: 1; width: auto; min-width: 0; margin-left: 0; }
 .fg-shell .fg-topbar { width: 100%; box-sizing: border-box; }
 .fg-shell :is(button, .fg-button) { min-height:var(--fg-touch-target); }
 .fg-shell .fg-icon-button { min-width:var(--fg-touch-target); }
@@ -1944,4 +1958,27 @@
   .fg-shell .fg-sidebar { display: none; }
   .fg-shell[class] { grid-template-columns: minmax(0, 1fr); }
   .fg-shell .fg-workspace, .fg-shell.is-collapsed .fg-workspace { grid-column: 1; width: auto; margin-left: 0; }
+}
+
+/* Shared authenticated workspace surfaces. */
+.fg-shell { --fg-surface:#fff; --fg-background:#f5f7f5; --fg-border:#e1e8e2; --fg-radius:12px; --fg-shadow:0 1px 3px rgba(26,57,38,.04); }
+.fg-shell .fg-topbar { background:#fff; border-color:var(--fg-border); }
+.fg-shell .fg-content :is(.fg-card, .fg-panel, .fg-stat, .fg-section-link) { border-color:var(--fg-border); border-radius:12px; box-shadow:var(--fg-shadow); }
+.fg-shell .fg-content :is(.fg-card, .fg-panel, .fg-stat) { background:#fff; }
+.fg-shell .fg-welcome--food { background:#f1f7ed; border-color:#dce9d9; box-shadow:none; }
+.fg-shell .fg-button { border-radius:10px; font-weight:600; }
+.fg-shell .fg-page-header h1 { font-size:clamp(22px, 2vw, 26px); line-height:1.25; }
+.fg-shell .fg-dashboard-page { gap:16px; }
+@media (min-width:768px) {
+  .fg-shell .fg-sidebar { background:#fff; color:#40564a; border-right:1px solid var(--fg-border); box-shadow:none; }
+  .fg-shell .fg-sidebar :is(.fg-sidebar-mandala, .fg-sidebar-art) { display:none; }
+  .fg-shell .fg-sidebar .fg-logo-mark, .fg-shell .fg-sidebar .fg-logo-copy strong { color:#14532d; }
+  .fg-shell .fg-sidebar .fg-logo-copy small { color:#718276; }
+  .fg-shell .fg-sidebar .fg-nav-label { color:#75877b; }
+  .fg-shell .fg-sidebar .fg-nav-item { color:#4c6054; font-weight:500; }
+  .fg-shell .fg-sidebar .fg-nav-item:hover { background:#f2f7f1; }
+  .fg-shell .fg-sidebar .fg-nav-item.is-active { background:#e8f4e8; color:#166534; box-shadow:none; font-weight:650; }
+}
+@media (max-width:767px) {
+  :is(.fg-shell--donor, .fg-shell--role, .fg-shell--admin) .fg-topbar { background:#145b36; border-color:#145b36; }
 }

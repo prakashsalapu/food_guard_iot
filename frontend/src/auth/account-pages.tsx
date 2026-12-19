@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiError, authApi } from './api';
 import { useAuth } from './store';
 import {
@@ -15,6 +15,7 @@ import { queryClient } from '../lib/query-client';
 import {
   Field,
   FormError,
+  MobileNumberField,
   showFormError,
   Submit,
 } from './form';
@@ -23,18 +24,24 @@ import { isOperational } from './contracts';
 import { allDeliveries, dashboardSummaryKey } from '../dashboard/data';
 import { deliveryApi } from '../volunteer/api';
 import { amount, label, localTime, foodApi, foodKeys } from '../food/api';
-import { UserRound, MapPin, ShieldCheck, Activity, Pencil, Bell, Shield, LockKeyhole, LogOut } from 'lucide-react';
+import { ShieldCheck, Activity, Pencil, LogOut, ArrowLeft, Bell, ChevronRight, LockKeyhole, Shield, UserRound } from 'lucide-react';
 import './profile.css';
 import { ProfileAvatar } from './ProfileAvatar';
 import { ProfilePictureEditor } from './ProfilePictureEditor';
 import { AppSettings } from '../pwa/Settings';
 
 const profileKey = ['private', 'profile'] as const;
+const settingsSections = [
+  { name: 'Profile', label: 'My Profile', icon: UserRound },
+  { name: 'Security', label: 'Security', icon: LockKeyhole },
+  { name: 'Notifications', label: 'Notifications', icon: Bell },
+  { name: 'Privacy', label: 'Privacy', icon: Shield },
+] as const;
 function QueryFailure({ error, retry }: { error: unknown; retry: () => void }) {
   return (
     <div role="alert">
       <p>{apiError(error).message}</p>
-      <button className="secondary-button" onClick={retry}>
+      <button type="button" className="secondary-button" onClick={() => retry()}>
         Retry
       </button>
     </div>
@@ -65,32 +72,42 @@ export function ProfilePage() {
   const user = useAuth((state) => state.user)!;
   const loading = useAuth((state) => state.loading);
   const [signOutError, setSignOutError] = useState<string>();
-  const [tab, setTab] = useState<'Profile' | 'Notifications' | 'Privacy' | 'Security'>('Profile');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selected = settingsSections.find(section => section.name.toLowerCase() === searchParams.get('section'));
+  const tab = selected?.name ?? 'Profile';
+  const selectSection = (section?: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (section) next.set('section', section.toLowerCase());
+    else next.delete('section');
+    setSearchParams(next);
+  };
   const profile = useQuery({ queryKey: profileKey, queryFn: authApi.profile });
   const signOut = () => {
     setSignOutError(undefined);
     void authApi.logout().catch((err: unknown) => setSignOutError(apiError(err).message));
   };
-  return <div className="fg-profile-page">
-    <header className="fg-profile-heading"><h1>Settings</h1><p>Manage your profile and account preferences.</p></header>
-    <div className="fg-settings-layout"><nav className="fg-settings-tabs" aria-label="Settings sections">{([{ name: 'Profile', icon: UserRound }, { name: 'Notifications', icon: Bell }, { name: 'Privacy', icon: Shield }, { name: 'Security', icon: LockKeyhole }] as const).map(({ name, icon: Icon }) => <button type="button" key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}><Icon size={18} aria-hidden="true" />{name}</button>)}</nav>
+  return <div className={`fg-profile-page fg-settings-page${selected ? ' has-selection' : ''}`}>
+    <header className="fg-profile-heading"><h1>Account settings</h1></header>
+    <div className="fg-settings-layout"><div className="fg-settings-menu"><div className="fg-settings-mobile-summary">{profile.isPending ? <p role="status">Loading profile…</p> : profile.isError ? <QueryFailure error={profile.error} retry={() => void profile.refetch()} /> : <><ProfileAvatar className="fg-profile-avatar" name={profile.data.displayName} imageUrl={profile.data.imageUrl} /><div><strong>{profile.data.displayName}</strong><span>{roleNames[user.role]}</span></div></>}</div><p className="fg-settings-menu-label">Account</p><nav className="fg-settings-tabs" aria-label="Settings sections">{settingsSections.map(({ name, label: sectionLabel, icon: Icon }) => <button type="button" key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => selectSection(name)}><Icon className="fg-settings-nav-icon" size={19} aria-hidden="true" /><span>{sectionLabel}</span><ChevronRight className="fg-settings-nav-chevron" size={18} aria-hidden="true" /></button>)}</nav><div className="fg-settings-mobile-signout"><button type="button" disabled={loading} onClick={signOut}><LogOut size={19} aria-hidden="true" />{loading ? 'Logging out…' : 'Log out'}</button>{signOutError && <p role="alert" className="error-notice">Log out failed: {signOutError}</p>}</div></div>
+    <div className="fg-settings-mobile-header"><button type="button" onClick={() => selectSection()} aria-label="Back to account settings"><ArrowLeft size={20} aria-hidden="true" /></button><h1>{selected?.label}</h1></div>
     <div className="fg-settings-content">{tab === 'Profile' && (profile.isPending ? <p role="status">Loading profile…</p> : profile.isError ? <QueryFailure error={profile.error} retry={() => void profile.refetch()} /> : <>
+      <h2 className="fg-settings-title">My Profile</h2>
       <section className="account-card fg-profile-hero">
         <ProfileAvatar className="fg-profile-avatar" name={profile.data.displayName} imageUrl={profile.data.imageUrl} />
-        <div className="fg-profile-identity"><div className="fg-profile-name"><h2>{profile.data.displayName}</h2><span>{roleNames[user.role]}</span></div><p><MapPin size={16} />{profile.data.address || 'Address not provided'}</p><p>{profile.data.adultContact}</p></div>
-        <Link className="primary-button fg-profile-edit" to="/account/profile/edit"><Pencil size={16} /> Edit profile</Link>
+        <div className="fg-profile-identity"><div className="fg-profile-name"><h2>{profile.data.displayName}</h2><span>{roleNames[user.role]}</span></div><p>{profile.data.address || 'Address not provided'}</p></div>
+        <Link className="secondary-button fg-profile-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> profile</span></Link>
       </section>
       <div className="fg-profile-grid">
-        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><UserRound size={21} /><h2>{user.role === 'ORPHANAGE' ? 'Organization information' : 'Personal information'}</h2></div><dl className="fg-profile-details"><div><dt>{user.role === 'ORPHANAGE' ? 'Organization name' : 'Display name'}</dt><dd>{profile.data.displayName}</dd></div><div><dt>{user.role === 'ORPHANAGE' ? 'Contact phone' : 'Phone number'}</dt><dd>{profile.data.adultContact}</dd></div><div><dt>Role</dt><dd>{roleNames[user.role]}</dd></div></dl></section>
-        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><MapPin size={21} /><h2>{user.role === 'DONOR' ? 'Pickup location' : user.role === 'VOLUNTEER' ? 'Address & service area' : 'Address & location'}</h2></div><dl className="fg-profile-details"><div><dt>Address</dt><dd>{profile.data.address || 'Not provided'}</dd></div><div><dt>Service point</dt><dd>{profile.data.servicePoint.lat}, {profile.data.servicePoint.lng}</dd></div>{user.role === 'VOLUNTEER' && <div><dt>Availability</dt><dd>{profile.data.available ? 'Available' : 'Unavailable'}</dd></div>}{user.role === 'ORPHANAGE' && <div><dt>Receiving capacity</dt><dd>{profile.data.capacities.length ? profile.data.capacities.map(capacity => <div key={capacity.unit}>{capacity.maximum} {capacity.unit.toLowerCase()} ({capacity.reserved} reserved)</div>) : 'Not configured'}</dd></div>}</dl></section>
-        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><ShieldCheck size={21} /><h2>Account & security</h2></div><dl className="fg-profile-details"><div><dt>Account status</dt><dd>{label(user.approval)}</dd></div>{user.role !== 'ADMIN' && <div><dt>Email verification</dt><dd>{user.verified ? 'Verified' : 'Pending'}</dd></div>}<div><dt>Password</dt><dd><Link to="/account/password">Change password</Link></dd></div>{user.role === 'ADMIN' && <div><dt>Access</dt><dd>Administrator</dd></div>}</dl></section>
+        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'ORPHANAGE' ? 'Organization information' : 'Personal information'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> personal information</span></Link></div><dl className="fg-profile-details"><div><dt>{user.role === 'ORPHANAGE' ? 'Organization name' : 'Display name'}</dt><dd>{profile.data.displayName}</dd></div><div><dt>Role</dt><dd>{roleNames[user.role]}</dd></div><div className="fg-profile-desktop-contact"><dt>Mobile number</dt><dd>{profile.data.adultContact}</dd></div></dl></section>
+        <section className="account-card fg-profile-card fg-profile-mobile-contact"><div className="fg-profile-card-heading"><h2>Contact information</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> contact information</span></Link></div><dl className="fg-profile-details"><div><dt>Mobile number</dt><dd>{profile.data.adultContact}</dd></div></dl></section>
+        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'DONOR' ? 'Pickup location' : user.role === 'VOLUNTEER' ? 'Address & service area' : 'Address & location'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> address</span></Link></div><dl className="fg-profile-details"><div><dt>Address</dt><dd>{profile.data.address || 'Not provided'}</dd></div><div className="fg-profile-coordinates"><dt>Service point</dt><dd>{profile.data.servicePoint.lat}, {profile.data.servicePoint.lng}</dd></div></dl></section>
+        {(user.role === 'VOLUNTEER' || user.role === 'ORPHANAGE') && <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'VOLUNTEER' ? 'Volunteer details' : 'Receiving capacity'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> role details</span></Link></div><dl className="fg-profile-details">{user.role === 'VOLUNTEER' ? <div><dt>Availability</dt><dd>{profile.data.available ? 'Available' : 'Unavailable'}</dd></div> : <div><dt>Capacity</dt><dd>{profile.data.capacities.length ? profile.data.capacities.map(capacity => <div key={capacity.unit}>{capacity.maximum} {capacity.unit.toLowerCase()} ({capacity.reserved} reserved)</div>) : 'Not configured'}</dd></div>}</dl></section>}
         {user.role !== 'ADMIN' && <ProfileActivity role={user.role} enabled={isOperational(user)} />}
-        <section className="account-card fg-profile-card fg-session-card"><div className="fg-profile-card-heading"><LogOut size={21} /><h2>Account session</h2></div><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button fg-session-signout" disabled={loading} onClick={signOut}><LogOut size={17} aria-hidden="true" />{loading ? 'Signing out…' : 'Sign out'}</button>{signOutError && <p role="alert" className="error-notice">Sign out failed: {signOutError}</p>}</section>
       </div>
     </>)}
     {tab === 'Notifications' && <AppSettings section="notifications" />}
     {tab === 'Privacy' && <AppSettings section="privacy" />}
-    {tab === 'Security' && <div className="fg-profile-grid fg-profile-security"><SessionList /><section className="account-card fg-profile-card"><h2>Password</h2><Link to="/account/password">Change password</Link></section></div>}
+    {tab === 'Security' && <><h2 className="fg-settings-title">Security</h2><div className="fg-profile-grid fg-profile-security"><section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><ShieldCheck size={19} aria-hidden="true" /><h2>Account & security</h2></div><dl className="fg-profile-details"><div><dt>Account status</dt><dd>{label(user.approval)}</dd></div>{user.role !== 'ADMIN' && <div><dt>Email verification</dt><dd>{user.verified ? 'Verified' : 'Pending'}</dd></div>}<div><dt>Password</dt><dd><Link to="/account/password">Change password</Link></dd></div>{user.role === 'ADMIN' && <div><dt>Access</dt><dd>Administrator</dd></div>}</dl></section><SessionList /><section className="account-card fg-profile-card fg-session-card"><div className="fg-profile-card-heading"><LogOut size={19} aria-hidden="true" /><h2>Account session</h2></div><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button fg-session-signout" disabled={loading} onClick={signOut}><LogOut size={17} aria-hidden="true" />{loading ? 'Logging out…' : 'Log out'}</button>{signOutError && <p role="alert" className="error-notice">Log out failed: {signOutError}</p>}</section></div></>}
     </div></div>
   </div>;
 }
@@ -163,16 +180,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           maxLength={160}
           required
         />
-        <Field
-          name="adultContact"
-          label="Indian mobile number"
-          type="tel"
-          inputMode="numeric"
-          pattern="(\+91)?[6-9][0-9]{9}"
-          autoComplete="tel"
-          maxLength={13}
-          required
-        />
+        <MobileNumberField name="adultContact" />
         <p className="field-hint">To share your phone number during assigned deliveries, enable contact sharing in Settings &gt; Privacy.</p>
         {user.role === 'DONOR' && <p className="field-hint">This is your default pickup address. Each donation keeps its own pickup address; editing a donation does not update your profile.</p>}
         <Controller control={form.control} name="servicePoint" render={({ field, fieldState }) =>

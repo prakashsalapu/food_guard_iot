@@ -1,4 +1,24 @@
 .auth-policy-consent { margin: 14px 0 12px; }
+.form-field.fg-floating-field { padding-top: 6px; }
+.fg-floating-control { position: relative; }
+.auth-experience .form-field.fg-floating-field .fg-floating-control > label { position: absolute; top: 0; left: 8px; z-index: 1; margin: 0; padding: 0 5px; transform: translateY(-50%); background: #fff; color: #405549; font-size: 10px; font-weight: 600; line-height: 1.2; letter-spacing: .085em; text-transform: uppercase; }
+.auth-experience .form-field.fg-floating-field .fg-floating-control > input { height: 52px; min-height: 52px; border: 1px solid #a7bbb0; border-radius: 12px; background: #fff; font-size: 16px; }
+.auth-experience .form-field.fg-floating-field .fg-floating-control > input:focus { border-color: #15803d; }
+.auth-experience .form-field.fg-floating-field .fg-floating-control > input[aria-invalid='true'] { border-color: #b91c1c; }
+.auth-experience .form-field.fg-floating-field .fg-floating-control:focus-within > label { color: #15803d; }
+.auth-experience .form-field.fg-floating-field .fg-floating-control:has(input[aria-invalid='true']) > label { color: #b91c1c; }
+.form-field.fg-phone-field { min-width: 0; padding-top: 6px; }
+.fg-phone-field .fg-phone-control { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; height: 52px; border: 1px solid #a7bbb0; border-radius: 12px; background: #fff; transition: border-color .16s, box-shadow .16s; }
+.fg-phone-field .fg-phone-control:focus-within { border-color: #15803d; box-shadow: 0 0 0 3px #15803d1c; }
+.fg-phone-field .fg-phone-control.is-invalid { border-color: #b91c1c; }
+.fg-phone-field .fg-phone-control.is-disabled { background: #f2f5f2; opacity: .7; }
+.form-field.fg-phone-field .fg-phone-control > label { position: absolute; top: 0; left: 12px; z-index: 1; margin: 0; padding: 0 5px; transform: translateY(-50%); background: #fff; color: #52665a; font-size: 11px; font-weight: 600; line-height: 1.2; letter-spacing: 0; text-transform: none; }
+.auth-experience .form-field.fg-phone-field .fg-phone-control > label { left: 8px; color: #405549; font-size: 10px; letter-spacing: .085em; text-transform: uppercase; }
+.form-field.fg-phone-field .fg-phone-control:focus-within > label, .auth-experience .form-field.fg-phone-field .fg-phone-control:focus-within > label { color: #15803d; }
+.form-field.fg-phone-field .fg-phone-control.is-invalid > label, .auth-experience .form-field.fg-phone-field .fg-phone-control.is-invalid > label { color: #b91c1c; }
+.fg-phone-prefix { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; margin-left: 13px; padding-right: 11px; border-right: 1px solid #d9e3de; color: #203d2b; font-size: 14px; font-weight: 600; line-height: 24px; }
+.fg-phone-prefix svg { flex: none; border-radius: 2px; box-shadow: 0 0 0 1px #00000012; }
+.form-field.fg-phone-field .fg-phone-control > input, .auth-experience .form-field.fg-phone-field .fg-phone-control > input { flex: 1 1 auto; width: 0; min-width: 0; min-height: 0; height: 100%; padding: 0 12px; border: 0; border-radius: 0 12px 12px 0; outline: 0; background: transparent; box-shadow: none; color: #172b24; font-size: 16px; }
 .auth-policy-consent-label { display: flex; align-items: flex-start; gap: 9px; color: #52665a; font: 400 13px/1.5 Inter, system-ui, sans-serif; cursor: pointer; }
 .auth-policy-consent-label input[type='checkbox'] { appearance: none; flex: 0 0 17px; width: 17px; height: 17px; min-width: 17px; margin: 1px 0 0; padding: 0; border: 1.5px solid #53745f; border-radius: 4px; background: #fff; cursor: pointer; }
 .auth-policy-consent-label input[type='checkbox']:checked { background: #15552f; border-color: #15552f; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3.2 3.2L13 4.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }

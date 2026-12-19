@@ -75,7 +75,6 @@
 @media (max-width:767px) {
   .fg-admin-dashboard .fg-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .fg-admin-dashboard .fg-welcome-copy { max-width:100%; }
-  .fg-admin-dashboard .fg-welcome-food-gallery { display:none; }
   .fg-admin-user-table table, .fg-admin-user-table tbody, .fg-admin-user-table tr, .fg-admin-user-table td { display:block; width:100%; }
   .fg-admin-user-table .fg-table-wrap { overflow:visible; }
   .fg-admin-user-table table { min-width:0; }

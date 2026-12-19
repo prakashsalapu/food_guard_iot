@@ -103,7 +103,7 @@ function Action({
           }
           onClick={() => mutation.mutate()}
         >
-          {mutation.isPending ? 'Savingâ€¦' : title === 'Request food' ? 'Confirm food request' : 'Confirm ' + title.toLowerCase()}
+          {mutation.isPending ? 'Saving\u2026' : title === 'Request food' ? 'Confirm food request' : 'Confirm ' + title.toLowerCase()}
         </Button>
       </Dialog>
       {mutation.isError && !open && <Failure error={mutation.error} />}
@@ -129,7 +129,7 @@ function History({ id }: { id: string }) {
               .map((e) => (
                 <li key={e.id}>
                   <strong>
-                    {e.fromState ? label(e.fromState) + ' â†’ ' : ''}
+                    {e.fromState ? label(e.fromState) + ' \u2192 ' : ''}
                     {e.toState ? label(e.toState) : 'Event'}
                   </strong>
                   <p>{e.reason}</p>
@@ -264,7 +264,9 @@ export function DonationDetails({ role }: { role: Workspace }) {
       {role === 'donor' && (
         <>
           <History id={id} />
-          <Requests role={role} lot={id} />
+          <section className="food-incoming-requests" aria-label="Incoming food requests">
+            <Requests role={role} lot={id} />
+          </section>
         </>
       )}
     </>

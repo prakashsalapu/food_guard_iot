@@ -38,7 +38,7 @@ import {
   roleNames,
 } from './contracts';
 import type { LoginInput, RegistrationInput } from './contracts';
-import { AuthFrame, Field, FormError, showFormError, Submit } from './form';
+import { AuthFrame, Field, FormError, MobileNumberField, showFormError, Submit } from './form';
 import { GoogleButton } from './GoogleButton';
 import { readGoogleRoute } from './google-route';
 import { LocationSelector } from './LocationSelector';
@@ -98,7 +98,7 @@ export function LoginPage() {
             required
           />
           <FormError
-            message={form.formState.errors.root?.message || error || undefined}
+            message={form.formState.isSubmitting ? undefined : form.formState.errors.root?.message || error || undefined}
           />
           <Submit pending={form.formState.isSubmitting}>
             <span>Sign in</span>
@@ -456,6 +456,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                     <Field
                       name="displayName"
                       label="Display name"
+                      floating
                       autoComplete={
                         role === 'VOLUNTEER' ? 'name' : 'organization'
                       }
@@ -472,17 +473,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                       maxLength={160}
                       required
                     />
-                    <Field
-                      name="adultContact"
-                      label="Indian mobile number"
-                      type="tel"
-                      inputMode="numeric"
-                      pattern="(\+91)?[6-9][0-9]{9}"
-                      placeholder="10-digit mobile number"
-                      autoComplete="tel"
-                      maxLength={13}
-                      required
-                    />
+                    <MobileNumberField name="adultContact" />
                   </>
                 )}
                 {step === 2 && <RegistrationLocation />}

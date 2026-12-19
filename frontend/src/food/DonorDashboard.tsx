@@ -132,7 +132,7 @@ export function DonorDashboard() {
             ) : summary.isError ? (
               <ErrorState
                 message="Donation chart unavailable"
-                retry={() => void summary.refetch()}
+                retry={() => summary.refetch()}
               />
             ) : (
               <div className="fg-chart-with-accent">
@@ -172,7 +172,7 @@ export function DonorDashboard() {
             ) : summary.isError ? (
               <ErrorState
                 message="Impact unavailable"
-                retry={() => void summary.refetch()}
+                retry={() => summary.refetch()}
               />
             ) : (
               <div className="fg-impact-card-body">
@@ -221,7 +221,7 @@ export function DonorDashboard() {
           ) : donations.isError ? (
             <ErrorState
               message="Donations unavailable"
-              retry={() => void donations.refetch()}
+              retry={() => donations.refetch()}
             />
           ) : recentRows.length ? (
             <div className="food-grid food-recent-grid">
@@ -249,7 +249,7 @@ export function DonorDashboard() {
           ) : allFood.isError ? (
             <ErrorState
               message="Food types unavailable"
-              retry={() => void allFood.refetch()}
+              retry={() => allFood.refetch()}
             />
           ) : (
             <CategoryAnalytics rows={allFood.data} />
@@ -268,7 +268,7 @@ export function DonorDashboard() {
           ) : summary.isError ? (
             <ErrorState
               message="Totals unavailable"
-              retry={() => void summary.refetch()}
+              retry={() => summary.refetch()}
             />
           ) : totals?.length ? (
             <ul className="fg-record-list">

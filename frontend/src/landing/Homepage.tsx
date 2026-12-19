@@ -97,11 +97,10 @@ function Header() {
           ))}
         </nav>
         <div className="home-nav-actions">
-          <Link className="home-sign-in" to="/login">
-            Sign In
-          </Link>
-          <Link className="home-button home-button-small" to="/register">
-            Get Started <ArrowUpRight size={15} aria-hidden="true" />
+          <Link className="home-sign-in home-desktop-sign-in" to="/login">Sign In</Link>
+          <Link className="home-button home-button-small home-desktop-signup" to="/register">Get Started <ArrowUpRight size={15} aria-hidden="true" /></Link>
+          <Link className="home-button home-button-small home-mobile-sign-in" to="/login">
+            Sign in
           </Link>
         </div>
         <button
@@ -162,15 +161,8 @@ function Header() {
             </a>
           ))}
         </nav>
-        <Link
-          to="/login"
-          onClick={closeMenu}
-          className="home-button home-button-outline"
-        >
-          Sign In
-        </Link>
         <Link to="/register" onClick={closeMenu} className="home-button">
-          Get Started <ArrowRight size={17} />
+          Sign up <ArrowRight size={17} />
         </Link>
       </dialog>
     </header>

@@ -249,7 +249,7 @@ function Editor({ initial }: { initial?: Food }) {
                   required
                 />
               </div>
-              {['COOKED', 'PREPARED_MEALS'].includes(form.watch('category')) && <p className="field-hint">Cooked food: use-by must be within 24 hours of preparation. This refrigerated upper limit does not establish safety; storage conditions may require a much shorter interval. <a href="https://sharefood.eatrightindia.gov.in/guidance-for-fresh-cooked-food.html" target="_blank" rel="noopener noreferrer">Food storage guidance</a></p>}
+              {['COOKED', 'PREPARED_MEALS'].includes(form.watch('category')) && <p className="field-hint food-safety-hint">Cooked food: use-by must be within 24 hours of preparation.</p>}
               <fieldset className="food-chip-field">
                 <legend>Food tags</legend>
                 <div className="food-tags">

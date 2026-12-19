@@ -88,3 +88,137 @@
   .fg-settings-row > button { max-width:100%; white-space:normal; text-align:center; }
   .fg-settings-content .fg-profile-edit { max-width:100%; }
 }
+
+/* Settings share the same quiet surfaces as the workspace. */
+.fg-profile-page { gap:16px; }
+.fg-profile-page > .fg-profile-heading { padding:0; background:transparent; border-radius:0; }
+.fg-profile-heading h1 { color:#183729; font-size:25px; line-height:1.25; }
+.fg-profile-heading p { color:#6a7a70; font-size:13px; }
+.fg-settings-layout { gap:16px; padding:16px; border:1px solid #e1e8e2; border-radius:12px; background:#fff; }
+.fg-settings-tabs { background:#f5f8f5; }
+.fg-settings-tabs button { color:#52665a; font-size:13px; font-weight:600; }
+.fg-settings-tabs button[aria-current] { background:#e8f4e8; color:#166534; box-shadow:none; }
+.fg-content .fg-profile-page .account-card, .fg-content .account-card.fg-profile-page { padding:20px; border-color:#e1e8e2; border-radius:12px; background:#fff; box-shadow:none; }
+.fg-profile-hero { background:#fff !important; }
+.fg-profile-avatar { width:64px; height:64px; border:1px solid #e1e8e2; font-size:21px; }
+.fg-profile-name { display:grid; gap:4px; }
+.fg-profile-name h2 { color:#203a2b; font-size:18px; }
+.fg-profile-name span { width:fit-content; padding:0; background:transparent; color:#617568; font-size:13px; font-weight:500; }
+.fg-profile-identity p { color:#708177; font-size:13px; }
+.fg-profile-page .fg-profile-edit, .fg-profile-section-edit { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:7px 12px; border:1px solid #dbe5dc; border-radius:9px; background:#fff; color:#276143; font-size:13px; font-weight:600; text-decoration:none; }
+.fg-profile-section-edit:hover, .fg-profile-page .fg-profile-edit:hover { background:#f2f8f2; }
+.fg-profile-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+.fg-profile-card-heading { color:#24603d; margin-bottom:14px; }
+.fg-profile-card-heading h2 { color:#203a2b; font-size:16px; }
+.fg-profile-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 24px; }
+.fg-profile-details > div { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; padding:0; border:0; }
+.fg-profile-details dt { color:#718177; font-size:12px; font-weight:500; }
+.fg-profile-details dd { color:#253c2e; font-size:14px; }
+.fg-settings-row { background:#f6f9f6; }
+@media (min-width:768px) {
+  .fg-settings-layout { grid-template-columns:190px minmax(0,1fr); align-items:start; padding:24px; gap:24px; }
+  .fg-settings-tabs { grid-template-columns:minmax(0,1fr); align-content:start; gap:3px; padding:0 16px 0 0; border-right:1px solid #e1e8e2; border-radius:0; background:transparent; }
+  .fg-settings-tabs button { justify-content:flex-start; padding-inline:12px; }
+}
+@media (max-width:599px) {
+  .fg-settings-layout { padding:12px; }
+  .fg-settings-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .fg-content .fg-profile-page .account-card { padding:16px; }
+  .fg-profile-details { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .fg-profile-details > div { grid-template-columns:minmax(0,1fr); gap:4px; padding:0; }
+}
+
+/* Reference settings layout: text navigation and read-only information cards. */
+.fg-settings-layout { align-items:stretch; gap:20px; }
+.fg-settings-tabs { display:flex; flex-direction:column; align-items:stretch; gap:2px; min-width:0; padding:0; border-radius:0; background:transparent; }
+.fg-settings-tabs button { justify-content:flex-start; width:100%; min-width:0; min-height:44px; padding:8px 14px; border:0; border-radius:999px; background:transparent; color:#53655a; font-size:14px; font-weight:500; text-align:left; white-space:normal; }
+.fg-settings-tabs button[aria-current] { background:#eaf4e9; color:#166534; box-shadow:none; }
+.fg-settings-content { gap:14px; }
+.fg-settings-title { margin:0 0 2px; color:#203a2b; font-size:20px; line-height:1.3; font-weight:650; }
+.fg-content .fg-settings-content .account-card { border:1px solid #e1e8e2; border-radius:12px; background:#fff; box-shadow:none; }
+.fg-content .fg-settings-content .fg-profile-hero { position:relative; display:flex; flex-wrap:nowrap; align-items:center; gap:16px; padding-right:100px; }
+.fg-profile-identity { flex:1 1 0; min-width:0; }
+.fg-profile-name h2 { font-size:18px; line-height:1.3; }
+.fg-profile-card-heading { display:flex; flex-wrap:nowrap; align-items:flex-start; gap:8px; }
+.fg-profile-card-heading h2 { flex:1 1 auto; min-width:0; line-height:1.35; }
+.fg-content .fg-profile-page :is(.fg-profile-edit, .fg-profile-section-edit) { flex:none; min-height:44px; padding:7px 13px; border:1px solid #dce5de; border-radius:999px; background:#fff; color:#4e6656; text-decoration:none; font-size:13px; font-weight:500; }
+.fg-content .fg-profile-page .account-card a.fg-profile-section-edit { text-decoration:none; }
+.fg-content .fg-profile-page .fg-profile-edit { position:absolute; top:16px; right:16px; }
+.fg-profile-details { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; }
+.fg-profile-details > div { min-width:0; }
+.fg-profile-details dd { overflow-wrap:anywhere; }
+@media (min-width:768px) {
+  .fg-settings-layout { grid-template-columns:minmax(135px,190px) minmax(0,1fr); gap:24px; padding:24px; }
+  .fg-settings-tabs { align-self:stretch; padding:0 16px 0 0; border-right:1px solid #e1e8e2; }
+}
+@media (max-width:767px) {
+  .fg-settings-layout { grid-template-columns:minmax(0,1fr); gap:16px; padding:0; border:0; background:transparent; }
+  .fg-settings-tabs { padding:4px 0 12px; border-bottom:1px solid #e1e8e2; }
+  .fg-settings-tabs button { width:fit-content; min-width:130px; max-width:100%; }
+  .fg-content .fg-settings-content .account-card { padding:16px; }
+  .fg-content .fg-settings-content .fg-profile-hero { padding-right:88px; gap:10px; }
+  .fg-profile-avatar { width:48px; height:48px; }
+  .fg-profile-name h2 { font-size:16px; }
+  .fg-profile-details { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 12px; }
+}
+
+/* Keep the profile readable when the available content area is narrow. */
+.fg-settings-content, .fg-profile-grid, .fg-profile-card, .fg-profile-identity { min-width:0; }
+.fg-profile-card-heading { align-items:center; }
+.fg-profile-card-heading h2 { overflow-wrap:normal; }
+.fg-profile-details dd { overflow-wrap:anywhere; line-height:1.45; }
+.fg-profile-activity .fg-profile-card-heading a { white-space:nowrap; }
+.fg-settings-tabs button:focus-visible { outline:2px solid #15803d; outline-offset:2px; }
+@media (max-width:420px) {
+  .fg-content .fg-settings-content .fg-profile-hero { display:grid; grid-template-columns:48px minmax(0,1fr); gap:12px; padding:16px; }
+  .fg-content .fg-profile-page .fg-profile-hero .fg-profile-edit { position:static; grid-column:2; grid-row:1; justify-self:end; }
+  .fg-profile-hero .fg-profile-identity { grid-column:1 / -1; }
+  .fg-profile-details { grid-template-columns:minmax(0,1fr); }
+}
+
+/* Mobile settings menu and section pages share the existing account route. */
+.fg-settings-menu { min-width:0; display:flex; flex-direction:column; }
+.fg-settings-menu .fg-settings-tabs { flex:0 0 auto; }
+.fg-settings-mobile-summary, .fg-settings-menu-label, .fg-settings-mobile-header, .fg-settings-nav-icon, .fg-settings-nav-chevron, .fg-profile-mobile-contact, .fg-settings-mobile-signout { display:none; }
+.fg-settings-page > .fg-profile-heading h1 { font-size:21px; line-height:1.3; }
+.fg-settings-page .fg-settings-mobile-signout { display:block; margin-top:8px; }
+.fg-settings-mobile-signout button { position:relative; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 10px; border:0; background:transparent; color:#b42318; font-size:13px; font-weight:600; cursor:pointer; }
+.fg-settings-mobile-signout button::before { content:''; position:absolute; inset:4px 0; border:1px solid #efd2ce; border-radius:8px; pointer-events:none; }
+.fg-settings-mobile-signout button svg { width:16px; height:16px; }
+.fg-settings-mobile-signout button:disabled { opacity:.6; cursor:not-allowed; }
+.fg-settings-mobile-signout .error-notice { margin-top:8px; }
+.fg-settings-page .fg-session-card { display:none; }
+@media (min-width:768px) {
+  .fg-settings-menu { padding-right:16px; border-right:1px solid #e1e8e2; }
+  .fg-settings-menu .fg-settings-tabs { padding-right:0; border-right:0; }
+  .fg-settings-page .fg-settings-mobile-signout { margin-left:14px; }
+}
+@media (max-width:767px) {
+  .fg-settings-page > .fg-profile-heading { display:block; }
+  .fg-settings-page.has-selection > .fg-profile-heading, .fg-settings-page.has-selection .fg-settings-menu { display:none; }
+  .fg-settings-page .fg-settings-content { display:none; }
+  .fg-settings-page.has-selection .fg-settings-content { display:grid; }
+  .fg-settings-page.has-selection .fg-settings-mobile-header { display:flex; align-items:center; gap:8px; min-width:0; }
+  .fg-settings-mobile-header button { display:grid; place-items:center; flex:none; width:44px; min-height:44px; border:0; border-radius:10px; background:transparent; color:#275b3b; cursor:pointer; }
+  .fg-settings-mobile-header h1 { min-width:0; margin:0; color:#203a2b; font-size:20px; line-height:1.3; }
+  .fg-settings-page .fg-settings-mobile-summary { display:flex; align-items:center; gap:12px; padding:14px; border-radius:12px; background:#fff; }
+  .fg-settings-mobile-summary > div { display:grid; gap:4px; min-width:0; }
+  .fg-settings-mobile-summary strong { overflow-wrap:anywhere; color:#203a2b; font-size:15px; }
+  .fg-settings-mobile-summary span:not(.fg-profile-avatar) { color:#718177; font-size:13px; }
+  .fg-settings-page .fg-settings-menu-label { display:block; margin:20px 0 7px 12px; color:#75877b; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
+  .fg-settings-page .fg-settings-tabs { gap:0; padding:0 12px; border:0; border-radius:12px; background:#fff; }
+  .fg-settings-page .fg-settings-tabs button { display:flex; align-items:center; gap:12px; width:100%; min-width:0; min-height:48px; padding:0; border-bottom:1px solid #edf1ed; border-radius:0; background:transparent; color:#344d3d; font-size:14px; font-weight:500; }
+  .fg-settings-page .fg-settings-tabs button:last-child { border-bottom:0; }
+  .fg-settings-page .fg-settings-tabs button:hover { background:transparent; color:#166534; }
+  .fg-settings-page .fg-settings-nav-icon, .fg-settings-page .fg-settings-nav-chevron { display:block; flex:none; color:#668072; }
+  .fg-settings-page .fg-settings-nav-chevron { margin-left:auto; }
+  .fg-settings-page .fg-settings-mobile-signout { margin-left:2px; }
+  .fg-settings-page .fg-settings-content > .fg-settings-title { display:none; }
+  .fg-settings-page .fg-profile-mobile-contact { display:block; }
+  .fg-settings-page :is(.fg-profile-desktop-contact, .fg-profile-coordinates) { display:none; }
+  .fg-settings-page .fg-profile-grid { gap:10px; }
+  .fg-content .fg-settings-page .fg-settings-content .account-card { padding:14px; }
+  .fg-settings-page .fg-profile-card-heading { margin-bottom:10px; }
+  .fg-settings-page .fg-profile-card-heading h2 { font-size:15px; }
+  .fg-settings-page .fg-profile-details { gap:12px; }
+}

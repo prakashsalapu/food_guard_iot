@@ -1,4 +1,4 @@
-﻿import type { ReactNode, HTMLAttributes, ButtonHTMLAttributes } from 'react';
+﻿import { useState, type ReactNode, type HTMLAttributes, type ButtonHTMLAttributes } from 'react';
 import { AlertCircle, Inbox, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 export function Button({
@@ -62,15 +62,19 @@ export function ErrorState({
   retry,
 }: {
   message: string;
-  retry?: () => void;
+  retry?: () => unknown;
 }) {
+  const [retrying, setRetrying] = useState(false);
   return (
     <div role="alert" className="fg-error">
       <AlertCircle size={18} aria-hidden="true" />
       <span>{message}</span>
       {retry && (
-        <Button variant="secondary" onClick={retry}>
-          Retry
+        <Button type="button" variant="secondary" disabled={retrying} onClick={async () => {
+          setRetrying(true);
+          try { await retry(); } catch { /* The original error remains visible. */ } finally { setRetrying(false); }
+        }}>
+          {retrying ? 'Retrying...' : 'Retry'}
         </Button>
       )}
     </div>

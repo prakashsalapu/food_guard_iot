@@ -6,7 +6,7 @@ import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { apiError, googleApi, googleDetails, type GoogleNext } from './api';
-import { AuthFrame, Field, FormError, showFormError, Submit } from './form';
+import { AuthFrame, Field, FormError, MobileNumberField, showFormError, Submit } from './form';
 import { homePath, roleNames, type RegistrationInput } from './contracts';
 import { LocationSelector } from './LocationSelector';
 import { readGoogleRoute } from './google-route';
@@ -153,16 +153,7 @@ function DetailsForm({
           maxLength={160}
           required
         />
-        <Field
-          name="adultContact"
-          label="Phone Number"
-          type="tel"
-          inputMode="numeric"
-          pattern="[0-9]{7,15}"
-          autoComplete="tel"
-          maxLength={15}
-          required
-        />
+        <MobileNumberField name="adultContact" />
         <Controller
           control={form.control}
           name="servicePoint"

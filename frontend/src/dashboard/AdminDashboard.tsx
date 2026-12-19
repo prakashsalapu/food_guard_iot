@@ -20,7 +20,7 @@ export function AdminDashboard() {
     ['Active deliveries', t?.activeDeliveries, Truck, '/admin/deliveries?status=ACTIVE'], ['Completed', t?.completedDeliveries, PackageCheck, '/admin/deliveries?status=DELIVERED'], ['Cancelled or rejected', t?.cancelledOrRejectedDeliveries, UserRoundX, '/admin/deliveries?status=CANCELLED_OR_REJECTED'],
   ] as const;
   return <div className="fg-dashboard-page fg-admin-dashboard"><WelcomeBanner role="ADMIN" action={{ label: 'Manage accounts', to: '/admin/users' }} />
-    {query.isError && <ErrorState message={apiError(query.error).message} retry={() => void query.refetch()} />}
+    {query.isError && <ErrorState message={apiError(query.error).message} retry={() => query.refetch()} />}
     <div className="fg-metric-grid">{cards.map(([label, value, Icon, to]) => <Link className="fg-admin-kpi-link" key={label} to={to} aria-label={`View ${label}`}><StatCard label={label} value={value} icon={Icon} loading={query.isPending} error={query.isError} /><ArrowUpRight className="fg-admin-kpi-arrow" size={17} aria-hidden="true" /></Link>)}</div>
     <DashboardPanel title="Quick actions"><div className="fg-quick-actions"><Link to="/admin/users">Manage users</Link><Link to="/admin/donations">Review donations</Link><Link to="/admin/requests">Review requests</Link><Link to="/admin/deliveries">Track deliveries</Link></div></DashboardPanel>
     <div className="fg-dashboard-columns"><DashboardPanel title="Donation activity" icon={Box} subtitle="Donations by month">{query.isPending ? <Skeleton label="Loading donation activity" /> : data && <CountBarChart data={data.months.map(m => ({ name: m.month, count: m.donations }))} />}</DashboardPanel>

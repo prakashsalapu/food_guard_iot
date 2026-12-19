@@ -352,7 +352,13 @@ export function Requests({
         />
       )}
       {(mode === 'requests' || mode === 'history') && (
-        <div className="delivery-tabs food-status-filters" role="group" aria-label="Request status">{[['', 'All requests'], ['ACCEPTED', 'Accepted'], ['CANCELLED', 'Cancelled']].map(([value, text]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{text}</button>)}</div>
+        role === 'orphanage' && !lot ? (
+          <Card>
+            <InlineSelect required={false} label="Request status" value={status} options={[{ value: '', label: 'All requests' }, { value: 'ACCEPTED', label: 'Accepted' }, { value: 'CANCELLED', label: 'Cancelled' }]} onChange={setStatus} />
+          </Card>
+        ) : (
+          <div className="delivery-tabs food-status-filters" role="group" aria-label="Request status">{[['', 'All requests'], ['ACCEPTED', 'Accepted'], ['CANCELLED', 'Cancelled']].map(([value, text]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{text}</button>)}</div>
+        )
       )}
       {q.isError ? (
         <Failure error={q.error} retry={q.refetch} />

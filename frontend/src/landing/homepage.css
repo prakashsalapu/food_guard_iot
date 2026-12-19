@@ -3261,12 +3261,20 @@
 .foodguard-home :where(.home-header, .home-footer) :where(a, button):focus-visible {
   outline-color: #a3e66f;
 }
+.home-nav-actions .home-mobile-sign-in { display:none; }
+@media (max-width:960px) {
+  .home-nav-actions .home-desktop-sign-in, .home-nav-actions .home-desktop-signup { display:none; }
+  .home-nav-actions .home-mobile-sign-in { position:relative; display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 10px; border:0; background:transparent; color:#fff; font-size:13px; font-weight:600; line-height:1; white-space:nowrap; }
+  .home-nav-actions .home-mobile-sign-in::after { content:''; position:absolute; inset:5px 0; border:1px solid #b7d8bd; border-radius:8px; pointer-events:none; }
+  .home-nav-actions .home-mobile-sign-in:hover { background:transparent; transform:none; box-shadow:none; }
+  .home-nav-actions .home-mobile-sign-in:hover::after { background:#ffffff1a; border-color:#fff; }
+}
 @media (max-width: 640px) {
   .home-container { width: calc(100% - 32px); }
   .home-section { padding-block: 56px; }
   .home-hero-copy h1 { font-size: clamp(36px, 9vw, 54px); letter-spacing: -0.04em; }
   .home-hero-actions { flex-wrap: wrap; gap: 8px 16px; }
-  .home-nav-actions .home-button { min-height: 44px; font-size: 12px; }
+  .home-nav-actions .home-button { min-height: 44px; font-size: 13px; }
   .home-roles-grid { grid-template-columns: 1fr; gap: 12px; }
   .home-role h3 { min-height: 0; }
   .home-role > a { font-size: 13px; }

@@ -8,6 +8,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
+  ArrowLeft,
   Check,
   Phone,
   Droplets,
@@ -60,10 +61,10 @@ export function ActivePage({ device = false }: { device?: boolean }) {
           device={device}
         />
       ) : (
-        <>
+        <Card className="volunteer-no-delivery">
           <EmptyState title="No active delivery" />
-          <Link to="/volunteer/tasks">Browse available tasks</Link>
-        </>
+          <Link className="fg-button fg-button--primary" to="/volunteer/tasks">Browse available tasks</Link>
+        </Card>
       )}
     </>
   );
@@ -74,7 +75,7 @@ export function HistoryPage() {
   return (
     <>
       <PageHeader title="Delivery details" />
-      <Link to="/volunteer/history">Back to delivery history</Link>
+      <Link className="delivery-back-link" to="/volunteer/history"><ArrowLeft size={16} aria-hidden="true" />Back to delivery history</Link>
       {id && (
         <DeliveryContent
           history
@@ -459,7 +460,7 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
                 <textarea required name="reason" maxLength={500} />
               </label>
             )}
-            {mutation.isError && <Failure error={mutation.error} />}
+            {mutation.isError && <div className="delivery-command-error"><Failure error={mutation.error} /><p>Current delivery status: <strong>{d.progress?.label ?? label(d.status)}</strong>. Close this dialog and review the latest delivery details and alerts before trying again.</p></div>}
             <Button
               type="submit"
               disabled={

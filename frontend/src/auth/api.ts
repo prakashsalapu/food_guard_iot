@@ -26,7 +26,7 @@ const root = String(api.defaults.baseURL)
   .replace(/\/v1$/, '');
 export const authTransport = axios.create({
   baseURL: `${root}/v1`,
-  timeout: 10000,
+  timeout: 30000,
   withCredentials: true,
 });
 export const accountClient = axios.create({
@@ -86,7 +86,7 @@ let initializing: Promise<void> | null = null;
 async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 45000);
     let acquired = false;
     try {
       return await navigator.locks.request('foodguard-auth-cookie', { signal: controller.signal }, async () => {
@@ -98,6 +98,16 @@ async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
       if (!acquired) console.warn('[FoodGuard auth] Browser session lock failed before request', {
         reason: error instanceof DOMException && ['AbortError', 'SecurityError', 'NotSupportedError'].includes(error.name) ? error.name : 'other',
       });
+      if (!acquired && error instanceof DOMException && error.name === 'SecurityError') {
+        throw new UnsupportedSessionContext(
+          'Your browser blocked secure session storage. Allow site data for localhost, then reload and try again.',
+        );
+      }
+      if (!acquired && error instanceof DOMException && error.name === 'NotSupportedError') {
+        throw new UnsupportedSessionContext(
+          'Your browser cannot provide secure session locking. Use an up-to-date browser on HTTPS or localhost.',
+        );
+      }
       throw error;
     } finally { clearTimeout(timer); }
   }
@@ -176,7 +186,7 @@ export function refreshSession(): Promise<void> {
 async function bootstrapSession(started: number) {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await authTransport.get('/auth/csrf', { timeout: 5000 });
+      return await authTransport.get('/auth/csrf', { timeout: 10000 });
     } catch (error) {
       const transient = axios.isAxiosError(error) && !axios.isCancel(error) &&
         (!error.response || [408, 500, 502, 503, 504].includes(error.response.status));
