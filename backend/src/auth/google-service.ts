@@ -120,8 +120,8 @@ export async function exchangeGoogle(
       await consume(tx, binding);
       return { session: await issueSession(user, tx, context) };
     }
-    const existing = await tx.user.findUnique({
-      where: { email: identity.email },
+    const existing = await tx.user.findFirst({
+      where: { email: { equals: identity.email, mode: 'insensitive' } },
       select: { id: true, password_hash: true },
     });
     if (existing && !existing.password_hash) throw conflict();
@@ -147,7 +147,7 @@ export async function completeGoogle(binding: FlowBinding, input: Completion, co
         if (!flow.link_user_id) throw conflict();
         user = await eligibleUser(tx, flow.link_user_id);
         if (
-          user.email !== flow.email ||
+          user.email.toLowerCase() !== flow.email.toLowerCase() ||
           !user.password_hash ||
           !(await bcrypt.compare(input.password, user.password_hash))
         )

@@ -5,7 +5,7 @@ import { readProfileImage, removeProfileImage, replaceProfileImage } from './pro
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { ZodError, z } from 'zod';
 import { authenticate, requireOperational, requireRole } from './middleware.js';
-import { registerSchema, loginSchema, profileSchema, passwordChangeSchema } from './schemas.js';
+import { registerSchema, loginSchema, profileSchema, passwordChangeSchema, email } from './schemas.js';
 import { AuthError, changePassword, getProfile, login, logout, refresh, register, updateProfile } from './service.js';
 import { operationalEligibility } from './eligibility.js';
 import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie } from './security.js';
@@ -52,11 +52,19 @@ authRouter.post('/google/credential', wrap(google.exchange));
 authRouter.get('/google/context', wrap(google.context));
 authRouter.post('/google/register', wrap(google.register));
 authRouter.post('/google/link', limiter, wrap(google.link));
+const availabilityLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts.', requestId: res.locals.requestId }) });
+authRouter.post('/email-availability', availabilityLimiter, wrap(async (req, res) => {
+  requireOrigin(req);
+  res.set('Cache-Control', 'no-store');
+  const value = z.strictObject({ email }).parse(req.body).email;
+  const existing = await db().user.findFirst({ where: { email: { equals: value, mode: 'insensitive' } }, select: { id: true } });
+  res.json({ data: { available: !existing } });
+}));
 authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
   requireOrigin(req);
   const input = registerSchema.parse(req.body);
   const result = await register(input, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
-  if (!result) { res.status(202).json({ data: { message: 'If eligible, account registration has been received.' } }); return; }
   setRefreshCookie(res, result.token);
   res.status(201).json({ data: result.data });
 }));

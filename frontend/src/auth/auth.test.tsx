@@ -15,7 +15,7 @@ import { acceptSession, clearSession, useAuth } from './store';
 import { homePath, registrationSchema } from './contracts';
 import type { Role, SessionResult, User } from './contracts';
 import { AppEntry, RequireAuth, RequireRole, SessionBoundary } from './routes';
-import { LoginPage } from './public-pages';
+import { LoginPage, RegistrationPage } from './public-pages';
 import { queryClient } from '../lib/query-client';
 import { AppErrorBoundary, StartupScreen } from './StartupScreen';
 
@@ -76,6 +76,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('shows a duplicate email on blur and lets the user correct it', async () => {
+  const check = vi.spyOn(authApi, 'emailAvailable').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  render(<MemoryRouter initialEntries={['/register/donor']}><Routes>
+    <Route path="/register/:role" element={<RegistrationPage />} />
+  </Routes></MemoryRouter>);
+  const keyboard = userEvent.setup();
+  const input = screen.getByLabelText('Email address', { exact: true });
+  await keyboard.type(input, 'EXISTING@example.org');
+  await keyboard.tab();
+  expect(await screen.findByText('An account with this email already exists.')).toBeTruthy();
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  expect((screen.getByRole('button', { name: /^continue$/i }) as HTMLButtonElement).disabled).toBe(true);
+  await keyboard.clear(input);
+  await keyboard.type(input, 'new@example.org');
+  await keyboard.tab();
+  await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(screen.queryByText('An account with this email already exists.')).toBeNull());
+});
+
 describe('session transport', () => {
   it('accepts the new-account session from registration without another login', async () => {
     authTransport.defaults.adapter = async (config) => response(config, { data: {
@@ -87,11 +106,10 @@ describe('session transport', () => {
     expect(useAuth.getState().user?.id).toBe(user.id);
     expect(homePath(result!.user)).toBe('/donor/dashboard');
   });
-  it('does not open a session when an existing email gets the generic receipt', async () => {
+  it('does not open a session for an unexpected registration receipt', async () => {
     authTransport.defaults.adapter = async (config) => response(config, { data: { message: 'Received.' } }, 202);
-    const result = await authApi.register({ policyAccepted: true, email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
-      displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } });
-    expect(result).toBeNull();
+    await expect(authApi.register({ policyAccepted: true, email: 'adult@example.invalid', password: '12345678', role: 'DONOR',
+      displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 12, lng: 77 } })).rejects.toThrow();
     expect(useAuth.getState().user).toBeNull();
   });
   it('fails closed when cross-tab cookie locking is unavailable', async () => {
@@ -720,3 +738,4 @@ describe('routing and validation', () => {
     ).toBe(false);
   });
 });
+

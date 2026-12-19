@@ -395,9 +395,9 @@ export const authApi = {
     const user = useAuth.getState().user;
     if (user) useAuth.setState({ user: { ...user, policyAccepted: true } });
   },
+  emailAvailable: async (email: string) => z.object({ available: z.boolean() }).parse((await authTransport.post('/auth/email-availability', { email })).data.data).available,
   register: async (input: RegistrationInput) => cookieLock(async () => {
     const response = await authTransport.post('/auth/register', registrationSchema.parse(input));
-    if (response.status === 202) return null;
     const result = sessionResultSchema.parse(response.data.data);
     forget(null, true);
     acceptSession(result);

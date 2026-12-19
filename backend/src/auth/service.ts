@@ -17,6 +17,8 @@ export const publicUser = (user: { id: string; role: string; approval: string; v
     operational: operationalEligibility({ role: user.role, approval: user.approval, verified: user.verified_at !== null }) });
 export type SessionContext = { userAgent?: string; previousToken?: string };
 export async function register(input: z.output<typeof registerSchema>, context: SessionContext = {}) {
+  const existing = await db().user.findFirst({ where: { email: { equals: input.email, mode: 'insensitive' } }, select: { id: true } });
+  if (existing) throw new AuthError(409, 'EMAIL_EXISTS', 'An account with this email already exists.');
   const passwordHash = await bcrypt.hash(input.password, 12);
   try {
     return await db().$transaction(async (tx) => {
@@ -25,7 +27,7 @@ export async function register(input: z.output<typeof registerSchema>, context: 
       return issueSession(user, tx, context);
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new AuthError(409, 'EMAIL_EXISTS', 'An account with this email already exists.');
     throw error;
   }
 }
@@ -48,7 +50,7 @@ export async function issueSession(user: { id: string; role: string; approval: s
   return { token, data: { accessToken: signAccess(user.id, session.id), csrfToken: csrfFor(session.id, refreshDigest), user: publicUser(user) } };
 }
 export async function login(email: string, password: string, context: SessionContext = {}) {
-  const user = await db().user.findUnique({ where: { email } });
+  const user = await db().user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
   if (!user?.password_hash) { await bcrypt.compare(password, '$2b$12$hLgW1f5afhD0LKwLRBWf2uzmClKDmwdeLtDUvLKiBNU/i1YPzHjkG'); throw invalid(); }
   if (!await bcrypt.compare(password, user.password_hash)) throw invalid();
   return db().$transaction(tx => issueSession(user, tx, context));

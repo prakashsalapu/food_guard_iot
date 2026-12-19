@@ -15,7 +15,6 @@ import {
   Bike,
   Building2,
   Check,
-  CheckCheck,
   HeartHandshake,
   LockKeyhole,
   Mail,
@@ -28,7 +27,7 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom';
-import { authApi } from './api';
+import { apiError, authApi } from './api';
 import { useAuth } from './store';
 import {
   homePath,
@@ -253,7 +252,9 @@ function RegistrationLocation() {
 
 function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
   const navigate = useNavigate();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState(false);
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const emailCheck = useRef(0);
   const [step, setStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useForm<RegistrationFormInput>({
@@ -272,8 +273,25 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
   useEffect(() => {
     if (step > 0) heading.current?.focus();
   }, [step]);
+  async function checkEmail() {
+    const value = form.getValues('email');
+    const check = ++emailCheck.current;
+    if (!registrationSchema.shape.email.safeParse(value).success) return;
+    setCheckingEmail(true);
+    try {
+      const available = await authApi.emailAvailable(value);
+      if (check !== emailCheck.current || value !== form.getValues('email')) return;
+      setDuplicate(!available);
+      if (!available) form.setError('email', { type: 'duplicate', message: 'An account with this email already exists.' });
+      else if (form.getFieldState('email').error?.type === 'duplicate') form.clearErrors('email');
+    } catch (error) {
+      if (check === emailCheck.current) form.setError('root', { message: apiError(error).message });
+    } finally {
+      if (check === emailCheck.current) setCheckingEmail(false);
+    }
+  }
   async function next() {
-    if (moving) return;
+    if (moving || checkingEmail || duplicate) return;
     setMoving(true);
     try {
       const valid = await form.trigger(stepFields[step], { shouldFocus: true });
@@ -307,12 +325,14 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
     });
     try {
       const result = await authApi.register(payload);
-      if (result) { beginPermissionOnboarding(result.user.id); navigate(homePath(result.user), { replace: true }); }
-      else {
-        setNotice('An account with this email may already exist. Sign in if it is yours.');
-        form.reset();
-      }
+      beginPermissionOnboarding(result.user.id); navigate(homePath(result.user), { replace: true });
     } catch (error) {
+      if (apiError(error).code === 'EMAIL_EXISTS') {
+        setDuplicate(true);
+        form.setError('email', { type: 'duplicate', message: 'An account with this email already exists.' });
+        setStep(0);
+        return;
+      }
       showFormError(form, error, [
         'email',
         'password',
@@ -346,23 +366,8 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
     >
       <div className="auth-registration-role">
         <span>{roleNames[role]} account</span>
-        {!notice && (
-          <Link to={`/register?role=${role.toLowerCase()}`}>Change role</Link>
-        )}
+        <Link to={`/register?role=${role.toLowerCase()}`}>Change role</Link>
       </div>
-      {notice ? (
-        <div className="auth-completion" role="status">
-          <span className="auth-completion-icon">
-            <CheckCheck size={27} aria-hidden="true" />
-          </span>
-          <h2>Registration received</h2>
-          <p>{notice}</p>
-          <Link className="primary-button" to="/login">
-            <span>Go to sign in</span>
-            {submitArrow}
-          </Link>
-        </div>
-      ) : (
         <>
           <ol
             className="auth-registration-progress"
@@ -423,6 +428,8 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                       name="email"
                       label="Email address"
                       type="email"
+                      onBlur={() => void checkEmail()}
+                      onChange={() => { emailCheck.current++; setCheckingEmail(false); setDuplicate(false); if (form.getFieldState('email').error?.type === 'duplicate') form.clearErrors('email'); }}
                       placeholder="you@example.com"
                       autoComplete="email"
                       icon={<Mail size={17} />}
@@ -527,13 +534,13 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
                   <button
                     className="primary-button"
                     type="submit"
-                    disabled={moving}
+                    disabled={moving || checkingEmail || duplicate}
                   >
                     <span>Continue</span>
                     {submitArrow}
                   </button>
                 ) : (
-                  <Submit pending={form.formState.isSubmitting} disabled={!form.watch('policyAccepted')}>
+                  <Submit pending={form.formState.isSubmitting} disabled={!form.watch('policyAccepted') || duplicate || checkingEmail}>
                     <span>Create account</span>
                     {submitArrow}
                   </Submit>
@@ -549,7 +556,6 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
             </Link>
           </p>
         </>
-      )}
     </AuthFrame>
   );
 }

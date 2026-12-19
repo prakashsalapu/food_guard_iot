@@ -53,6 +53,7 @@ export function Field({
   const [visible, setVisible] = useState(false);
   const isPassword = type === 'password';
   const id = `field-${name}`;
+  const registration = register(name, type === 'number' ? { valueAsNumber: true } : {});
   return (
     <div className={`form-field${floating ? ' fg-floating-field' : ''}`}>
       {!floating && <label htmlFor={id}>{label}</label>}
@@ -74,8 +75,10 @@ export function Field({
           </span>
         )}
         <input
-          {...register(name, type === 'number' ? { valueAsNumber: true } : {})}
+          {...registration}
           {...props}
+          onBlur={(event) => { void registration.onBlur(event); props.onBlur?.(event); }}
+          onChange={(event) => { void registration.onChange(event); props.onChange?.(event); }}
           id={id}
           type={isPassword && visible ? 'text' : type}
           aria-invalid={!!error}
