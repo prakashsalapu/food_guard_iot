@@ -66,6 +66,7 @@ export function LoginPage() {
   if (user) return <Navigate to={homePath(user)} replace />;
   return (
     <AuthFrame
+      variant="login"
       title="Welcome back"
       description="Enter your credentials to access your dashboard."
     >
@@ -194,7 +195,7 @@ function SignupVerification({ role, stage, setStage, emailValue, setEmail, retry
     finally { setBusy(false); }
   }
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
-  return <AuthFrame title="Create your account" description="Verify your email to join FoodGuard.">
+  return <AuthFrame variant="signup" title="Create your account" description="Verify your email to join FoodGuard.">
     <div className="auth-registration-role"><span>{roleNames[role]} account</span><button type="button" className="auth-signup-change-role" disabled={busy} onClick={onBack}>Change role</button></div>
     <form className="auth-signup-form" noValidate onSubmit={event => void submit(event)}>
       {stage === 'email' && <div className="form-field"><label htmlFor="signup-email">Email address</label><input id="signup-email" type="email" autoComplete="email" required aria-invalid={emailInvalid} aria-describedby={emailInvalid ? 'signup-error' : undefined} value={emailValue} onChange={event => { setEmail(event.target.value); setEmailInvalid(false); setError(''); }} /></div>}
@@ -224,6 +225,7 @@ export function AccountSelectionPage() {
   if (!google && verifying && selected) return <SignupVerification role={selected} stage={stage} setStage={setStage} emailValue={emailValue} setEmail={setEmail} retryAt={retryAt} setRetryAt={setRetryAt} onBack={() => setVerifying(false)} onReady={() => navigate(`/register/${selected.toLowerCase()}`)} />;
   return (
     <AuthFrame
+      variant="signup"
       title="Choose your role"
       description="Select how you would like to be part of FoodGuard."
     >
@@ -433,6 +435,7 @@ function RegistrationForm({ role }: { role: RegistrationInput['role'] }) {
   }
   return (
     <AuthFrame
+      variant="signup"
       title="Create your account"
       description="Join a community making food distribution more responsible."
     >

@@ -149,14 +149,16 @@ export function AuthLayout({
   title,
   description,
   children,
+  variant,
 }: {
   title: string;
   description: string;
   children: ReactNode;
+  variant?: 'login' | 'signup';
 }) {
   return (
     <MotionConfig reducedMotion="user">
-      <div className="auth-experience">
+      <div className={`auth-experience${variant ? ` auth-experience--compact auth-experience--${variant}` : ''}`}>
         <a className="auth-skip-link" href="#auth-content">
           Skip to form
         </a>

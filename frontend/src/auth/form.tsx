@@ -22,13 +22,15 @@ export function AuthFrame({
   title,
   description,
   children,
+  variant,
 }: {
   title: string;
   description: string;
   children: ReactNode;
+  variant?: 'login' | 'signup';
 }) {
   return (
-    <AuthLayout title={title} description={description}>
+    <AuthLayout title={title} description={description} variant={variant}>
       {children}
     </AuthLayout>
   );

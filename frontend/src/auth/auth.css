@@ -1532,3 +1532,49 @@
 @media (pointer: coarse) {
   .auth-experience :where(button, .auth-switch a, .auth-policy-consent-label) { min-height: 44px; }
 }
+
+/* Keep the login layout compact while allowing its content to grow naturally. */
+.auth-experience--compact { min-height: 100dvh; padding: clamp(12px, 2dvh, 24px) 24px; justify-content: safe center; }
+.auth-experience--compact .auth-split { min-height: min(690px, calc(100dvh - 72px)); overflow: visible; }
+.auth-experience--compact .auth-story { padding: clamp(20px, 3dvh, 32px) clamp(26px, 3vw, 45px); border-radius: 22px 0 0 22px; }
+.auth-experience--compact .auth-story-copy { margin: clamp(20px, 4dvh, 38px) 0 clamp(16px, 3dvh, 28px); }
+.auth-experience--compact .auth-story-description { margin-top: 14px; line-height: 1.7; }
+.auth-experience--compact .auth-carousel { padding-top: 15px; }
+.auth-experience--compact .auth-carousel-stage { height: auto; min-height: 124px; padding-top: 14px; }
+.auth-experience--compact .auth-carousel-icon { margin-bottom: 8px; }
+.auth-experience--compact .auth-story-footer { padding-top: 12px; margin-top: 12px; }
+.auth-experience--compact .auth-form-panel { padding: clamp(20px, 3dvh, 30px) clamp(28px, 4vw, 56px); border-radius: 0 22px 22px 0; }
+.auth-experience--compact .auth-form-content { margin-block: clamp(14px, 2.8dvh, 26px) 0; flex: 0 0 auto; }
+.auth-experience--compact .auth-introduction { margin: 9px 0 18px; line-height: 1.6; }
+.auth-experience--compact .form-field { margin-bottom: 11px; }
+.auth-experience--compact .form-field label { margin-bottom: 5px; }
+.auth-experience--compact .form-field input { height: 46px; min-height: 46px; padding-block: 10px; }
+.auth-experience--compact .auth-input-icon, .auth-experience--compact .password-toggle { height: 46px; }
+.auth-experience--compact .auth-forgot-link { margin: 2px 0 8px; }
+.auth-experience--compact .error-notice { margin-block: 8px; padding: 8px 12px; line-height: 1.5; }
+.auth-experience--compact .field-error { margin-top: 3px; line-height: 1.4; }
+.auth-experience--compact form > .primary-button { min-height: 46px; margin-top: 10px; }
+.auth-experience--compact .auth-divider { margin: 15px 0 12px; }
+.auth-experience--compact .auth-google-button { height: 46px; }
+.auth-experience--compact .auth-switch { margin-top: 12px; }
+.auth-experience--compact .auth-form-footnote { margin-top: auto; padding-top: 12px; }
+.auth-experience--compact .auth-page-footer { padding-top: 10px; }
+@media (max-width: 680px) {
+  .auth-experience--compact { padding: 16px; justify-content: flex-start; }
+  .auth-experience--compact .auth-split { min-height: 0; }
+  .auth-experience--compact .auth-story { padding: 18px 24px; border-radius: 17px 17px 0 0; }
+  .auth-experience--compact .auth-story-copy { margin: 12px 0 0; }
+  .auth-experience--compact .auth-form-panel { padding: 20px 24px 24px; border-radius: 0 0 17px 17px; }
+  .auth-experience--compact .auth-form-content { margin-top: 12px; }
+  .auth-experience--compact .form-field input { font-size: 16px; }
+  .auth-experience--compact .auth-form-footnote { margin-top: 18px; }
+}
+
+.auth-experience--signup .auth-role-choices { margin: 12px 0; gap: 8px; }
+.auth-experience--signup .auth-role-choice { min-height: 68px; padding: 10px 14px; }
+.auth-experience--signup .auth-role-icon { width: 40px; height: 40px; }
+.auth-experience--signup .auth-registration-role { margin-bottom: 14px; padding-block: 7px; }
+.auth-experience--signup .auth-registration-progress { margin-bottom: 16px; }
+@media (max-width: 680px) {
+  .auth-experience--signup .auth-role-choice { min-height: 72px; }
+}

@@ -41,6 +41,7 @@ export function GoogleOnboarding() {
     return <Navigate to="/register" state={route} replace />;
   return (
     <AuthFrame
+      variant="signup"
       title={
         context?.step === 'link'
           ? 'Link your Google account'
