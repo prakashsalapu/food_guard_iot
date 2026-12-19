@@ -9,6 +9,7 @@ import { homePath, isOperational } from './contracts';
 import type { Role } from './contracts';
 import { CheckCircle2, Clock3, MailCheck, ShieldCheck } from 'lucide-react';
 import { StartupScreen } from './StartupScreen';
+import { EmailVerificationBanner } from './EmailVerificationBanner';
 
 const DashboardShell = lazy(() => import('../dashboard/Shell').then(module => ({ default: module.DashboardShell })));
 
@@ -67,6 +68,7 @@ export function RequireAuth() {
   }, [initialized]);
   if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
   if (user && user.role !== 'ADMIN' && user.policyAccepted === false) return <main className="session-screen"><section className="account-card"><h1>Privacy Policy and Terms of Service</h1><PolicyConsent checked={accepted} onChange={event => setAccepted(event.target.checked)} /><p><button className="primary-button" disabled={!accepted || saving} onClick={async () => { setSaving(true); setPolicyError(''); try { await authApi.acceptPolicy(); } catch (error) { setPolicyError(apiError(error).message); } finally { setSaving(false); } }}>Continue</button></p>{policyError && <p role="alert">{policyError}</p>}<button type="button" onClick={() => void authApi.logout()}>Sign out</button></section></main>;
+  if (user && !user.verified) return <EmailVerificationBanner />;
   return user ? <Outlet /> : <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
 }
 export function RequireRole({ role }: { role: Role }) {
@@ -126,12 +128,6 @@ export function AccountStatusPage() {
       <p>
         This account cannot access its dashboard. Check its status or contact an administrator.
       </p>
-      {!user.verified && (
-        <p className="field-hint">
-          Email verification delivery is not implemented yet. There is no resend
-          action available.
-        </p>
-      )}
       <button
         className="primary-button"
         disabled={checking}

@@ -1,0 +1,21 @@
+.verify-screen { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 10%, #e2f2dc 0, transparent 40%), linear-gradient(145deg, #eaf3eb, #f6f8f4); color: #173b2a; }
+.verify-window { width: min(100%, 460px); padding: 32px 38px; border: 1px solid #dce9dd; border-radius: 22px; background: #fff; box-shadow: 0 24px 70px #123b2920; }
+.verify-brand { display: flex; align-items: center; gap: 8px; color: #155b34; font-size: 17px; font-weight: 800; }
+.verify-brand span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #e6f5e7; }
+.verify-icon { display: grid; place-items: center; width: 62px; height: 62px; margin-top: 38px; border-radius: 18px; background: #e9f6e9; color: #178147; }
+.verify-eyebrow { margin: 25px 0 8px; color: #188049; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.verify-window h1 { margin: 0; font-size: 30px; line-height: 1.2; letter-spacing: -.04em; }
+.verify-description { margin: 12px 0 28px; color: #607267; font-size: 15px; line-height: 1.6; }
+.verify-label { display: block; margin-bottom: 8px; color: #304e3c; font-size: 13px; font-weight: 700; }
+.verify-input { box-sizing: border-box; width: 100%; height: 56px; padding: 0 16px; border: 1px solid #b9cebe; border-radius: 11px; color: #173b2a; font-size: 22px; font-weight: 700; letter-spacing: .3em; }
+.verify-input:focus { outline: 3px solid #a8dbb7; border-color: #15803d; }
+.verify-hint { margin: 9px 0 20px; color: #718478; font-size: 13px; line-height: 1.5; }
+.verify-primary { width: 100%; min-height: 50px; border: 0; border-radius: 11px; background: #168047; color: white; font-size: 14px; font-weight: 700; cursor: pointer; }
+.verify-primary:hover:not(:disabled) { background: #116b3a; }
+.verify-primary:disabled, .verify-link:disabled { opacity: .6; cursor: wait; }
+.verify-link { display: block; margin: 16px auto 0; border: 0; background: none; color: #157441; font-size: 13px; font-weight: 700; cursor: pointer; }
+.verify-message { padding: 12px 14px; border-radius: 10px; background: #f1f7f0; color: #315b40; font-size: 13px; line-height: 1.5; }
+.verify-message-error { color: #b91c1c; background: #fef2f2; }
+.verify-footer { margin-top: 28px; padding-top: 20px; border-top: 1px solid #edf1ec; color: #788b7e; text-align: center; font-size: 13px; }
+.verify-footer button { border: 0; background: none; color: #157441; font-weight: 700; cursor: pointer; }
+@media (max-width: 480px) { .verify-screen { padding: 16px; } .verify-window { padding: 26px 24px; } .verify-icon { margin-top: 28px; } }

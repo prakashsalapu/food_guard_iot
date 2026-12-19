@@ -18,6 +18,11 @@ export const authenticate: RequestHandler = async (req, res, next) => {
     const session = await db().session.findUnique({ where: { id: sessionId }, select: { user_id: true, revoked_at: true, consumed_at: true, expires_at: true, last_seen_at: true, user: { select: { role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
     if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED') throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
     if (session.user.role !== 'ADMIN' && !session.user.policy_accepted_at && !(req.baseUrl === '/api/v1/me' && req.path === '/policy-acceptance')) throw new AuthError(403, 'POLICY_ACCEPTANCE_REQUIRED', 'Please accept the Privacy Policy and Terms of Service.');
+    const verificationRoute = req.baseUrl === '/api/v1/me' && (
+      (req.method === 'GET' && req.path === '/') ||
+      (req.method === 'POST' && ['/policy-acceptance', '/email-verification/send', '/email-verification/verify'].includes(req.path))
+    );
+    if (!session.user.verified_at && !verificationRoute) throw new AuthError(403, 'EMAIL_VERIFICATION_REQUIRED', 'Please verify your email to continue.');
     res.locals.principal = { id: userId, sessionId, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
     // Throttle writes, retain unknown legacy activity until an authenticated use.
     if (!session.last_seen_at || +session.last_seen_at < Date.now() - 60000)

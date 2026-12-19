@@ -72,8 +72,64 @@
 .fg-admin-dashboard .fg-record-list li { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; padding-block:9px; }
 .fg-admin-dashboard .fg-record-list li a { min-width:0; overflow-wrap:anywhere; }
 .fg-admin-dashboard .fg-quick-actions { gap:8px; }
+.fg-admin-dashboard .fg-dashboard-columns { align-items:start; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.fg-admin-dashboard .fg-panel { min-height:0; }
+.fg-admin-dashboard .fg-metric-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.fg-admin-dashboard > .fg-panel .fg-quick-actions { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.fg-admin-dashboard .fg-quick-actions a { line-height:1.35; }
+.fg-admin-dashboard .fg-chart { min-width:0; width:100%; }
+.fg-admin-dashboard .fg-chart--donut .recharts-legend-wrapper { max-width:100%; line-height:1.7; }
+.fg-admin-dashboard .fg-chart--donut .recharts-legend-item { margin-inline:5px !important; }
+.fg-admin-operational { list-style:none; margin:0; padding:0; }
+.fg-admin-operational li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:1px solid #edf1eb; font-size:14px; }
+.fg-admin-operational li span { display:flex; align-items:center; gap:10px; min-width:0; color:#50675a; }
+.fg-admin-operational li svg { flex:none; color:#23854c; }
+.fg-admin-operational li strong { color:#193c29; text-align:right; }
+.fg-admin-operational-note { margin:16px 0; color:#617568; font-size:13px; line-height:1.6; }
+.fg-admin-recent-sections { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.fg-admin-recent-table { width:100%; border-collapse:collapse; table-layout:auto; font-size:13px; }
+.fg-admin-recent-table th { padding:8px 8px 10px; color:#788a7c; text-align:left; text-transform:uppercase; letter-spacing:.05em; font-size:10px; font-weight:700; }
+.fg-admin-recent-table td { padding:12px 8px; border-top:1px solid #edf1eb; vertical-align:middle; color:#4a6052; }
+.fg-admin-recent-table th:first-child, .fg-admin-recent-table td:first-child { padding-left:0; width:42%; }
+.fg-admin-recent-table th:last-child, .fg-admin-recent-table td:last-child { padding-right:0; text-align:right; }
+.fg-admin-recent-table td:nth-child(2), .fg-admin-recent-table td:nth-child(3) { white-space:nowrap; }
+.fg-admin-food-identity { display:flex; align-items:center; gap:10px; min-width:0; }
+.fg-admin-food-thumb { flex:none; display:grid; place-items:center; width:44px; height:44px; overflow:hidden; border-radius:9px; background:#eef5eb; color:#80a78a; }
+.fg-admin-food-thumb img { width:100%; height:100%; object-fit:cover; }
+.fg-admin-food-thumb .food-photo-unavailable { font-size:0; }
+.fg-admin-food-name { min-width:0; line-height:1.4; }
+.fg-admin-food-name strong, .fg-admin-food-name small { display:block; overflow-wrap:anywhere; }
+.fg-admin-food-name strong { color:#203a2b; font-weight:700; }
+.fg-admin-food-name small { margin-top:2px; color:#829287; font-size:11px; }
+.fg-admin-details-link { display:inline-flex; align-items:center; justify-content:flex-end; gap:3px; color:#167a41; font-size:12px; font-weight:700; text-decoration:none; white-space:nowrap; }
+.fg-admin-details-link:hover { text-decoration:underline; }
+.fg-admin-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.fg-admin-registrations { list-style:none; margin:0; padding:0; }
+.fg-admin-registrations li + li { border-top:1px solid #edf1eb; }
+.fg-admin-registrations a { display:flex; align-items:center; gap:12px; min-width:0; padding:11px 0; color:#203a2b; text-decoration:none; }
+.fg-admin-registrations a:hover .fg-admin-registration-name { color:#15803d; }
+.fg-admin-registration-avatar { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%; background:#eaf5e7; color:#187642; font-weight:700; }
+.fg-admin-registration-name { flex:1; min-width:0; overflow-wrap:anywhere; font-size:13px; font-weight:700; }
+.fg-admin-registration-name small { display:block; margin-top:3px; color:#839489; font-size:11px; font-weight:500; }
+.fg-admin-registrations time { flex:none; color:#738679; font-size:12px; }
+.fg-admin-registrations svg { flex:none; color:#168047; }
+@media (max-width:1450px) { .fg-admin-dashboard .fg-admin-recent-sections { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:1050px) { .fg-admin-dashboard .fg-dashboard-columns { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:767px) {
   .fg-admin-dashboard .fg-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .fg-admin-dashboard > .fg-panel .fg-quick-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .fg-admin-recent-table, .fg-admin-recent-table tbody, .fg-admin-recent-table tr, .fg-admin-recent-table td { display:block; width:100%; }
+  .fg-admin-recent-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .fg-admin-recent-table tbody { display:grid; gap:10px; }
+  .fg-admin-recent-table tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 12px; box-sizing:border-box; padding:13px; border:1px solid #e7eee6; border-radius:12px; background:#fbfdfa; }
+  .fg-admin-recent-table td, .fg-admin-recent-table td:first-child, .fg-admin-recent-table td:last-child { width:auto; padding:0; border:0; text-align:left; white-space:normal; }
+  .fg-admin-recent-table td:first-child { grid-column:1 / -1; }
+  .fg-admin-recent-table td:nth-child(2)::before { content:'Quantity'; display:block; margin-bottom:3px; color:#829287; font-size:11px; }
+  .fg-admin-recent-table td:nth-child(3) { align-self:end; text-align:right; }
+  .fg-admin-recent-table td:last-child { grid-column:1 / -1; padding-top:9px; border-top:1px solid #edf1eb; }
+  .fg-admin-details-link { min-height:32px; }
+  .fg-admin-registrations a { gap:9px; }
+  .fg-admin-registrations time { font-size:11px; }
   .fg-admin-dashboard .fg-welcome-copy { max-width:100%; }
   .fg-admin-user-table table, .fg-admin-user-table tbody, .fg-admin-user-table tr, .fg-admin-user-table td { display:block; width:100%; }
   .fg-admin-user-table .fg-table-wrap { overflow:visible; }

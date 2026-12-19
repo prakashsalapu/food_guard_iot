@@ -65,7 +65,7 @@ export function apiError(error: unknown) {
   return {
     code: 'UNAVAILABLE',
     message:
-      'Server Busy!',
+      'Please wait Server is Busy!',
     details: undefined,
   };
 }
@@ -390,6 +390,8 @@ export const googleApi = {
     googleCommand('register', flowId, googleDetails.parse(details)),
 };
 export const authApi = {
+  sendAccountCode: async () => { await accountClient.post('/me/email-verification/send', {}, { timeout: 40000 }); },
+  verifyAccountCode: async (code: string) => { await accountClient.post('/me/email-verification/verify', { code }); await authApi.currentUser(); },
   acceptPolicy: async () => {
     await accountClient.post('/me/policy-acceptance', { policyAccepted: true });
     const user = useAuth.getState().user;

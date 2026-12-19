@@ -116,7 +116,10 @@ export async function exchangeGoogle(
       },
     });
     if (linked) {
-      const user = await eligibleUser(tx, linked.user_id);
+      let user = await eligibleUser(tx, linked.user_id);
+      if (!user.verified_at && identity.authoritative_email && user.email.toLowerCase() === identity.email.toLowerCase()) {
+        user = await tx.user.update({ where: { id: user.id }, data: { verified_at: new Date() } });
+      }
       await consume(tx, binding);
       return { session: await issueSession(user, tx, context) };
     }

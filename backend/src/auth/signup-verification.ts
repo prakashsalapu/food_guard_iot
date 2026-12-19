@@ -24,7 +24,7 @@ function escapeHtml(value: string) {
 }
 async function verificationMessage(sender: string, email: string, code: string) {
   const heading = 'Verify your email';
-  const introduction = 'Enter this code to finish creating your FoodGuard account.';
+  const introduction = 'Enter this code to verify your FoodGuard email address.';
   const expiry = `This code expires in ${codeLifetime / 60_000} minutes.`;
   const safety = 'If you didn’t request this code, you can safely ignore this email. Never share your verification code with anyone.';
   const text = [heading, '', introduction, '', code, '', expiry, '', safety, '', 'FoodGuard · Account security'].join('\n');
@@ -140,4 +140,49 @@ export async function consumeVerification(tx: Tx, cookie: string) {
   if (!current || current.browser_digest !== browser || !current.verified_at || !current.password_hash || current.expires_at <= new Date()) throw new AuthError(403, 'VERIFICATION_REQUIRED', 'Email verification expired. Start signup again.');
   await tx.signupVerification.delete({ where: { email: row.email } });
   return { email: row.email, passwordHash: current.password_hash, verifiedAt: current.verified_at };
+}
+
+// Account challenges use a separate key space from signup email addresses.
+export async function sendAccountCode(userId: string) {
+  const key = `account:${userId}`;
+  const marker = digest(newRefresh());
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const now = new Date();
+  const address = await db().$transaction(async tx => {
+    await lock(tx, key);
+    const user = await tx.user.findUnique({ where: { id: userId } });
+    if (!user) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
+    if (user.verified_at) throw new AuthError(409, 'ALREADY_VERIFIED', 'Email is already verified.');
+    const previous = await tx.signupVerification.findUnique({ where: { email: key } });
+    if (previous && +now - +previous.sent_at < cooldown) throw new AuthError(429, 'RESEND_COOLDOWN', 'Please wait one minute before requesting another code.');
+    const sameWindow = previous && +now - +previous.window_start < hour;
+    if (sameWindow && previous.send_count >= 5) throw new AuthError(429, 'RATE_LIMITED', 'Too many codes requested. Please try again later.');
+    const data = { browser_digest: marker, code_digest: codeDigest(`${key}:${user.email}`, code), expires_at: new Date(+now + codeLifetime), sent_at: now, window_start: sameWindow ? previous.window_start : now, send_count: sameWindow ? previous.send_count + 1 : 1, attempts: 0, verified_at: null, password_hash: null };
+    await tx.signupVerification.upsert({ where: { email: key }, create: { email: key, ...data }, update: data });
+    return user.email;
+  });
+  try { await deliver(address, code); }
+  catch (error) {
+    await db().signupVerification.updateMany({ where: { email: key, browser_digest: marker }, data: { code_digest: null } });
+    throw error;
+  }
+}
+
+export async function verifyAccountCode(userId: string, code: string) {
+  const key = `account:${userId}`;
+  const valid = await db().$transaction(async tx => {
+    await lock(tx, key);
+    const user = await tx.user.findUnique({ where: { id: userId } });
+    const row = await tx.signupVerification.findUnique({ where: { email: key } });
+    if (!user || !row || !row.code_digest || row.expires_at <= new Date() || row.attempts >= 5) return false;
+    if (row.code_digest !== codeDigest(`${key}:${user.email}`, code)) {
+      await tx.signupVerification.update({ where: { email: key }, data: { attempts: { increment: 1 } } });
+      return false;
+    }
+    const changed = await tx.user.updateMany({ where: { id: userId, email: user.email, verified_at: null }, data: { verified_at: new Date() } });
+    if (!changed.count && !user.verified_at) return false;
+    await tx.signupVerification.delete({ where: { email: key } });
+    return true;
+  });
+  if (!valid) throw invalid();
 }

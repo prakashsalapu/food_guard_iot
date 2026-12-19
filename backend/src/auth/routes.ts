@@ -143,6 +143,18 @@ authRouter.post('/logout', wrap(async (req, res) => {
   res.status(204).end();
 }));
 meRouter.use(authenticate);
+meRouter.post('/email-verification/send', signupSendLimiter, wrap(async (req, res) => {
+  requireOrigin(req);
+  z.strictObject({}).parse(req.body);
+  await signup.sendAccountCode(res.locals.principal!.id);
+  res.json({ data: { sent: true } });
+}));
+meRouter.post('/email-verification/verify', signupVerifyLimiter, wrap(async (req, res) => {
+  requireOrigin(req);
+  const { code } = z.strictObject({ code: z.string().regex(/^\d{6}$/) }).parse(req.body);
+  await signup.verifyAccountCode(res.locals.principal!.id, code);
+  res.json({ data: { verified: true } });
+}));
 meRouter.post('/policy-acceptance', wrap(async (req, res) => {
   requireOrigin(req);
   z.strictObject({ policyAccepted: z.literal(true) }).parse(req.body);
