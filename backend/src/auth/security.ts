@@ -15,8 +15,8 @@ export function signAccess(userId: string, sessionId: string): string {
   return jwt.sign({}, secret(), { algorithm: 'HS256', subject: userId, jwtid: sessionId,
     issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE, expiresIn: '15m' });
 }
-export function verifyAccess(token: string): { userId: string; sessionId: string } {
-  const payload = jwt.verify(token, secret(), { algorithms: ['HS256'], issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE });
+export function verifyAccess(token: string, options: { allowExpiredForLogout?: boolean } = {}): { userId: string; sessionId: string } {
+  const payload = jwt.verify(token, secret(), { algorithms: ['HS256'], issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE, ignoreExpiration: options.allowExpiredForLogout === true });
   if (typeof payload === 'string' || typeof payload.sub !== 'string' || typeof payload.jti !== 'string') throw new Error('Invalid access token.');
   return { userId: payload.sub, sessionId: payload.jti };
 }

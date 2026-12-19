@@ -5,7 +5,7 @@ import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from
 import { io } from 'socket.io-client';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { accountClient, apiError, refreshSession } from '../auth/api';
+import { accountClient, apiError, refreshSession, sessionReplaced } from '../auth/api';
 import { useAuth } from '../auth/store';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
 import { soundForNotification } from '../pwa/notification-sound';
@@ -177,9 +177,9 @@ export function Notifications() {
     const socketOrigin = import.meta.env.VITE_SOCKET_URL || new URL(
       accountClient.defaults.baseURL!, window.location.origin,
     ).origin;
-    const socket = io(socketOrigin, { path: '/api/socket.io', auth: (callback) => callback({ accessToken: useAuth.getState().accessToken }),
-      transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     let connectedToken = useAuth.getState().accessToken;
+    const socket = io(socketOrigin, { path: '/api/socket.io', auth: (callback) => { connectedToken = useAuth.getState().accessToken; callback({ accessToken: connectedToken }); },
+      transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     let connectedAt = Date.now();
     let refreshing: Promise<void> | undefined;
     let refreshAgain = false;
@@ -218,8 +218,9 @@ export function Notifications() {
       refresh(event?.deliveryId);
     };
     const sound = (event: unknown) => void soundForNotification(event, userId, connectedAt, () => !disposed && useAuth.getState().user?.id === userId);
-    socket.on('connect', () => { connectedAt = Date.now(); connectedToken = useAuth.getState().accessToken; socketAuthRetries.current = 0; refresh(); });
+    socket.on('connect', () => { connectedAt = Date.now(); socketAuthRetries.current = 0; refresh(); });
     socket.on('notification-created', event => { deliveryEvent(event); sound(event); });
+    socket.on('session-replaced', () => sessionReplaced(connectedToken));
     socket.on('donation-updated', event => { deliveryEvent(event); sound(event); });
     // Socket.IO does not automatically reconnect after middleware rejection or
     // an explicit server disconnect (for example after access-token expiry).

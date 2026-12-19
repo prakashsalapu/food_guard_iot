@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
-import { db, createProfile, readProfile, profilePoint, lockSessionFamily, type Tx } from './repository.js';
+import { db, createProfile, readProfile, profilePoint, lockSessionFamily, lockedUser, type Tx } from './repository.js';
 import { csrfFor, digest, newRefresh, refreshLifetimeMs, signAccess } from './security.js';
 import type { z } from 'zod';
 import type { signupCompletionSchema, profileSchema } from './schemas.js';
@@ -13,6 +13,7 @@ export class AuthError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 const invalid = () => new AuthError(401, 'UNAUTHENTICATED', 'Invalid credentials or session.');
+export const replaced = () => new AuthError(401, 'SESSION_REPLACED', 'Your account was signed in on another device. For your security, this session has been ended.');
 export const publicUser = (user: { id: string; role: string; approval: string; verified_at: Date | null; policy_accepted_at?: Date | null }) =>
   ({ policyAccepted: user.role === 'ADMIN' || !!user.policy_accepted_at, id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null,
     operational: operationalEligibility({ role: user.role, approval: user.approval, verified: user.verified_at !== null }) });
@@ -35,30 +36,30 @@ export async function issueSession(user: { id: string; role: string; approval: s
   if (user.approval === 'SUSPENDED') throw invalid();
   const token = newRefresh();
   const refreshDigest = digest(token);
-  // Successful sign-in replaces the cookie in this browser. Retire only that
-  // account's previous family; independent devices remain signed in.
-  if (context.previousToken && /^[A-Za-z0-9_-]{43}$/.test(context.previousToken)) {
-    const previous = await tx.session.findUnique({ where: { refresh_digest: digest(context.previousToken) } });
-    if (previous?.user_id === user.id) {
-      await lockSessionFamily(tx, previous.family_id);
-      await tx.session.updateMany({ where: { family_id: previous.family_id, user_id: user.id, revoked_at: null }, data: { revoked_at: new Date() } });
-    }
-  }
+  const current = await lockedUser(tx, user.id);
+  if (!current || current.approval === 'SUSPENDED') throw invalid();
+  await tx.session.updateMany({ where: { user_id: user.id, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'REPLACED' } });
   const session = await tx.session.create({ data: { user_id: user.id, family_id: randomUUID(), refresh_digest: refreshDigest,
     user_agent: context.userAgent?.slice(0, 512) ?? null, last_seen_at: new Date(),
     expires_at: new Date(Date.now() + refreshLifetimeMs) } });
-  return { token, data: { accessToken: signAccess(user.id, session.id), csrfToken: csrfFor(session.id, refreshDigest), user: publicUser(user) } };
+  await tx.$queryRaw`SELECT pg_notify('foodguard_session_replaced', ${user.id})::text AS notified`;
+  return { token, data: { accessToken: signAccess(user.id, session.id), csrfToken: csrfFor(session.id, refreshDigest), user: publicUser(current) } };
 }
 export async function login(email: string, password: string, context: SessionContext = {}) {
   const user = await db().user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
   if (!user?.password_hash) { await bcrypt.compare(password, '$2b$12$hLgW1f5afhD0LKwLRBWf2uzmClKDmwdeLtDUvLKiBNU/i1YPzHjkG'); throw invalid(); }
   if (!await bcrypt.compare(password, user.password_hash)) throw invalid();
-  return db().$transaction(tx => issueSession(user, tx, context));
+  return db().$transaction(async tx => {
+    const current = await lockedUser(tx, user.id);
+    if (!current || current.password_hash !== user.password_hash) throw invalid();
+    return issueSession(current, tx, context);
+  });
 }
 export async function refresh(token: string) {
   const refreshDigest = digest(token);
   const old = await db().session.findUnique({ where: { refresh_digest: refreshDigest }, include: { user: true } });
   if (!old) throw invalid();
+  if (old.revoked_reason === 'REPLACED') throw replaced();
   if (old.consumed_at || old.revoked_at) {
     await db().session.updateMany({ where: { family_id: old.family_id }, data: { revoked_at: new Date() } });
     throw invalid();
@@ -68,7 +69,11 @@ export async function refresh(token: string) {
   const nextDigest = digest(nextToken);
   const newId = randomUUID();
   const rotated = await db().$transaction(async (tx) => {
+    const currentUser = await lockedUser(tx, old.user_id);
+    if (!currentUser || currentUser.approval === 'SUSPENDED') throw invalid();
     await lockSessionFamily(tx, old.family_id);
+    const current = await tx.session.findUnique({ where: { id: old.id } });
+    if (current?.revoked_reason === 'REPLACED') throw replaced();
     const changed = await tx.session.updateMany({ where: { id: old.id, consumed_at: null, revoked_at: null, expires_at: { gt: new Date() } }, data: { consumed_at: new Date() } });
     if (changed.count !== 1) return false;
     await tx.session.create({ data: { id: newId, user_id: old.user_id, family_id: old.family_id, refresh_digest: nextDigest,

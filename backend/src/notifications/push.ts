@@ -12,6 +12,8 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
   await db.$executeRaw`INSERT INTO outbox(event_id,channel,destination,payload)
     SELECT n.event_id,'FCM',t.id::text,jsonb_build_object('notificationId',n.id)
     FROM notifications n JOIN push_tokens t ON t.owner_id=n.owner_id
+    JOIN sessions s ON s.user_id=t.owner_id AND s.family_id=t.session_family_id
+      AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>clock_timestamp()
     WHERE n.created_at>clock_timestamp()-interval '24 hours' AND n.read_at IS NULL
     ON CONFLICT(event_id,channel,destination) DO NOTHING`;
   const rows = await db.outbox.findMany({ where: { channel: 'FCM', sent_at: null, attempts: { lt: 8 }, next_attempt_at: { lte: new Date() } }, orderBy: { id: 'asc' }, take: 50 });
@@ -24,6 +26,7 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
       const payload = row.payload as { notificationId: string };
       const notification = await db.notification.findUnique({ where: { id: payload.notificationId }, include: { event: { select: { timestamp: true, to_state: true, from_state: true } } } });
       let eligible = !!device && !!notification && device.owner_id === notification.owner_id && operationalEligibility({ role: device.owner.role, approval: device.owner.approval, verified: !!device.owner.verified_at });
+      if (eligible && device) eligible = !!device.session_family_id && !!await db.session.findFirst({ where: { user_id: device.owner_id, family_id: device.session_family_id, revoked_at: null, consumed_at: null, expires_at: { gt: new Date() } }, select: { id: true } });
       if (eligible && notification && device) {
         if (notification.kind === 'DONATION_AVAILABLE') {
           const matches = await db.$queryRaw<{ id: string }[]>`SELECT d.id FROM donations d JOIN profiles p ON p.user_id=${device.owner_id}::uuid

@@ -79,6 +79,10 @@ function diagnoseAuthFailure(stage: string, error: unknown) {
 function isExpired(error: unknown) {
   return error instanceof MissingSession || (axios.isAxiosError(error) && error.response?.status === 401);
 }
+const replacedMessage = 'Your account was signed in on another device. For your security, this session has been ended.';
+function isReplaced(error: unknown) {
+  return axios.isAxiosError(error) && error.response?.data?.code === 'SESSION_REPLACED';
+}
 let epoch = 0;
 let refreshing: Promise<void> | null = null;
 let initializing: Promise<void> | null = null;
@@ -171,6 +175,10 @@ function forget(message: string | null = null, broadcast = false) {
   queryClient.clear();
   if (broadcast) channel?.postMessage('signed-out');
 }
+export function sessionReplaced(expectedToken?: string | null) {
+  if (expectedToken && useAuth.getState().accessToken !== expectedToken) return;
+  forget(replacedMessage);
+}
 if (channel)
   channel.onmessage = (event: MessageEvent<unknown>) => {
     if (event.data === 'signed-out')
@@ -180,6 +188,17 @@ if (channel)
     if (data?.type === 'session') {
       const result = sessionResultSchema.safeParse(data.session);
       if (result.success) peerSession = result.data;
+    }
+    if (data?.type === 'signed-in') {
+      const result = sessionResultSchema.safeParse(data.session);
+      if (result.success) {
+        const previous = useAuth.getState().user;
+        if (previous?.id === result.data.user.id) {
+          forget();
+          acceptSession(result.data);
+          peerSession = result.data;
+        } else if (previous) forget('A different account signed in on another tab.');
+      }
     }
     if (data?.type === 'refresh-blocked' && typeof data.retryAt === 'number' && Number.isFinite(data.retryAt))
       useAuth.setState({ retryAt: Math.max(useAuth.getState().retryAt, data.retryAt) });
@@ -229,7 +248,8 @@ export function refreshSession(retry = false): Promise<void> {
     }
   })
     .catch((error: unknown) => {
-      if (epoch === started && isExpired(error))
+      if (epoch === started && isReplaced(error)) sessionReplaced();
+      else if (epoch === started && isExpired(error))
         forget(
           hadSession ? 'Your session has expired. Please sign in again.' : null,
         );
@@ -309,6 +329,11 @@ accountClient.interceptors.response.use(
       throw error;
     const config = error.config as RetryConfig;
     if (config.authEpoch !== epoch) throw error;
+    if (isReplaced(error)) {
+      const attempted = AxiosHeaders.from(config.headers).get('Authorization');
+      if (attempted === `Bearer ${useAuth.getState().accessToken}`) sessionReplaced();
+      throw error;
+    }
     // A wrong current password is a command failure, not an expired access token.
     if (config.url === '/me/change-password' || config.url?.startsWith('/auth/')) throw error;
     if (config.authRetried) {
@@ -353,12 +378,13 @@ async function googleCommand(path: string, flowId: string, body: object) {
     });
     const result = googleResult.parse(response.data.data);
     if (result.step === 'authenticated') {
-      forget(null, true);
+      forget();
       acceptSession({
         accessToken: result.accessToken,
         csrfToken: result.csrfToken,
         user: result.user,
       });
+      channel?.postMessage({ type: 'signed-in', session: { accessToken: result.accessToken, csrfToken: result.csrfToken, user: result.user } });
     }
     return result;
   });
@@ -390,6 +416,9 @@ export const googleApi = {
     googleCommand('register', flowId, googleDetails.parse(details)),
 };
 export const authApi = {
+  sendResetCode: async (email: string) => { await authTransport.post('/auth/password-reset/send', { email }); },
+  verifyResetCode: async (code: string) => { await authTransport.post('/auth/password-reset/verify', { code }); },
+  completePasswordReset: async (password: string) => { await authTransport.post('/auth/password-reset/complete', { password }); },
   sendAccountCode: async () => { await accountClient.post('/me/email-verification/send', {}, { timeout: 40000 }); },
   verifyAccountCode: async (code: string) => { await accountClient.post('/me/email-verification/verify', { code }); await authApi.currentUser(); },
   acceptPolicy: async () => {
@@ -405,8 +434,9 @@ export const authApi = {
     const { password: _password, ...details } = registrationSchema.parse(input);
     const response = await authTransport.post('/auth/register', details);
     const result = sessionResultSchema.parse(response.data.data);
-    forget(null, true);
+    forget();
     acceptSession(result);
+    channel?.postMessage({ type: 'signed-in', session: result });
     return result;
   }),
   login: async (input: LoginInput) => {
@@ -417,8 +447,9 @@ export const authApi = {
           (await authTransport.post('/auth/login', loginSchema.parse(input)))
             .data.data,
         );
-        forget(null, true);
+        forget();
         acceptSession(result);
+        channel?.postMessage({ type: 'signed-in', session: result });
       });
     } catch (error) {
       diagnoseAuthFailure('login failed', error);
@@ -462,6 +493,7 @@ export const authApi = {
     forget(null, true);
   },
   logout: async () => {
+    const requestingToken = useAuth.getState().accessToken;
     useAuth.setState({ loading: true });
     try {
       // Push cleanup must not prevent the session itself from being revoked.
@@ -480,12 +512,12 @@ export const authApi = {
         await authTransport.post(
           '/auth/logout',
           {},
-          { headers: { 'X-CSRF-Token': csrf.csrfToken } },
+          { headers: { 'X-CSRF-Token': csrf.csrfToken, Authorization: `Bearer ${requestingToken ?? ''}` } },
         );
       });
       forget(null, true);
     } catch (error) {
-      if (isExpired(error)) forget(null, true);
+      if (isExpired(error)) forget();
       else throw error; // Keep the account visible so a network failure can be retried honestly.
     } finally {
       useAuth.setState({ loading: false });

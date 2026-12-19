@@ -22,9 +22,9 @@ async function lock(tx: Tx, email: string) {
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
-async function verificationMessage(sender: string, email: string, code: string) {
-  const heading = 'Verify your email';
-  const introduction = 'Enter this code to verify your FoodGuard email address.';
+async function verificationMessage(sender: string, email: string, code: string, purpose: 'verify' | 'reset' = 'verify') {
+  const heading = purpose === 'reset' ? 'Reset your password' : 'Verify your email';
+  const introduction = purpose === 'reset' ? 'Enter this code to reset your FoodGuard password.' : 'Enter this code to verify your FoodGuard email address.';
   const expiry = `This code expires in ${codeLifetime / 60_000} minutes.`;
   const safety = 'If you didn’t request this code, you can safely ignore this email. Never share your verification code with anyone.';
   const text = [heading, '', introduction, '', code, '', expiry, '', safety, '', 'FoodGuard · Account security'].join('\n');
@@ -57,9 +57,9 @@ async function verificationMessage(sender: string, email: string, code: string) 
   </table>
 </body></html>`;
   return new MailComposer({ from: { name: 'FoodGuard', address: sender }, to: email,
-    subject: 'Your FoodGuard verification code', text, html, textEncoding: 'base64' }).compile().build();
+    subject: purpose === 'reset' ? 'Your FoodGuard password reset code' : 'Your FoodGuard verification code', text, html, textEncoding: 'base64' }).compile().build();
 }
-async function deliver(email: string, code: string) {
+export async function deliver(email: string, code: string, purpose: 'verify' | 'reset' = 'verify') {
   const { GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN } = env;
   if (GMAIL_SENDER?.toLowerCase() !== 'foodguard.iot@gmail.com' || !GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN) throw unavailable();
   try {
@@ -71,7 +71,7 @@ async function deliver(email: string, code: string) {
     if (!tokenResponse.ok) throw new Error('OAuth failed');
     const token = await tokenResponse.json() as { access_token?: unknown };
     if (typeof token.access_token !== 'string') throw new Error('Missing token');
-    const message = await verificationMessage(GMAIL_SENDER, email, code);
+    const message = await verificationMessage(GMAIL_SENDER, email, code, purpose);
     const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST', headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ raw: message.toString('base64url') }), signal: AbortSignal.timeout(15_000),

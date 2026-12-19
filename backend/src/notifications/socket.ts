@@ -1,5 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
+import { Client } from 'pg';
 import { Prisma } from '../generated/prisma/client.js';
 import { workflowEvents } from '../donations/repository.js';
 import { env } from '../config/env.js';
@@ -9,13 +10,13 @@ import { operationalEligibility } from '../auth/eligibility.js';
 
 export function startRealtime(server: HttpServer) {
   const io = new Server(server, { path: '/api/socket.io', cors: { origin: env.FRONTEND_ORIGIN, credentials: true } });
-  const valid = async (token: unknown) => {
+  const valid = async (token: unknown, monitor = false) => {
     if (typeof token !== 'string') return null;
     try {
       const { userId, sessionId } = verifyAccess(token);
       const session = await getPrisma().session.findUnique({ where: { id: sessionId }, select: { user_id: true, revoked_at: true, consumed_at: true, expires_at: true, user: { select: { role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
-      if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() ||
-          (session.user.role !== 'ADMIN' && !session.user.policy_accepted_at) || !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })) return null;
+      if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED' ||
+          (!monitor && ((session.user.role !== 'ADMIN' && !session.user.policy_accepted_at) || !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })))) return null;
       return { id: userId, role: session.user.role };
     } catch { return null; }
   };
@@ -27,29 +28,36 @@ export function startRealtime(server: HttpServer) {
     }
     if (!tokens.size) return new Map<string, { id: string; role: string }>();
     const ids = [...new Set([...tokens.values()].map(token => token.sessionId))];
-    const sessions = await getPrisma().$queryRaw<Array<{ session_id: string; id: string; role: string; approval: string; verified: boolean }>>(Prisma.sql`
-      SELECT s.id AS session_id,u.id,u.role,u.approval,(u.verified_at IS NOT NULL) AS verified
+    const sessions = await getPrisma().$queryRaw<Array<{ session_id: string; id: string; role: string; approval: string; verified: boolean; policy_accepted: boolean; revoked_reason: string | null; active: boolean }>>(Prisma.sql`
+      SELECT s.id AS session_id,u.id,u.role,u.approval,(u.verified_at IS NOT NULL) AS verified,
+        (u.policy_accepted_at IS NOT NULL) AS policy_accepted, s.revoked_reason, (s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>clock_timestamp()) AS active
       FROM sessions s JOIN users u ON u.id=s.user_id
-      WHERE s.id IN (${Prisma.join(ids.map(id => Prisma.sql`${id}::uuid`))})
-        AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>clock_timestamp()
-        AND (u.role='ADMIN' OR u.policy_accepted_at IS NOT NULL)`);
+      WHERE s.id IN (${Prisma.join(ids.map(id => Prisma.sql`${id}::uuid`))})`);
     const bySession = new Map(sessions.map(session => [session.session_id, session]));
     const authorized = new Map<string, { id: string; role: string }>();
     for (const [socketId, token] of tokens) {
       const user = bySession.get(token.sessionId);
-      if (user?.id === token.userId && operationalEligibility(user)) authorized.set(socketId, user);
-      else io.sockets.sockets.get(socketId)?.disconnect(true);
+      const socket = io.sockets.sockets.get(socketId);
+      if (user?.id === token.userId && user.active && user.approval !== 'SUSPENDED' && socket?.data.monitor) continue;
+      if (user?.id === token.userId && user.active && (user.role === 'ADMIN' || user.policy_accepted) && operationalEligibility(user)) authorized.set(socketId, user);
+      else {
+        if (user?.id === token.userId && user.revoked_reason === 'REPLACED') socket?.emit('session-replaced');
+        socket?.disconnect(true);
+      }
     }
     return authorized;
   }
   io.use(async (socket, next) => {
-    const userId = await valid(socket.handshake.auth.accessToken);
+    const monitor = socket.handshake.auth.monitor === true;
+    const userId = await valid(socket.handshake.auth.accessToken, monitor);
     if (!userId) return next(new Error('UNAUTHENTICATED'));
     socket.data.userId = userId.id;
     socket.data.role = userId.role;
+    socket.data.monitor = monitor;
     next();
   });
   io.on('connection', socket => {
+    if (socket.data.monitor) return;
     socket.join(`user:${socket.data.userId as string}`);
     socket.on('join-delivery', async (id: unknown, ack?: (result: object) => void) => {
       const principal = await valid(socket.handshake.auth.accessToken);
@@ -128,6 +136,7 @@ export function startRealtime(server: HttpServer) {
         if (deliveryId && !delivery) continue;
         const recipients = delivery ? [delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id] : [];
         for (const socket of io.sockets.sockets.values()) {
+          if (socket.data.monitor) continue;
           if (socket.data.role !== 'ADMIN' && !recipients.includes(socket.data.userId as string)) continue;
           const principal = principals.get(socket.id);
           if (!principal) { socket.disconnect(true); continue; }
@@ -157,11 +166,34 @@ export function startRealtime(server: HttpServer) {
     })().catch(() => { /* The recovery tick retries after database availability returns. */ }).finally(() => { draining = undefined; if (requested && !stopped) wake(); });
   }
   workflowEvents.on('committed', wake);
+  // NOTIFY is delivered only after the login transaction commits and reaches
+  // every API worker. The existing polling loop is a recovery path.
+  let listener: Client | undefined;
+  let listenerRetry: ReturnType<typeof setTimeout> | undefined;
+  const connectListener = async () => {
+    if (stopped || !env.DATABASE_URL) return;
+    const client = new Client({ connectionString: env.DATABASE_URL });
+    listener = client;
+    const retry = () => {
+      if (listener !== client) return;
+      listener = undefined;
+      void client.end().catch(() => {});
+      if (!stopped) listenerRetry = setTimeout(() => void connectListener(), 3000);
+    };
+    client.on('error', retry);
+    client.on('end', retry);
+    client.on('notification', wake);
+    try { await client.connect(); await client.query('LISTEN foodguard_session_replaced'); }
+    catch { retry(); }
+  };
+  void connectListener();
   const recovery = setInterval(wake, 1500);
   return async () => {
     stopped = true;
     workflowEvents.off('committed', wake);
     clearInterval(recovery);
+    clearTimeout(listenerRetry);
+    await listener?.end().catch(() => {});
     await draining;
     await io.close();
   };

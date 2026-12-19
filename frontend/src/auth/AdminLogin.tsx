@@ -11,6 +11,7 @@ import { useAuth } from './store';
 export function AdminLogin() {
   const navigate = useNavigate();
   const user = useAuth(state => state.user);
+  const sessionError = useAuth(state => state.error);
   const form = useForm<LoginInput>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } });
   if (user?.role === 'ADMIN') return <Navigate to={homePath(user)} replace />;
   return <AuthFrame title="Administrator sign in" description="Access FoodGuard administration with your provisioned account.">
@@ -25,7 +26,7 @@ export function AdminLogin() {
     })}>
       <Field name="email" label="Admin email" type="email" autoComplete="username" icon={<Mail size={17} />} required />
       <Field name="password" label="Password" type="password" autoComplete="current-password" icon={<LockKeyhole size={17} />} required />
-      <FormError message={form.formState.errors.root?.message} />
+      <FormError message={form.formState.errors.root?.message || sessionError || undefined} />
       <Submit pending={form.formState.isSubmitting}>Sign in to administration</Submit>
     </form></FormProvider>
     <p className="auth-switch"><Link to="/login">Participant sign in</Link></p>

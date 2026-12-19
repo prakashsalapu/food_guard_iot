@@ -26,6 +26,7 @@ const GoogleOnboarding = lazy(() => import('./auth/GoogleOnboarding').then(modul
 const AdminLogin = lazy(() => import('./auth/AdminLogin').then(module => ({ default: module.AdminLogin })));
 const AccountSelectionPage = lazy(() => import('./auth/public-pages').then(module => ({ default: module.AccountSelectionPage })));
 const LoginPage = lazy(() => import('./auth/public-pages').then(module => ({ default: module.LoginPage })));
+const ForgotPasswordPage = lazy(() => import('./auth/ForgotPasswordPage').then(module => ({ default: module.ForgotPasswordPage })));
 const RegistrationPage = lazy(() => import('./auth/public-pages').then(module => ({ default: module.RegistrationPage })));
 const ChangePasswordPage = lazy(() => import('./auth/account-pages').then(module => ({ default: module.ChangePasswordPage })));
 const EditProfilePage = lazy(() => import('./auth/account-pages').then(module => ({ default: module.EditProfilePage })));
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="/privacy" element={<PolicyPage kind="privacy" />} />
         <Route path="/terms" element={<PolicyPage kind="terms" />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/register" element={<AccountSelectionPage />} />
         <Route path="/register/:role" element={<RegistrationPage />} />

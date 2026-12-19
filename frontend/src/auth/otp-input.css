@@ -1,0 +1,8 @@
+.otp-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.otp-field legend { margin: 0 0 8px; padding: 0; color: #304e3c; font-size: 13px; font-weight: 700; }
+.otp-inputs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(5px, 2vw, 10px); width: 100%; }
+.otp-inputs input, .auth-experience .otp-inputs input { box-sizing: border-box; width: 100%; min-width: 0; height: 54px; padding: 0; border: 1px solid #b9cebe; border-radius: 10px; background: #fff; color: #173b2a; text-align: center; font-size: 21px; font-weight: 700; caret-color: #15803d; }
+.otp-inputs input:focus, .auth-experience .otp-inputs input:focus { outline: 2px solid #a8dbb7; outline-offset: 1px; border-color: #15803d; box-shadow: none; }
+.otp-inputs input[aria-invalid='true'], .auth-experience .otp-inputs input[aria-invalid='true'] { border-color: #c52c2c; background: #fff8f8; }
+.otp-inputs input[aria-invalid='true']:focus, .auth-experience .otp-inputs input[aria-invalid='true']:focus { outline-color: #f1b5b5; border-color: #b91c1c; }
+@media (max-width: 360px) { .otp-inputs input, .auth-experience .otp-inputs input { height: 46px; font-size: 18px; } }

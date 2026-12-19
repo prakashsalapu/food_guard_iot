@@ -221,6 +221,7 @@ model Session {
   expires_at     DateTime  @db.Timestamptz(6)
   consumed_at    DateTime? @db.Timestamptz(6)
   revoked_at     DateTime? @db.Timestamptz(6)
+  revoked_reason String?
   user           User      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
 
   @@index([user_id])
@@ -501,6 +502,7 @@ model Notification {
 model PushToken {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   owner_id        String   @db.Uuid
+  session_family_id String? @db.Uuid
   protected_token String
   token_digest    String   @unique
   updated_at      DateTime @default(now()) @updatedAt @db.Timestamptz(6)

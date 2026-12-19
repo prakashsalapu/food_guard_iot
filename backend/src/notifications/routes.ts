@@ -25,9 +25,10 @@ notificationRouter.post('/notifications/devices', async (req, res, next) => {
     const { token } = device.parse(req.body);
     if (!env.FCM_ENABLED || !env.JWT_SECRET) { res.status(503).json({ code: 'PUSH_UNAVAILABLE', message: 'Push notifications are unavailable.' }); return; }
     const owner_id = res.locals.principal!.id;
+    const session_family_id = res.locals.principal!.familyId!;
     await getPrisma().pushToken.upsert({ where: { token_digest: tokenDigest(token) },
-      create: { owner_id, token_digest: tokenDigest(token), protected_token: protectToken(token, env.JWT_SECRET) },
-      update: { owner_id, protected_token: protectToken(token, env.JWT_SECRET) } });
+      create: { owner_id, session_family_id, token_digest: tokenDigest(token), protected_token: protectToken(token, env.JWT_SECRET) },
+      update: { owner_id, session_family_id, protected_token: protectToken(token, env.JWT_SECRET) } });
     res.status(204).end();
   } catch (error) { next(error); }
 });

@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { MailCheck, ShieldCheck } from 'lucide-react';
 import { apiError, authApi } from './api';
+import { OtpInput } from './OtpInput';
 import './email-verification.css';
 
 export function EmailVerificationBanner() {
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState('');
+  const [codeInvalid, setCodeInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   async function send() {
-    setBusy(true); setMessage('');
+    setBusy(true); setMessage(''); setCodeInvalid(false);
     try { await authApi.sendAccountCode(); setSent(true); setMessage('A code was sent to your account email.'); }
     catch (error) { setMessage(apiError(error).message); }
     finally { setBusy(false); }
@@ -17,7 +19,7 @@ export function EmailVerificationBanner() {
   async function verify(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setMessage('');
     try { await authApi.verifyAccountCode(code); }
-    catch (error) { setMessage(apiError(error).message); }
+    catch (error) { setMessage(apiError(error).message); setCodeInvalid(true); }
     finally { setBusy(false); }
   }
   return <main className="verify-screen">
@@ -29,10 +31,9 @@ export function EmailVerificationBanner() {
       <p id="verify-description" className="verify-description">Confirm your email address to continue to your FoodGuard account.</p>
       {!sent ? <button type="button" className="verify-primary" disabled={busy} onClick={() => void send()}>{busy ? 'Sending code…' : 'Send verification code'}</button> :
         <form onSubmit={event => void verify(event)}>
-          <label className="verify-label" htmlFor="account-verification-code">Verification code</label>
-          <input id="account-verification-code" className="verify-input" value={code} onChange={event => setCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" required autoFocus />
+          <OtpInput value={code} onChange={value => { setCode(value); setCodeInvalid(false); }} invalid={codeInvalid} disabled={busy} />
           <p className="verify-hint">Enter the 6-digit code sent to your account email.</p>
-          <button className="verify-primary" type="submit" disabled={busy}>{busy ? 'Please wait…' : 'Verify and continue'}</button>
+          <button className="verify-primary" type="submit" disabled={busy || code.length !== 6}>{busy ? 'Please wait…' : 'Verify and continue'}</button>
           <button className="verify-link" type="button" disabled={busy} onClick={() => void send()}>Resend code</button>
         </form>}
       {message && <p className={`verify-message${message === 'Please wait Server is Busy!' ? ' verify-message-error' : ''}`} role="status">{message}</p>}

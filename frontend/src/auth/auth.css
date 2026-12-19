@@ -1,4 +1,7 @@
 .auth-policy-consent { margin: 14px 0 12px; }
+.auth-forgot-link { display: flex; justify-content: flex-end; margin: 8px 0 16px; font-size: 13px; font-weight: 600; }
+.auth-forgot-link a { color: #15803d; text-decoration: none; }
+.auth-forgot-link a:hover { text-decoration: underline; }
 .form-field.fg-floating-field { padding-top: 6px; }
 .fg-floating-control { position: relative; }
 .auth-experience .form-field.fg-floating-field .fg-floating-control > label { position: absolute; top: 0; left: 8px; z-index: 1; margin: 0; padding: 0 5px; transform: translateY(-50%); background: #fff; color: #405549; font-size: 10px; font-weight: 600; line-height: 1.2; letter-spacing: .085em; text-transform: uppercase; }

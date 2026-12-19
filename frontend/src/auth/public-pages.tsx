@@ -28,6 +28,7 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { apiError, authApi } from './api';
+import { OtpInput } from './OtpInput';
 import { useAuth } from './store';
 import {
   homePath,
@@ -97,6 +98,7 @@ export function LoginPage() {
             icon={<LockKeyhole size={17} />}
             required
           />
+          <div className="auth-forgot-link"><Link to="/forgot-password">Forgot password?</Link></div>
           <FormError
             message={form.formState.isSubmitting ? undefined : form.formState.errors.root?.message || error || undefined}
           />
@@ -154,6 +156,7 @@ function SignupVerification({ role, stage, setStage, emailValue, setEmail, retry
   onReady: () => void;
 }) {
   const [code, setCode] = useState('');
+  const [codeInvalid, setCodeInvalid] = useState(false);
   const [passwordValue, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState(() => { const message = sessionStorage.getItem('foodguard-signup-error') ?? ''; sessionStorage.removeItem('foodguard-signup-error'); return message; });
@@ -163,7 +166,7 @@ function SignupVerification({ role, stage, setStage, emailValue, setEmail, retry
   async function send() {
     const parsed = registrationSchema.shape.email.safeParse(emailValue);
     if (!parsed.success) { setError('Enter a valid email address.'); return; }
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setCodeInvalid(false);
     try { await authApi.sendSignupCode(parsed.data); setEmail(parsed.data); setStage('code'); setRetryAt(Date.now() + 60_000); }
     catch (e) { setError(apiError(e).message); }
     finally { setBusy(false); }
@@ -182,7 +185,7 @@ function SignupVerification({ role, stage, setStage, emailValue, setEmail, retry
     try {
       if (stage === 'code') { await authApi.verifySignupCode(code); setCode(''); sessionStorage.setItem('foodguard-signup-verified-email', emailValue); setStage('password'); }
       else { await authApi.setSignupPassword(passwordValue); setPassword(''); setConfirmation(''); sessionStorage.setItem('foodguard-signup-email', emailValue); sessionStorage.removeItem('foodguard-signup-verified-email'); onReady(); }
-    } catch (e) { setError(apiError(e).message); }
+    } catch (e) { setError(apiError(e).message); if (stage === 'code') setCodeInvalid(true); }
     finally { setBusy(false); }
   }
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
@@ -190,10 +193,10 @@ function SignupVerification({ role, stage, setStage, emailValue, setEmail, retry
     <div className="auth-registration-role"><span>{roleNames[role]} account</span><button type="button" className="auth-signup-change-role" disabled={busy} onClick={onBack}>Change role</button></div>
     <form className="auth-signup-form" onSubmit={event => void submit(event)}>
       {stage === 'email' && <div className="form-field"><label htmlFor="signup-email">Email address</label><input id="signup-email" type="email" autoComplete="email" required value={emailValue} onChange={event => setEmail(event.target.value)} /></div>}
-      {stage === 'code' && <><p className="auth-signup-note">Enter the six-digit code sent to <strong>{emailValue}</strong>. It expires after 10 minutes.</p><div className="form-field"><label htmlFor="signup-code">Verification code</label><input id="signup-code" inputMode="numeric" autoComplete="one-time-code" required value={code} maxLength={6} onChange={event => setCode(event.target.value)} /></div><div className="auth-signup-actions"><button type="button" disabled={busy || remaining > 0} onClick={() => void send()}>{remaining ? `Resend in ${remaining}s` : 'Resend code'}</button><button type="button" disabled={busy} onClick={() => { sessionStorage.removeItem('foodguard-signup-verified-email'); setStage('email'); setCode(''); setError(''); }}>Change email</button></div></>}
+      {stage === 'code' && <><p className="auth-signup-note">Enter the six-digit code sent to <strong>{emailValue}</strong>. It expires after 10 minutes.</p><OtpInput value={code} onChange={value => { setCode(value); setCodeInvalid(false); }} invalid={codeInvalid} disabled={busy} /><div className="auth-signup-actions"><button type="button" disabled={busy || remaining > 0} onClick={() => void send()}>{remaining ? `Resend in ${remaining}s` : 'Resend code'}</button><button type="button" disabled={busy} onClick={() => { sessionStorage.removeItem('foodguard-signup-verified-email'); setStage('email'); setCode(''); setCodeInvalid(false); setError(''); }}>Change email</button></div></>}
       {stage === 'password' && <><p className="auth-signup-note">Email verified. Create your password to continue.</p><div className="form-field"><label htmlFor="signup-password">Password</label><input id="signup-password" type="password" autoComplete="new-password" required value={passwordValue} onChange={event => setPassword(event.target.value)} /></div><div className="form-field"><label htmlFor="signup-confirm-password">Confirm password</label><input id="signup-confirm-password" type="password" autoComplete="new-password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} /></div><div className="auth-signup-actions"><button type="button" disabled={busy} onClick={() => { sessionStorage.removeItem('foodguard-signup-verified-email'); setStage('email'); setPassword(''); setConfirmation(''); setError(''); }}>Start again</button></div></>}
       {error && <p className="error-notice" role="alert">{error}</p>}
-      <button className="primary-button" type="submit" disabled={busy}><span>{busy ? 'Please wait...' : stage === 'email' ? 'Send verification code' : stage === 'code' ? 'Verify code' : 'Continue'}</span>{submitArrow}</button>
+      <button className="primary-button" type="submit" disabled={busy || (stage === 'code' && code.length !== 6)}><span>{busy ? 'Please wait...' : stage === 'email' ? 'Send verification code' : stage === 'code' ? 'Verify code' : 'Continue'}</span>{submitArrow}</button>
     </form>
     <GoogleButton signup role={role} />
     <p className="auth-switch">Already have an account? <Link to="/login">Sign in</Link></p>

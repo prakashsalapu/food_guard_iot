@@ -10,6 +10,7 @@ import type { Role } from './contracts';
 import { CheckCircle2, Clock3, MailCheck, ShieldCheck } from 'lucide-react';
 import { StartupScreen } from './StartupScreen';
 import { EmailVerificationBanner } from './EmailVerificationBanner';
+import { SessionMonitor } from './SessionMonitor';
 
 const DashboardShell = lazy(() => import('../dashboard/Shell').then(module => ({ default: module.DashboardShell })));
 
@@ -54,7 +55,7 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
   // Older installations can retain their original start_url of "/".
   if (standalone && pathname === '/') return <AppEntry />;
   if (standalone && authPage && !initialized && !recovery) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
-  return children;
+  return <><SessionMonitor />{children}</>;
 }
 export function RequireAuth() {
   const { user, initialized, error, reconnecting } = useAuth();

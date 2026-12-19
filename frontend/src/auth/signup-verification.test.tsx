@@ -21,7 +21,7 @@ function selectRole(role: string) {
 async function verifyEmail() {
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
-  fireEvent.change(await screen.findByLabelText('Verification code'), { target: { value: '123456' } });
+  fireEvent.change(await screen.findByLabelText('Verification code digit 1 of 6'), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
   await screen.findByLabelText('Password', { exact: true });
 }
@@ -68,11 +68,11 @@ it('allows a role change during and after verification without repeating it', as
   visit(); selectRole('Donor');
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
-  await screen.findByLabelText('Verification code');
+  await screen.findByLabelText('Verification code digit 1 of 6');
   fireEvent.click(screen.getByRole('button', { name: 'Change role' }));
   selectRole('Orphanage');
-  expect(screen.getByLabelText('Verification code')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
+  expect(screen.getByLabelText('Verification code digit 1 of 6')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Verification code digit 1 of 6'), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
   await screen.findByLabelText('Password', { exact: true });
   fireEvent.click(screen.getByRole('button', { name: 'Change role' }));

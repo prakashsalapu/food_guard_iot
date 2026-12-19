@@ -6,12 +6,13 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { ZodError, z } from 'zod';
 import { authenticate, requireOperational, requireRole } from './middleware.js';
 import { signupCompletionSchema, loginSchema, profileSchema, passwordChangeSchema, email, password } from './schemas.js';
-import { AuthError, changePassword, getProfile, login, logout, refresh, register, updateProfile } from './service.js';
+import { AuthError, changePassword, getProfile, login, logout, refresh, register, replaced, updateProfile } from './service.js';
 import { operationalEligibility } from './eligibility.js';
-import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie } from './security.js';
+import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie, verifyAccess } from './security.js';
 import { db, lockSessionFamily } from './repository.js';
 import * as google from './google-controller.js';
 import * as signup from './signup-verification.js';
+import * as recovery from './password-reset.js';
 import { env } from '../config/env.js';
 import { adminReadRouter } from '../admin/routes.js';
 import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
@@ -39,6 +40,7 @@ async function cookieSession(req: Request, allowConsumed = false) {
   const token = req.cookies?.[REFRESH_COOKIE] as string | undefined;
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
   const session = await db().session.findUnique({ where: { refresh_digest: digest(token) } });
+  if (session?.revoked_reason === 'REPLACED') throw replaced();
   if (!session || session.revoked_at || (!allowConsumed && session.consumed_at) || session.expires_at <= new Date()) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
   return { token, session };
 }
@@ -68,6 +70,36 @@ const signupCookieOptions = { httpOnly: true, secure: env.NODE_ENV === 'producti
 const signupLimitHandler: RequestHandler = (_req, res) => { res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many attempts. Please try again later.', requestId: res.locals.requestId }); };
 const signupSendLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, handler: signupLimitHandler });
 const signupVerifyLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, handler: signupLimitHandler });
+const resetSendLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, handler: signupLimitHandler });
+const resetAccountLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: req => digest(typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : `source:${ipKeyGenerator(req.ip ?? 'unknown')}`), handler: signupLimitHandler });
+const resetVerifyLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, handler: signupLimitHandler });
+const resetCookie = 'fg_password_reset';
+const resetCookieOptions = { ...signupCookieOptions, path: '/api/v1/auth/password-reset' };
+function resetProof(req: Request) {
+  const result = z.string().regex(/^[A-Za-z0-9_-]{43}$/).safeParse(req.cookies?.[resetCookie]);
+  if (!result.success) throw new AuthError(403, 'RESET_EXPIRED', 'Password reset expired. Please start again.');
+  return result.data;
+}
+authRouter.use('/password-reset', (req, res, next) => { res.set('Cache-Control', 'no-store'); requireOrigin(req); next(); });
+authRouter.post('/password-reset/send', resetSendLimiter, resetAccountLimiter, wrap(async (req, res) => {
+  const input = z.strictObject({ email }).parse(req.body);
+  const cookie = await recovery.sendResetCode(input.email);
+  res.cookie(resetCookie, cookie, { ...resetCookieOptions, maxAge: 10 * 60_000 });
+  res.json({ data: { sent: true } });
+}));
+authRouter.post('/password-reset/verify', resetVerifyLimiter, wrap(async (req, res) => {
+  const { code } = z.strictObject({ code: z.string().regex(/^\d{6}$/) }).parse(req.body);
+  const proof = await recovery.verifyResetCode(resetProof(req), code);
+  res.cookie(resetCookie, proof, { ...resetCookieOptions, maxAge: 10 * 60_000 });
+  res.json({ data: { verified: true } });
+}));
+authRouter.post('/password-reset/complete', resetVerifyLimiter, wrap(async (req, res) => {
+  const input = z.strictObject({ password }).parse(req.body);
+  await recovery.resetPassword(resetProof(req), input.password);
+  res.clearCookie(resetCookie, resetCookieOptions);
+  res.json({ data: { reset: true } });
+}));
 function signupProof(req: Request) {
   const parsed = z.string().regex(/^[A-Za-z0-9_-]{43}$/).safeParse(req.cookies?.[signupCookie]);
   if (!parsed.success) throw new AuthError(403, 'VERIFICATION_REQUIRED', 'Verify your email before continuing signup.');
@@ -112,6 +144,7 @@ authRouter.get('/csrf', wrap(async (req, res) => {
   let session;
   try { ({ session } = await cookieSession(req)); }
   catch (error) {
+    if (error instanceof AuthError && error.code === 'SESSION_REPLACED') throw error;
     if (!(error instanceof AuthError) || error.status !== 401) throw error;
     clearRefreshCookie(res);
     res.status(204).end();
@@ -137,6 +170,11 @@ authRouter.post('/refresh', async (req, res, next) => {
 authRouter.post('/logout', wrap(async (req, res) => {
   requireOrigin(req);
   const { token, session } = await cookieSession(req);
+  let identity;
+  try { identity = verifyAccess((req.get('Authorization') ?? '').replace(/^Bearer /, ''), { allowExpiredForLogout: true }); }
+  catch { throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.'); }
+  const requesting = await db().session.findUnique({ where: { id: identity.sessionId } });
+  if (!requesting || requesting.user_id !== identity.userId || requesting.family_id !== session.family_id || requesting.user_id !== session.user_id) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
   if (!csrfValid(req, session.id, session.refresh_digest)) throw new AuthError(403, 'FORBIDDEN', 'CSRF validation failed.');
   await logout(token);
   clearRefreshCookie(res);
