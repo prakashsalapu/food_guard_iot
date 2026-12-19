@@ -240,12 +240,10 @@ function RegistrationLocation() {
           ? 'Choose a service location on the map before continuing.'
           : undefined
       }
-      onChange={(point) =>
-        setValue('servicePoint', point, {
-          shouldValidate: true,
-          shouldDirty: true,
-        })
-      }
+      onChange={(location) => {
+        setValue('address', location.address, { shouldDirty: true });
+        setValue('servicePoint', location.point, { shouldValidate: true, shouldDirty: true });
+      }}
     />
   );
 }

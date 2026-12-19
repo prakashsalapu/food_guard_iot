@@ -164,7 +164,7 @@ function DetailsForm({
               address={form.watch('address') ?? ''}
               onAddressChange={address => form.setValue('address', address, { shouldDirty: true })}
               onInvalidate={() => form.setValue('servicePoint', undefined as unknown as z.infer<typeof googleDetails>['servicePoint'], { shouldDirty: true })}
-              onChange={field.onChange}
+              onChange={location => { form.setValue('address', location.address, { shouldDirty: true }); field.onChange(location.point); }}
               error={
                 fieldState.invalid
                   ? 'Choose a service location before submitting.'

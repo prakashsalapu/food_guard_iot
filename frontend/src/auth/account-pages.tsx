@@ -184,7 +184,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         <p className="field-hint">To share your phone number during assigned deliveries, enable contact sharing in Settings &gt; Privacy.</p>
         {user.role === 'DONOR' && <p className="field-hint">This is your default pickup address. Each donation keeps its own pickup address; editing a donation does not update your profile.</p>}
         <Controller control={form.control} name="servicePoint" render={({ field, fieldState }) =>
-          <LocationSelector role={user.role} value={field.value} onChange={field.onChange}
+          <LocationSelector role={user.role} value={field.value} onChange={location => { form.setValue('address', location.address, { shouldDirty: true, shouldValidate: true }); field.onChange(location.point); }}
             address={form.watch('address') ?? ''} onAddressChange={address => form.setValue('address', address, { shouldDirty: true, shouldValidate: true })}
             onInvalidate={() => form.setValue('servicePoint', undefined as unknown as ProfileInput['servicePoint'], { shouldDirty: true })}
             error={fieldState.invalid ? 'Confirm a service location before saving.' : undefined} />} />

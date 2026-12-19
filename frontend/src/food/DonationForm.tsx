@@ -270,7 +270,7 @@ function Editor({ initial }: { initial?: Food }) {
               <LocationSelector role="DONOR" addressLabel="Pickup address" address={form.watch('pickupAddress')} value={form.watch('pickupPoint')}
                 onAddressChange={address => form.setValue('pickupAddress', address, { shouldDirty: true, shouldValidate: true })}
                 onInvalidate={() => form.setValue('pickupPoint', undefined as unknown as Point, { shouldDirty: true })}
-                onChange={pick} />
+                onChange={location => { form.setValue('pickupAddress', location.address, { shouldDirty: true, shouldValidate: true }); pick(location.point); }} />
               {form.formState.errors.pickupPoint && <FormError message="Select a pickup location." />}
             </Card>
             <Card className="food-editor-photo">

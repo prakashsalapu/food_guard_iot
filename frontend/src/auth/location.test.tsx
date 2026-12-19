@@ -10,7 +10,7 @@ vi.mock('./LocationMap', () => ({ default: ({ onChange }: { onChange: (point: Se
 function Picker({ onConfirm = vi.fn() }: { onConfirm?: (point: ServiceLocation) => void }) {
   const [address, setAddress] = useState('');
   const [point, setPoint] = useState<ServiceLocation>();
-  return <LocationSelector address={address} onAddressChange={setAddress} value={point} onInvalidate={() => setPoint(undefined)} onChange={value => { setPoint(value); onConfirm(value); }} />;
+  return <LocationSelector address={address} onAddressChange={setAddress} value={point} onInvalidate={() => setPoint(undefined)} onChange={value => { setAddress(value.address); setPoint(value.point); onConfirm(value.point); }} />;
 }
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('selects an address and its provider coordinates with one click', async () => {
@@ -18,6 +18,7 @@ it('selects an address and its provider coordinates with one click', async () =>
   const confirm = vi.fn(); render(<Picker onConfirm={confirm} />);
   fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Main Road, Hyderabad' } });
   fireEvent.click(await screen.findByRole('button', { name: 'Main Road, Hyderabad' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm location' }));
   expect(confirm).toHaveBeenCalledWith({ lat: 17, lng: 78 });
   expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('Main Road, Hyderabad');
 });
@@ -30,19 +31,42 @@ it('allows GPS accuracy above five metres and confirms the detected point', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Use my current location' }));
   expect(getCurrentPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), expect.objectContaining({ enableHighAccuracy: true }));
   expect(screen.getByText(/18 metres/)).toBeTruthy();
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Confirm location' }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm location' }));
+  expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('Detected address');
   expect(confirm).toHaveBeenCalledWith({ lat: 11, lng: 76 });
 });
-it('reverse geocodes a manually moved pin without overwriting entered details', async () => {
+it('reverse geocodes a moved pin and confirms its matching address', async () => {
   const post = vi.spyOn(authTransport, 'post').mockImplementation(async url => url === '/location/reverse' ? { data: { data: { address: 'Main Road, City' } } } : { data: { data: [] } });
   const confirm = vi.fn(); render(<Picker onConfirm={confirm} />);
   fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'House 5, near school' } });
   fireEvent.click(await screen.findByRole('button', { name: 'Move pin' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/location/reverse', { lat: 12, lng: 77 }));
-  await screen.findByText('Near: Main Road, City');
-  expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('House 5, near school');
+  await waitFor(() => expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('Main Road, City'));
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Confirm location' }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm location' }));
   expect(confirm).toHaveBeenCalledWith({ lat: 12, lng: 77 });
+});
+it('ignores a delayed reverse lookup after the address changes', async () => {
+  let resolve!: (value: unknown) => void;
+  vi.spyOn(authTransport, 'post').mockImplementation(url => url === '/location/reverse'
+    ? new Promise(done => { resolve = done; }) : Promise.resolve({ data: { data: [] } }));
+  const confirm = vi.fn(); render(<Picker onConfirm={confirm} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Move pin' }));
+  expect((screen.getByRole('button', { name: 'Confirm location' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'New address' } });
+  resolve({ data: { data: { address: 'Old address' } } });
+  await waitFor(() => expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('New address'));
+  expect(screen.queryByText('Location confirmed')).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
+});
+it('does not confirm a pin when reverse geocoding fails', async () => {
+  vi.spyOn(authTransport, 'post').mockRejectedValue(new Error('unavailable'));
+  const confirm = vi.fn(); render(<Picker onConfirm={confirm} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Move pin' }));
+  await screen.findByText(/Could not resolve an address/);
+  expect((screen.getByRole('button', { name: 'Confirm location' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(confirm).not.toHaveBeenCalled();
 });
 it('does not request location until clicked and reports denial', () => {
   vi.stubGlobal('isSecureContext', true);
