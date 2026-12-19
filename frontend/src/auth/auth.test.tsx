@@ -244,7 +244,7 @@ describe('session transport', () => {
     };
     await initializeSession();
     expect(useAuth.getState().initialized).toBe(false);
-    expect(useAuth.getState().error).toContain('Service is unavailable');
+    expect(useAuth.getState().error).toContain('Server Busy!');
     authTransport.defaults.adapter = async (config) => {
       throw denied(config);
     };
@@ -429,7 +429,7 @@ describe('routing and validation', () => {
     render(<MemoryRouter initialEntries={['/login']}>
       <SessionBoundary><LoginPage /></SessionBoundary>
     </MemoryRouter>);
-    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Service is unavailable. Try again.');
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Server Busy!');
     const keyboard = userEvent.setup();
     await keyboard.type(screen.getByLabelText('Email address', { exact: true }), 'adult@example.invalid');
     await keyboard.type(screen.getByLabelText('Password', { exact: true }), 'test-password');
@@ -445,7 +445,7 @@ describe('routing and validation', () => {
     render(<MemoryRouter initialEntries={['/donor/dashboard']}>
       <SessionBoundary><Routes><Route element={<RequireAuth />}><Route path="/donor/dashboard" element={<p>Private dashboard</p>} /></Route></Routes></SessionBoundary>
     </MemoryRouter>);
-    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Service is unavailable. Try again.');
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveProperty('textContent', 'Server Busy!');
     expect(screen.queryByText('Private dashboard')).toBeNull();
     expect(useAuth.getState().initialized).toBe(false);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();

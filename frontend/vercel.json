@@ -34,11 +34,11 @@
     },
     {
       "source": "/manifest.webmanifest",
-      "headers": [{ "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }]
+      "headers": [{ "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }, { "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
     },
     {
       "source": "/icons/:path*",
-      "headers": [{ "key": "Content-Type", "value": "image/png" }]
+      "headers": [{ "key": "Content-Type", "value": "image/png" }, { "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
     },
     {
       "source": "/((?!api(?:/|$)|assets(?:/|$)|.*\\.[^/]+$).*)",
@@ -75,6 +75,9 @@
           "value": "same-origin-allow-popups"
         }
       ]
-    }
+    },
+    { "source": "/favicon.svg", "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }] },
+    { "source": "/favicon.png", "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }] },
+    { "source": "/FoodGuard-splash.png", "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }] }
   ]
 }

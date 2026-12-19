@@ -312,7 +312,7 @@ test('UI-02A invalid credentials, network failure, request pending and pending o
   await page.route('**/api/v1/auth/login', (route) => route.abort('failed'));
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(
-    'Service is unavailable.',
+    'Server Busy!',
   );
   const pending = {
     ...fixtureUser,

@@ -98,7 +98,7 @@ test('Startup reliability: logout network failure preserves session until succes
   await page.goto('/account/profile');
   await page.route('**/auth/logout', route => route.abort('failed'));
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Service is unavailable');
+  await expect(page.getByRole('alert')).toContainText('Server Busy!');
   await expect(page).toHaveURL('/account/profile');
   await page.unroute('**/auth/logout');
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();

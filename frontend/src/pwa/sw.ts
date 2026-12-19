@@ -55,7 +55,7 @@ if (Object.values(__FIREBASE_CONFIG__).every(Boolean)) {
       };
     });
     if (first) await worker.registration.showNotification('FoodGuard update', {
-      body: 'Open FoodGuard to view your update.', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
+      body: 'Open FoodGuard to view your update.', icon: '/icons/icon-192.png?v=foodguard-20261219', badge: '/icons/icon-192.png?v=foodguard-20261219',
       tag: id, data: { path: payload.data?.path },
     });
   });

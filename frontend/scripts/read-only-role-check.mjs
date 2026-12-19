@@ -54,7 +54,7 @@ try {
           await page.screenshot({ path: `${output}/${entry.role}-${path.split('/').pop()}-${width}.png`, fullPage: true });
       }
       const text = await page.locator('main').innerText();
-      const result = { role: entry.role, path, settled, heading: await page.locator('h1').allTextContents(), measurements, errors: errors.slice(start), visibleFailure: /Service is unavailable|unexpected response|Unable to connect|Access denied/.test(text) };
+      const result = { role: entry.role, path, settled, heading: await page.locator('h1').allTextContents(), measurements, errors: errors.slice(start), visibleFailure: /Server Busy!|unexpected response|Unable to connect|Access denied/.test(text) };
       results.push(result);
       console.log(JSON.stringify(result));
       await writeFile(`${output}/results.json`, JSON.stringify(results, null, 2));

@@ -65,7 +65,7 @@ export function apiError(error: unknown) {
   return {
     code: 'UNAVAILABLE',
     message:
-      'Service is unavailable. Try again.',
+      'Server Busy!',
     details: undefined,
   };
 }
