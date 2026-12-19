@@ -23,6 +23,7 @@ import {
   type Food,
 } from './api';
 import { FoodMap } from './Map';
+import { NearbyDiscovery } from './NearbyDiscovery';
 import { Failure, More, usePages } from './shared';
 
 export type Workspace = 'donor' | 'orphanage';
@@ -58,7 +59,11 @@ function DiscoveryMap({ radius, lots }: { radius?: string; lots: Food[] }) {
   );
 }
 const quantityInput = '[0-9]{1,9}(\\.[0-9]{1,3})?';
-export function LotList({
+export function LotList(props: { role: Workspace; history?: boolean }) {
+  return props.role === 'orphanage' ? <NearbyDiscovery LotCard={LotCard} /> : <ExistingLotList {...props} />;
+}
+
+function ExistingLotList({
   role,
   history = false,
 }: {

@@ -405,3 +405,65 @@
 .food-donation-card .food-facts dd { overflow-wrap: anywhere; }
 .food-donation-card .food-card-action { margin-top: auto; }
 .food-photo-status { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Orphanage food discovery */
+.nearby-discovery { width: 100%; max-width: 1120px; min-width: 0; margin: 0 auto; color: #173a2a; }
+.nearby-heading { margin-bottom: 22px; }
+.nearby-eyebrow { margin: 0 0 8px; color: #218259; font-size: 11px; font-weight: 800; letter-spacing: .13em; }
+.nearby-heading h1 { margin: 0; color: #142d22; font-size: clamp(1.65rem, 4vw, 2.25rem); letter-spacing: -.035em; }
+.nearby-heading > p:last-child { display: flex; align-items: center; gap: 7px; margin: 9px 0 0; color: #60796b; font-size: .9rem; }
+.nearby-heading > p svg { flex: none; color: #168653; }
+.nearby-capacity { margin-bottom: 16px; }
+.nearby-capacity p { margin: 0 0 5px; }
+.nearby-toolbar { display: flex; gap: 10px; align-items: stretch; position: relative; }
+.nearby-search { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid #d5e4db; border-radius: 12px; background: #fff; color: #7a9184; box-shadow: 0 3px 12px #1b5e3510; }
+.nearby-search input { width: 100%; min-width: 0; height: 48px; padding: 0; border: 0; outline: 0; background: transparent; color: #173a2a; font: inherit; font-size: .9rem; }
+.nearby-search:focus-within { outline: 2px solid #168653; outline-offset: 2px; }
+.nearby-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.nearby-filter-trigger, .nearby-results-heading button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cbded2; border-radius: 12px; background: #fff; color: #234b34; font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; }
+.nearby-filter-trigger { flex: none; padding: 0 16px; }
+.nearby-filter-trigger svg, .nearby-results-heading button svg { color: #168653; }
+.nearby-intro { display: flex; min-height: 465px; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 35px 16px 20px; }
+.nearby-radar { position: relative; display: grid; place-items: center; width: 250px; height: 250px; max-width: 100%; margin: 0 auto 24px; }
+.nearby-radar > span { position: absolute; border: 1px solid #87c9a2; border-radius: 50%; background: #e6f7ed60; }
+.nearby-radar > span:nth-child(1) { width: 100%; height: 100%; opacity: .32; }
+.nearby-radar > span:nth-child(2) { width: 75%; height: 75%; opacity: .52; }
+.nearby-radar > span:nth-child(3) { width: 50%; height: 50%; opacity: .8; }
+.nearby-radar > div { display: grid; place-items: center; z-index: 1; width: 76px; height: 76px; color: #fff; background: #13844d; border: 6px solid #d8f1e2; border-radius: 50%; box-shadow: 0 12px 30px #16865335; }
+.nearby-radar.is-searching > span { animation: nearby-pulse 1.8s ease-out infinite; }
+.nearby-radar.is-searching > span:nth-child(2) { animation-delay: .3s; }
+.nearby-radar.is-searching > span:nth-child(3) { animation-delay: .6s; }
+@keyframes nearby-pulse { 0% { transform: scale(.68); opacity: .8; } 100% { transform: scale(1.12); opacity: .05; } }
+.nearby-intro h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.025em; }
+.nearby-intro p { max-width: 360px; margin: 10px 0 22px; color: #6a8174; font-size: .9rem; line-height: 1.6; }
+.nearby-intro .nearby-discover-button { display: inline-flex; justify-content: center; align-items: center; gap: 9px; width: min(100%, 340px); min-height: 50px; border-radius: 11px; }
+.nearby-results { margin-top: 28px; }
+.nearby-results-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+.nearby-results-heading h2 { margin: 0; font-size: 1.2rem; }
+.nearby-results-heading p:last-child { margin: 5px 0 0; font-size: .85rem; color: #71887a; }
+.nearby-results-heading button { min-height: 40px; padding: 0 12px; }
+.nearby-overlay { position: fixed; z-index: 1000; inset: 0; display: flex; justify-content: flex-end; align-items: flex-start; padding: 80px max(24px, calc((100vw - 1120px) / 2)) 24px 24px; background: #092d1a55; }
+.nearby-panel { width: min(100%, 400px); max-height: calc(100dvh - 104px); overflow-y: auto; padding: 24px; background: #fff; border: 1px solid #e0ece4; border-radius: 18px; box-shadow: 0 24px 70px #092d1a30; outline: none; }
+.nearby-panel-header { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.nearby-panel-header span { color: #218259; font-size: .65rem; font-weight: 800; letter-spacing: .12em; }
+.nearby-panel-header h2 { margin: 5px 0 0; font-size: 1.3rem; }
+.nearby-panel-header button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f1f7f3; color: #355a42; cursor: pointer; }
+.nearby-filter-form { display: grid; gap: 15px; }
+.nearby-filter-form label { display: grid; gap: 6px; min-width: 0; font-size: .82rem; font-weight: 700; color: #365644; }
+.nearby-filter-form input, .nearby-filter-form select { width: 100%; min-width: 0; height: 44px; padding: 0 11px; border: 1px solid #ccded2; border-radius: 9px; background: #fff; color: #214331; font: inherit; font-weight: 400; }
+.nearby-filter-form :focus-visible, .nearby-filter-trigger:focus-visible, .nearby-results-heading button:focus-visible { outline: 2px solid #168653; outline-offset: 2px; }
+.nearby-quantity, .nearby-panel-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nearby-panel-actions { margin-top: 5px; }
+.nearby-panel-actions .fg-button { min-width: 0; min-height: 46px; }
+.nearby-validation { margin: 0; color: #b42318; font-size: .85rem; }
+@media (max-width: 600px) {
+  .nearby-heading { margin-bottom: 18px; }
+  .nearby-heading > p:last-child { align-items: flex-start; line-height: 1.4; }
+  .nearby-toolbar { gap: 8px; }
+  .nearby-filter-trigger { padding: 0 11px; font-size: .79rem; }
+  .nearby-intro { min-height: 430px; padding-inline: 0; }
+  .nearby-radar { width: 230px; height: 230px; }
+  .nearby-overlay { align-items: flex-end; padding: 0; }
+  .nearby-panel { width: 100%; max-height: min(85dvh, 720px); padding: 24px 20px max(20px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .nearby-radar.is-searching > span { animation: none; } }
