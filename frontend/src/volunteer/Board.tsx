@@ -2,10 +2,10 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import { FoodCard, FoodDetails } from '../food/FoodDisplay';
 import { DashboardDeliveryTracking } from '../deliveries/DeliverySummary';
 import { InlineSelect } from '../food/DonationForm';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, PackageCheck, Radio, Truck } from 'lucide-react';
+import { Box, MapPin, PackageCheck, Radar, Radio, Truck } from 'lucide-react';
 import axios from 'axios';
 import { authApi, apiError } from '../auth/api';
 import { queryClient } from '../lib/query-client';
@@ -205,7 +205,21 @@ type ClaimTask = Pick<Job, 'id' | 'quantity' | 'unit' | 'useBy' | 'description'>
 export function Tasks() {
   const navigate = useNavigate();
   const connected = useConnection();
-  const [radius, setRadius] = useState<number>();
+  const profile = useQuery({ queryKey: ['private', 'profile'], queryFn: authApi.profile });
+  const available = profile.data?.available === true;
+  const [started, setStarted] = useState(false);
+  const [searchingAgain, setSearchingAgain] = useState(false);
+  const [initialAnimation, setInitialAnimation] = useState(false);
+  useEffect(() => {
+    if (!started) return;
+    setInitialAnimation(true);
+    const timer = window.setTimeout(() => setInitialAnimation(false), 700);
+    return () => window.clearTimeout(timer);
+  }, [started]);
+  useEffect(() => {
+    if (profile.data?.available === false) setStarted(false);
+  }, [profile.data?.available]);
+  const [searchStatus, setSearchStatus] = useState('');
   const [search] = useSearchParams();
   const selectedId = search.get('taskId') ?? '';
   const selectedTask = useDelivery(selectedId);
@@ -213,10 +227,24 @@ export function Tasks() {
   const busy = current.data?.data[0];
   const [focused, setFocused] = useState<ClaimTask>();
   const [message, setMessage] = useState('');
-  const filters = { ...nearby, radiusM: radius };
-  const q = usePages([...keys.list(filters), 'pages'], cursor => deliveryApi.list(filters, cursor));
+  const q = useQuery({
+    queryKey: [...keys.list(nearby), 'discovery'],
+    enabled: started && available,
+    queryFn: async () => {
+      const all: Job[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await deliveryApi.list(nearby, cursor);
+        all.push(...page.data);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return all;
+    },
+    refetchInterval: 15000,
+  });
   const detail = useDelivery(focused?.id ?? '');
   const key = useRef('');
+  const nearbySection = useRef<HTMLElement>(null);
   const claim = useMutation({
     mutationFn: (id: string) => deliveryApi.command(id, 'claim', key.current),
     onSuccess: async (_result, id) => {
@@ -225,7 +253,9 @@ export function Tasks() {
       navigate('/volunteer/delivery?id=' + encodeURIComponent(id));
     },
     onError: async error => {
-      setMessage(apiError(error).message);
+      const assigned = axios.isAxiosError(error) && error.response?.data?.code === 'TASK_ALREADY_ASSIGNED';
+      setMessage(assigned ? '' : apiError(error).message);
+      if (assigned && focused) navigate('/volunteer/tasks?taskId=' + encodeURIComponent(focused.id));
       if (axios.isAxiosError(error) && [403, 404, 409].includes(error.response?.status ?? 0)) {
         setFocused(undefined);
         await refreshDeliveries();
@@ -235,21 +265,13 @@ export function Tasks() {
   const review = (task: ClaimTask) => {
     setMessage(''); claim.reset(); key.current = crypto.randomUUID(); setFocused(task);
   };
-  const jobs = q.data?.pages.flatMap(page => page.data);
-  const otherJobs = jobs?.filter(job => job.id !== selectedId);
+  const otherJobs = q.data?.filter(job => job.id !== selectedId)
+    .sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity));
   const selected = selectedTask.data;
   const selectedClaimable = !selectedTask.isError && selected?.permittedActions.includes('claim') && selected.status === 'AWAITING_CLAIM' && Date.parse(selected.useBy) > Date.now() && !busy;
   return <div className="volunteer-tasks-page">
     <PageHeader title="Available tasks" description="Choose a nearby food pickup and help deliver it safely." />
-    <div className="volunteer-task-toolbar">
-      <Availability compact />
-      <Card className="volunteer-task-search">
-        <form onSubmit={event => { event.preventDefault(); const value = new FormData(event.currentTarget).get('radius'); setRadius(value ? Number(value) : undefined); }}>
-          <label>Search radius (metres)<input name="radius" type="number" min="1" step="1" placeholder="Server default" /></label>
-          <Button type="submit" variant="secondary">Apply radius</Button>
-        </form>
-      </Card>
-    </div>
+    <Availability compact />
     {busy && busy.id !== selectedId && <Card className="volunteer-task-notice">
       <div><StatusBadge status={busy.status} /><h2>{busy.status === 'HOLD' ? 'Your current delivery needs safety review' : 'You have a current delivery'}</h2><p>{busy.status === 'HOLD' ? 'This assignment must be reviewed before you can accept another task.' : 'Complete or safely close your current assignment before accepting another task.'}</p></div>
       <Link className="fg-button fg-button--secondary" to={'/volunteer/delivery?id=' + encodeURIComponent(busy.id)}>View current delivery</Link>
@@ -257,17 +279,43 @@ export function Tasks() {
     {message && <p className="volunteer-task-message" role="alert">{message}</p>}
     {selectedId && <section className="volunteer-task-selected" aria-label="Selected task">
       <div className="volunteer-task-section-heading"><div><h2>Selected task</h2><span>From your notification</span></div>{selectedClaimable && selected && <Button disabled={!connected || claim.isPending} onClick={() => review(selected)}>Review and claim</Button>}</div>
-      {selectedTask.isPending ? <Skeleton label="Loading selected task" /> : selectedTask.isError ? busy ? <Card><p>This task is not available to your account. Your current assignment is shown above.</p></Card> : <Failure error={selectedTask.error} retry={selectedTask.refetch} /> : selected && <FoodDetails food={selected}>
-        {selectedClaimable ? <p>Pickup and delivery addresses are shared after you accept.</p> : selected.status !== 'AWAITING_CLAIM' ? <><p>{selected.status === 'HOLD' ? 'This delivery is on hold and requires safety review. Open it to see the recorded reason.' : busy?.id === selected.id ? 'This is your current delivery. Open it to continue.' : 'This task is no longer awaiting claim.'}</p><Link className="fg-button fg-button--secondary" to={terminal.some(state => state === selected.status) ? '/volunteer/history/' + selected.id : '/volunteer/delivery?id=' + encodeURIComponent(selected.id)}>View delivery</Link></> : <p>This task is not currently claimable. Check your availability and the declared use-by time.</p>}
+      {selectedTask.isPending ? <Skeleton label="Loading selected task" /> : selectedTask.isError ? busy ? <Card><p>This task is not available to your account. Your current assignment is shown above.</p></Card> : <Failure error={selectedTask.error} retry={selectedTask.refetch} /> : selected && <FoodDetails food={selected} unavailable={!!selected.availability}>
+        {selected.availability ? <><h2>{selected.availability === 'ALREADY_ASSIGNED' ? 'Donation Already Assigned!' : selected.availability === 'EXPIRED' ? 'Donation Expired' : selected.availability === 'CANCELLED' ? 'Delivery Cancelled' : 'Delivery Unavailable'}</h2><p>{selected.availability === 'ALREADY_ASSIGNED' ? 'Another volunteer has accepted this delivery. Explore other available tasks nearby.' : 'This delivery is no longer available. Explore other available tasks nearby.'}</p><Button disabled>{selected.availability === 'ALREADY_ASSIGNED' ? 'Assigned' : 'Unavailable'}</Button>{' '}<Button onClick={() => { setStarted(true); navigate('/volunteer/tasks'); void refreshDeliveries(); requestAnimationFrame(() => nearbySection.current?.focus()); }}>Find Another Task</Button></> : selectedClaimable ? <p>Pickup and delivery addresses are shared after you accept.</p> : selected.status !== 'AWAITING_CLAIM' ? <><p>{selected.status === 'HOLD' ? 'This delivery is on hold and requires safety review. Open it to see the recorded reason.' : busy?.id === selected.id ? 'This is your current delivery. Open it to continue.' : 'This task is no longer awaiting claim.'}</p><Link className="fg-button fg-button--secondary" to={terminal.some(state => state === selected.status) ? '/volunteer/history/' + selected.id : '/volunteer/delivery?id=' + encodeURIComponent(selected.id)}>View delivery</Link></> : <p>This task is not currently claimable. Check your availability and the declared use-by time.</p>}
       </FoodDetails>}
     </section>}
-    <section aria-label="Nearby tasks">
-      <div className="volunteer-task-section-heading"><h2>{selectedId ? 'More nearby tasks' : 'Nearby tasks'}</h2>{otherJobs && <span>{otherJobs.length} shown</span>}</div>
-      {q.isPending ? <Skeleton label="Loading nearby tasks" /> : q.isError ? <Failure error={q.error} retry={q.refetch} /> : otherJobs?.length ? <div className="volunteer-grid volunteer-task-grid">{otherJobs.map(job => <JobCard key={job.id} job={job}>
+    <section aria-label="Nearby tasks" ref={nearbySection} tabIndex={-1}>
+      {profile.isPending ? <Skeleton label="Loading availability" /> : profile.isError ? <Failure error={profile.error} retry={profile.refetch} /> : !available ? <div className="nearby-intro" aria-live="polite">
+        <div className="nearby-radar" aria-hidden="true"><span /><span /><span /><div><MapPin size={39} strokeWidth={1.8} /></div></div>
+        <h2>Go online to find nearby tasks</h2>
+        <p>Turn on your availability above to discover delivery opportunities near you.</p>
+        <Button type="button" className="nearby-discover-button" disabled={!connected} onClick={() => {
+          const availabilitySwitch = document.getElementById('availability')?.querySelector<HTMLButtonElement>('[role="switch"]');
+          availabilitySwitch?.focus();
+          availabilitySwitch?.click();
+        }}>Go online</Button>
+      </div> : !started || q.isPending || initialAnimation || searchingAgain ? <div className="nearby-intro" aria-live="polite">
+        <div className={`nearby-radar${started ? ' is-searching' : ''}`} aria-hidden="true"><span /><span /><span /><div><MapPin size={39} strokeWidth={1.8} /></div></div>
+        <h2>{started ? 'Searching nearby' : 'Find delivery tasks near you'}</h2>
+        <p>{started ? 'Looking for available delivery tasks around your location.' : 'Discover available food delivery tasks around your location.'}</p>
+        <Button type="button" className="nearby-discover-button" disabled={q.isFetching} onClick={() => setStarted(true)}><Radar size={18} /> {q.isFetching ? 'Searching…' : 'Discover Nearby Tasks'}</Button>
+      </div> : q.isError ? <Failure error={q.error} retry={q.refetch} /> : <div className="nearby-results">
+      <div className="nearby-results-heading"><div><p className="nearby-eyebrow">YOUR LOCAL COMMUNITY</p><h2>{selectedId ? 'More nearby tasks' : 'Available nearby'}</h2><p>{otherJobs?.length ?? 0} {(otherJobs?.length ?? 0) === 1 ? 'task' : 'tasks'} found</p></div><button type="button" disabled={searchingAgain} onClick={async () => {
+        setSearchingAgain(true);
+        setSearchStatus('Searching nearby tasks?');
+        try {
+          const [result] = await Promise.all([q.refetch(), new Promise<void>(resolve => window.setTimeout(resolve, 700))]);
+          if (result.isError) setSearchStatus('Could not refresh nearby tasks. Please try again.');
+          else {
+            const count = result.data?.filter(job => job.id !== selectedId).length ?? 0;
+            setSearchStatus(`Search complete. ${count} ${count === 1 ? 'task' : 'tasks'} found.`);
+          }
+        } finally { setSearchingAgain(false); }
+      }}><Radar size={16} /> {searchingAgain ? 'Searching?' : 'Search again'}</button></div>
+      <p className="nearby-search-status" role="status">{searchStatus}</p>
+      {otherJobs?.length ? <div className="volunteer-grid volunteer-task-grid">{otherJobs.map(job => <JobCard key={job.id} job={job}>
         <p>Addresses are shared after assignment.</p>
         <Button disabled={!!busy || !connected || claim.isPending} onClick={() => review(job)}>Review and claim</Button>
-      </JobCard>)}</div> : <EmptyState title={selectedId && selectedClaimable ? 'No other tasks nearby' : 'No claimable tasks nearby'} description={busy ? 'Your existing assignment must be safely resolved first.' : 'New tasks appear when nearby food is reserved. Keep your service area and availability up to date.'} />}
-      <More more={q.hasNextPage} busy={q.isFetchingNextPage} next={() => void q.fetchNextPage()} />
+      </JobCard>)}</div> : <EmptyState title={selectedId && selectedClaimable ? 'No other tasks nearby' : 'No claimable tasks nearby'} description={busy ? 'Your existing assignment must be safely resolved first.' : 'New tasks appear when nearby food is reserved. Keep your service area and availability up to date.'} />}</div>}
     </section>
     <Dialog open={!!focused} title="Claim delivery" onClose={() => setFocused(undefined)}>
       {focused && <>

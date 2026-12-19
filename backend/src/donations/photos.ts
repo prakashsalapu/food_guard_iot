@@ -157,12 +157,13 @@ export function photoService(provider: ImageProvider = cloudinaryProvider) {
             JOIN food_requests r ON r.id=j.request_id
             JOIN profiles p ON p.user_id=${principal.id}::uuid
             WHERE d.photo_id=${id}::uuid
-              AND (j.volunteer_id=${principal.id}::uuid OR (${nearbyWhere(principal.id, env.MATCH_RADIUS_M)}))
+              AND (j.volunteer_id=${principal.id}::uuid OR (${nearbyWhere(principal.id, env.MATCH_RADIUS_M)}) OR EXISTS
+                (SELECT 1 FROM notifications n WHERE n.owner_id=${principal.id}::uuid AND n.kind='DELIVERY_AVAILABLE' AND n.resource_id=j.id))
             LIMIT 1`);
           if (!accessible.length) throw new AuthError(403, 'FORBIDDEN', 'Photo is not accessible to this volunteer.');
         }
         if (principal.role === 'ORPHANAGE') {
-          let accessible = false;
+          let accessible = !!(await tx.notification.count({ where: { owner_id: principal.id, kind: 'DONATION_AVAILABLE', resource_id: { in: found.donations.map(d => d.id) } } }));
           for (const donation of found.donations) {
             try { await orphanageDonationDetail(principal, donation.id); accessible = true; break; }
             catch (error) { if (!(error instanceof AuthError) || ![403, 404].includes(error.status)) throw error; }

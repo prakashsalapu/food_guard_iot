@@ -52,6 +52,7 @@ export async function checkAllocations(
     distanceM: number;
     pickupAddress?: string;
     pickupPoint?: unknown;
+    availability?: string;
   };
   type Result = { requestId: string; deliveryId: string; status: string };
   async function lot(lng: number) {
@@ -128,10 +129,8 @@ export async function checkAllocations(
   ]);
   assert.equal(detail.data.pickupAddress, undefined);
   assert.equal(detail.data.pickupPoint, undefined);
-  // Match the existing policy: verified public participants need no admin
-  // approval, and operator-approved accounts remain operational. Preserve both
-  // denial cases rather than treating a verified pending account as blocked.
-  for (const [who, expected] of [[undefined, 401], [pending, 200], [unverified, 200], [unverifiedPending, 403], [suspended, 401]] as const)
+  // HTTP authentication requires verified email even for approved accounts.
+  for (const [who, expected] of [[undefined, 401], [pending, 200], [unverified, 403], [unverifiedPending, 403], [suspended, 401]] as const)
     assert.equal((await api(query, who)).status, expected);
   const reserve = (
     id: string,
@@ -167,21 +166,22 @@ export async function checkAllocations(
   );
   assert.equal(
     raced.filter((r) => r.status === 201).length,
-    1,
+    10,
     JSON.stringify(raced.map((r) => r.status)),
   );
-  assert.equal(raced.filter((r) => r.status === 409).length, 19);
+  assert.equal(raced.filter((r) => r.status === 409 && r.code === 'DONATION_ALREADY_RESERVED').length, 10);
   const index = raced.findIndex((r) => r.status === 201),
     winner = attempts[index]!,
     reservation = raced[index]!.data;
   const loser = winner.actor === org ? rival : org;
+  assert.ok(raced.every((result, i) => attempts[i]!.actor === winner.actor ? result.status === 201 && result.data.requestId === reservation.requestId : result.status === 409));
   assert.deepEqual(
     (await reserve(near, winner.actor, winner.key)).data,
     reservation,
   );
   assert.equal(
     (await reserve(near, winner.actor, winner.key, { quantity: '1' })).status,
-    409,
+    400,
   );
   const accept = '/requests/' + reservation.requestId + '/accept',
     cancel = '/deliveries/' + reservation.deliveryId + '/cancel';
@@ -227,7 +227,11 @@ export async function checkAllocations(
   assert.ok(
     (await api<Row>('/donations/' + near, winner.actor)).data.pickupPoint,
   );
-  assert.equal((await api('/donations/' + near, loser)).status, 403);
+  const unavailable = await api<Row>('/donations/' + near, loser);
+  assert.equal(unavailable.status, 200);
+  assert.equal(unavailable.data.availability, 'ALREADY_RESERVED');
+  assert.equal(unavailable.data.pickupAddress, undefined);
+  assert.equal(unavailable.data.pickupPoint, undefined);
   assert.equal(
     (await api(cancel, loser, 'POST', { reason: 'Denied' })).status,
     403,
@@ -254,6 +258,34 @@ export async function checkAllocations(
   assert.deepEqual(replay.data, again.data);
   assert.equal(again.status, 201);
   assert.notEqual(again.data.requestId, reservation.requestId);
+  for (let iteration = 0; iteration < 20; iteration++) {
+    const [volunteerA, volunteerB] = await Promise.all([make('VOLUNTEER'), make('VOLUNTEER')]);
+    await sql.query('UPDATE profiles SET available=true WHERE user_id=ANY($1::uuid[])', [[volunteerA.id, volunteerB.id]]);
+    const donationId = await lot(77);
+    const reservationKeys = [randomUUID(), randomUUID()];
+    const competitors = [org, rival];
+    const reservations = await Promise.all(competitors.map((actor, i) => reserve(donationId, actor, reservationKeys[i])));
+    assert.equal(reservations.filter(result => result.status === 201).length, 1, `organization race ${iteration}`);
+    assert.equal(reservations.filter(result => result.status === 409 && result.code === 'DONATION_ALREADY_RESERVED').length, 1, `organization conflict ${iteration}`);
+    const winningIndex = reservations.findIndex(result => result.status === 201);
+    const winning = reservations[winningIndex]!.data;
+    assert.deepEqual((await reserve(donationId, competitors[winningIndex]!, reservationKeys[winningIndex])).data, winning);
+    const volunteers = [volunteerA, volunteerB];
+    const claimKeys = [randomUUID(), randomUUID()];
+    const claimPath = '/deliveries/' + winning.deliveryId + '/claim';
+    const claims = await Promise.all(volunteers.map((actor, i) => api<Result>(claimPath, actor, 'POST', {}, claimKeys[i])));
+    assert.equal(claims.filter(result => result.status === 200).length, 1, `volunteer race ${iteration}`);
+    assert.equal(claims.filter(result => result.status === 409 && result.code === 'TASK_ALREADY_ASSIGNED').length, 1, `volunteer conflict ${iteration}`);
+    const volunteerWinner = claims.findIndex(result => result.status === 200);
+    assert.deepEqual((await api<Result>(claimPath, volunteers[volunteerWinner], 'POST', {}, claimKeys[volunteerWinner])).data, claims[volunteerWinner]!.data);
+    const effects = await sql.query(`SELECT
+      (SELECT count(*)::int FROM food_requests WHERE donation_id=$1) AS requests,
+      (SELECT count(*)::int FROM deliveries WHERE donation_id=$1) AS deliveries,
+      (SELECT count(*)::int FROM deliveries WHERE donation_id=$1 AND status='ASSIGNED') AS assigned,
+      (SELECT count(*)::int FROM audit_logs WHERE entity_type='DELIVERY' AND entity_id=$2 AND to_state='ASSIGNED') AS claims`, [donationId, winning.deliveryId]);
+    assert.deepEqual(effects.rows[0], { requests: 1, deliveries: 1, assigned: 1, claims: 1 });
+    console.log(`FCFS PostgreSQL race ${iteration + 1}/20 passed for both roles`);
+  }
   await sql.query(
     "UPDATE donations SET use_by=clock_timestamp()-interval '1 minute' WHERE id=$1",
     [near],
@@ -267,6 +299,6 @@ export async function checkAllocations(
     'EXPIRED',
   );
   console.log(
-    'Phase 6B PASS: discovery, ownership, rollback, replay, 20 competing requests (1 winner), 2 concurrent accepts (same reservation), 2 independent lots reserved without capacity, cancellation and re-reservation.',
+    'Phase 6B PASS: discovery, ownership, rollback, replay, competing organizations (1 winner), 2 concurrent accepts (same reservation), 2 independent lots reserved without capacity, cancellation and re-reservation.',
   );
 }

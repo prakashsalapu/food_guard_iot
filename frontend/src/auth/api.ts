@@ -81,7 +81,7 @@ function diagnoseAuthFailure(stage: string, error: unknown) {
 function isExpired(error: unknown) {
   return error instanceof MissingSession || (axios.isAxiosError(error) && error.response?.status === 401);
 }
-const replacedMessage = 'Your account was signed in on another device. For your security, this session has been ended.';
+export const replacedMessage = 'Your account was signed in on another device. For your security, this session has been ended.';
 function isReplaced(error: unknown) {
   return axios.isAxiosError(error) && error.response?.data?.code === 'SESSION_REPLACED';
 }
@@ -419,6 +419,7 @@ export const authApi = {
   emailAvailable: async (email: string) => z.object({ available: z.boolean() }).parse((await authTransport.post('/auth/email-availability', { email })).data.data).available,
   register: async (input: RegistrationInput) => cookieLock(async () => {
     const { password: _password, ...details } = registrationSchema.parse(input);
+    void _password;
     const response = await authTransport.post('/auth/register', details);
     const result = sessionResultSchema.parse(response.data.data);
     forget();

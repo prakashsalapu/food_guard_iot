@@ -3,11 +3,11 @@ import { lazy, useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
-import { apiError, authApi, initializeSession, refreshSession } from './api';
+import { apiError, authApi, initializeSession, refreshSession, replacedMessage } from './api';
 import { useAuth } from './store';
 import { homePath, isOperational } from './contracts';
 import type { Role } from './contracts';
-import { CheckCircle2, Clock3, MailCheck, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock3, HeartHandshake, MailCheck, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { StartupScreen } from './StartupScreen';
 import { EmailVerificationBanner } from './EmailVerificationBanner';
 import { SessionMonitor } from './SessionMonitor';
@@ -52,6 +52,18 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authPage && !recovery) void initializeSession();
   }, [authPage, recovery]);
+  if (error === replacedMessage && pathname !== '/login' && pathname !== '/admin/login')
+    return <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
+  if (error === replacedMessage) return <main className="session-ended" role="alert">
+    <section className="session-ended-card" aria-labelledby="session-ended-title">
+      <div className="session-ended-brand"><HeartHandshake aria-hidden="true" size={36} /><strong>FoodGuard<span>.</span></strong></div>
+      <div className="session-ended-icon"><ShieldAlert aria-hidden="true" size={36} /></div>
+      <h1 id="session-ended-title">Session ended</h1>
+      <p>Your account was signed in on another device.<br />For your security, this session has been ended.</p>
+      <Link className="session-ended-action" to={pathname === '/admin/login' ? '/admin/login' : '/login'} onClick={() => useAuth.setState({ error: null })}>Sign in again</Link>
+      <p className="session-ended-footer">One account. One secure session.</p>
+    </section>
+  </main>;
   // Older installations can retain their original start_url of "/".
   if (standalone && pathname === '/') return <AppEntry />;
   if (standalone && authPage && !initialized && !recovery) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;

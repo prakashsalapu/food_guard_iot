@@ -238,3 +238,42 @@
   .fg-settings-page .fg-profile-card-heading h2 { font-size:15px; }
   .fg-settings-page .fg-profile-details { gap:12px; }
 }
+
+/* Match the shared workspace page heading. */
+.fg-shell .fg-content .fg-settings-page > .fg-profile-heading h1 {
+  color: inherit;
+  font-size: clamp(22px, 2vw, 26px);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+@media (max-width: 767px) {
+  .fg-shell .fg-content .fg-settings-page > .fg-profile-heading h1 { font-size: 20px; line-height: 1.25; }
+}
+.fg-content .fg-password-card {
+  max-width: 560px;
+  padding: clamp(24px, 5vw, 36px);
+  border-radius: 16px;
+}
+.fg-password-card .intro {
+  max-width: 40ch;
+  color: #52675d;
+}
+.fg-password-form { margin-top: 28px; }
+.fg-password-form .form-field { margin-bottom: 0; }
+.fg-password-form .form-field input { min-height: 48px; border-radius: 8px; }
+.fg-password-form .password-toggle { height: 48px; }
+.fg-password-recovery {
+  margin: 10px 0 28px;
+  color: #52675d;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.fg-password-recovery:has(a) { text-align: right; }
+.fg-password-recovery a { font-weight: 600; }
+.fg-password-form .field-hint { margin-top: 8px; }
+.fg-password-form .action-row { margin-top: 28px; gap: 16px; }
+@media (max-width: 520px) {
+  .fg-password-form .action-row { align-items: stretch; flex-direction: column; }
+  .fg-password-form .action-row a { text-align: center; padding: 8px; }
+}

@@ -62,7 +62,9 @@ notificationRouter.get('/notifications', async (req, res, next) => {
       unread: number;
     }>>(Prisma.sql`SELECT COALESCE(jsonb_agg(jsonb_build_object(
         'id',n.id,'eventId',n.event_id,'kind',n.kind,'resourceId',n.resource_id,
-        'createdAt',to_char(n.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'readAt',n.read_at) ORDER BY n.created_at DESC,n.id DESC), '[]'::jsonb) AS items,
+        'createdAt',to_char(n.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'readAt',n.read_at,
+        'availability', CASE WHEN n.kind='DONATION_AVAILABLE' AND EXISTS (SELECT 1 FROM donations d WHERE d.id=n.resource_id AND d.status IN ('RESERVED','IN_DELIVERY') AND NOT EXISTS (SELECT 1 FROM food_requests r WHERE r.donation_id=d.id AND r.orphanage_id=${owner_id}::uuid AND r.status='ACCEPTED')) THEN 'ALREADY_RESERVED'
+          WHEN n.kind='DELIVERY_AVAILABLE' AND EXISTS (SELECT 1 FROM deliveries j WHERE j.id=n.resource_id AND j.volunteer_id IS NOT NULL AND j.volunteer_id<>${owner_id}::uuid AND j.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD')) THEN 'ALREADY_ASSIGNED' ELSE NULL END) ORDER BY n.created_at DESC,n.id DESC), '[]'::jsonb) AS items,
       (SELECT count(*)::integer FROM notifications WHERE owner_id=${owner_id}::uuid AND read_at IS NULL) AS unread
       FROM (SELECT id,event_id,kind,resource_id,created_at,read_at FROM notifications
         WHERE owner_id=${owner_id}::uuid

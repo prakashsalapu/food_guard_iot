@@ -330,6 +330,15 @@ fieldset > .field-hint {
   margin: 3rem auto;
   line-height: 1.8;
 }
+.session-ended { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: #070c09; }
+.session-ended-card { width: min(100%, 430px); padding: 30px 25px; border: 1px solid #31564a; border-radius: 20px; background: #0d3025; color: #fff; text-align: center; }
+.session-ended-brand { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 30px; }
+.session-ended-brand svg, .session-ended-brand span, .session-ended-icon { color: #b2ed72; }
+.session-ended-icon { display: grid; place-items: center; width: 80px; height: 80px; margin: 20px auto; border-radius: 50%; background: #193f32; }
+.session-ended-card h1 { margin: 20px 0; font-size: 26px; }
+.session-ended-card p { color: #c9d7cf; line-height: 1.5; }
+.session-ended-action { display: block; padding: 15px; margin-top: 20px; border-radius: 10px; background: #b2ed72; color: #123723; font-weight: 700; text-decoration: none; }
+.session-ended-footer { margin: 20px 0 0; }
 .skip-link {
   position: absolute;
   top: 0.5rem;

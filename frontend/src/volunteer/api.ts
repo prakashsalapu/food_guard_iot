@@ -36,6 +36,7 @@ const base = z.object({
   quantity: z.string(),
   unit: z.enum(units),
   useBy: z.string(),
+  availability: z.enum(['ALREADY_ASSIGNED', 'EXPIRED', 'CANCELLED', 'UNAVAILABLE']).optional(),
 });
 const job = base.extend({
   progressStatus: z.string().optional(),

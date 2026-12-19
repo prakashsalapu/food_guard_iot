@@ -7,7 +7,7 @@ import { Tasks } from './Board';
 import { deliveryApi, keys, refreshDeliveries, type Job, type Delivery } from './api';
 import { authApi } from '../auth/api';
 import { foodApi } from '../food/api';
-vi.mock('./api', async original => { const module = await original<typeof import('./api')>(); return { ...module, deliveryApi: { ...module.deliveryApi, list: vi.fn(), detail: vi.fn(), command: vi.fn() }, refreshDeliveries: vi.fn(async () => {}) }; });
+vi.mock('./api', async original => { const module = await original<typeof import('./api')>(); return { ...module, deliveryApi: { ...module.deliveryApi, list: vi.fn(), detail: vi.fn(), command: vi.fn(), availability: vi.fn() }, refreshDeliveries: vi.fn(async () => {}) }; });
 vi.mock('../auth/api', async original => { const module = await original<typeof import('../auth/api')>(); return { ...module, authApi: { ...module.authApi, profile: vi.fn() } }; });
 const id = '6e2c9e8c-5c7b-4cb4-9299-1dc513aa4cf9';
 const target: Job = { id, category: 'COOKED', description: 'Selected food', quantity: '2', unit: 'KG', status: 'AWAITING_CLAIM', version: 1, distanceM: 800, createdAt: new Date().toISOString(), useBy: new Date(Date.now() + 3600000).toISOString() };
@@ -88,4 +88,58 @@ it('renders photo failure as a small non-blocking message and keeps claim availa
   setup(); await screen.findByText('Food photo unavailable');
   expect(screen.getByRole('button', { name: 'Review and claim' }).hasAttribute('disabled')).toBe(false);
   expect(screen.queryByText(/Access denied/)).toBeNull();
+});
+it('shows a stale notification as an unavailable card and clears the selection', async () => {
+  vi.mocked(deliveryApi.detail).mockResolvedValue({ ...selected, status: 'ASSIGNED', availability: 'ALREADY_ASSIGNED', permittedActions: [] });
+  setup();
+  await screen.findByText('Donation Already Assigned!');
+  expect(screen.getByRole('button', { name: 'Assigned' }).hasAttribute('disabled')).toBe(true);
+  expect(screen.getByText('Selected food').closest('.food-display')?.classList.contains('food-display--unavailable')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Find Another Task' }));
+  await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/volunteer/tasks'));
+  expect(refreshDeliveries).toHaveBeenCalled();
+});
+it('shows tasks from all nearby pages', async () => {
+  const rice = { ...target, id: '11111111-1111-4111-8111-111111111111', description: 'Rice meal', foodTags: ['Vegetarian'] };
+  const bread = { ...target, id: '22222222-2222-4222-8222-222222222222', description: 'Fresh bread', category: 'BAKERY' as const, quantity: '5' };
+  vi.mocked(deliveryApi.list).mockImplementation(async (filters, cursor) => filters.view === 'active' ? { data: [], nextCursor: null } : cursor ? { data: [bread], nextCursor: null } : { data: [rice], nextCursor: 'next' });
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: 'Discover Nearby Tasks' }));
+  await screen.findByText('Fresh bread');
+  expect(screen.getByText('Rice meal')).toBeTruthy();
+  expect(screen.queryByRole('searchbox', { name: 'Search tasks' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Sort & Filter' })).toBeNull();
+  expect(deliveryApi.list).toHaveBeenCalledWith({ view: 'nearby' }, 'next');
+});
+
+it('refreshes nearby tasks and reports the result', async () => {
+  let nearbyCalls = 0;
+  vi.mocked(deliveryApi.list).mockImplementation(async filters => {
+    if (filters.view === 'active') return { data: [], nextCursor: null };
+    nearbyCalls += 1;
+    return { data: nearbyCalls === 1 ? [] : [{ ...target, id: '22222222-2222-4222-8222-222222222222', description: 'New delivery' }], nextCursor: null };
+  });
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: 'Discover Nearby Tasks' }));
+  expect(screen.getByRole('heading', { name: 'Searching nearby' })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Search again' }));
+  expect(screen.getByRole('heading', { name: 'Searching nearby' })).toBeTruthy();
+  expect(await screen.findByText('New delivery')).toBeTruthy();
+  expect(await screen.findByText('Search complete. 1 task found.')).toBeTruthy();
+  expect(nearbyCalls).toBe(2);
+});
+
+
+it('prompts offline volunteers to go online before discovering tasks', async () => {
+  vi.mocked(authApi.profile).mockResolvedValue({ displayName: 'Volunteer', adultContact: '', address: null, servicePoint: { lat: 17, lng: 82 }, available: false });
+  setup();
+  expect(await screen.findByRole('heading', { name: 'Go online to find nearby tasks' })).toBeTruthy();
+  vi.mocked(deliveryApi.availability).mockImplementation(() => new Promise(() => {}));
+  fireEvent.click(screen.getByRole('button', { name: 'Go online' }));
+  await waitFor(() => expect(deliveryApi.availability).toHaveBeenCalledWith(true, expect.anything()));
+  expect(vi.mocked(deliveryApi.list).mock.calls.some(([filters]) => filters.view === 'nearby')).toBe(false);
+  act(() => client.setQueryData(['private', 'profile'], { displayName: 'Volunteer', adultContact: '', address: null, servicePoint: { lat: 17, lng: 82 }, available: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Discover Nearby Tasks' }));
+  expect(screen.getByRole('heading', { name: 'Searching nearby' })).toBeTruthy();
+  await waitFor(() => expect(vi.mocked(deliveryApi.list).mock.calls.some(([filters]) => filters.view === 'nearby')).toBe(true));
 });

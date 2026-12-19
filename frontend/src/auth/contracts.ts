@@ -52,6 +52,7 @@ export const passwordChangeSchema = z.strictObject({
 });
 export const userSchema = z.object({
   id: z.uuid(),
+  email: z.email().optional(),
   role: roleSchema,
   approval: z.enum(['PENDING', 'APPROVED', 'SUSPENDED']),
   verified: z.boolean(),

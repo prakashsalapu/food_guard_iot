@@ -34,7 +34,7 @@ export async function register(input: z.output<typeof signupCompletionSchema>, p
     throw error;
   }
 }
-export async function issueSession(user: { id: string; role: string; approval: string; verified_at: Date | null; policy_accepted_at?: Date | null }, tx: Tx = db(), context: SessionContext = {}) {
+export async function issueSession(user: { id: string; role: string; approval: string; verified_at: Date | null; policy_accepted_at?: Date | null }, tx: Tx, context: SessionContext = {}) {
   if (user.approval === 'SUSPENDED') throw invalid();
   const token = newRefresh();
   const refreshDigest = digest(token);

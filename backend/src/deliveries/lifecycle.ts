@@ -255,6 +255,12 @@ export async function run(
       }
     }
     if (!canAct(p, j, c.action)) throw denied();
+    if (c.action === 'claim' && j.volunteer_id === p.id && j.status === 'ASSIGNED') return summary(j);
+    if (c.action === 'claim' && j.volunteer_id && j.volunteer_id !== p.id && ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(j.status)) {
+      const notified = await tx.notification.count({ where: { owner_id: p.id, kind: 'DELIVERY_AVAILABLE', resource_id: id } });
+      if (notified)
+        throw new AuthError(409, 'TASK_ALREADY_ASSIGNED', 'Another volunteer has accepted this delivery.');
+    }
     const m = await enforceHold(tx, j, trace);
     if (
       !allowed[c.action].includes(j.status) ||

@@ -5,7 +5,7 @@ import { verifyAccess } from './security.js';
 import { operationalEligibility } from './eligibility.js';
 import { isDisposableEmail } from './email-policy.js';
 
-export type Principal = { id: string; sessionId?: string; familyId?: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
+export type Principal = { id: string; email?: string; sessionId?: string; familyId?: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
 declare module 'express-serve-static-core' { interface Locals { principal?: Principal; requestId?: string; refreshContext?: { token: string; familyId: string } } }
 export const authenticate: RequestHandler = async (req, res, next) => {
   let identity: ReturnType<typeof verifyAccess>;
@@ -26,7 +26,7 @@ export const authenticate: RequestHandler = async (req, res, next) => {
       (req.method === 'POST' && ['/policy-acceptance', '/email-verification/send', '/email-verification/verify'].includes(req.path))
     );
     if (!session.user.verified_at && !verificationRoute) throw new AuthError(403, 'EMAIL_VERIFICATION_REQUIRED', 'Please verify your email to continue.');
-    res.locals.principal = { id: userId, sessionId, familyId: session.family_id, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
+    res.locals.principal = { id: userId, email: session.user.email, sessionId, familyId: session.family_id, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
     // Throttle writes, retain unknown legacy activity until an authenticated use.
     if (!session.last_seen_at || +session.last_seen_at < Date.now() - 60000)
       await db().session.updateMany({ where: { id: sessionId, OR: [{ last_seen_at: null }, { last_seen_at: { lt: new Date(Date.now() - 60000) } }] }, data: { last_seen_at: new Date() } });

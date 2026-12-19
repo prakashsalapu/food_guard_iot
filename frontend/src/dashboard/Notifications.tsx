@@ -10,7 +10,7 @@ import { useAuth } from '../auth/store';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
 import { soundForNotification } from '../pwa/notification-sound';
 
-export const notificationSchema = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable() });
+export const notificationSchema = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable(), availability: z.string().nullish() });
 const inbox = z.object({ data: z.object({ items: z.array(notificationSchema), unread: z.number(), nextCursor: z.string().nullable().default(null) }) });
 type Item = z.infer<typeof notificationSchema>;
 const notificationStyles: Record<string, { title: string; description: string; tone: string; icon: typeof Bell }> = {
@@ -67,7 +67,8 @@ export function NotificationGroups({ items, onOpen }: { items: Item[]; onOpen: (
     const group = items.filter(item => notificationDay(item.createdAt) === day);
     if (!group.length) return null;
     return <section className="fg-notification-group" key={day} aria-label={day}><h3>{day}</h3>{group.map(item => {
-      const { title, description, tone, icon: Icon } = presentation(item.kind);
+      const base = presentation(item.kind);
+      const { title, description, tone, icon: Icon } = item.availability === 'ALREADY_RESERVED' ? { ...base, title: 'Donation Already Reserved' } : item.availability === 'ALREADY_ASSIGNED' ? { ...base, title: 'Delivery Already Assigned' } : base;
       return <button type="button" key={item.id} className={`fg-notification-row ${item.readAt ? '' : 'unread'}`} onClick={() => onOpen(item)}>
         <span className={`fg-notification-row-icon is-${tone}`}><Icon size={18} aria-hidden="true" /></span>
         <span className="fg-notification-row-copy"><strong>{title}</strong><span>{description}</span><time dateTime={item.createdAt}>{notificationAge(item.createdAt)}</time></span>
@@ -178,7 +179,8 @@ export function Notifications() {
       accountClient.defaults.baseURL!, window.location.origin,
     ).origin;
     let connectedToken = useAuth.getState().accessToken;
-    const socket = io(socketOrigin, { path: '/api/socket.io', auth: (callback) => { connectedToken = useAuth.getState().accessToken; callback({ accessToken: connectedToken }); },
+    let attemptedToken = connectedToken;
+    const socket = io(socketOrigin, { path: '/api/socket.io', auth: (callback) => { attemptedToken = useAuth.getState().accessToken; callback({ accessToken: attemptedToken }); },
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     let connectedAt = Date.now();
     let refreshing: Promise<void> | undefined;
@@ -218,8 +220,9 @@ export function Notifications() {
       refresh(event?.deliveryId);
     };
     const sound = (event: unknown) => void soundForNotification(event, userId, connectedAt, () => !disposed && useAuth.getState().user?.id === userId);
-    socket.on('connect', () => { connectedAt = Date.now(); socketAuthRetries.current = 0; refresh(); });
+    socket.on('connect', () => { connectedToken = attemptedToken; connectedAt = Date.now(); socketAuthRetries.current = 0; refresh(); });
     socket.on('notification-created', event => { deliveryEvent(event); sound(event); });
+    socket.on('availability-changed', () => refresh());
     socket.on('session-replaced', () => sessionReplaced(connectedToken));
     socket.on('donation-updated', event => { deliveryEvent(event); sound(event); });
     // Socket.IO does not automatically reconnect after middleware rejection or

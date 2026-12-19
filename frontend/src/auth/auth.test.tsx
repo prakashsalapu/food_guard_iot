@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import {
@@ -10,6 +10,7 @@ import {
   authTransport,
   initializeSession,
   refreshSession,
+  sessionReplaced,
 } from './api';
 import { acceptSession, clearSession, useAuth } from './store';
 import { homePath, registrationSchema } from './contracts';
@@ -74,6 +75,19 @@ afterEach(() => {
   authTransport.defaults.adapter = originalAuthAdapter;
   accountClient.defaults.adapter = originalAccountAdapter;
   vi.restoreAllMocks();
+});
+
+it.each(['donor', 'orphanage', 'volunteer', 'admin'])('redirects a replaced %s session to its login and clears private cache', async role => {
+  acceptSession({ ...session, user: { ...user, role: role.toUpperCase() as Role } });
+  queryClient.setQueryData(['private', 'sensitive'], { value: 'private' });
+  function Location() { const location = useLocation(); return <output>{location.pathname}</output>; }
+  render(<MemoryRouter initialEntries={[`/${role}/dashboard`]}><Location /><SessionBoundary><p>Private dashboard</p></SessionBoundary></MemoryRouter>);
+  act(() => sessionReplaced('unit-access'));
+  expect(await screen.findByRole('heading', { name: 'Session ended' })).toBeTruthy();
+  expect(screen.queryByText('Private dashboard')).toBeNull();
+  expect(screen.getByText(role === 'admin' ? '/admin/login' : '/login')).toBeTruthy();
+  expect(queryClient.getQueryData(['private', 'sensitive'])).toBeUndefined();
+  expect(useAuth.getState().accessToken).toBeNull();
 });
 
 it('lets a participant restart email verification after a duplicate registration is rejected', async () => {
@@ -220,10 +234,10 @@ describe('session transport', () => {
     { name: 'rotates an expired peer session', csrf: 'peer-csrf', expired: true, rotations: 1 },
   ])('$name under the cookie lock', async ({ csrf, expired, rotations }) => {
     const peer = { ...session, csrfToken: 'peer-csrf', accessToken: `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + (expired ? -1 : 600) }))}.signature` };
-    let localChannel: BroadcastChannel | undefined;
+    const localChannels: BroadcastChannel[] = [];
     const post = vi.spyOn(window.BroadcastChannel.prototype, 'postMessage').mockImplementation(function (this: BroadcastChannel, message: { type?: string }) {
       if (message?.type === 'session-request') {
-        localChannel = this;
+        localChannels.push(this);
         this.onmessage?.(new MessageEvent('message', { data: { type: 'session', session: peer } }));
       }
     });
@@ -238,7 +252,7 @@ describe('session transport', () => {
       expect(localStorage.length).toBe(0);
       expect(sessionStorage.length).toBe(0);
     } finally {
-      localChannel?.onmessage?.(new MessageEvent('message', { data: 'signed-out' }));
+      localChannels[0]?.onmessage?.(new MessageEvent('message', { data: 'signed-out' }));
       post.mockRestore();
     }
   });

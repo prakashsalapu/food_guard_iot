@@ -2038,3 +2038,12 @@
 @media (max-width:767px) {
   .fg-shell .fg-notification-menu { inset:calc(60px + env(safe-area-inset-top) + 8px) 12px auto; width:auto; max-height:min(600px, calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
 }
+
+/* Keep workspace page titles consistent across roles on smaller screens. */
+@media (max-width: 767px) {
+  .fg-shell .fg-content :is(.fg-page-header h1, .fg-profile-heading h1, .fg-settings-mobile-header h1, .nearby-heading h1, .fg-welcome h1, .account-card > h1) {
+    font-size: 20px;
+    line-height: 1.25;
+    letter-spacing: -.035em;
+  }
+}

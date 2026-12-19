@@ -4,8 +4,25 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { ForgotPasswordPage } from './ForgotPasswordPage';
 import { authApi } from './api';
+import { useAuth } from './store';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); useAuth.setState({ user: null }); });
+
+it('prefills the email entered on the sign-in page', () => {
+  render(<MemoryRouter initialEntries={[{ pathname: '/forgot-password', state: { email: 'person@example.com' } }]}><ForgotPasswordPage /></MemoryRouter>);
+  expect(screen.getByLabelText('Email address')).toHaveProperty('value', 'person@example.com');
+});
+
+it('prefills the registered email for a signed-in user and keeps it editable', async () => {
+  const user = { id: 'e59bbf92-24bc-4ee8-bdfc-e23e3de8148f', role: 'DONOR' as const, approval: 'APPROVED' as const, verified: true };
+  useAuth.setState({ user });
+  vi.spyOn(authApi, 'currentUser').mockResolvedValue({ ...user, email: 'registered@example.com' });
+  render(<MemoryRouter><ForgotPasswordPage /></MemoryRouter>);
+  const email = screen.getByLabelText('Email address');
+  await waitFor(() => expect(email).toHaveProperty('value', 'registered@example.com'));
+  fireEvent.change(email, { target: { value: 'other@example.com' } });
+  expect(email).toHaveProperty('value', 'other@example.com');
+});
 
 it('uses the generic email response, verifies the OTP and resets a matching password', async () => {
   const send = vi.spyOn(authApi, 'sendResetCode').mockResolvedValue();

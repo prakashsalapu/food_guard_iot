@@ -136,6 +136,13 @@ export function startRealtime(server: HttpServer) {
         const delivery = deliveryId ? await getPrisma().delivery.findUnique({ where: { id: deliveryId }, select: { donation: { select: { donor_id: true } }, orphanage_id: true, volunteer_id: true } }) : null;
         if (deliveryId && !delivery) continue;
         const recipients = delivery ? [delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id] : [];
+        const availabilityOwners = deliveryId && ['RESERVED', 'ASSIGNED'].includes(row.event.to_state ?? '')
+          ? await getPrisma().$queryRaw<Array<{ owner_id: string }>>(Prisma.sql`SELECT DISTINCT n.owner_id FROM notifications n JOIN deliveries j ON j.id=${deliveryId}::uuid WHERE (n.kind='DELIVERY_AVAILABLE' AND n.resource_id=j.id) OR (n.kind='DONATION_AVAILABLE' AND n.resource_id=j.donation_id)`) : [];
+        for (const owner of availabilityOwners) {
+          for (const socketId of io.sockets.adapter.rooms.get(`user:${owner.owner_id}`) ?? []) {
+            if (principals.get(socketId)?.id === owner.owner_id) io.sockets.sockets.get(socketId)?.emit('availability-changed');
+          }
+        }
         for (const socket of io.sockets.sockets.values()) {
           if (socket.data.monitor) continue;
           if (socket.data.role !== 'ADMIN' && !recipients.includes(socket.data.userId as string)) continue;

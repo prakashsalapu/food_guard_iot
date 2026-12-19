@@ -69,3 +69,6 @@
 .food-request-meta > span { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; }
 .food-display.food-donation-card .food-display-actions > .fg-button { display:flex; align-items:center; justify-content:center; min-height:44px; }
 .food-display.food-donation-card.fg-card h2 { display:block; overflow-wrap:anywhere; overflow:visible; }
+.food-display--unavailable { background: #f3f4f6; border-color: #d1d5db; color: #374151; transition: background-color .25s, border-color .25s; }
+.food-display--unavailable .food-display-image img { filter: grayscale(100%); }
+.food-display--unavailable .food-display-facts, .food-display--unavailable .food-display-safety { color: #6b7280; }

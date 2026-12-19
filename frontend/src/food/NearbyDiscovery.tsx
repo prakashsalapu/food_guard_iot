@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { MapPin, Radar, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button, EmptyState } from '../components/ui/foundation';
 import { foodApi, foodKeys, label, selectableCategories, type Filters, type Food } from './api';
@@ -21,13 +21,14 @@ function fromParams(params: URLSearchParams): Draft {
 }
 
 export function NearbyDiscovery({ LotCard }: { LotCard: ComponentType<{ lot: Food; role: 'orphanage' }> }) {
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const applied = fromParams(params);
   const [draft, setDraft] = useState<Draft>(applied);
   const [panelOpen, setPanelOpen] = useState(false);
   const [validation, setValidation] = useState('');
   const [search, setSearch] = useState('');
-  const [started, setStarted] = useState(false);
+  const [started, setStarted] = useState(() => location.state?.discover === true);
   const filterButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const filters: Filters = { radiusM: '5000' };
@@ -38,6 +39,7 @@ export function NearbyDiscovery({ LotCard }: { LotCard: ComponentType<{ lot: Foo
   const results = useQuery({
     queryKey: [...foodKeys.list('orphanage', filters), 'discovery'],
     enabled: started,
+    refetchInterval: 15000,
     queryFn: async () => {
       const all: Food[] = [];
       let cursor: string | undefined;

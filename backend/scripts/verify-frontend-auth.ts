@@ -116,7 +116,8 @@ try {
   }
   stage = 'synthetic fixture';
   const manualSession = process.env.FG_MANUAL_SESSION === 'yes';
-  const password = manualSession ? process.env.FG_MANUAL_PASSWORD! : randomBytes(24).toString('base64url');
+  const singleSession = process.env.FG_TEST_GREP?.includes('Single active session') ?? false;
+  const password = manualSession ? process.env.FG_MANUAL_PASSWORD! : singleSession ? `A1!${randomBytes(24).toString('base64url')}` : randomBytes(24).toString('base64url');
   if (manualSession && (!password || password.length < 8)) throw new Error('Manual test password required.');
   const hash = await bcrypt.hash(password, 12);
   const accounts: Record<string, string> = {};
@@ -140,7 +141,7 @@ try {
           ? 'VOLUNTEER'
           : label;
     const id = randomUUID();
-    const email = manualSession && ['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER'].includes(label) ? process.env[`FG_MANUAL_${label}_EMAIL`]! : `${role.toLowerCase()}.${randomUUID()}@example.invalid`;
+    const email = manualSession && ['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER'].includes(label) ? process.env[`FG_MANUAL_${label}_EMAIL`]! : `${role.toLowerCase()}.${randomUUID()}@${singleSession ? 'gmail.com' : 'example.invalid'}`;
     if (!email) throw new Error('Manual test email required.');
     accounts[label] = email;
     await admin.query(
@@ -157,6 +158,7 @@ try {
       `INSERT INTO "${schema}".profiles(user_id,display_name,adult_contact,service_point) VALUES ($1,$2,'9000000000',ST_SetSRID(ST_MakePoint(77,12),4326)::geography)`,
       [id, `Synthetic ${role}`],
     );
+    if (singleSession) await admin.query(`UPDATE "${schema}".users SET password_policy_version=1 WHERE id=$1`, [id]);
   }
   if (process.env.FG_TEST_GREP?.includes('Autonomous monitored custody')) {
     process.env.IOT_REQUIRED = 'true';
@@ -276,6 +278,19 @@ try {
     throw new Error(
       'Browser verification failed; inspect the assertion output.',
     );
+  if (singleSession) {
+    const verify = new pg.Client(adminConnection);
+    try {
+      await verify.connect();
+      const selected = ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'].filter(role => !process.env.FG_TEST_GREP?.includes('Single active session: ') || process.env.FG_TEST_GREP.includes(`Single active session: ${role}`));
+      const rows = await verify.query<{ id: string; role: string; active: number }>(`SELECT u.id,u.role::text, count(s.id)::int AS active FROM "${schema}".users u LEFT JOIN "${schema}".sessions s ON s.user_id=u.id AND s.revoked_at IS NULL AND s.consumed_at IS NULL WHERE u.email=ANY($1::text[]) GROUP BY u.id,u.role`, [selected.map(role => accounts[role])]);
+      assert.equal(rows.rowCount, selected.length);
+      assert.ok(rows.rows.every(row => row.active === 1), 'Exactly one active database session must remain for each role.');
+      for (const row of rows.rows) {
+        await assert.rejects(verify.query(`INSERT INTO "${schema}".sessions(user_id,family_id,refresh_digest,expires_at) VALUES ($1,$2,$3,now()+interval '1 hour')`, [row.id, randomUUID(), randomBytes(32).toString('hex')]), (error: unknown) => (error as { code?: string }).code === '23505');
+      }
+    } finally { await verify.end(); }
+  }
   console.log('PASS isolated real-browser verification.');
   }
 } catch {

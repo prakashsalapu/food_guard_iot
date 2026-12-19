@@ -9,12 +9,13 @@ export function SessionMonitor() {
     if (!userId) return;
     const origin = import.meta.env.VITE_SOCKET_URL || new URL(accountClient.defaults.baseURL!, window.location.origin).origin;
     let token = useAuth.getState().accessToken;
-    const socket = io(origin, { path: '/api/socket.io', reconnectionAttempts: 3, auth: callback => { token = useAuth.getState().accessToken; callback({ accessToken: token, monitor: true }); },
+    let attemptedToken = token;
+    const socket = io(origin, { path: '/api/socket.io', reconnectionAttempts: 3, auth: callback => { attemptedToken = useAuth.getState().accessToken; callback({ accessToken: attemptedToken, monitor: true }); },
       transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
     let stopped = false;
     let retry: number | undefined;
     let tries = 0;
-    socket.on('connect', () => { tries = 0; });
+    socket.on('connect', () => { token = attemptedToken; tries = 0; });
     socket.on('session-replaced', () => sessionReplaced(token));
     const reconnect = () => {
       if (stopped || useAuth.getState().user?.id !== userId || tries >= 3) return;
@@ -27,7 +28,13 @@ export function SessionMonitor() {
     };
     socket.on('connect_error', error => { if (error.message === 'UNAUTHENTICATED') reconnect(); });
     socket.on('disconnect', reason => { if (reason === 'io server disconnect') reconnect(); });
-    return () => { stopped = true; window.clearTimeout(retry); socket.disconnect(); };
+    const online = () => {
+      if (stopped || socket.connected || useAuth.getState().user?.id !== userId) return;
+      tries = 0;
+      void refreshSession(true).then(() => { if (!stopped && useAuth.getState().user?.id === userId) socket.connect(); }).catch(() => { if (!stopped) reconnect(); });
+    };
+    window.addEventListener('online', online);
+    return () => { stopped = true; window.clearTimeout(retry); window.removeEventListener('online', online); socket.disconnect(); };
   }, [userId]);
   return null;
 }

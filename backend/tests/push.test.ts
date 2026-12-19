@@ -29,7 +29,7 @@ test('push leases, current authorization, invalid-token removal and retry isolat
     for (const scenario of ['success', 'leased', 'suspended', 'reassigned', 'invalid', 'failure'] as const) {
       let sent = 0, deleted = 0;
       const updates: Array<{ data: Record<string, unknown> }> = [];
-      const device = { id: 'device', owner_id: scenario === 'reassigned' ? 'other' : 'donor', protected_token: protectToken('synthetic-token', env.JWT_SECRET), owner: { role: 'DONOR', approval: scenario === 'suspended' ? 'SUSPENDED' : 'APPROVED', verified_at: null } };
+      const device = { id: 'device', session_family_id: 'family', owner_id: scenario === 'reassigned' ? 'other' : 'donor', protected_token: protectToken('synthetic-token', env.JWT_SECRET), owner: { email: 'donor@example.com', role: 'DONOR', approval: scenario === 'suspended' ? 'SUSPENDED' : 'APPROVED', verified_at: new Date() } };
       const db = {
         $executeRaw: async () => 0,
         outbox: {
@@ -38,6 +38,7 @@ test('push leases, current authorization, invalid-token removal and retry isolat
           update: async (value: { data: Record<string, unknown> }) => { updates.push(value); },
         },
         pushToken: { findUnique: async () => device, deleteMany: async () => { deleted++; } },
+        session: { findFirst: async () => ({ id: 'active-session' }) },
         notification: { findUnique: async () => ({ id: 'notification', event_id: 'event', owner_id: 'donor', kind: 'delivery-updated', resource_id: 'delivery', event: { timestamp: new Date(), from_state: 'PICKED_UP', to_state: 'IN_TRANSIT' } }) },
         delivery: { findUnique: async () => ({ donation: { donor_id: 'donor' }, orphanage_id: 'recipient', volunteer_id: null }) },
       } as unknown as ReturnType<typeof getPrisma>;

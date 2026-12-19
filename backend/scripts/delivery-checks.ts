@@ -90,16 +90,16 @@ export async function checkDeliveries(
     [org.id],
   );
   await db.query(
-    "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('RICE_BIRYANI','DEMO-1','{}',true,now())",
+    "INSERT INTO risk_rules(category,version,parameters,demo,effective_at) VALUES ('COOKED','DEMO-1','{}',true,now())",
   );
   async function reserved() {
     const lot = await expect(donor, '/donations', 201, 'POST', {
-      category: 'RICE_BIRYANI',
+      category: 'COOKED',
       description: 'Synthetic test lot',
       quantity: '3',
       unit: 'SERVING',
       preparedAt: new Date(Date.now() - 3600000).toISOString(),
-      useBy: new Date(Date.now() + 86400000).toISOString(),
+      useBy: new Date(Date.now() + 20 * 3600000).toISOString(),
 allergens: ['UNKNOWN'], storageHistory: 'Fixture',       pickupPoint: { lat: 12, lng: 77 },
       pickupAddress: 'Synthetic pickup',
     });
@@ -156,7 +156,7 @@ allergens: ['UNKNOWN'], storageHistory: 'Fixture',       pickupPoint: { lat: 12,
   const avail = '/volunteers/me/availability',
     near = '/deliveries?view=nearby';
   await expect(pending, avail, 403, 'PATCH', { available: true });
-  await expect(unverified, near, 200);
+  await expect(unverified, near, 403);
   await expect(a, avail, 400, 'PATCH', {
     available: true,
     servicePoint: { lat: 91, lng: 20 },

@@ -8,7 +8,6 @@ import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../component
 import { adminApi } from './adminApi';
 import type { AdminDonation, AdminRequest, AdminDelivery } from './adminApi';
 import { ParticipantDetail } from '../deliveries/Participant';
-import { StatusBadge } from '../components/ui/StatusBadge';
 import { InlineSelect } from '../food/DonationForm';
 import { label, localTime } from '../food/api';
 import { NotificationGroups, notificationPath, notificationSchema } from './Notifications';

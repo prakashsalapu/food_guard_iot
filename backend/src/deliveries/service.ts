@@ -83,7 +83,13 @@ export function detail(p: Principal, id: string, trace: string) {
     if (!related(p, j)) {
       const [coarse] = (await page(tx, p, { limit: 1, view: 'nearby' }, id))
         .data;
-      if (!coarse) throw denied();
+      if (!coarse) {
+        const notified = p.role === 'VOLUNTEER' && await tx.notification.count({ where: { owner_id: p.id, kind: 'DELIVERY_AVAILABLE', resource_id: id } });
+        if (!notified) throw denied();
+        const d = j.donation;
+        const availability = j.status === 'CANCELLED' || d.status === 'CANCELLED' ? 'CANCELLED' : d.status === 'EXPIRED' || (!j.pickup_at && d.use_by <= new Date()) ? 'EXPIRED' : j.volunteer_id && !terminal.includes(j.status) ? 'ALREADY_ASSIGNED' : 'UNAVAILABLE';
+        return { id, status: j.status, version: j.version, category: d.category, description: d.description, quantity: d.quantity.toString(), unit: d.unit, useBy: d.use_by, photoId: d.photo_id, foodTags: d.food_tags, allergens: d.allergens, preparedAt: d.prepared_at, availability, permittedActions: [] };
+      }
       return { ...coarse, permittedActions: ['claim'] };
     }
     let m = await monitoring(tx, id);

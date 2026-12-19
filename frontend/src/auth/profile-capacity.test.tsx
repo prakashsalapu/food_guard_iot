@@ -15,12 +15,14 @@ function renderPage(page: React.ReactNode) {
 beforeEach(() => {
   useAuth.setState({ user: { id: '10000000-0000-4000-8000-000000000001', role: 'ORPHANAGE', approval: 'PENDING', verified: false } });
   vi.spyOn(authApi, 'profile').mockResolvedValue(profile);
+  vi.spyOn(authApi, 'currentUser').mockResolvedValue({ id: '10000000-0000-4000-8000-000000000001', role: 'ORPHANAGE', approval: 'PENDING', verified: false, email: 'organization@example.com' });
 });
 afterEach(() => { cleanup(); clearSession(); vi.restoreAllMocks(); });
 
 it('does not display stale capacity values on an orphanage profile', async () => {
   renderPage(<ProfilePage />);
   await screen.findByRole('heading', { name: 'Test organization' });
+  expect(await screen.findAllByText('organization@example.com')).toHaveLength(2);
   expect(screen.queryByText(/receiving capacity/i)).toBeNull();
   expect(screen.queryByText(/reserved/i)).toBeNull();
 });

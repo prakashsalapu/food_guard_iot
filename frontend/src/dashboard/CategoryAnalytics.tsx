@@ -13,7 +13,7 @@ export function categoryCounts(rows: readonly { category: string; count?: number
     const category = aliases[row.category] ?? row.category;
     counts.set(category, (counts.get(category) ?? 0) + (row.count ?? 1));
   }
-  return [...counts].map(([category, count]) => ({ category, name: category === 'COOKED' ? 'Cooked meals' : label(category), count, percentage: count / rows.reduce((sum, row) => sum + (row.count ?? 1), 0) * 100 }))
+  return [...counts].map(([category, count]) => ({ category, name: category === 'COOKED' ? 'Cooked meals' : category === 'FRUITS_VEGETABLES' ? 'Fruits & Vegetables' : label(category), count, percentage: count / rows.reduce((sum, row) => sum + (row.count ?? 1), 0) * 100 }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 export function CategoryAnalytics({ rows }: { rows: readonly { category: string; count?: number }[] }) {

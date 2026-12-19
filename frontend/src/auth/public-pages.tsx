@@ -101,7 +101,7 @@ export function LoginPage() {
             icon={<LockKeyhole size={17} />}
             required
           />
-          <div className="auth-forgot-link"><Link to="/forgot-password">Forgot password?</Link></div>
+          <div className="auth-forgot-link"><Link to="/forgot-password" state={{ email: form.watch('email') }}>Forgot password?</Link></div>
           <FormError
             message={form.formState.isSubmitting ? undefined : form.formState.errors.root?.message || error || undefined}
           />

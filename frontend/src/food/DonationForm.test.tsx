@@ -26,8 +26,8 @@ it('submits the confirmed pin and complete pickup address', async () => {
   fireEvent.change(screen.getByLabelText('Declared use-by'), { target: { value: toLocalInput(new Date(Date.now() + 3600000).toISOString()) } });
   fireEvent.click(screen.getByRole('button', { name: 'Vegetarian' }));
   fireEvent.click(screen.getByRole('button', { name: 'Homemade' }));
-  expect(screen.queryByLabelText('Allergens', { exact: true })).toBeNull();
-  expect(screen.queryByLabelText('Storage history')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Allergens', { exact: true }), { target: { value: 'UNKNOWN' } });
+  fireEvent.change(screen.getByLabelText('Storage history'), { target: { value: 'UNKNOWN' } });
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['fixture'], 'food.png', { type: 'image/png' })] } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish donation' }));
   await waitFor(() => expect(save).toHaveBeenCalled());
@@ -90,6 +90,7 @@ it('edits a legacy donation without losing its category, tags or allergens', asy
 it('filters donations by a newly selected food type', async () => {
   const list = vi.spyOn(foodApi, 'list').mockResolvedValue({ data: [], nextCursor: null });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><LotList role="donor" /></MemoryRouter></QueryClientProvider>);
-  fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'COOKED' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'Category' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Cooked' }));
   await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ category: 'COOKED' }), undefined));
 });

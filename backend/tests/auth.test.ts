@@ -40,6 +40,7 @@ test('public registration excludes admin and rejects mass assignment', () => {
   assert.equal(parsed.email, 'person@example.org');
   assert.equal(registerSchema.safeParse({ ...input, role: 'ADMIN' }).success, false);
   const { password: _password, ...details } = input;
+  assert.ok(_password);
   for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER'])
     assert.equal(signupCompletionSchema.safeParse({ ...details, role }).success, true);
   for (const role of ['ADMIN', 'UNKNOWN', undefined])

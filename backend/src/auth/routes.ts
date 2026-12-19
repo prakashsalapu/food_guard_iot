@@ -210,7 +210,7 @@ meRouter.post('/policy-acceptance', wrap(async (req, res) => {
 }));
 meRouter.get('/', wrap(async (_req, res) => {
   const principal = res.locals.principal!;
-  res.json({ data: { id: principal.id, role: principal.role, approval: principal.approval, verified: principal.verified,
+  res.json({ data: { id: principal.id, email: principal.email, role: principal.role, approval: principal.approval, verified: principal.verified,
     operational: operationalEligibility(principal) } });
 }));
 meRouter.get('/profile', wrap(async (_req, res) => { res.json({ data: await getProfile(res.locals.principal!.id) }); }));

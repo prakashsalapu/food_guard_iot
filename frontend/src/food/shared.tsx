@@ -36,12 +36,14 @@ export function Failure({
 export function usePages<T>(
   key: readonly unknown[],
   load: (cursor?: string) => Promise<Page<T>>,
+  refetchInterval?: number,
 ) {
   return useInfiniteQuery({
     queryKey: key,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => load(pageParam),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval,
   });
 }
 export function More({

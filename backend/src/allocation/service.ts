@@ -46,7 +46,14 @@ export function detail(p: Principal, id: string) {
       AND (d.status='IN_DELIVERY' OR (d.status='RESERVED' AND d.use_by>clock_timestamp()))) AS precise`;
     if (permission?.precise) return readDonation(tx, id);
     const page = await discover(tx, p.id, discoverySchema.parse({}), id);
-    if (!page.data[0]) throw forbidden();
+    if (!page.data[0]) {
+      const notification = await tx.notification.count({ where: { owner_id: p.id, kind: 'DONATION_AVAILABLE', resource_id: id } });
+      if (!notification) throw forbidden();
+      const food = await tx.donation.findUniqueOrThrow({ where: { id }, select: { id: true, category: true, description: true, quantity: true, unit: true, allergens: true, food_tags: true, storage_history: true, prepared_at: true, use_by: true, status: true, version: true, photo_id: true } });
+      if (food.status === 'AVAILABLE' && food.use_by > new Date()) throw forbidden();
+      const availability = food.status === 'CANCELLED' ? 'CANCELLED' : food.status === 'EXPIRED' || (food.status !== 'IN_DELIVERY' && food.use_by <= new Date()) ? 'EXPIRED' : ['RESERVED', 'IN_DELIVERY'].includes(food.status) ? 'ALREADY_RESERVED' : 'UNAVAILABLE';
+      return { id: food.id, category: food.category, description: food.description, quantity: food.quantity.toString(), unit: food.unit, allergens: food.allergens, foodTags: food.food_tags, storageHistory: food.storage_history, preparedAt: food.prepared_at, useBy: food.use_by, status: food.status, version: food.version, photoId: food.photo_id, availability };
+    }
     return page.data[0];
   });
 }
@@ -87,10 +94,17 @@ export function reserve(
     }
     empty.parse(body);
     if (!lot) {
-      if (
-        !(await tx.donation.findUnique({ where: { id }, select: { id: true } }))
-      )
-        throw missing();
+      const existing = await tx.donation.findUnique({ where: { id }, select: { id: true, status: true, use_by: true } });
+      if (!existing) throw missing();
+      const own = await tx.foodRequest.findFirst({
+        where: { donation_id: id, orphanage_id: p.id, status: 'ACCEPTED' },
+        include: { delivery: true },
+      });
+      if (own?.delivery && (existing.status === 'IN_DELIVERY' || (existing.status === 'RESERVED' && existing.use_by > new Date())))
+        return reference(own.id, own.delivery.id);
+      const notified = await tx.notification.count({ where: { owner_id: p.id, kind: 'DONATION_AVAILABLE', resource_id: id } });
+      if (notified && (existing.status === 'IN_DELIVERY' || (existing.status === 'RESERVED' && existing.use_by > new Date())))
+        throw new AuthError(409, 'DONATION_ALREADY_RESERVED', 'Another organization has reserved this donation.');
       throw conflict();
     }
     const donors = await tx.$queryRaw<

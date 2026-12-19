@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
+import { ArrowLeft } from 'lucide-react';
 import {
   Button,
   Card,
@@ -99,7 +100,7 @@ export function ParticipantDetail({ role }: { role: Role }) {
       <PageHeader
         title={role === 'donor' ? 'Track delivery' : 'Delivery details'}
       />
-      <Link to={back(role)}>Back to deliveries</Link>
+      <Link className="delivery-back-link" to={back(role)}><ArrowLeft size={16} aria-hidden="true" />Back to deliveries</Link>
       {q.isPending ? (
         <Skeleton label="Loading delivery" />
       ) : q.isError ? (

@@ -82,6 +82,8 @@ export function ProfilePage() {
     setSearchParams(next);
   };
   const profile = useQuery({ queryKey: profileKey, queryFn: authApi.profile });
+  const account = useQuery({ queryKey: ['private', 'profile-account-email', user.id], queryFn: authApi.currentUser, enabled: !user.email });
+  const email = user.email ?? account.data?.email ?? (account.isPending ? 'Loading…' : 'Unavailable');
   const signOut = () => {
     setSignOutError(undefined);
     void authApi.logout().catch((err: unknown) => setSignOutError(apiError(err).message));
@@ -98,8 +100,8 @@ export function ProfilePage() {
         <Link className="secondary-button fg-profile-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> profile</span></Link>
       </section>
       <div className="fg-profile-grid">
-        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'ORPHANAGE' ? 'Organization information' : 'Personal information'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> personal information</span></Link></div><dl className="fg-profile-details"><div><dt>{user.role === 'ORPHANAGE' ? 'Organization name' : 'Display name'}</dt><dd>{profile.data.displayName}</dd></div><div><dt>Role</dt><dd>{roleNames[user.role]}</dd></div><div className="fg-profile-desktop-contact"><dt>Mobile number</dt><dd>{profile.data.adultContact}</dd></div></dl></section>
-        <section className="account-card fg-profile-card fg-profile-mobile-contact"><div className="fg-profile-card-heading"><h2>Contact information</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> contact information</span></Link></div><dl className="fg-profile-details"><div><dt>Mobile number</dt><dd>{profile.data.adultContact}</dd></div></dl></section>
+        <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'ORPHANAGE' ? 'Organization information' : 'Personal information'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> personal information</span></Link></div><dl className="fg-profile-details"><div><dt>{user.role === 'ORPHANAGE' ? 'Organization name' : 'Display name'}</dt><dd>{profile.data.displayName}</dd></div><div><dt>Role</dt><dd>{roleNames[user.role]}</dd></div><div className="fg-profile-desktop-contact"><dt>Mobile number</dt><dd>{profile.data.adultContact}</dd></div><div className="fg-profile-desktop-contact"><dt>Email address</dt><dd>{email}</dd></div></dl></section>
+        <section className="account-card fg-profile-card fg-profile-mobile-contact"><div className="fg-profile-card-heading"><h2>Contact information</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> contact information</span></Link></div><dl className="fg-profile-details"><div><dt>Mobile number</dt><dd>{profile.data.adultContact}</dd></div><div><dt>Email address</dt><dd>{email}</dd></div></dl></section>
         <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'DONOR' ? 'Pickup location' : user.role === 'VOLUNTEER' ? 'Address & service area' : 'Address & location'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> address</span></Link></div><dl className="fg-profile-details"><div><dt>Address</dt><dd>{profile.data.address || 'Not provided'}</dd></div><div className="fg-profile-coordinates"><dt>Service point</dt><dd>{profile.data.servicePoint.lat}, {profile.data.servicePoint.lng}</dd></div></dl></section>
         {user.role === 'VOLUNTEER' && <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>Volunteer details</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> role details</span></Link></div><dl className="fg-profile-details"><div><dt>Availability</dt><dd>{profile.data.available ? 'Available' : 'Unavailable'}</dd></div></dl></section>}
         {user.role !== 'ADMIN' && <ProfileActivity role={user.role} enabled={isOperational(user)} />}
@@ -197,18 +199,20 @@ function EditProfileForm({ profile }: { profile: Profile }) {
 }
 export function ChangePasswordPage() {
   const navigate = useNavigate();
+  const user = useAuth((state) => state.user);
   const form = useForm<PasswordInput>({
     resolver: zodResolver(passwordChangeSchema),
     defaultValues: { currentPassword: '', newPassword: '' },
   });
   return (
-    <section className="account-card">
+    <section className="account-card fg-password-card">
       <h1>Change password</h1>
       <p className="intro">
         Changing your password signs you out of all sessions.
       </p>
       <FormProvider {...form}>
         <form
+          className="fg-password-form"
           noValidate
           onSubmit={form.handleSubmit(async (input) => {
             try {
@@ -226,6 +230,11 @@ export function ChangePasswordPage() {
             autoComplete="current-password"
             required
           />
+          {user?.role === 'ADMIN' ? (
+            <p className="fg-password-recovery">Forgot your password? Contact an administrator for password provisioning.</p>
+          ) : (
+            <p className="fg-password-recovery"><Link to="/forgot-password">Forgot password?</Link></p>
+          )}
           <Field
             name="newPassword"
             label="New password"

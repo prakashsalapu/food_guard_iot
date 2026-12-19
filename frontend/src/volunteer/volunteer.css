@@ -312,7 +312,6 @@
 .rider-activity dl > div { align-items:baseline; min-width:0; padding:7px 0; border-bottom:1px solid #e7eee7; }
 .rider-activity dd { min-width:0; overflow-wrap:anywhere; }
 .volunteer-availability--compact a { display:inline-flex; align-items:center; min-height:44px; padding:6px 10px; border:1px solid #bdd3c0; border-radius:8px; text-decoration:none; font-weight:700; }
-.volunteer-task-search input { min-height:44px; }
 .volunteer-tasks-page { gap:14px; }
 .volunteer-task-notice { gap:10px; padding:12px; }
 
@@ -383,15 +382,10 @@
 /* Volunteer task workspace: compact controls and a visible, exact-task action. */
 .volunteer-tasks-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .volunteer-tasks-page .fg-page-header { margin: 0; }
-.volunteer-task-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 16px; align-items: stretch; }
-.volunteer-task-toolbar .fg-card { padding: 16px; margin: 0; min-height: 0; }
 .volunteer-availability--compact { gap: 12px; }
 .volunteer-availability--compact h2 { margin: 0 0 4px; font-size: 14px; }
 .volunteer-availability--compact p { margin: 0 0 3px; font-size: 12px; }
 .volunteer-availability--compact a { font-size: 12px; }
-.volunteer-task-search form { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
-.volunteer-task-search label { display: grid; flex: 1; gap: 6px; min-width: 120px; font-size: 12px; font-weight: 600; }
-.volunteer-task-search input { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid #d5dfd3; border-radius: 8px; background: #fffef9; }
 .volunteer-task-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .volunteer-task-section-heading h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .volunteer-task-section-heading > span { color: #5f7066; font-size: 12px; }
@@ -404,7 +398,6 @@
 .volunteer-task-notice p { margin: 0; font-size: 13px; color: #5f7066; }
 .volunteer-task-message { margin: 0; padding: 12px 16px; border: 1px solid #efce9d; border-radius: 10px; background: #fff6e8; font-size: 13px; }
 .volunteer-tasks-page .volunteer-task-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); align-items: start; }
-@media (max-width: 1100px) { .volunteer-task-toolbar { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .volunteer-task-selected .food-display--details .food-display-image { height: 200px; max-height: 200px; } .volunteer-task-section-heading { align-items: start; } }
 
 .volunteer-task-section-heading > div { display: grid; gap: 3px; min-width: 0; }
@@ -438,3 +431,107 @@
 }
 
 .delivery-stage-notice { margin: 6px 0 12px; color: #166534; font-size: 13px; line-height: 1.4; }
+
+/* Tasks discovery */
+.volunteer-tasks-page { gap: 16px; }
+.fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact {
+  padding: 18px 20px;
+  border: 1px solid #dce9e1;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 18px #173d260a;
+}
+.volunteer-tasks-page .volunteer-availability--compact h2 { color: #173a2a; font-size: 15px; font-weight: 700; }
+.volunteer-tasks-page .volunteer-availability--compact p { max-width: 270px; color: #627a6d; font-size: 13px; line-height: 1.5; }
+.fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact > div:first-child > a { margin-top: 8px; color: #087a45; font-size: 13px; }
+.volunteer-tasks-page .nearby-toolbar { gap: 10px; }
+.volunteer-tasks-page .nearby-search, .volunteer-tasks-page .nearby-filter-trigger { min-height: 50px; border-color: #dce8e0; box-shadow: 0 3px 12px #173d2608; }
+.volunteer-tasks-page .nearby-intro {
+  min-height: 0;
+  padding: 28px 24px 30px;
+  border: 1px solid #deebe2;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #f5fbf7 0%, #fff 75%);
+  box-shadow: 0 8px 28px #173d2608;
+}
+.volunteer-tasks-page .nearby-radar { width: 176px; height: 176px; margin-bottom: 20px; }
+.volunteer-tasks-page .nearby-radar > div { width: 68px; height: 68px; }
+.volunteer-tasks-page .nearby-intro h2 { color: #163b2a; font-size: clamp(1.2rem, 3vw, 1.45rem); font-weight: 700; line-height: 1.3; }
+.volunteer-tasks-page .nearby-intro p { margin: 8px 0 20px; color: #61796c; font-size: .875rem; line-height: 1.55; }
+.volunteer-tasks-page .nearby-intro .nearby-discover-button { min-height: 48px; box-shadow: 0 5px 14px #12804a24; }
+@media (max-width: 480px) {
+  .volunteer-tasks-page { gap: 14px; }
+  .fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact { padding: 16px; }
+  .volunteer-tasks-page .nearby-filter-trigger { padding-inline: 12px; white-space: nowrap; }
+  .volunteer-tasks-page .nearby-intro { padding: 22px 16px 24px; }
+  .volunteer-tasks-page .nearby-radar { width: 148px; height: 148px; margin-bottom: 16px; }
+}
+.fg-shell .fg-content .volunteer-tasks-page .volunteer-availability-switch { min-height: 44px; padding: 4px 7px; gap: 5px; font-size: 11px; }
+.volunteer-tasks-page .volunteer-availability-switch .volunteer-switch-track { width: 30px; height: 19px; padding: 2px; }
+.volunteer-tasks-page .volunteer-availability-switch .volunteer-switch-track > span { width: 15px; height: 15px; }
+.volunteer-tasks-page .nearby-search-status:not(:empty) { margin: -8px 0 16px; color: #526e5e; font-size: .875rem; }
+.volunteer-tasks-page .nearby-results-heading button:disabled { cursor: wait; opacity: .7; }
+
+/* Availability card */
+.fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 22px;
+  border: 1px solid #dfebe3;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(27, 65, 43, .06);
+}
+.volunteer-tasks-page .volunteer-availability--compact > div:first-child { display: contents; }
+.volunteer-tasks-page .volunteer-availability--compact h2 {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin: 0;
+  color: #193b2b;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.volunteer-tasks-page .volunteer-availability--compact p {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  max-width: none;
+  margin: 6px 0 0;
+  color: #687e71;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.volunteer-tasks-page .volunteer-availability--compact::before {
+  content: '';
+  grid-column: 1 / -1;
+  grid-row: 3;
+  height: 1px;
+  margin: 18px 0 12px;
+  background: #e8f0eb;
+}
+.fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact .volunteer-availability-switch {
+  grid-column: 2;
+  grid-row: 4;
+  justify-self: end;
+  align-self: center;
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact > div:first-child > a {
+  grid-column: 1;
+  grid-row: 4;
+  justify-self: start;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  color: #087a45;
+  font-size: 13px;
+  font-weight: 700;
+}
+@media (max-width: 340px) {
+  .fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact { padding: 18px; }
+  .fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact > div:first-child > a { font-size: 12px; }
+}

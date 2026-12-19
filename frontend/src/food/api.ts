@@ -40,6 +40,7 @@ const food = z.object({
   distanceM: z.number().optional(),
   pickupPoint: pointSchema.optional(),
   pickupAddress: z.string().optional(),
+  availability: z.enum(['ALREADY_RESERVED', 'EXPIRED', 'CANCELLED', 'UNAVAILABLE']).optional(),
 });
 export type Food = z.infer<typeof food>;
 export type FoodInput = Pick<

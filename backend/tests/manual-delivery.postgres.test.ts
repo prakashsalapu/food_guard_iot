@@ -82,7 +82,7 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
       bind(db.delivery, 'findUnique', tx.delivery.findUnique.bind(tx.delivery));
       bind(db.notification, 'findMany', (args: Prisma.NotificationFindManyArgs) => tx.notification.findMany({ ...args, where: { AND: [args.where ?? {}, { owner_id: { in: actors.map(a => a.id) } }] } }));
       bind(db.notification, 'count', tx.notification.count.bind(tx.notification));
-      bind(db.outbox, 'findMany', () => tx.outbox.findMany({ where: { destination: `delivery:${job.id}`, sent_at: null } }));
+      bind(db.outbox, 'findMany', (args: Prisma.OutboxFindManyArgs) => tx.outbox.findMany({ ...args, where: { AND: [args.where ?? {}, { destination: `delivery:${job.id}`, sent_at: null }] } }));
       bind(db.outbox, 'updateMany', tx.outbox.updateMany.bind(tx.outbox));
       let otp = '';
       receiptMail.send = async (_email, code) => { otp = code; };

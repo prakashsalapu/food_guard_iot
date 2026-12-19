@@ -93,7 +93,7 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
   const { run } = await import('../src/deliveries/lifecycle.js');
   const { issueCode } = await import('../src/deliveries/receipts.js');
   const { postLocation } = await import('../src/deliveries/service.js');
-  const previous = env.IOT_REQUIRED; env.IOT_REQUIRED = false;
+  const previous = env.IOT_REQUIRED, previousDemo = env.SUPERVISED_DEMO; env.IOT_REQUIRED = false; env.SUPERVISED_DEMO = true;
   const db = getPrisma(), original = db.$transaction;
   let actor = { id: 'volunteer', sessionId: 'session', role: 'VOLUNTEER' as 'VOLUNTEER' | 'ORPHANAGE', approval: 'APPROVED' as const, verified: true };
   const at = new Date();
@@ -155,7 +155,7 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
     assert.equal(job.status, 'DELIVERED');
     for (const state of ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED']) assert.ok(states.includes(state));
     assert.ok(sockets.length >= 4);
-  } finally { db.$transaction = original; env.IOT_REQUIRED = previous; await disconnectDatabase(); }
+  } finally { db.$transaction = original; env.IOT_REQUIRED = previous; env.SUPERVISED_DEMO = previousDemo; await disconnectDatabase(); }
 });
 
 test('four-digit OTP expires, locks after five failures, and is single use; email mode stays six digits', async () => {

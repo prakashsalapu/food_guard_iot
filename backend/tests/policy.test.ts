@@ -12,7 +12,7 @@ const { onboardingSchema } = await import('../src/auth/google-service.js');
 test('email and Google onboarding require explicit acceptance', () => {
   const details = { role: 'DONOR', displayName: 'Adult', adultContact: '9876543210', servicePoint: { lat: 0, lng: 0 } };
   for (const schema of [onboardingSchema, registerSchema]) {
-    const input = schema === registerSchema ? { ...details, email: 'test@example.invalid', password: '12345678' } : details;
+    const input = schema === registerSchema ? { ...details, email: 'test@example.invalid', password: 'Strong-Pass1!' } : details;
     assert.equal(schema.safeParse(input).success, false);
     assert.equal(schema.safeParse({ ...input, policyAccepted: false }).success, false);
     assert.equal(schema.safeParse({ ...input, policyAccepted: true }).success, true);
@@ -21,7 +21,7 @@ test('email and Google onboarding require explicit acceptance', () => {
 test('unaccepted authenticated users can only accept, and acceptance is recorded once', async () => {
   const db = getPrisma(); const lookup = db.session.findUnique; const update = db.user.updateMany;
   const id = randomUUID(), sessionId = randomUUID(); let accepted: Date | null = null; let writes = 0;
-  db.session.findUnique = (async () => ({ id: sessionId, user_id: id, expires_at: new Date(Date.now() + 60000), user: { id, role: 'DONOR', approval: 'APPROVED', verified_at: null, policy_accepted_at: accepted } })) as unknown as typeof lookup;
+  db.session.findUnique = (async () => ({ id: sessionId, user_id: id, last_seen_at: new Date(), expires_at: new Date(Date.now() + 60000), user: { id, email: 'test@example.com', role: 'DONOR', approval: 'APPROVED', verified_at: new Date(), policy_accepted_at: accepted } })) as unknown as typeof lookup;
   db.user.updateMany = (async (args: { data: { policy_accepted_at: Date; privacy_version: string; terms_version: string } }) => {
     assert.equal(args.data.privacy_version, '2026-12-16'); assert.equal(args.data.terms_version, '2026-12-16');
     if (!accepted) { accepted = args.data.policy_accepted_at; writes++; }

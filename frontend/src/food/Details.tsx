@@ -231,6 +231,7 @@ export function DonationDetails({ role }: { role: Workspace }) {
     queryFn: () => foodApi.detail(id),
     gcTime: 0,
     refetchOnWindowFocus: 'always',
+    refetchInterval: 10000,
   });
   const expired = useDeadline(q.data?.useBy);
   const from = useLocation().state?.listSearch ?? '';
@@ -252,6 +253,14 @@ export function DonationDetails({ role }: { role: Workspace }) {
         (online &&
           (lot.status === 'IN_DELIVERY' ||
             (!expired && lot.status === 'RESERVED'))));
+  if (role === 'orphanage' && lot.availability) {
+    const reserved = lot.availability === 'ALREADY_RESERVED';
+    const heading = reserved ? 'Donation Already Reserved!' : lot.availability === 'EXPIRED' ? 'Donation Expired' : lot.availability === 'CANCELLED' ? 'Donation Cancelled' : 'Donation Unavailable';
+    return <><Link to={back}>Back to nearby food</Link><h2>Selected donation</h2><p>From your notification</p><FoodDetails food={lot} unavailable>
+      <h2>{heading}</h2><p>{reserved ? 'Another organization has reserved this donation. Explore other available food donations nearby.' : 'This donation is no longer available. Explore other available food donations nearby.'}</p>
+      <Button disabled>{reserved ? 'Reserved' : 'Unavailable'}</Button>{' '}<Link className="fg-button fg-button--primary" to={back} state={{ discover: true }} onClick={() => void refreshFood()}>Find Another Donation</Link>
+    </FoodDetails></>;
+  }
   return (
     <>
       <Link to={back}>

@@ -1,20 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { z } from 'zod';
 import { apiError, authApi } from './api';
 import { loginSchema, passwordSchema } from './contracts';
 import { AuthFrame, Field, FormError, Submit } from './form';
 import { OtpInput } from './OtpInput';
+import { useAuth } from './store';
 
 const passwords = z.object({ password: passwordSchema, confirmation: z.string() })
   .refine(value => value.password === value.confirmation, { path: ['confirmation'], message: 'Passwords do not match.' });
 type Passwords = z.infer<typeof passwords>;
 
 export function ForgotPasswordPage() {
+  const location = useLocation();
+  const user = useAuth(state => state.user);
+  const emailEdited = useRef(false);
   const [stage, setStage] = useState<'email' | 'code' | 'password' | 'success'>('email');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => user?.email ?? (typeof location.state?.email === 'string' ? location.state.email : ''));
   const [emailInvalid, setEmailInvalid] = useState(false);
   const [code, setCode] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -23,6 +27,14 @@ export function ForgotPasswordPage() {
   const [retryAt, setRetryAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const form = useForm<Passwords>({ resolver: zodResolver(passwords), defaultValues: { password: '', confirmation: '' } });
+  useEffect(() => {
+    if (!user || user.email) return;
+    let active = true;
+    void authApi.currentUser().then(current => {
+      if (active && !emailEdited.current && current.email) setEmail(current.email);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [user?.id, user?.email]);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
   async function send() {
@@ -58,7 +70,7 @@ export function ForgotPasswordPage() {
   const description = stage === 'success' ? 'Your password has been updated.' : stage === 'password' ? 'Create a strong, mixed-character password.' : stage === 'code' ? 'If an eligible account exists, a code has been sent to that email address.' : 'Enter your email address and we’ll help you reset your password.';
   return <AuthFrame title={title} description={description}>
     {stage === 'email' && <form className="auth-signup-form" noValidate onSubmit={event => { event.preventDefault(); void send(); }}>
-      <div className="form-field"><label htmlFor="reset-email">Email address</label><input id="reset-email" type="email" autoComplete="email" required aria-invalid={emailInvalid} value={email} onChange={event => { setEmail(event.target.value); setEmailInvalid(false); setError(''); }} /></div>
+      <div className="form-field"><label htmlFor="reset-email">Email address</label><input id="reset-email" type="email" autoComplete="email" required aria-invalid={emailInvalid} value={email} onChange={event => { emailEdited.current = true; setEmail(event.target.value); setEmailInvalid(false); setError(''); }} /></div>
       <FormError message={error} /><Submit pending={busy}>Send OTP</Submit>
     </form>}
     {stage === 'code' && <form className="auth-signup-form" onSubmit={event => void verify(event)}>
