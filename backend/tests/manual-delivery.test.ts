@@ -120,7 +120,7 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
     notification: { createMany: async () => ({}) }, outbox: { create: async (value: unknown) => { sockets.push(value); } },
     receiptChallenge: { findFirst: async () => challenge, create: async ({ data }: { data: Record<string, unknown> }) => { challenge = { ...data, attempts: 0 }; }, updateMany: async () => ({}), update: async () => ({}) },
     user: { findUniqueOrThrow: async () => ({ email: 'recipient@example.invalid' }) },
-    capacity: { updateMany: async () => ({ count: 1 }) }, wasteRecord: { create: async () => ({}) },
+    wasteRecord: { create: async () => ({}) },
   } as unknown as Tx;
   db.$transaction = (async (work: (value: Tx) => Promise<unknown>) => work(tx)) as unknown as typeof original;
   try {

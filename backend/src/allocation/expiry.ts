@@ -4,7 +4,7 @@ import { closeBeforePickup } from '../donations/service.js';
 import { sweepCustody } from '../deliveries/monitoring.js';
 
 export async function expireBatch() {
-  // One transaction per lot keeps capacity and attempt locks short across replicas.
+  // One transaction per lot keeps donation and attempt locks short across replicas.
   for (let n = 0; n < 25; n++) {
     const expired = await transaction(async (tx) => {
       const [due] = await tx.$queryRaw<

@@ -413,8 +413,6 @@
 .nearby-heading h1 { margin: 0; color: #142d22; font-size: clamp(1.65rem, 4vw, 2.25rem); letter-spacing: -.035em; }
 .nearby-heading > p:last-child { display: flex; align-items: center; gap: 7px; margin: 9px 0 0; color: #60796b; font-size: .9rem; }
 .nearby-heading > p svg { flex: none; color: #168653; }
-.nearby-capacity { margin-bottom: 16px; }
-.nearby-capacity p { margin: 0 0 5px; }
 .nearby-toolbar { display: flex; gap: 10px; align-items: stretch; position: relative; }
 .nearby-search { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid #d5e4db; border-radius: 12px; background: #fff; color: #7a9184; box-shadow: 0 3px 12px #1b5e3510; }
 .nearby-search input { width: 100%; min-width: 0; height: 48px; padding: 0; border: 0; outline: 0; background: transparent; color: #173a2a; font: inherit; font-size: .9rem; }

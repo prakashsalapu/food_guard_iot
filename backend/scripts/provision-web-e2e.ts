@@ -37,13 +37,10 @@ try {
     if (!result) throw new Error('Unable to provision development account.');
     const profile = await updateProfile(result.data.user.id, account.role, {
       address: `${account.name} development fixture, Ravipalem, India`,
-      ...(account.role === 'ORPHANAGE' ? { capacities: [
-        { unit: 'SERVING' as const, maximum: '100' }, { unit: 'KG' as const, maximum: '50' },
-      ] } : {}),
       ...(account.role === 'VOLUNTEER' ? { available: true } : {}),
     });
     console.log(JSON.stringify({ role: account.role, id: result.data.user.id,
-      created: !prior, capacities: profile.capacities, available: profile.available }));
+      created: !prior, available: profile.available }));
   }
   const users = await getPrisma().user.groupBy({ by: ['role'], _count: true });
   console.log(JSON.stringify({ projectReference: 'vywwmvcnctkjmctrzdxl', accounts: users }));

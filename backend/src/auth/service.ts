@@ -105,15 +105,11 @@ export async function changePassword(userId: string, current: string, next: stri
 export async function getProfile(userId: string) {
   const profile = await readProfile(userId);
   if (!profile) throw new AuthError(404, 'NOT_FOUND', 'Profile not found.');
-  const capacities = await db().capacity.findMany({ where: { orphanage_id: userId }, select: { unit: true, maximum: true, reserved: true } });
   return { displayName: profile.display_name, adultContact: profile.adult_contact, imageUrl: profile.image_url, address: profile.address,
-    servicePoint: { lat: profile.lat, lng: profile.lng }, available: profile.available,
-    capacities: capacities.map((c) => ({ unit: c.unit, maximum: c.maximum.toString(), reserved: c.reserved.toString() })) };
+    servicePoint: { lat: profile.lat, lng: profile.lng }, available: profile.available };
 }
 export async function updateProfile(userId: string, role: string, patch: z.output<typeof profileSchema>) {
   if (patch.available !== undefined && role !== 'VOLUNTEER') throw new AuthError(403, 'FORBIDDEN', 'Field is not available for this role.');
-  if (patch.capacities && role !== 'ORPHANAGE') throw new AuthError(403, 'FORBIDDEN', 'Field is not available for this role.');
-  if (patch.capacities && new Set(patch.capacities.map((c) => c.unit)).size !== patch.capacities.length) throw new AuthError(400, 'VALIDATION_ERROR', 'Duplicate capacity unit.');
   await db().$transaction(async (tx) => {
     await tx.profile.update({ where: { user_id: userId }, data: {
       ...(patch.displayName !== undefined ? { display_name: patch.displayName } : {}),
@@ -122,14 +118,7 @@ export async function updateProfile(userId: string, role: string, patch: z.outpu
       ...(patch.available !== undefined ? { available: patch.available } : {}),
     } });
     if (patch.servicePoint) await profilePoint(tx, userId, patch.servicePoint);
-    for (const capacity of patch.capacities ?? []) {
-      const rows = await tx.$queryRaw<Array<{ reserved: Prisma.Decimal }>>`SELECT reserved FROM capacities WHERE orphanage_id=${userId}::uuid AND unit=${capacity.unit}::"Unit" FOR UPDATE`;
-      if (rows[0] && new Prisma.Decimal(capacity.maximum).lessThan(rows[0].reserved)) throw new AuthError(409, 'CAPACITY_CONFLICT', 'Maximum is below reserved capacity.');
-      await tx.capacity.upsert({ where: { orphanage_id_unit: { orphanage_id: userId, unit: capacity.unit } },
-        create: { orphanage_id: userId, unit: capacity.unit, maximum: capacity.maximum, reserved: '0' },
-        update: { maximum: capacity.maximum } });
-    }
-    if (role === 'ORPHANAGE' && (patch.capacities || patch.servicePoint)) await notifyAvailableFood(tx, userId);
+    if (role === 'ORPHANAGE' && patch.servicePoint) await notifyAvailableFood(tx, userId);
     if (role === 'VOLUNTEER' && (patch.available || patch.servicePoint)) await notifyAvailableTasks(tx, userId);
   });
   return getProfile(userId);

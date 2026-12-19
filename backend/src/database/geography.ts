@@ -25,8 +25,7 @@ export function nearbyProfilesQuery(input: unknown): Prisma.Sql {
   const query = matchingSchema.parse(input);
   const point = geographyPoint(query.point);
   const eligible = query.role === 'ORPHANAGE'
-    ? Prisma.sql`EXISTS (SELECT 1 FROM capacities c WHERE c.orphanage_id = p.user_id
-        AND c.unit = ${query.unit}::"Unit" AND c.maximum - c.reserved >= ${query.quantity}::numeric)`
+    ? Prisma.sql`TRUE`
     : Prisma.sql`p.available AND NOT EXISTS (SELECT 1 FROM deliveries d
         WHERE d.volunteer_id = p.user_id AND d.status IN ('ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD'))`;
   return Prisma.sql`

@@ -53,7 +53,7 @@ it('keeps donor tag selection accessible', () => {
 });
 
 it('reuses a saved profile address and point for a new donation', async () => {
-  vi.spyOn(authApi, 'profile').mockResolvedValue({ displayName: 'Donor', adultContact: '9876543210', address: 'Saved pickup address', servicePoint: { lat: 17, lng: 78 }, available: true, capacities: [] });
+  vi.spyOn(authApi, 'profile').mockResolvedValue({ displayName: 'Donor', adultContact: '9876543210', address: 'Saved pickup address', servicePoint: { lat: 17, lng: 78 }, available: true });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><DonationEditor /></MemoryRouter></QueryClientProvider>);
   await waitFor(() => expect((screen.getByLabelText('Pickup address') as HTMLInputElement).value).toBe('Saved pickup address'));
   expect(screen.getByText('Location confirmed')).toBeTruthy();

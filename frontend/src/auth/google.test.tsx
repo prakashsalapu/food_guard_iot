@@ -40,6 +40,7 @@ vi.mock('./LocationMap', () => ({
 }));
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.spyOn(authTransport, 'post').mockImplementation(async (path) => { if (path === '/location/reverse') return { data: { data: { address: 'Test address' } } }; throw new Error('Location lookup unavailable'); });
   clearSession();
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client');
@@ -75,6 +76,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   delete window.google;
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -134,13 +136,12 @@ it('completes passwordless onboarding from login after explicit role, contact an
     address: 'Test address',
   });
 });
-it('continues Google signup to role selection', async () => {
+it.each(['Donor', 'Orphanage', 'Volunteer'])('keeps the selected %s role through Google signup', async (role) => {
   visit('/register');
+  fireEvent.click(screen.getByRole('radio', { name: new RegExp(role, 'i') }));
   await chooseGoogle();
-  fireEvent.click(await screen.findByRole('radio', { name: /Volunteer/ }));
-  fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
-  await screen.findByText('Volunteer account');
-  expect(await screen.findByLabelText('Display name')).toBeTruthy();
+  await screen.findByText(`${role} account`);
+  expect(await screen.findByLabelText(role === 'Orphanage' ? 'Organization name' : 'Display name')).toBeTruthy();
 });
 it('requires explicit password confirmation for a collision from role onboarding', async () => {
   const collision = { ...next, step: 'link' as const };

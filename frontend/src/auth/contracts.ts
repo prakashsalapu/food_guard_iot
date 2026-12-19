@@ -40,20 +40,7 @@ export const profileUpdateSchema = z.strictObject({
   address: z.string().trim().max(500).nullable(),
   servicePoint: pointSchema,
   available: z.boolean().optional(),
-  capacities: z
-    .array(
-      z.strictObject({
-        unit: z.enum(['SERVING', 'KG']),
-        maximum: z
-          .string()
-          .regex(
-            /^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/,
-            'Use a non-negative number with up to 3 decimal places.',
-          ),
-      }),
-    )
-    .max(2)
-    .optional(),
+
 });
 export const passwordChangeSchema = z.strictObject({
   currentPassword: z.string().min(1, 'Enter your current password.'),
@@ -79,13 +66,7 @@ export const profileSchema = z.object({
   address: z.string().nullable(),
   servicePoint: pointSchema,
   available: z.boolean(),
-  capacities: z.array(
-    z.object({
-      unit: z.enum(['SERVING', 'KG']),
-      maximum: z.string(),
-      reserved: z.string(),
-    }),
-  ),
+
 });
 export const sessionsSchema = z.array(
   z.object({ id: z.uuid(), expiresAt: z.iso.datetime(), current: z.boolean().default(false),

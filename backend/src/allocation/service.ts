@@ -103,15 +103,6 @@ export function reserve(
     >`SELECT ST_DWithin(p.service_point,d.pickup_point,${env.MATCH_RADIUS_M}) AS near
       FROM profiles p JOIN donations d ON d.id=${id}::uuid WHERE p.user_id=${p.id}::uuid FOR SHARE OF p`;
     if (!profile[0]?.near) throw forbidden();
-    const capacity =
-      await tx.$executeRaw`UPDATE capacities SET reserved=reserved+${lot.quantity.toString()}::numeric
-      WHERE orphanage_id=${p.id}::uuid AND unit=${lot.unit}::"Unit" AND maximum-reserved>=${lot.quantity.toString()}::numeric`;
-    if (capacity !== 1)
-      throw new AuthError(
-        409,
-        'CAPACITY_CONFLICT',
-        'Insufficient capacity for the full lot.',
-      );
     const request = await tx.foodRequest.create({
       data: { donation_id: id, orphanage_id: p.id },
     });
@@ -182,7 +173,7 @@ export function reserve(
       create: { ...lookup, ...saved },
       update: saved,
     });
-    // Last write after all contended locks. Failure rolls back capacity, request, job and history.
+    // Last write after all contended locks. Failure rolls back the request, job and history.
     const changed =
       await tx.$executeRaw`UPDATE donations SET status='RESERVED',version=version+1
       WHERE id=${id}::uuid AND status='AVAILABLE' AND use_by>clock_timestamp()`;

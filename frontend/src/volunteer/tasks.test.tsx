@@ -23,7 +23,7 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
-  vi.mocked(authApi.profile).mockResolvedValue({ displayName: 'Volunteer', adultContact: '', address: null, servicePoint: { lat: 17, lng: 82 }, available: true, capacities: [] });
+  vi.mocked(authApi.profile).mockResolvedValue({ displayName: 'Volunteer', adultContact: '', address: null, servicePoint: { lat: 17, lng: 82 }, available: true });
   vi.mocked(deliveryApi.list).mockImplementation(async filters => ({ data: filters.view === 'active' ? busy : [target], nextCursor: null }));
   vi.mocked(deliveryApi.detail).mockResolvedValue(selected);
   vi.mocked(deliveryApi.command).mockResolvedValue({ data: {}, status: 200, statusText: 'OK', headers: {}, config: { headers: new AxiosHeaders() } });

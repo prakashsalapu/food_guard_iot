@@ -7,13 +7,12 @@ export async function notifyAvailableFood(tx: Tx, ownerId?: string, donationId?:
   return tx.$executeRaw(Prisma.sql`INSERT INTO notifications(owner_id,event_id,kind,resource_id)
     SELECT p.user_id,e.id,'DONATION_AVAILABLE',d.id
     FROM profiles p JOIN users u ON u.id=p.user_id
-    JOIN capacities c ON c.orphanage_id=p.user_id
-    JOIN donations d ON d.unit=c.unit JOIN users donor ON donor.id=d.donor_id
+    CROSS JOIN donations d JOIN users donor ON donor.id=d.donor_id
     JOIN LATERAL (SELECT id FROM audit_logs WHERE entity_type='DONATION' AND entity_id=d.id
       AND to_state='AVAILABLE' ORDER BY timestamp DESC,id DESC LIMIT 1) e ON true
     WHERE u.role='ORPHANAGE' AND (u.approval='APPROVED' OR (u.approval='PENDING' AND u.verified_at IS NOT NULL))
       AND (donor.approval='APPROVED' OR (donor.approval='PENDING' AND donor.verified_at IS NOT NULL))
-      AND d.status='AVAILABLE' AND d.use_by>clock_timestamp() AND c.maximum-c.reserved>=d.quantity
+      AND d.status='AVAILABLE' AND d.use_by>clock_timestamp()
       AND ST_DWithin(p.service_point,d.pickup_point,${env.MATCH_RADIUS_M})
       ${ownerId ? Prisma.sql`AND p.user_id=${ownerId}::uuid` : Prisma.empty}
       ${donationId ? Prisma.sql`AND d.id=${donationId}::uuid` : Prisma.empty}

@@ -7,7 +7,7 @@ process.env.JWT_SECRET = 'test-only-signing-key-with-more-than-thirty-two-charac
 const { app } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
 const { signAccess, verifyAccess, csrfFor, digest, approvedOrigin } = await import('../src/auth/security.js');
-const { registerSchema, password } = await import('../src/auth/schemas.js');
+const { registerSchema, signupCompletionSchema, password } = await import('../src/auth/schemas.js');
 const { requireOwner } = await import('../src/auth/middleware.js');
 const { getPrisma, disconnectDatabase } = await import('../src/database/client.js');
 
@@ -39,6 +39,11 @@ test('public registration excludes admin and rejects mass assignment', () => {
   const parsed = registerSchema.parse(input);
   assert.equal(parsed.email, 'person@example.org');
   assert.equal(registerSchema.safeParse({ ...input, role: 'ADMIN' }).success, false);
+  const { password: _password, ...details } = input;
+  for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER'])
+    assert.equal(signupCompletionSchema.safeParse({ ...details, role }).success, true);
+  for (const role of ['ADMIN', 'UNKNOWN', undefined])
+    assert.equal(signupCompletionSchema.safeParse({ ...details, role }).success, false);
   assert.equal(registerSchema.safeParse({ ...input, approval: 'APPROVED' }).success, false);
   assert.equal(password.safeParse('12345678').success, true);
   assert.equal(password.safeParse('1234567').success, false);

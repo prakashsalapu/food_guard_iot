@@ -71,11 +71,6 @@ function ExistingLotList({
   history?: boolean;
 }) {
   const nearby = role === 'orphanage';
-  const profile = useQuery({
-    queryKey: ['private', 'profile'],
-    queryFn: authApi.profile,
-    enabled: nearby,
-  });
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [categoryDraft, setCategoryDraft] = useState(() => params.get('category') ?? '');
@@ -128,19 +123,6 @@ function ExistingLotList({
               : 'Manage your published food donations.'
         }
       />
-      {nearby &&
-        profile.data &&
-        !profile.data.capacities.some(
-          (c) => Number(c.maximum) > Number(c.reserved),
-        ) && (
-          <Card>
-            <p>
-              Set receiving capacity to discover food and receive nearby
-              donation notifications.
-            </p>
-            <Link to="/account/profile/edit">Set receiving capacity</Link>
-          </Card>
-        )}
       {!nearby && (
         <Link
           className="fg-button fg-button--primary"
@@ -281,7 +263,7 @@ function ExistingLotList({
               title="No matching donations"
               description={
                 nearby
-                  ? 'Check your filters, registered location and available capacity.'
+                  ? 'Check your filters and registered location.'
                   : 'Published donations matching your filters appear here.'
               }
             />

@@ -191,16 +191,6 @@ async function finish(
       'Receipt code is invalid or expired.',
     );
   const accepted = c.action !== 'reject';
-  const capacity = await tx.capacity.updateMany({
-    where: {
-      orphanage_id: j.orphanage_id,
-      unit: j.donation.unit,
-      reserved: { gte: j.donation.quantity },
-    },
-    data: { reserved: { decrement: j.donation.quantity } },
-  });
-  if (capacity.count !== 1)
-    throw conflict('Reserved capacity is inconsistent.');
   await tx.wasteRecord.create({
     data: {
       delivery_id: j.id,

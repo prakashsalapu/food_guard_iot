@@ -274,7 +274,7 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
         });
         assert.equal(seen[4]!.length, 0);
         assert.equal(await tx.sensorReading.count({ where: { assignment: { delivery_id: job.id } } }), 0);
-        assert.equal((await tx.capacity.findUniqueOrThrow({ where: { orphanage_id_unit: { orphanage_id: recipient!.id, unit: 'KG' } } })).reserved.toString(), '0');
+        assert.equal((await tx.capacity.findUniqueOrThrow({ where: { orphanage_id_unit: { orphanage_id: recipient!.id, unit: 'KG' } } })).reserved.toString(), '1');
         assert.equal((await tx.donation.findUniqueOrThrow({ where: { id: food } })).status, 'DISTRIBUTED');
         verified = true;
       } finally {

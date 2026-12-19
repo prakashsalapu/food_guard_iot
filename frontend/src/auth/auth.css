@@ -367,6 +367,42 @@
   background: #fff;
   box-shadow: 0 0 0 3px #74a87810;
 }
+.auth-experience .auth-signup-form input:focus-visible {
+  outline: 2px solid #427a55;
+  outline-offset: 2px;
+}
+.auth-signup-note {
+  margin: 0 0 20px;
+  color: #52665a;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.auth-signup-note strong {
+  color: #203d2b;
+  font-weight: 600;
+}
+.auth-signup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.auth-signup-actions button {
+  min-height: 36px;
+  padding: 4px 0;
+  color: #245a39;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-signup-actions button:disabled {
+  color: #667b6d;
+  opacity: 1;
+  text-decoration: none;
+  cursor: default;
+}
 .auth-experience .form-field input[aria-invalid='true'] {
   border-color: #b94c42;
   background: #fffafa;
@@ -704,7 +740,8 @@
   border-radius: 20px;
   padding: 4px 9px;
 }
-.auth-registration-role > a {
+.auth-registration-role > a,
+.auth-registration-role > .auth-signup-change-role {
   color: #52665a;
   font-size: 9px;
   min-height: 26px;
@@ -1193,7 +1230,8 @@
   .auth-registration-role {
     font-size: 8px;
   }
-  .auth-registration-role > a {
+  .auth-registration-role > a,
+  .auth-registration-role > .auth-signup-change-role {
     font-size: 8px;
   }
   .auth-step-actions {
@@ -1353,7 +1391,8 @@
     padding: 11px 0;
     margin-bottom: 23px;
   }
-  .auth-registration-role > a {
+  .auth-registration-role > a,
+  .auth-registration-role > .auth-signup-change-role {
     font-size: 9px;
     min-height: 32px;
   }

@@ -40,12 +40,11 @@ test('point construction binds longitude first with WGS84 geography', () => {
   }
 });
 
-test('nearby matching binds inputs and filters role, approval and remaining capacity', () => {
+test('nearby matching filters by role, approval and distance without requiring capacity', () => {
   const query = nearbyProfilesQuery({ point: { lat: 12, lng: 77 }, role: 'ORPHANAGE', unit: 'KG', quantity: '12.500' });
   assert.ok(query.values.includes(5000));
-  assert.ok(query.values.includes('12.500'));
   assert.match(query.text, /ST_DWithin/);
-  assert.match(query.text, /c.maximum - c.reserved/);
+  assert.doesNotMatch(query.text, /capacities|reserved/);
   assert.match(query.text, /u.approval='APPROVED' OR \(u.approval='PENDING' AND u.verified_at IS NOT NULL\)/);
   assert.doesNotMatch(query.text, /12\.500/);
   assert.match(query.text, /round\(ST_Distance/);

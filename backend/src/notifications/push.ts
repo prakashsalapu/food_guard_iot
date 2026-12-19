@@ -27,9 +27,9 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
       if (eligible && notification && device) {
         if (notification.kind === 'DONATION_AVAILABLE') {
           const matches = await db.$queryRaw<{ id: string }[]>`SELECT d.id FROM donations d JOIN profiles p ON p.user_id=${device.owner_id}::uuid
-            JOIN capacities c ON c.orphanage_id=p.user_id AND c.unit=d.unit JOIN users u ON u.id=d.donor_id
+            JOIN users u ON u.id=d.donor_id
             WHERE d.id=${notification.resource_id}::uuid AND d.status='AVAILABLE' AND d.use_by>clock_timestamp()
-            AND c.maximum-c.reserved>=d.quantity AND ST_DWithin(p.service_point,d.pickup_point,${env.MATCH_RADIUS_M})
+            AND ST_DWithin(p.service_point,d.pickup_point,${env.MATCH_RADIUS_M})
             AND (u.approval='APPROVED' OR (u.approval='PENDING' AND u.verified_at IS NOT NULL))`;
           eligible = matches.length > 0;
         } else if (notification.kind !== 'DONATION_RESERVED') {

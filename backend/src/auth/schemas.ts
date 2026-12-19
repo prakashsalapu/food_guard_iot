@@ -20,6 +20,5 @@ export const profileSchema = z.strictObject({
   address: z.string().trim().max(500).nullable().optional(),
   servicePoint: point.optional(),
   available: z.boolean().optional(),
-  capacities: z.array(z.strictObject({ unit: z.enum(['SERVING', 'KG']), maximum: z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/) })).max(2).optional(),
 }).refine((value) => Object.keys(value).length > 0);
 export const passwordChangeSchema = z.strictObject({ currentPassword: z.string(), newPassword: password });

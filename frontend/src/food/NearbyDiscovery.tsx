@@ -1,9 +1,8 @@
 ﻿import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { MapPin, Radar, Search, SlidersHorizontal, X } from 'lucide-react';
-import { authApi } from '../auth/api';
-import { Button, Card, EmptyState } from '../components/ui/foundation';
+import { Button, EmptyState } from '../components/ui/foundation';
 import { foodApi, foodKeys, label, selectableCategories, type Filters, type Food } from './api';
 import { Failure } from './shared';
 
@@ -31,7 +30,6 @@ export function NearbyDiscovery({ LotCard }: { LotCard: ComponentType<{ lot: Foo
   const [started, setStarted] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const profile = useQuery({ queryKey: ['private', 'profile'], queryFn: authApi.profile });
   const filters: Filters = { radiusM: '5000' };
   for (const key of ['category', 'unit', 'minQuantity', 'maxQuantity', 'useByAfter'] as const) {
     const value = params.get(key);
@@ -83,7 +81,6 @@ export function NearbyDiscovery({ LotCard }: { LotCard: ComponentType<{ lot: Foo
   };
   return <div className="nearby-discovery">
     <header className="nearby-heading"><p className="nearby-eyebrow">ORPHANAGE WORKSPACE</p><h1>Discover food</h1><p><MapPin size={16} aria-hidden="true" /> Discover donations within 5 km of your registered location</p></header>
-    {profile.data && !profile.data.capacities.some(c => Number(c.maximum) > Number(c.reserved)) && <Card className="nearby-capacity"><p>Set receiving capacity to discover food and receive nearby donation notifications.</p><Link to="/account/profile/edit">Set receiving capacity</Link></Card>}
     <div className="nearby-toolbar">
       <label className="nearby-search"><Search size={18} aria-hidden="true" /><span className="nearby-sr-only">Search food</span><input type="search" placeholder="Search food" value={search} onChange={event => setSearch(event.target.value)} /></label>
       <button ref={filterButton} className="nearby-filter-trigger" type="button" aria-haspopup="dialog" aria-expanded={panelOpen} onClick={() => { setDraft(applied); setValidation(''); setPanelOpen(true); }}><SlidersHorizontal size={18} aria-hidden="true" /><span>Sort &amp; Filter</span></button>
@@ -107,7 +104,7 @@ export function NearbyDiscovery({ LotCard }: { LotCard: ComponentType<{ lot: Foo
       <h2>{results.isFetching ? 'Searching nearby' : 'Find food near you'}</h2><p>{results.isFetching ? 'Looking for available donations around your location.' : 'Discover available surplus food from donors around your location.'}</p>
       <Button type="button" className="nearby-discover-button" disabled={results.isFetching} onClick={() => { if (started) void results.refetch(); else setStarted(true); }}><Radar size={18} /> {results.isFetching ? 'Searching…' : 'Discover Nearby Food'}</Button>
     </section> : results.isError ? <Failure error={results.error} retry={() => results.refetch()} /> : <section className="nearby-results"><div className="nearby-results-heading"><div><p className="nearby-eyebrow">YOUR LOCAL COMMUNITY</p><h2>Available nearby</h2><p>{rows.length} {rows.length === 1 ? 'donation' : 'donations'} found</p></div><button type="button" onClick={() => void results.refetch()}><Radar size={16} /> Search again</button></div>
-      {rows.length ? <div className="food-grid">{rows.map(lot => <LotCard key={lot.id} lot={lot} role="orphanage" />)}</div> : <EmptyState title="No matching donations nearby" description="Try adjusting your search or filters, or check your receiving capacity and return later." />}
+      {rows.length ? <div className="food-grid">{rows.map(lot => <LotCard key={lot.id} lot={lot} role="orphanage" />)}</div> : <EmptyState title="No matching donations nearby" description="Try adjusting your search or filters, or return later." />}
     </section>}
   </div>;
 }

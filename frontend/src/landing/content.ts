@@ -27,10 +27,10 @@ export const steps = [
   },
   {
     title: 'Discover & reserve',
-    text: 'Eligible orphanages find nearby donations and reserve the food within their receiving capacity.',
+    text: 'Eligible orphanages find and reserve nearby food donations.',
     Icon: Search,
     screen: 'The right connection, closer to home.',
-    detail: 'Nearby discovery · Capacity-aware reservation',
+    detail: 'Nearby discovery · Full donation reservation',
     status: 'Reserved for an organization',
   },
   {
@@ -85,7 +85,7 @@ export const previews = [
     role: 'Orphanage',
     title: 'Discover food. Coordinate with confidence.',
     subtitle:
-      'Find nearby food, reserve within capacity and review incoming deliveries.',
+      'Find nearby food, reserve donations and review incoming deliveries.',
     label: 'Nearby donations',
     items: ['Cooked food · Nearby', 'Bakery · Nearby', 'Produce · Nearby'],
     states: ['Available', 'Available', 'Available'],
@@ -111,7 +111,7 @@ export const faqs = [
   ],
   [
     'Can an organization reserve part of a donation?',
-    'Reservations are for the complete food donation. Receiving capacity is checked in the same unit as the donation, with servings and kilograms kept separate.',
+    'Reservations are for the complete food donation. Servings and kilograms are kept separate.',
   ],
   [
     'Is live IoT monitoring available?',

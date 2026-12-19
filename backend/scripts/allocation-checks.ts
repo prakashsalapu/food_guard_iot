@@ -70,11 +70,6 @@ export async function checkAllocations(
     assert.equal(r.status, 201);
     return r.data.id;
   }
-  for (const a of [org, rival])
-    await sql.query(
-      "INSERT INTO capacities(orphanage_id,unit,maximum) VALUES ($1,'KG',5.5)",
-      [a.id],
-    );
   const near = await lot(77),
     mid = await lot(77.01),
     far = await lot(78),
@@ -156,12 +151,11 @@ export async function checkAllocations(
     400,
   );
   const rollback = await sql.query(
-    "SELECT (SELECT count(*) FROM food_requests WHERE donation_id=$1)::int AS requests,(SELECT reserved::text FROM capacities WHERE orphanage_id=$2 AND unit='KG') AS reserved,(SELECT count(*) FROM idempotency_keys WHERE actor_id=$2)::int AS keys",
+    "SELECT (SELECT count(*) FROM food_requests WHERE donation_id=$1)::int AS requests,(SELECT count(*) FROM idempotency_keys WHERE actor_id=$2)::int AS keys",
     [expired, org.id],
   );
   assert.deepEqual(rollback.rows[0], {
     requests: 0,
-    reserved: '0.000',
     keys: 0,
   });
   const attempts = Array.from({ length: 20 }, (_, i) => ({
@@ -247,28 +241,10 @@ export async function checkAllocations(
     (await api(cancel, admin, 'POST', { reason: 'Duplicate' })).status,
     409,
   );
-  const capacityRace = await Promise.all(
-    [near, mid].map((id) => reserve(id, org)),
-  );
-  assert.equal(capacityRace.filter((r) => r.status === 201).length, 1);
-  assert.equal(
-    capacityRace.filter((r) => r.code === 'CAPACITY_CONFLICT').length,
-    1,
-  );
-  const win = capacityRace.find((r) => r.status === 201)!.data;
-  const balance = await sql.query(
-    "SELECT reserved::text FROM capacities WHERE orphanage_id=$1 AND unit='KG'",
-    [org.id],
-  );
-  assert.equal(balance.rows[0]?.reserved, '5.500');
-  assert.equal(
-    (
-      await api('/deliveries/' + win.deliveryId + '/cancel', admin, 'POST', {
-        reason: 'Admin release',
-      })
-    ).status,
-    200,
-  );
+  const independentReservations = await Promise.all([near, mid].map(id => reserve(id, org)));
+  assert.ok(independentReservations.every(result => result.status === 201));
+  for (const result of independentReservations)
+    assert.equal((await api('/deliveries/' + result.data.deliveryId + '/cancel', admin, 'POST', { reason: 'Admin release' })).status, 200);
   const repeatKey = randomUUID();
   const [again, replay] = await Promise.all([
     reserve(near, org, repeatKey),
@@ -290,16 +266,7 @@ export async function checkAllocations(
       .rows[0].status,
     'EXPIRED',
   );
-  assert.equal(
-    (
-      await sql.query(
-        "SELECT reserved::text FROM capacities WHERE orphanage_id=$1 AND unit='KG'",
-        [org.id],
-      )
-    ).rows[0].reserved,
-    '0.000',
-  );
   console.log(
-    'Phase 6B PASS: discovery, ownership, rollback, replay, 20 competing requests (1 winner), 2 concurrent accepts (same reservation), 2 lots competing for capacity (1 winner), cancellation and re-reservation.',
+    'Phase 6B PASS: discovery, ownership, rollback, replay, 20 competing requests (1 winner), 2 concurrent accepts (same reservation), 2 independent lots reserved without capacity, cancellation and re-reservation.',
   );
 }

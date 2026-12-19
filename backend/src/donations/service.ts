@@ -101,11 +101,6 @@ export async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<Re
     const current = await tx.delivery.findUniqueOrThrow({ where: { id: delivery.id } });
     if (!['AWAITING_CLAIM', 'ASSIGNED'].includes(current.status) || current.pickup_at)
       throw new AuthError(409, 'STATE_CONFLICT', 'Donation cannot be withdrawn after pickup.');
-    const released = await tx.capacity.updateMany({
-      where: { orphanage_id: current.orphanage_id, unit: donation.unit, reserved: { gte: donation.quantity } },
-      data: { reserved: { decrement: donation.quantity } },
-    });
-    if (released.count !== 1) throw new AuthError(409, 'STATE_CONFLICT', 'Reservation resources are inconsistent.');
     await tx.foodRequest.update({ where: { id: current.request_id }, data: { status: 'CANCELLED' } });
     await tx.auditLog.create({ data: { actor_id: principal?.id, entity_type: 'FOOD_REQUEST', entity_id: current.request_id,
       from_state: 'ACCEPTED', to_state: 'CANCELLED', reason, request_id: requestId } });

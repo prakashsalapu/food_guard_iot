@@ -101,7 +101,7 @@ export function ProfilePage() {
         <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'ORPHANAGE' ? 'Organization information' : 'Personal information'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> personal information</span></Link></div><dl className="fg-profile-details"><div><dt>{user.role === 'ORPHANAGE' ? 'Organization name' : 'Display name'}</dt><dd>{profile.data.displayName}</dd></div><div><dt>Role</dt><dd>{roleNames[user.role]}</dd></div><div className="fg-profile-desktop-contact"><dt>Mobile number</dt><dd>{profile.data.adultContact}</dd></div></dl></section>
         <section className="account-card fg-profile-card fg-profile-mobile-contact"><div className="fg-profile-card-heading"><h2>Contact information</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> contact information</span></Link></div><dl className="fg-profile-details"><div><dt>Mobile number</dt><dd>{profile.data.adultContact}</dd></div></dl></section>
         <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'DONOR' ? 'Pickup location' : user.role === 'VOLUNTEER' ? 'Address & service area' : 'Address & location'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> address</span></Link></div><dl className="fg-profile-details"><div><dt>Address</dt><dd>{profile.data.address || 'Not provided'}</dd></div><div className="fg-profile-coordinates"><dt>Service point</dt><dd>{profile.data.servicePoint.lat}, {profile.data.servicePoint.lng}</dd></div></dl></section>
-        {(user.role === 'VOLUNTEER' || user.role === 'ORPHANAGE') && <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>{user.role === 'VOLUNTEER' ? 'Volunteer details' : 'Receiving capacity'}</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> role details</span></Link></div><dl className="fg-profile-details">{user.role === 'VOLUNTEER' ? <div><dt>Availability</dt><dd>{profile.data.available ? 'Available' : 'Unavailable'}</dd></div> : <div><dt>Capacity</dt><dd>{profile.data.capacities.length ? profile.data.capacities.map(capacity => <div key={capacity.unit}>{capacity.maximum} {capacity.unit.toLowerCase()} ({capacity.reserved} reserved)</div>) : 'Not configured'}</dd></div>}</dl></section>}
+        {user.role === 'VOLUNTEER' && <section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><h2>Volunteer details</h2><Link className="fg-profile-section-edit" to="/account/profile/edit">Edit <Pencil size={15} aria-hidden="true" /><span className="sr-only"> role details</span></Link></div><dl className="fg-profile-details"><div><dt>Availability</dt><dd>{profile.data.available ? 'Available' : 'Unavailable'}</dd></div></dl></section>}
         {user.role !== 'ADMIN' && <ProfileActivity role={user.role} enabled={isOperational(user)} />}
       </div>
     </>)}
@@ -133,11 +133,6 @@ export function EditProfilePage() {
 function EditProfileForm({ profile }: { profile: Profile }) {
   const user = useAuth((state) => state.user)!;
   const navigate = useNavigate();
-  const capacities = (['SERVING', 'KG'] as const).map((unit) => ({
-    unit,
-    maximum:
-      profile.capacities.find((entry) => entry.unit === unit)?.maximum ?? '0',
-  }));
   const form = useForm<ProfileInput>({
     resolver: zodResolver(profileUpdateSchema),
     defaultValues: {
@@ -146,7 +141,6 @@ function EditProfileForm({ profile }: { profile: Profile }) {
       address: profile.address ?? '',
       servicePoint: profile.servicePoint,
       ...(user.role === 'VOLUNTEER' ? { available: profile.available } : {}),
-      ...(user.role === 'ORPHANAGE' ? { capacities } : {}),
     },
   });
   return (
@@ -167,8 +161,6 @@ function EditProfileForm({ profile }: { profile: Profile }) {
               'address',
               'servicePoint.lat',
               'servicePoint.lng',
-              'capacities.0.maximum',
-              'capacities.1.maximum',
             ]);
           }
         })}
@@ -193,27 +185,6 @@ function EditProfileForm({ profile }: { profile: Profile }) {
             <input type="checkbox" {...form.register('available')} />
             Available to volunteer
           </label>
-        )}
-        {user.role === 'ORPHANAGE' && (
-          <fieldset>
-            <legend>Receiving capacity</legend>
-            <p className="field-hint">
-              Keep servings and kilograms separate. A maximum cannot be below
-              reserved capacity.
-            </p>
-            <Field
-              name="capacities.0.maximum"
-              label="Maximum servings"
-              inputMode="decimal"
-              required
-            />
-            <Field
-              name="capacities.1.maximum"
-              label="Maximum kilograms"
-              inputMode="decimal"
-              required
-            />
-          </fieldset>
         )}
         <FormError message={form.formState.errors.root?.message} />
         <div className="action-row">

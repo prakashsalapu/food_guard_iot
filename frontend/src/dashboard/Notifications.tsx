@@ -201,7 +201,7 @@ export function Notifications() {
             const key = query.queryKey;
             if (key[0] !== 'private' || !workflowQueries.has(String(key[1]).toLowerCase())) return false;
             if (recovery) return true;
-            // Delivery transitions refresh lists, totals, capacity and this
+            // Delivery transitions refresh lists, totals and this
             // delivery's details. Other delivery details and maps stay cached.
             if (key[1] === 'volunteer') return key[2] === 'list' || key[2] === 'summary' || key.some(part => ids.has(String(part)));
             return ['notifications', 'admin-notifications', 'admin-overview', 'admin', 'food', 'profile', 'profile-donations', 'donor', 'orphanage'].includes(String(key[1]).toLowerCase());
