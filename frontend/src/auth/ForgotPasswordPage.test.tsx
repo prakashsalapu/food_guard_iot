@@ -52,11 +52,11 @@ it('uses the generic email response, verifies the OTP and resets a matching pass
 });
 
 it('shows a disposable email error inline', async () => {
-  vi.spyOn(authApi, 'sendResetCode').mockRejectedValue({ isAxiosError: true, response: { data: { code: 'EMAIL_DISPOSABLE', message: 'Enter a permanent email address.' } } });
+  vi.spyOn(authApi, 'sendResetCode').mockRejectedValue({ isAxiosError: true, response: { data: { code: 'EMAIL_DISPOSABLE', message: 'Please use a genuine email address.' } } });
   render(<MemoryRouter><ForgotPasswordPage /></MemoryRouter>);
   const email = screen.getByLabelText('Email address');
   fireEvent.change(email, { target: { value: 'person@mailinator.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
-  expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Enter a permanent email address.');
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Please use a genuine email address.');
   expect(email.getAttribute('aria-invalid')).toBe('true');
 });

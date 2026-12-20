@@ -121,7 +121,7 @@ export async function exchangeGoogle(
     });
     if (linked) {
       let user = await eligibleUser(tx, linked.user_id);
-      if (isDisposableEmail(user.email)) throw new AuthError(403, 'EMAIL_DISPOSABLE', 'Enter a permanent email address.');
+      if (isDisposableEmail(user.email)) throw new AuthError(403, 'EMAIL_DISPOSABLE', 'Please use a genuine email address.');
       if (user.password_hash && user.password_policy_version < 1) throw new AuthError(403, 'PASSWORD_RESET_REQUIRED', user.role === 'ADMIN' ? 'Your password must be reset through administrator provisioning.' : 'Please reset your password before signing in.');
       if (!user.verified_at && identity.authoritative_email && user.email.toLowerCase() === identity.email.toLowerCase()) {
         user = await tx.user.update({ where: { id: user.id }, data: { verified_at: new Date() } });
@@ -186,6 +186,7 @@ export async function completeGoogle(binding: FlowBinding, input: Completion, co
         await createProfile(
           tx,
           user.id,
+          user.role,
           displayName,
           adultContact,
           servicePoint,

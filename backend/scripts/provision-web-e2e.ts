@@ -31,7 +31,7 @@ try {
     if (prior && prior.role !== account.role) throw new Error('Existing test-account role mismatch.');
     const result = prior ? await login(email, password) : await getPrisma().$transaction(async tx => {
       const user = await tx.user.create({ data: { email, password_hash: await bcrypt.hash(password, 12), role: account.role, approval: 'APPROVED', policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
-      await createProfile(tx, user.id, account.name, account.phone, { lat: account.lat, lng: account.lng });
+      await createProfile(tx, user.id, user.role, account.name, account.phone, { lat: account.lat, lng: account.lng });
       return issueSession(user, tx);
     });
     if (!result) throw new Error('Unable to provision development account.');

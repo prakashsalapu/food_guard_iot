@@ -26,7 +26,7 @@ export async function register(input: z.output<typeof signupCompletionSchema>, p
       const verified = await consumeVerification(tx, proof);
       if (verified.email !== input.email) throw new AuthError(403, 'VERIFICATION_REQUIRED', 'This signup no longer matches the verified email. Start again.');
       const user = await tx.user.create({ data: { email: verified.email, password_hash: verified.passwordHash, password_policy_version: 1, verified_at: verified.verifiedAt, role: input.role, approval: 'APPROVED', policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
-      await createProfile(tx, user.id, input.displayName, input.adultContact, input.servicePoint, input.address);
+      await createProfile(tx, user.id, user.role, input.displayName, input.adultContact, input.servicePoint, input.address);
       return issueSession(user, tx, context);
     });
   } catch (error) {

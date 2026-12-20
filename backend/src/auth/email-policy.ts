@@ -32,7 +32,7 @@ export function isDisposableEmail(email: string) {
 }
 
 export async function validateEmailDomain(email: string) {
-  if (isDisposableEmail(email)) throw new AuthError(400, 'EMAIL_DISPOSABLE', 'Enter a permanent email address.', 'email');
+  if (isDisposableEmail(email)) throw new AuthError(400, 'EMAIL_DISPOSABLE', 'Please use a genuine email address.', 'email');
   const domain = email.toLowerCase().split('@').at(-1)!;
   const cached = mailCache.get(domain);
   if (cached && cached.until > Date.now()) {
