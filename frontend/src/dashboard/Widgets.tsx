@@ -64,8 +64,8 @@ export function WelcomeBanner({
         <div className="fg-welcome-copy">
           <span className="fg-kicker">{roleNames[role]} workspace</span>
           <h1 className="fg-welcome-heading">
-          <span className="fg-welcome-greeting">{role === 'DONOR' || role === 'VOLUNTEER' ? greeting : 'Welcome'}</span>
-          {name && <span className="fg-welcome-name">, {name}</span>}!
+          <span className="fg-welcome-greeting">{role === 'DONOR' || role === 'VOLUNTEER' ? greeting : 'Welcome'}{name && ','}</span>
+          <span className="fg-welcome-name">{name}!</span>
         </h1>
           <p>{copy[role]}</p>
           {profile.isError && <small>{profileData ? 'Profile refresh failed.' : 'Profile name unavailable.'} <button type="button" onClick={() => void profile.refetch()}>Retry</button></small>}
