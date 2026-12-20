@@ -5,7 +5,8 @@ import { apiError } from '../auth/api';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/foundation';
 import { CategoryDonutChart, CountBarChart } from './Charts';
 import { adminApi } from './adminApi';
-import { PrivatePhoto } from '../food/shared';
+import { NoFoodPhoto, PrivatePhoto } from '../food/shared';
+import '../food/food-display.css';
 import { amount, label } from '../food/api';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { DashboardPanel, StatCard, WelcomeBanner } from './Widgets';
@@ -17,7 +18,7 @@ function RecentFoodTable({ items, kind }: { items: RecentFood[]; kind: 'donation
   return <table className="fg-admin-recent-table">
     <thead><tr><th scope="col">Food</th><th scope="col">Quantity</th><th scope="col">Status</th><th scope="col"><span className="fg-admin-sr-only">Details</span></th></tr></thead>
     <tbody>{items.slice(0, 5).map(item => <tr key={item.id}>
-      <td data-label="Food"><div className="fg-admin-food-identity"><div className="fg-admin-food-thumb">{item.photoId ? <PrivatePhoto id={item.photoId} width={160} allowRetry={false} /> : <Box size={20} aria-label="No photo provided" />}</div><div className="fg-admin-food-name"><strong>{item.description || 'Food donation'}</strong><small>{label(item.category)}</small></div></div></td>
+      <td data-label="Food"><div className="fg-admin-food-identity"><div className="fg-admin-food-thumb">{item.photoId ? <PrivatePhoto id={item.photoId} width={160} allowRetry={false} /> : <NoFoodPhoto />}</div><div className="fg-admin-food-name"><strong>{item.description || 'Food donation'}</strong><small>{label(item.category)}</small></div></div></td>
       <td data-label="Quantity">{amount(item.quantity, item.unit)}</td>
       <td data-label="Status"><StatusBadge status={item.status} /></td>
       <td><Link className="fg-admin-details-link" to={`/admin/${kind}/${item.id}`}>View details <ArrowUpRight size={14} aria-hidden="true" /></Link></td>

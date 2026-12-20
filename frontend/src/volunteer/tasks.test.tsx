@@ -5,8 +5,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { Tasks } from './Board';
 import { deliveryApi, keys, refreshDeliveries, type Job, type Delivery } from './api';
-import { authApi } from '../auth/api';
-import { foodApi } from '../food/api';
+import { accountClient, authApi } from '../auth/api';
+import { useAuth } from '../auth/store';
 vi.mock('./api', async original => { const module = await original<typeof import('./api')>(); return { ...module, deliveryApi: { ...module.deliveryApi, list: vi.fn(), detail: vi.fn(), command: vi.fn(), availability: vi.fn() }, refreshDeliveries: vi.fn(async () => {}) }; });
 vi.mock('../auth/api', async original => { const module = await original<typeof import('../auth/api')>(); return { ...module, authApi: { ...module.authApi, profile: vi.fn() } }; });
 const id = '6e2c9e8c-5c7b-4cb4-9299-1dc513aa4cf9';
@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.mocked(deliveryApi.detail).mockResolvedValue(selected);
   vi.mocked(deliveryApi.command).mockResolvedValue({ data: {}, status: 200, statusText: 'OK', headers: {}, config: { headers: new AxiosHeaders() } });
 });
-afterEach(() => { cleanup(); client?.clear(); vi.restoreAllMocks(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); client?.clear(); useAuth.setState({ user: null, accessToken: null }); vi.restoreAllMocks(); vi.clearAllMocks(); });
 it('provides a visible selected-task action without a false existing-assignment warning or duplicate task', async () => {
   setup(); const review = await screen.findByRole('button', { name: 'Review and claim' });
   expect(review.hasAttribute('disabled')).toBe(false);
@@ -83,9 +83,11 @@ it('keeps the real claim conflict explanation instead of replacing it with a gen
   expect(screen.queryByText('That task is no longer available to claim. The task list has been refreshed.')).toBeNull();
 });
 it('renders photo failure as a small non-blocking message and keeps claim available', async () => {
+  useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER', approval: 'APPROVED', verified: true }, accessToken: 'test' });
   vi.mocked(deliveryApi.detail).mockResolvedValue({ ...selected, photoId: '11111111-1111-4111-8111-111111111111' });
-  vi.spyOn(foodApi, 'photo').mockRejectedValue(new Error('Photo temporarily unavailable'));
+  const photo = vi.spyOn(accountClient, 'get').mockRejectedValue(new Error('Photo temporarily unavailable'));
   setup(); await screen.findByText('Food photo unavailable');
+  expect(photo).toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Review and claim' }).hasAttribute('disabled')).toBe(false);
   expect(screen.queryByText(/Access denied/)).toBeNull();
 });

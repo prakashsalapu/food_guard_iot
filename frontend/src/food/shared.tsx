@@ -113,6 +113,9 @@ export function useBlobUrl(blob?: Blob) {
   }, [blob]);
   return current && current.blob === blob ? current.url : '';
 }
+export function NoFoodPhoto() {
+  return <div className="food-photo-placeholder"><svg viewBox="0 0 128 82" aria-hidden="true"><ellipse cx="64" cy="45" rx="59" ry="36" fill="#e6ece1"/><g fill="none" stroke="#a3b29c" strokeWidth="2.5" strokeLinecap="round"><path d="M30 57a34 34 0 0 1 68 0H30ZM64 23v-6m-5 0h10M24 63h80M35 68h58M49 10c-3-4-3-6 0-9M76 10c-3-4-3-6 0-9M12 25h8m-4-4v8m92-4h8m-4-4v8"/></g></svg><span>Food photo not provided</span></div>;
+}
 export function PrivatePhoto({ id, allowRetry = true, enabled = true, width }: { id: string; allowRetry?: boolean; enabled?: boolean; width?: 160 | 256 | 640 | 960 }) {
   const q = useProtectedImage('food', id, width, enabled);
   if (q.isError && !q.imageUrl) return <div className="food-photo-unavailable" role="status"><span>Food photo unavailable</span>{allowRetry && <button type="button" onClick={() => void q.refetch()}>Retry image</button>}</div>;

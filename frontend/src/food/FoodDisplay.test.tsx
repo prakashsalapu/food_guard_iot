@@ -13,6 +13,38 @@ const published = { description: 'Biryani', category: 'COOKED', quantity: '10', 
 const legacy = { ...published, storageHistory: 'Chilled in sealed containers' };
 beforeEach(() => { useAuth.setState({ user: { id: 'account', role: 'DONOR', approval: 'APPROVED', verified: true }, accessToken: 'test' }); });
 afterEach(() => { cleanup(); clearProtectedImages(); useAuth.setState({ user: null, accessToken: null }); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+it.each([
+  ['Puchalapalli Sundaraiah Park, Pontinamallayyapalem - 530041, India', 'Pontinamallayyapalem'],
+  ['AY Sweets & Bakery, Service Road, Sanghivalasa, Tagarapuvalasa', 'Sanghivalasa'],
+  ['ANITS ACADEMIC BLOCK, Tallavalasa - 531162, AP, India', 'Tallavalasa'],
+  ['Pedderu Right Main Canal, Ravipalem - 531025, AP, India', 'Ravipalem'],
+  ['42 Main Street, Near the market', 'Pickup location'],
+  ['Shop 12, Andhra Pradesh, India', 'Pickup location'],
+  ['Shop 12, 531162, India', 'Pickup location'],
+])('shows a safe compact pickup for %s', (address, expected) => {
+  const view = render(<MemoryRouter><FoodCard food={{ ...published, pickupAddress: address }} /></MemoryRouter>);
+  expect(screen.getByText(expected)).toBeTruthy();
+  view.rerender(<MemoryRouter><FoodDetails food={{ ...published, pickupAddress: address }} /></MemoryRouter>);
+  expect(screen.getByText(address)).toBeTruthy();
+});
+it('uses an explicitly labelled locality and preserves the full address in details', () => {
+  const address = 'Shop 12, Main Street, City: Visakhapatnam, Andhra Pradesh';
+  const view = render(<MemoryRouter><FoodCard food={{ ...published, pickupAddress: address }} /></MemoryRouter>);
+  expect(screen.getByText('Visakhapatnam')).toBeTruthy();
+  view.rerender(<MemoryRouter><FoodDetails food={{ ...published, pickupAddress: address }} /></MemoryRouter>);
+  expect(screen.getByText(address)).toBeTruthy();
+  view.rerender(<MemoryRouter><FoodCard food={{ ...published, pickupAddress: 'Shop 12, Main Street' }} /></MemoryRouter>);
+  expect(screen.getByText('Pickup location')).toBeTruthy();
+});
+it('shows the missing-photo placeholder only when no photo is provided', () => {
+  vi.spyOn(accountClient, 'get').mockImplementation(() => new Promise(() => {}));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><MemoryRouter><FoodCard food={published} /></MemoryRouter></QueryClientProvider>);
+  expect(screen.getByText('Food photo not provided')).toBeTruthy();
+  view.rerender(<QueryClientProvider client={client}><MemoryRouter><FoodCard food={{ ...published, photoId: 'photo' }} /></MemoryRouter></QueryClientProvider>);
+  expect(screen.queryByText('Food photo not provided')).toBeNull();
+  client.clear();
+});
 it('requests a protected card photo only when the card approaches the viewport', async () => {
   let notify: IntersectionObserverCallback = () => {};
   vi.stubGlobal('IntersectionObserver', class {
