@@ -11,6 +11,15 @@ const { registerSchema, signupCompletionSchema, password } = await import('../sr
 const { requireOwner } = await import('../src/auth/middleware.js');
 const { getPrisma, disconnectDatabase } = await import('../src/database/client.js');
 const { AuthError } = await import('../src/auth/service.js');
+const { authError } = await import('../src/auth/routes.js');
+const { Prisma } = await import('../src/generated/prisma/client.js');
+
+test('session-pool exhaustion returns 503 without treating unrelated database errors as outages', () => {
+  const poolFull = new Prisma.PrismaClientKnownRequestError('driver error', { code: 'P2039', clientVersion: 'test', meta: { driverAdapterError: { cause: { originalCode: 'XX000', originalMessage: 'max clients reached - in Session mode max clients are limited to pool_size' } } } });
+  const unrelated = new Prisma.PrismaClientKnownRequestError('driver error', { code: 'P2039', clientVersion: 'test', meta: { driverAdapterError: { cause: { originalCode: 'XX000', originalMessage: 'different database problem' } } } });
+  assert.equal(authError(poolFull, 'trace')?.status, 503);
+  assert.equal(authError(unrelated, 'trace'), null);
+});
 
 test('database outages return 503 without misclassifying a valid bearer as expired', async () => {
   const session = env.DATABASE_URL ? getPrisma().session : null;

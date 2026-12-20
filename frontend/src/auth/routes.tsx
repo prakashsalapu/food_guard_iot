@@ -11,6 +11,7 @@ import { CheckCircle2, Clock3, HeartHandshake, MailCheck, ShieldAlert, ShieldChe
 import { StartupScreen } from './StartupScreen';
 import { EmailVerificationBanner } from './EmailVerificationBanner';
 import { SessionMonitor } from './SessionMonitor';
+import { usableData } from '../lib/query-client';
 
 const DashboardShell = lazy(() => import('../dashboard/Shell').then(module => ({ default: module.DashboardShell })));
 
@@ -97,7 +98,7 @@ export function AccountLayout() {
   const current = useQuery({
     queryKey: ['private', 'current-user', user?.id],
     initialData: user ?? undefined,
-    staleTime: 15000,
+    staleTime: 60000,
     queryFn: authApi.currentUser,
     enabled: !recoveryError,
     networkMode: 'always',
@@ -108,7 +109,7 @@ export function AccountLayout() {
     return (
       <StartupScreen message="Checking account access..." />
     );
-  if (current.isError && !current.data)
+  if (current.isError && !usableData(current))
     return (
       <StartupScreen error={apiError(current.error).message} retry={() => void current.refetch()} />
     );
@@ -120,6 +121,10 @@ export function AccountLayout() {
       useAuth.setState({ loading: true });
       void refreshSession(true).catch(() => {}).finally(() => useAuth.setState({ loading: false }));
     },
+  } : current.isError ? {
+    message: `Account access could not be refreshed: ${apiError(current.error).message}`,
+    loading: current.isFetching,
+    retry: () => { void current.refetch(); },
   } : undefined} />;
 }
 export function AccountStatusPage() {

@@ -88,6 +88,7 @@ function isReplaced(error: unknown) {
 let epoch = 0;
 let refreshing: Promise<void> | null = null;
 let initializing: Promise<void> | null = null;
+let confirmingSession: Promise<boolean> | null = null;
 let refreshFailure: unknown;
 const retryStorageKey = 'foodguard-refresh-retry-at';
 function storedRetryAt() {
@@ -112,6 +113,14 @@ function checkRefreshAllowed(retry: boolean) {
   if (retryAt > Date.now()) throw new Error('Session recovery is temporarily limited. Wait for the countdown, then try again.');
   if (refreshFailure && !retry) throw refreshFailure;
   refreshFailure = undefined;
+}
+function confirmMissingSession(): Promise<boolean> {
+  if (!confirmingSession) {
+    confirmingSession = cookieLock(() => authTransport.get('/auth/csrf', { timeout: 10000 }))
+      .then(response => response.status === 204)
+      .finally(() => { confirmingSession = null; });
+  }
+  return confirmingSession;
 }
 // Web Locks serialize rotating-cookie commands across tabs. Refresh tokens stay HttpOnly.
 async function cookieLock<T>(action: () => Promise<T>): Promise<T> {
@@ -327,8 +336,8 @@ accountClient.interceptors.response.use(
       // Another tab can rotate again before this retry arrives. A rejected
       // bearer alone does not prove the shared refresh session has expired.
       const started = epoch;
-      const bootstrap = await cookieLock(() => authTransport.get('/auth/csrf'));
-      if (epoch === started && bootstrap.status === 204)
+      const missing = await confirmMissingSession();
+      if (epoch === started && missing)
         forget('Your session has expired. Please sign in again.');
       throw error;
     }

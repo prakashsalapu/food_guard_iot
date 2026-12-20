@@ -327,6 +327,28 @@ describe('session transport', () => {
     expect(useAuth.getState().user).toEqual(user);
     expect(queryClient.getQueryData(['private', 'profile'])).toEqual({ contact: 'test' });
   });
+  it('shares one missing-session confirmation after concurrent retried 401s and clears private data', async () => {
+    acceptSession(session);
+    queryClient.setQueryData(['private', 'profile'], { contact: 'test' });
+    let csrfReads = 0, rotations = 0;
+    authTransport.defaults.adapter = async config => {
+      if (config.url === '/auth/csrf') {
+        csrfReads++;
+        if (csrfReads === 1) return response(config, { data: { csrfToken: 'csrf' } });
+        await new Promise(resolve => setTimeout(resolve, 20));
+        return response(config, null, 204);
+      }
+      rotations++;
+      return response(config, { data: { ...session, accessToken: 'rotated' } });
+    };
+    accountClient.defaults.adapter = async config => { throw denied(config); };
+    const results = await Promise.allSettled([accountClient.get('/me'), accountClient.get('/me/profile'), accountClient.get('/me/sessions')]);
+    expect(results.every(result => result.status === 'rejected')).toBe(true);
+    expect(rotations).toBe(1);
+    expect(csrfReads).toBe(2);
+    expect(useAuth.getState().user).toBeNull();
+    expect(queryClient.getQueryData(['private', 'profile'])).toBeUndefined();
+  });
   it('distinguishes an unavailable service from an anonymous session during bootstrap', async () => {
     const offline = vi.fn(async () => { throw new AxiosError('offline'); });
     authTransport.defaults.adapter = offline;

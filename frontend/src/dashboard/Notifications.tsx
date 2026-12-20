@@ -183,23 +183,28 @@ export function Notifications() {
     let refreshing: Promise<void> | undefined;
     let refreshAgain = false;
     let recoverAll = false;
+    let recoveryCutoff = 0;
     const changedDeliveries = new Set<string>();
-    const refresh = (deliveryId?: string) => {
+    const refresh = (deliveryId?: string, since = Infinity) => {
       if (deliveryId) changedDeliveries.add(deliveryId);
-      else recoverAll = true;
+      else { recoverAll = true; recoveryCutoff = Math.max(recoveryCutoff, since); }
       refreshAgain = true;
       if (refreshing) return;
       refreshing = (async () => {
         while (refreshAgain && !disposed) {
           refreshAgain = false;
           const recovery = recoverAll;
+          const cutoff = recoveryCutoff;
           const ids = new Set(changedDeliveries);
           recoverAll = false;
+          recoveryCutoff = 0;
           changedDeliveries.clear();
           await cache.invalidateQueries({ predicate: query => {
             const key = query.queryKey;
             if (key[0] !== 'private' || !workflowQueries.has(String(key[1]).toLowerCase())) return false;
-            if (recovery) return true;
+            if (recovery) return query.isActive() && query.state.dataUpdatedAt <= cutoff &&
+              !['profile', 'delivery-road-route', 'device-registry', 'volunteer-pair'].includes(String(key[1]).toLowerCase()) &&
+              !(key[1] === 'food' && key[2] === 'photo');
             // Delivery transitions refresh lists, totals and this
             // delivery's details. Other delivery details and maps stay cached.
             if (key[1] === 'volunteer') return key[2] === 'list' || key[2] === 'summary' || key.some(part => ids.has(String(part)));
@@ -218,7 +223,30 @@ export function Notifications() {
     };
     const sound = (event: unknown) => void soundForNotification(event, userId, connectedAt, () => !disposed && useAuth.getState().user?.id === userId);
     let disposed = false;
-    const onConnect = () => { connectedAt = Date.now(); refresh(); };
+    let hadConnection = false;
+    let disconnectedAt = 0;
+    let awayAt: number | undefined;
+    let lastRecoveryAt = 0;
+    const recover = (since: number, includeProfile = false) => {
+      if (includeProfile) void cache.invalidateQueries({ queryKey: ['private', 'profile'], predicate: query => query.isActive() && query.state.dataUpdatedAt <= since }, { cancelRefetch: false });
+      if (Date.now() - lastRecoveryAt < 5000) return;
+      lastRecoveryAt = Date.now();
+      refresh(undefined, since);
+    };
+    const onConnect = () => {
+      connectedAt = Date.now();
+      if (hadConnection) recover(disconnectedAt);
+      else void cache.invalidateQueries({ queryKey: ['private', 'notifications'], predicate: query => query.isActive() && query.state.dataUpdatedAt > 0 }, { cancelRefetch: false });
+      hadConnection = true;
+    };
+    const onDisconnect = () => { disconnectedAt = Date.now(); };
+    const away = () => { awayAt ??= Date.now(); };
+    const resume = () => {
+      const since = awayAt;
+      awayAt = undefined;
+      if (since !== undefined && Date.now() - since >= 60000) recover(since, true);
+    };
+    const visibility = () => { if (document.visibilityState === 'hidden') away(); else resume(); };
     const onNotification = (event: { eventId?: string; deliveryId?: string }) => { deliveryEvent(event); sound(event); };
     const onAvailability = () => refresh();
     const onDonation = (event: { eventId?: string; deliveryId?: string }) => { deliveryEvent(event); sound(event); };
@@ -235,15 +263,17 @@ export function Notifications() {
         void cache.invalidateQueries({ queryKey: routeKey });
     };
     socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
     socket.on('notification-created', onNotification);
     socket.on('availability-changed', onAvailability);
     socket.on('donation-updated', onDonation);
     socket.onAny(onAny);
     socket.on('location-updated', onLocation);
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('blur', away);
+    window.addEventListener('focus', resume);
     if (socket.connected) onConnect();
-    const recover = () => refresh();
-    window.addEventListener('focus', recover);
-    return () => { disposed = true; window.removeEventListener('focus', recover); socket.off('connect', onConnect); socket.off('notification-created', onNotification); socket.off('availability-changed', onAvailability); socket.off('donation-updated', onDonation); socket.offAny(onAny); socket.off('location-updated', onLocation); };
+    return () => { disposed = true; document.removeEventListener('visibilitychange', visibility); window.removeEventListener('blur', away); window.removeEventListener('focus', resume); socket.off('connect', onConnect); socket.off('disconnect', onDisconnect); socket.off('notification-created', onNotification); socket.off('availability-changed', onAvailability); socket.off('donation-updated', onDonation); socket.offAny(onAny); socket.off('location-updated', onLocation); };
   }, [userId, socket, cache, showToast]);
   if (!user) return null;
   const unread = firstPage?.unread ?? 0;

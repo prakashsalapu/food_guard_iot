@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { authApi } from '../auth/api';
+import { usableData } from '../lib/query-client';
 import { ProfileAvatar } from '../auth/ProfileAvatar';
 import { homePath, isOperational, roleNames } from '../auth/contracts';
 import type { User } from '../auth/contracts';
@@ -55,9 +56,10 @@ export function DashboardShell({ user, recovery }: { user: User; recovery?: { me
     queryFn: authApi.profile,
   });
 
-  const displayName = profile.data?.displayName ?? 'Account';
+  const profileData = usableData(profile);
+  const displayName = profileData?.displayName ?? 'Account';
 
-  const firstName = profile.data?.displayName.trim().split(/\s+/)[0] || 'Account';
+  const firstName = profileData?.displayName.trim().split(/\s+/)[0] || 'Account';
 
   const active = items.find(
     (item) => location.pathname.split('/')[2] === item.slug,
@@ -323,7 +325,7 @@ export function DashboardShell({ user, recovery }: { user: User; recovery?: { me
               aria-label={`Account settings for ${firstName}`}
               title={firstName}
             >
-              <ProfileAvatar className="fg-avatar" name={displayName} imageUrl={profile.data?.imageUrl} />
+              <ProfileAvatar className="fg-avatar" name={displayName} imageUrl={profileData?.imageUrl} />
               <span className="fg-user-name">{firstName}</span>
             </Link>
           </div>

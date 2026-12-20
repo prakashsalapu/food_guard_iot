@@ -315,8 +315,15 @@ adminRouter.patch('/users/:id', wrap(async (req, res) => {
   res.json({ data: { id: user.id, role: user.role, approval: user.approval, verified: !!user.verified_at } });
 }));
 export function authError(error: unknown, requestId: string | undefined) {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && ['P1001', 'P1002', 'P1008', 'P2024'].includes(error.code))
-    return { status: 503, body: { code: 'TEMPORARILY_UNAVAILABLE', message: 'Unable to connect. Please try again.', requestId } };
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    const adapter = error.meta?.driverAdapterError;
+    const cause = adapter && typeof adapter === 'object' && 'cause' in adapter ? adapter.cause : undefined;
+    const originalCode = cause && typeof cause === 'object' && 'originalCode' in cause ? cause.originalCode : undefined;
+    const originalMessage = cause && typeof cause === 'object' && 'originalMessage' in cause ? cause.originalMessage : undefined;
+    const sessionPoolFull = error.code === 'P2039' && originalCode === 'XX000' && typeof originalMessage === 'string' && /max clients/i.test(originalMessage) && /session mode/i.test(originalMessage) && /pool_size/i.test(originalMessage);
+    if (sessionPoolFull || ['P1001', 'P1002', 'P1008', 'P2024'].includes(error.code))
+      return { status: 503, body: { code: 'TEMPORARILY_UNAVAILABLE', message: 'Unable to connect. Please try again.', requestId } };
+  }
   if (error instanceof ZodError) {
     const details = error.issues.flatMap((issue) => {
       const field = issue.path.length ? issue.path.join('.') : 'body';

@@ -9,6 +9,7 @@ import { Failure } from '../food/shared';
 import { deliveryApi, keys, type Job } from '../volunteer/api';
 import { arrivalEstimate, useRoadRoute } from './roadRoute';
 import './delivery-summary.css';
+import { usableData } from '../lib/query-client';
 
 type Role = 'donor' | 'orphanage' | 'volunteer';
 const tracking = { view: 'tracking' } as const;
@@ -47,7 +48,8 @@ export function DeliverySummaryList({ deliveries, role }: { deliveries: Job[]; r
 }
 export function DashboardDeliveryTracking({ role }: { role: Role }) {
   const query = useQuery({ queryKey: keys.list(tracking), queryFn: () => deliveryApi.list(tracking), refetchInterval: 15000 });
+  const data = usableData(query);
   if (query.isPending) return <div className="fg-dashboard-tracking"><Skeleton label="Loading active deliveries" /></div>;
-  if (query.isError) return <div className="fg-dashboard-tracking"><Failure error={query.error} retry={query.refetch} /></div>;
-  return <DeliverySummaryList deliveries={query.data.data} role={role} />;
+  if (!data) return <div className="fg-dashboard-tracking"><Failure error={query.error} retry={query.refetch} /></div>;
+  return <>{query.isError && <Failure error={query.error} retry={query.refetch} />}<DeliverySummaryList deliveries={data.data} role={role} /></>;
 }

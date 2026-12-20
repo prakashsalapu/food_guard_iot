@@ -9,6 +9,7 @@ import {
   Skeleton,
 } from '../components/ui/foundation';
 import { apiError } from '../auth/api';
+import { usableData } from '../lib/query-client';
 import { foodApi, localTime, refreshFood, type Page } from './api';
 
 export function Failure({
@@ -118,10 +119,11 @@ export function PrivatePhoto({ id, allowRetry = true }: { id: string; allowRetry
     queryFn: () => foodApi.photo(id),
     gcTime: 0,
   });
-  const url = useBlobUrl(q.data);
-  if (q.isError) return <div className="food-photo-unavailable" role="status"><span>Food photo unavailable</span>{allowRetry && <button type="button" onClick={() => void q.refetch()}>Retry image</button>}</div>;
-  return url ? (
-    <img className="food-photo" alt="Donor-provided food photo" src={url} />
+  const data = usableData(q);
+  const url = useBlobUrl(data);
+  if (q.isError && !data) return <div className="food-photo-unavailable" role="status"><span>Food photo unavailable</span>{allowRetry && <button type="button" onClick={() => void q.refetch()}>Retry image</button>}</div>;
+  return url && data ? (
+    <><img className="food-photo" alt="Donor-provided food photo" src={url} />{q.isError && <span role="status">Photo refresh failed.</span>}</>
   ) : (
     <Skeleton label="Loading donation photo" />
   );

@@ -13,11 +13,50 @@ import { refreshSession } from '../auth/api';
 vi.mock('../deliveries/roadRoute', async importOriginal => ({ ...await importOriginal<object>(), useRoadRoute: () => ({ data: undefined }) }));
 
 const live = vi.hoisted(() => ({ handlers: new Map<string, (...args: never[]) => void>(), items: [] as Array<{ id: string; kind: string; resourceId: string; createdAt: string; readAt: string | null }> }));
-vi.mock('socket.io-client', () => ({ io: vi.fn(() => ({ on: (event: string, fn: (...args: never[]) => void) => { live.handlers.set(event, fn); }, off: vi.fn(), offAny: vi.fn(), onAny: (fn: (name: string, event: { deliveryId: string }) => void) => { live.handlers.set('delivery-updated', () => fn('delivery-updated', { deliveryId: 'id' })); }, disconnect: () => {}, connect: vi.fn() })) }));
+vi.mock('socket.io-client', () => ({ io: vi.fn(() => ({ on: (event: string, fn: (...args: never[]) => void) => { const previous = live.handlers.get(event); live.handlers.set(event, (...args: never[]) => { previous?.(...args); fn(...args); }); }, off: vi.fn(), offAny: vi.fn(), onAny: (fn: (name: string, event: { deliveryId: string }) => void) => { live.handlers.set('delivery-updated', () => fn('delivery-updated', { deliveryId: 'id' })); }, disconnect: () => {}, connect: vi.fn() })) }));
 vi.mock('../pwa/push', () => ({ pushConfigured: false, enablePush: vi.fn(), listenPush: vi.fn() }));
 vi.mock('../auth/api', () => ({ accountClient: { defaults: { baseURL: 'http://localhost:5001/api/v1' }, get: async () => ({ data: { data: { items: [...live.items], unread: live.items.filter(item => !item.readAt).length } } }) }, apiError: () => ({ message: 'Unavailable' }), refreshSession: vi.fn(async () => {}), sessionReplaced: vi.fn() }));
 
-afterEach(() => { cleanup(); live.handlers.clear(); live.items = []; useAuth.setState({ user: null, accessToken: null }); vi.clearAllMocks(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); live.handlers.clear(); live.items = []; useAuth.setState({ user: null, accessToken: null }); vi.restoreAllMocks(); vi.clearAllMocks(); vi.useRealTimers(); });
+
+it('avoids short focus refetches and coalesces long background recovery with reconnect', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  useAuth.setState({ user: { id: 'participant', role: 'ADMIN', approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  const overview = vi.fn(async () => 'overview'), profile = vi.fn(async () => 'profile'), photo = vi.fn(async () => 'photo');
+  function Data() {
+    const a = useQuery({ queryKey: ['private', 'admin-overview'], queryFn: overview });
+    const b = useQuery({ queryKey: ['private', 'profile'], queryFn: profile });
+    const c = useQuery({ queryKey: ['private', 'food', 'photo', 'id'], queryFn: photo });
+    return <span>{a.data} {b.data} {c.data}</span>;
+  }
+  render(<QueryClientProvider client={client}><MemoryRouter><SessionMonitor><Notifications /><Data /></SessionMonitor></MemoryRouter></QueryClientProvider>);
+  await screen.findByText('overview profile photo');
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  const clock = vi.spyOn(Date, 'now');
+  const now = Date.now();
+  act(() => {
+    live.handlers.get('connect')?.();
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  await act(async () => { await Promise.resolve(); });
+  expect(overview).toHaveBeenCalledTimes(1); expect(profile).toHaveBeenCalledTimes(1); expect(photo).toHaveBeenCalledTimes(1);
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    clock.mockReturnValue(now + 60 * 60 * 1000);
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  await waitFor(() => expect(overview).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(profile).toHaveBeenCalledTimes(2));
+  expect(photo).toHaveBeenCalledTimes(1);
+  act(() => { (live.handlers.get('disconnect') as unknown as (reason: string) => void)('transport close'); live.handlers.get('connect')?.(); });
+  await act(async () => { await Promise.resolve(); });
+  expect(overview).toHaveBeenCalledTimes(2);
+  expect(profile).toHaveBeenCalledTimes(2); expect(photo).toHaveBeenCalledTimes(1);
+});
 
 it('keeps the socket during token rotation and authenticates the next connection with the current token', async () => {
   vi.useFakeTimers();

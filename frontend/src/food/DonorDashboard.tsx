@@ -22,6 +22,7 @@ import { allDonations } from '../dashboard/data';
 import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
 import { amount, foodApi, foodKeys, label } from './api';
 import { LotCard } from './Lists';
+import { usableData } from '../lib/query-client';
 
 
 export function DonorDashboard() {
@@ -38,9 +39,11 @@ export function DonorDashboard() {
     queryFn: allDonations,
   });
 
-  const recentRows = donations.data?.data.slice(0, 3) ?? [];
+  const donationsData = usableData(donations);
+  const categories = usableData(allFood);
+  const recentRows = donationsData?.data.slice(0, 3) ?? [];
 
-  const totals = summary.data;
+  const totals = usableData(summary);
   const lots = (status: string) =>
     totals
       ?.filter((row) => row.status === status)
@@ -49,6 +52,9 @@ export function DonorDashboard() {
 
   return (
     <div className="fg-dashboard-page fg-donor-layout">
+      {summary.isError && totals && <ErrorState message="Donation totals could not refresh; showing previous results." retry={() => summary.refetch()} />}
+      {donations.isError && donationsData && <ErrorState message="Donations could not refresh; showing previous results." retry={() => donations.refetch()} />}
+      {allFood.isError && categories && <ErrorState message="Food types could not refresh; showing previous results." retry={() => allFood.refetch()} />}
       <div className="fg-donor-banner">
         <WelcomeBanner
           role="DONOR"
@@ -65,7 +71,7 @@ export function DonorDashboard() {
             tone="green"
             accentImage={foodAssets.cooked}
             loading={summary.isPending}
-            error={summary.isError}
+            error={summary.isError && !totals}
           />
           <StatCard
             label="Available donations"
@@ -74,7 +80,7 @@ export function DonorDashboard() {
             tone="lime"
             accentImage={foodAssets.other}
             loading={summary.isPending}
-            error={summary.isError}
+            error={summary.isError && !totals}
           />
           <StatCard
             label="Reserved donations"
@@ -82,7 +88,7 @@ export function DonorDashboard() {
             icon={CalendarCheck2}
             tone="orange"
             loading={summary.isPending}
-            error={summary.isError}
+            error={summary.isError && !totals}
           />
           <StatCard
             label="Distributed donations"
@@ -90,7 +96,7 @@ export function DonorDashboard() {
             icon={PackageCheck}
             tone="rose"
             loading={summary.isPending}
-            error={summary.isError}
+            error={summary.isError && !totals}
           />
         </div>
       </div>
@@ -129,7 +135,7 @@ export function DonorDashboard() {
           >
             {summary.isPending ? (
               <Skeleton label="Loading donation chart" />
-            ) : summary.isError ? (
+            ) : !totals ? (
               <ErrorState
                 message="Donation chart unavailable"
                 retry={() => summary.refetch()}
@@ -169,7 +175,7 @@ export function DonorDashboard() {
           >
             {summary.isPending ? (
               <Skeleton label="Loading impact" />
-            ) : summary.isError ? (
+            ) : !totals ? (
               <ErrorState
                 message="Impact unavailable"
                 retry={() => summary.refetch()}
@@ -218,7 +224,7 @@ export function DonorDashboard() {
         >
           {donations.isPending ? (
             <Skeleton label="Loading donations" />
-          ) : donations.isError ? (
+          ) : !donationsData ? (
             <ErrorState
               message="Donations unavailable"
               retry={() => donations.refetch()}
@@ -246,13 +252,13 @@ export function DonorDashboard() {
         <DashboardPanel title="Food types donated">
           {allFood.isPending ? (
             <Skeleton label="Loading food types" />
-          ) : allFood.isError ? (
+          ) : !categories ? (
             <ErrorState
               message="Food types unavailable"
               retry={() => allFood.refetch()}
             />
           ) : (
-            <CategoryAnalytics rows={allFood.data} />
+            <CategoryAnalytics rows={categories} />
           )}
         </DashboardPanel>
       </div>
@@ -265,7 +271,7 @@ export function DonorDashboard() {
         <DashboardPanel title="Donation totals by status and unit">
           {summary.isPending ? (
             <Skeleton label="Loading donation totals" />
-          ) : summary.isError ? (
+          ) : !totals ? (
             <ErrorState
               message="Totals unavailable"
               retry={() => summary.refetch()}

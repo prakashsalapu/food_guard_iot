@@ -8,7 +8,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, MapPin, PackageCheck, Radar, Radio, Truck } from 'lucide-react';
 import axios from 'axios';
 import { authApi, apiError } from '../auth/api';
-import { queryClient } from '../lib/query-client';
+import { queryClient, usableData } from '../lib/query-client';
 import {
   Button,
   Card,
@@ -62,6 +62,7 @@ export function Availability({ compact = false }: { compact?: boolean }) {
       ]);
     },
   });
+  const profileData = usableData(profile);
   return (
     <Card className={`fg-availability volunteer-availability ${compact ? 'volunteer-availability--compact' : ''}`} id="availability">
       <div>
@@ -71,24 +72,25 @@ export function Availability({ compact = false }: { compact?: boolean }) {
       </div>
       {profile.isPending ? (
         <Skeleton label="Loading availability" />
-      ) : profile.isError ? (
+      ) : !profileData ? (
         <Failure error={profile.error} retry={profile.refetch} />
       ) : (
         <button
           type="button"
           role="switch"
           aria-label="Available for deliveries"
-          aria-checked={!!profile.data.available}
+          aria-checked={!!profileData.available}
           className="volunteer-availability-switch"
           disabled={change.isPending || !navigator.onLine}
-          onClick={() => change.mutate(!profile.data.available)}
+          onClick={() => change.mutate(!profileData.available)}
         >
           <span className="volunteer-switch-track" aria-hidden="true"><span /></span>
-          <span>{profile.data.available ? 'Online' : 'Offline'}</span>
+          <span>{profileData.available ? 'Online' : 'Offline'}</span>
           {change.isPending && <span className="sr-only">Updating availability</span>}
         </button>
       )}
       {change.isError && <Failure error={change.error} />}
+      {profile.isError && profileData && <Failure error={profile.error} retry={profile.refetch} />}
     </Card>
   );
 }
@@ -101,7 +103,8 @@ export function VolunteerDashboard() {
     queryFn: () => deliveryApi.list(nearby),
   });
   const current = useActive();
-  const delivery = useDelivery(current.data?.data[0]?.id ?? '');
+  const currentData = usableData(current);
+  const delivery = useDelivery(currentData?.data[0]?.id ?? '');
   const recent = useQuery({
     queryKey: keys.list(history),
     queryFn: () => deliveryApi.list(history),
@@ -110,31 +113,30 @@ export function VolunteerDashboard() {
     queryKey: dashboardSummaryKey,
     queryFn: deliveryApi.summary,
   });
+  const tasksData = usableData(tasks);
+  const recentData = usableData(recent);
+  const completedData = usableData(completed);
+  const deliveryData = usableData(delivery);
   const failures = [
     tasks,
     current,
     recent,
     completed,
-    ...(current.data?.data.length ? [delivery] : []),
+    ...(currentData?.data.length ? [delivery] : []),
   ];
   return (
     <div className="fg-dashboard-page">
       <WelcomeBanner role="VOLUNTEER" action={{
-        label: current.data?.data.length ? 'Continue Delivery' : 'Find Delivery Tasks',
-        to: current.data?.data.length ? '/volunteer/delivery' : '/volunteer/tasks',
+        label: currentData?.data.length ? 'Continue Delivery' : 'Find Delivery Tasks',
+        to: currentData?.data.length ? '/volunteer/delivery' : '/volunteer/tasks',
       }} />
       <div className="fg-metric-grid">
         <StatCard
           to="/volunteer/tasks"
           label="Nearby tasks"
           icon={Box}
-          value={tasks.isError ? 'Unavailable' :
-            tasks.data
-              ? tasks.data.nextCursor
-                ? tasks.data.data.length + '+'
-                : String(tasks.data.data.length)
-              : undefined
-          }
+          value={tasksData ? tasksData.nextCursor ? tasksData.data.length + '+' : String(tasksData.data.length) : undefined}
+          error={tasks.isError && !tasksData}
           detail="Claimable at your service point"
         />
         <StatCard
@@ -142,10 +144,11 @@ export function VolunteerDashboard() {
           to="/volunteer/delivery"
           label="Active delivery"
           icon={Truck}
-          value={current.isError ? 'Unavailable' : current.data ? String(current.data.data.length) : undefined}
+          value={currentData ? String(currentData.data.length) : undefined}
+          error={current.isError && !currentData}
           detail={
-            current.data?.data[0]
-              ? label(current.data.data[0].status)
+            currentData?.data[0]
+              ? label(currentData.data[0].status)
               : 'Current assignments'
           }
         />
@@ -154,7 +157,8 @@ export function VolunteerDashboard() {
           to="/volunteer/history?status=DELIVERED"
           label="Completed deliveries"
           icon={PackageCheck}
-          value={completed.isError ? 'Unavailable' : completed.data?.completed.toString()}
+          value={completedData?.completed.toString()}
+          error={completed.isError && !completedData}
           detail="Confirmed by the recipient"
         />
         <StatCard
@@ -162,11 +166,14 @@ export function VolunteerDashboard() {
           to="/volunteer/monitoring"
           label="Assigned device"
           icon={Radio}
-          value={delivery.isError ? 'Unavailable' : delivery.data?.assignment?.code}
+          value={deliveryData?.assignment?.code}
+          error={delivery.isError && !deliveryData}
           detail={
-            delivery.data?.assignment
+            deliveryData?.assignment
               ? 'Paired'
-              : current.data
+              : delivery.isError && !deliveryData
+                ? 'Unavailable'
+              : currentData
                 ? 'None paired'
                 : 'Unavailable'
           }
@@ -180,13 +187,13 @@ export function VolunteerDashboard() {
       <div className="volunteer-dashboard-panels">
         <div className="volunteer-dashboard-column">
         <div className="volunteer-dashboard-nearby"><DashboardPanel title="Nearby food requests" icon={Box} subtitle="Available tasks near your service point" to="/volunteer/tasks" linkLabel="Find tasks">
-          {tasks.isPending ? <Skeleton label="Loading tasks" /> : tasks.isError ? <Failure error={tasks.error} retry={tasks.refetch} /> : tasks.data.data.length ? <div className="food-grid">{tasks.data.data.slice(0, 4).map(job => <FoodCard key={job.id} food={job} href={'/volunteer/tasks?taskId=' + encodeURIComponent(job.id)} />)}</div> : <EmptyState title="No claimable tasks nearby" description="New opportunities will appear when food is reserved near your service point." />}
+          {tasks.isPending ? <Skeleton label="Loading tasks" /> : !tasksData ? <Failure error={tasks.error} retry={tasks.refetch} /> : tasksData.data.length ? <div className="food-grid">{tasksData.data.slice(0, 4).map(job => <FoodCard key={job.id} food={job} href={'/volunteer/tasks?taskId=' + encodeURIComponent(job.id)} />)}</div> : <EmptyState title="No claimable tasks nearby" description="New opportunities will appear when food is reserved near your service point." />}
         </DashboardPanel></div>
         <div className="volunteer-dashboard-device"><DashboardPanel title="Assigned IoT device" to="/volunteer/monitoring" linkLabel="View device">
-          {delivery.isPending && current.data?.data.length ? <Skeleton label="Loading device" /> : delivery.isError ? <Failure error={delivery.error} retry={delivery.refetch} /> : delivery.data?.iotRequired === false ? <p role="status">IoT monitoring unavailable. Manual food safety verification required. Supervised demonstration/testing only.</p> : delivery.data?.assignment ? <div className="fg-device-summary"><Radio size={28} /><strong>{delivery.data.assignment.code ?? 'Assigned device'}</strong><span>Assigned {localTime(delivery.data.assignment.startAt)}</span><small>{delivery.data.assignment.mode === 'SIMULATED' ? 'Simulated device' : 'Physical device'} · {delivery.data.assignment.enabled ? 'Enabled' : 'Disabled'}</small></div> : <EmptyState title="No device assigned" description="A device can be paired during an eligible active delivery." />}
+          {delivery.isPending && currentData?.data.length ? <Skeleton label="Loading device" /> : delivery.isError && !deliveryData ? <Failure error={delivery.error} retry={delivery.refetch} /> : deliveryData?.iotRequired === false ? <p role="status">IoT monitoring unavailable. Manual food safety verification required. Supervised demonstration/testing only.</p> : deliveryData?.assignment ? <div className="fg-device-summary"><Radio size={28} /><strong>{deliveryData.assignment.code ?? 'Assigned device'}</strong><span>Assigned {localTime(deliveryData.assignment.startAt)}</span><small>{deliveryData.assignment.mode === 'SIMULATED' ? 'Simulated device' : 'Physical device'} · {deliveryData.assignment.enabled ? 'Enabled' : 'Disabled'}</small></div> : <EmptyState title="No device assigned" description="A device can be paired during an eligible active delivery." />}
         </DashboardPanel></div>
         <div className="volunteer-dashboard-recent"><DashboardPanel title="Recent activity" to="/volunteer/history">
-          {recent.isPending ? <Skeleton label="Loading recent activity" /> : recent.isError ? <Failure error={recent.error} retry={recent.refetch} /> : recent.data.data.length ? <ul className="volunteer-recent-list">{recent.data.data.slice(0, 5).map(job => <li key={job.id}><div><Link to={`/volunteer/history/${job.id}`}>{job.description || label(job.category)}</Link><span>{amount(job.quantity, job.unit)} · {label(job.category)}</span></div><StatusBadge status={job.status} /><Link className="volunteer-recent-action" to={`/volunteer/history/${job.id}`}>View details<span className="sr-only"> for {job.description || label(job.category)}</span></Link></li>)}</ul> : <EmptyState title="No recent activity" description="Delivery outcomes will appear here." />}
+          {recent.isPending ? <Skeleton label="Loading recent activity" /> : !recentData ? <Failure error={recent.error} retry={recent.refetch} /> : recentData.data.length ? <ul className="volunteer-recent-list">{recentData.data.slice(0, 5).map(job => <li key={job.id}><div><Link to={`/volunteer/history/${job.id}`}>{job.description || label(job.category)}</Link><span>{amount(job.quantity, job.unit)} · {label(job.category)}</span></div><StatusBadge status={job.status} /><Link className="volunteer-recent-action" to={`/volunteer/history/${job.id}`}>View details<span className="sr-only"> for {job.description || label(job.category)}</span></Link></li>)}</ul> : <EmptyState title="No recent activity" description="Delivery outcomes will appear here." />}
         </DashboardPanel></div>
         </div>
         <div className="volunteer-dashboard-column">
@@ -194,7 +201,7 @@ export function VolunteerDashboard() {
           <DashboardDeliveryTracking role="volunteer" />
         </DashboardPanel></div>
         <div className="volunteer-dashboard-chart"><DashboardPanel title="Pickup and delivery overview">
-          {completed.isPending ? <Skeleton label="Loading delivery chart" /> : completed.isError ? <Failure error={completed.error} retry={completed.refetch} /> : <DeliveryActivityChart data={completed.data.activity} />}
+          {completed.isPending ? <Skeleton label="Loading delivery chart" /> : !completedData ? <Failure error={completed.error} retry={completed.refetch} /> : <DeliveryActivityChart data={completedData.activity} />}
         </DashboardPanel></div>
         </div>
       </div>

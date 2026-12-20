@@ -12,16 +12,16 @@ const paging = (q: ListQuery) => ({ skip: (q.page - 1) * q.limit, take: q.limit 
 
 export async function overview() {
   const start = since();
-  const [roles, donationStates, deliveryStates] = await Promise.all([
+  const [roles, donationStates] = await Promise.all([
     db().user.groupBy({ by: ['role'], _count: { _all: true } }),
     db().donation.groupBy({ by: ['status'], _count: { _all: true } }),
-    db().delivery.groupBy({ by: ['status'], _count: { _all: true } }),
   ]);
-  const [recentDonations, recentDeliveries, recentUsers] = await Promise.all([
+  const deliveryStates = await db().delivery.groupBy({ by: ['status'], _count: { _all: true } });
+  const [recentDonations, recentDeliveries] = await Promise.all([
     db().donation.findMany({ take: 6, orderBy: { created_at: 'desc' }, select: donationSelect }),
     db().delivery.findMany({ take: 6, orderBy: { request: { created_at: 'desc' } }, select: { id: true, status: true, checklist: true, pickup_at: true, completed_at: true, request: { select: { created_at: true } }, donation: { select: { category: true, description: true, quantity: true, unit: true, food_tags: true, allergens: true, prepared_at: true, use_by: true, photo_id: true } }, orphanage: { select: { profile: { select: { display_name: true } } } } } }),
-    db().user.findMany({ take: 6, orderBy: { created_at: 'desc' }, select: { id: true, email: true, role: true, created_at: true, profile: { select: { display_name: true } } } }),
   ]);
+  const recentUsers = await db().user.findMany({ take: 6, orderBy: { created_at: 'desc' }, select: { id: true, email: true, role: true, created_at: true, profile: { select: { display_name: true } } } });
   const progressById = await progressForJobs(db(), recentDeliveries);
   const [donationMonths, deliveryMonths] = await Promise.all([
     db().$queryRaw<Array<{ month: Date; count: bigint }>>(Prisma.sql`SELECT date_trunc('month', created_at) AS month, count(*)::bigint AS count FROM donations WHERE created_at >= ${start} GROUP BY 1 ORDER BY 1`),
