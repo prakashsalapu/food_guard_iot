@@ -38,7 +38,7 @@ export function DonorDashboard() {
     queryFn: allDonations,
   });
 
-  const recentRows = donations.data?.data.slice(0, 4) ?? [];
+  const recentRows = donations.data?.data.slice(0, 3) ?? [];
 
   const totals = summary.data;
   const lots = (status: string) =>

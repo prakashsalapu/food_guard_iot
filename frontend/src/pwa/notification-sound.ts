@@ -25,6 +25,7 @@ export async function setNotificationSound(enabledValue: boolean) {
 }
 export function unlockNotificationAudio(explicitEnable = false) {
   if (!explicitEnable && !notificationSoundEnabled()) return;
+  if (navigator.userActivation && !navigator.userActivation.isActive) return;
   try {
     const Audio = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Audio) return;
@@ -52,7 +53,7 @@ export function installNotificationAudio() {
   window.addEventListener('keydown', unlock, { capture: true });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') { stopChime(); void audio?.suspend().catch(() => {}); }
-    else if (notificationSoundEnabled()) void audio?.resume().catch(() => {});
+    // Resume on the next user gesture, which satisfies browser autoplay rules.
   });
   window.addEventListener('storage', event => {
     if (event.key === soundPreferenceKey && !notificationSoundEnabled()) { stopChime(); void audio?.suspend().catch(() => {}); }

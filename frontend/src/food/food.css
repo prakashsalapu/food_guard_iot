@@ -212,8 +212,10 @@
 .food-selection-options [aria-pressed=true] { border-color: var(--fg-primary); color: var(--fg-primary); }
 /* Shared compact donation cards for dashboard previews and food listings. */
 .food-grid:has(> .food-donation-card) {
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: 1fr;
+  grid-template-columns: minmax(0, min(100%, 360px));
+  justify-content: center;
+  grid-auto-rows: auto;
+  align-items: stretch;
   gap: 12px;
 }
 .food-grid > .food-donation-card {
@@ -221,7 +223,7 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  height: 100%;
+  height: auto;
   padding: 14px;
   overflow: hidden;
   border: 1px solid var(--fg-border);
@@ -309,14 +311,11 @@
   line-height: 16px;
 }
 .food-donation-card .food-card-action { min-height: 44px; font-size: 12px; line-height: 16px; font-weight: 600; }
-@container (min-width: 520px) {
-  .food-grid:has(> .food-donation-card) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 680px) {
+  .food-grid:has(> .food-donation-card) { grid-template-columns: repeat(2, minmax(0, 360px)); }
 }
-@container (min-width: 850px) {
-  .food-grid:has(> .food-donation-card) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@container (min-width: 1160px) {
-  .food-grid:has(> .food-donation-card) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (min-width: 1020px) {
+  .food-grid:has(> .food-donation-card) { grid-template-columns: repeat(3, minmax(0, 360px)); }
 }
 @media (max-width: 599px) {
   .food-form .food-actions > .fg-button { width: 100%; }

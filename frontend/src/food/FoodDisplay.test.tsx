@@ -1,9 +1,21 @@
-import { afterEach, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FoodCard, FoodDetails, type FoodDisplayData } from './FoodDisplay';
 const published: FoodDisplayData = { description: 'Biryani', category: 'COOKED', quantity: '10', unit: 'KG', foodTags: ['Cooked Food'], allergens: ['MILK', 'UNKNOWN'], preparedAt: '2026-12-17T12:43:00Z', useBy: '2026-12-18T14:43:00Z', status: 'IN_TRANSIT', distanceM: 1600 };
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+it('grays out cards as their use-by time passes and honors expired status', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-18T14:42:59Z'));
+  const view = render(<MemoryRouter><FoodCard food={published} /></MemoryRouter>);
+  expect(view.container.querySelector('.food-display--expired')).toBeNull();
+  expect(view.container.querySelector('.food-card-expired-notice')).toBeNull();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(view.container.querySelector('.food-display--expired')).toBeTruthy();
+  expect(screen.getByText('Use-by passed')).toBeTruthy();
+  view.rerender(<MemoryRouter><FoodDetails food={{ ...published, status: 'EXPIRED', useBy: '2099-01-01T00:00:00Z' }} /></MemoryRouter>);
+  expect(view.container.querySelector('.food-display--expired')).toBeTruthy();
+});
 it('keeps allergen and storage declarations out of the details UI', () => {
   render(<MemoryRouter><FoodDetails food={{ ...published, storageHistory: 'Chilled in sealed containers' }} /></MemoryRouter>);
   expect(screen.queryByText('Donor-declared allergens')).toBeNull();

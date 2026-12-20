@@ -1,6 +1,7 @@
 import { deliveryApi, keys as deliveryKeys } from '../volunteer/api';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { FoodCard } from './FoodDisplay';
+import { ArrowRight } from 'lucide-react';
 import { InlineSelect } from './DonationForm';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -29,7 +30,7 @@ import { Failure, More, usePages } from './shared';
 export type Workspace = 'donor' | 'orphanage';
 export function LotCard({ lot, role, donorName }: { lot: Food; role: Workspace; donorName?: string }) {
   const { search } = useLocation();
-  return <FoodCard food={lot} href={'/' + role + '/donations/' + lot.id}>{donorName && <span>Donor: {donorName}</span>}<Link className="fg-button fg-button--primary" state={{ listSearch: search }} to={'/' + role + '/donations/' + lot.id}>View details</Link></FoodCard>;
+  return <FoodCard food={lot} href={'/' + role + '/donations/' + lot.id}>{donorName && <span>Donor: {donorName}</span>}<Link className="fg-button fg-button--primary food-card-details-link" state={{ listSearch: search }} to={'/' + role + '/donations/' + lot.id}>View details <ArrowRight size={17} aria-hidden="true" /></Link></FoodCard>;
 }
 function DiscoveryMap({ radius, lots }: { radius?: string; lots: Food[] }) {
   const org = useQuery({
