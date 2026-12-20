@@ -31,6 +31,10 @@ declare global {
   }
 }
 let loading: Promise<IdentityClient> | undefined;
+type GoogleFlow = Awaited<ReturnType<typeof googleApi.start>>;
+let configured: { sdk: IdentityClient; flow: GoogleFlow; expiresAt: number } | undefined;
+let preparing: Promise<NonNullable<typeof configured>> | undefined;
+let receiveCredential: ((flow: GoogleFlow, credential: string) => void) | undefined;
 function loadGoogle() {
   const existing = window.google?.accounts?.id;
   if (existing) return Promise.resolve(existing);
@@ -63,6 +67,26 @@ function loadGoogle() {
   return loading;
 }
 
+async function prepareGoogle(sdk: IdentityClient, clientId: string) {
+  if (configured?.sdk === sdk && configured.flow.clientId === clientId && configured.expiresAt > Date.now()) return configured;
+  if (preparing) return preparing;
+  const startedAt = Date.now();
+  const pending = googleApi.start().then(flow => {
+    if (flow.clientId !== clientId) throw new Error('Google sign-in configuration does not match this service.');
+    const result = { sdk, flow, expiresAt: startedAt + 9 * 60_000 };
+    sdk.initialize({
+      client_id: flow.clientId, nonce: flow.nonce, ux_mode: 'popup', auto_select: false, button_auto_select: false,
+      callback: ({ credential }) => {
+        if (credential && configured === result && receiveCredential) receiveCredential(flow, credential);
+      },
+    });
+    configured = result;
+    return result;
+  });
+  preparing = pending;
+  try { return await pending; } finally { if (preparing === pending) preparing = undefined; }
+}
+
 export function GoogleButton({
   signup = false,
   role,
@@ -87,6 +111,8 @@ export function GoogleButton({
     let active = true;
     let exchanged = false;
     let observer: ResizeObserver | undefined;
+    let expiry: number | undefined;
+    let listener: typeof receiveCredential;
     setError('');
     setOfferReset(false);
     setVerifying(false);
@@ -95,21 +121,16 @@ export function GoogleButton({
       const sdk = await loadGoogle();
       // Strict Mode may already have disposed this mount while the SDK was loading.
       if (!active || !host) return;
-      const flow = await googleApi.start();
+      const ready = await prepareGoogle(sdk, clientId!);
       if (!active) return;
-      if (flow.clientId !== clientId) {
-        setError('Google sign-in configuration does not match this service.');
-        return;
-      }
-      sdk.initialize({
-        client_id: flow.clientId,
-        nonce: flow.nonce,
-        ux_mode: 'popup',
-        auto_select: false,
-        button_auto_select: false,
-        callback: async ({ credential }) => {
-          if (!active || exchanged || !credential) return;
+      listener = handleCredential;
+      receiveCredential = listener;
+      expiry = window.setTimeout(() => { if (active && !exchanged) setAttempt(value => value + 1); }, Math.max(0, ready.expiresAt - Date.now()));
+
+      async function handleCredential(flow: GoogleFlow, credential: string) {
+          if (!active || exchanged) return;
           exchanged = true;
+          if (configured === ready) configured = undefined;
           setVerifying(true);
           try {
             const result = await googleApi.exchange(flow.flowId, credential);
@@ -126,8 +147,7 @@ export function GoogleButton({
               setOfferReset(problem.code === 'PASSWORD_RESET_REQUIRED' && problem.message === 'Please reset your password before signing in.');
             }
           }
-        },
-      });
+      }
 
       let renderedWidth = 0;
       function render(width: number) {
@@ -147,11 +167,13 @@ export function GoogleButton({
       }
     }
     void prepare().catch((failure: unknown) => {
-      if (active) setError(failure instanceof Error && failure.message.startsWith('Google could not load')
+      if (active) setError(failure instanceof Error && (failure.message.startsWith('Google could not load') || failure.message.startsWith('Google sign-in configuration'))
         ? failure.message : apiError(failure).message);
     });
     return () => {
       active = false;
+      window.clearTimeout(expiry);
+      if (receiveCredential === listener) receiveCredential = undefined;
       observer?.disconnect();
       host.replaceChildren();
     };

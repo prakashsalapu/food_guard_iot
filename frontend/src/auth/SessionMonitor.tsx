@@ -13,8 +13,8 @@ export function SessionMonitor({ children }: { children?: ReactNode }) {
     (state.user.role === 'ADMIN' || state.user.policyAccepted !== false) && isOperational(state.user));
   const [activeSocket, setActiveSocket] = useState<{ socket: Socket; userId: string; operational: boolean } | null>(null);
   useEffect(() => {
-    if (!userId) return;
-    const origin = import.meta.env.VITE_SOCKET_URL || new URL(accountClient.defaults.baseURL!, window.location.origin).origin;
+    if (!userId || (import.meta.env.DEV && import.meta.env.VITE_REALTIME_ENABLED === 'false')) return;
+    const origin = new URL(import.meta.env.VITE_SOCKET_URL || accountClient.defaults.baseURL!, window.location.origin).origin;
     let token = useAuth.getState().accessToken;
     let attemptedToken = token;
     const socket = io(origin, { path: '/api/socket.io', reconnectionAttempts: 3, auth: callback => { attemptedToken = useAuth.getState().accessToken; callback({ accessToken: attemptedToken, monitor: !operational }); },

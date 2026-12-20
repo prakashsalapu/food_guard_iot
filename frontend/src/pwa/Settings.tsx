@@ -8,6 +8,7 @@ import { notificationSoundEnabled, setNotificationSound, unlockNotificationAudio
 interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
 let prompt: InstallPrompt | null = null;
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); prompt = event as InstallPrompt; window.dispatchEvent(new Event('foodguard-install-ready')); });
+window.addEventListener('appinstalled', () => { prompt = null; window.dispatchEvent(new Event('foodguard-install-ready')); });
 export function AppSettings({ section }: { section: 'notifications' | 'privacy' }) {
   const [available, setAvailable] = useState(!!prompt);
   const [message, setMessage] = useState('');
@@ -53,7 +54,7 @@ export function AppSettings({ section }: { section: 'notifications' | 'privacy' 
   return <section className="account-card fg-profile-card">
     <div className="fg-settings-card-heading"><h2>{section === 'notifications' ? 'Notification preferences' : 'Privacy settings'}</h2><p>{section === 'notifications' ? 'Manage notifications on this device.' : 'Manage how your contact information is shared.'}</p></div>
     {section === 'notifications' && <>
-    {available ? <button className="secondary-button" onClick={async () => { if (prompt) { await prompt.prompt(); await prompt.userChoice; prompt = null; setAvailable(false); } }}>Install FoodGuard</button>
+    {available ? <button className="secondary-button" onClick={async () => { const request = prompt; if (!request) return; prompt = null; setAvailable(false); try { await request.prompt(); await request.userChoice; } catch { setMessage('Unable to open the install prompt. Please use your browser menu.'); } }}>Install FoodGuard</button>
       : <p>Install FoodGuard from your browser menu. On iPhone or iPad, use Safari: Share → Add to Home Screen. Availability depends on your browser.</p>}
 <label className="fg-settings-row"><span><strong>Push notifications on this device</strong><br />Browser permission: {notificationStatus}. {notificationStatus === 'denied' && 'Change this in your browser settings.'}</span><input className="fg-settings-switch" type="checkbox" role="switch" checked={pushEnabled && notificationStatus === 'granted'} disabled={busy || !pushConfigured || notificationStatus === 'Unsupported' || (notificationStatus === 'denied' && !pushEnabled)} onChange={event => void push(event.target.checked)} /></label>
     <label className="fg-settings-row"><span><strong>Notification sound</strong><br />Play a short chime for new updates and a warning for critical food safety alerts while FoodGuard is open. Background sounds follow your device settings. Allow browser notifications to hear sounds.</span><input className="fg-settings-switch" type="checkbox" role="switch" checked={soundEnabled} disabled={busy} onChange={event => {

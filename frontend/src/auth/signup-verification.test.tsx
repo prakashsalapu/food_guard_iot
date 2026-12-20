@@ -31,6 +31,19 @@ function createPassword() {
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 }
 
+it.each([
+  ['EMAIL_DISPOSABLE', 'Please use a genuine email address.', 'true'],
+  ['EMAIL_CHECK_UNAVAILABLE', 'Email validation is temporarily unavailable. Please try again.', 'false'],
+])('shows the correct registration error for %s', async (code, message, invalid) => {
+  vi.spyOn(authApi, 'sendSignupCode').mockRejectedValue({ isAxiosError: true, response: { status: code === 'EMAIL_DISPOSABLE' ? 400 : 503, data: { code, message } } });
+  visit(); selectRole('Volunteer');
+  const email = screen.getByLabelText('Email address');
+  fireEvent.change(email, { target: { value: 'test@mailinator.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(message);
+  expect(email.getAttribute('aria-invalid')).toBe(invalid);
+});
+
 it.each(['Donor', 'Orphanage', 'Volunteer'])('keeps the selected %s role through email verification and password setup', async role => {
   const send = vi.spyOn(authApi, 'sendSignupCode').mockResolvedValue();
   const verify = vi.spyOn(authApi, 'verifySignupCode').mockResolvedValue();

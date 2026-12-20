@@ -4,12 +4,12 @@ import { SessionMonitor } from './SessionMonitor';
 import { useAuth } from './store';
 import type { Role } from './contracts';
 
-const live = vi.hoisted(() => ({ handlers: new Map<string, (...args: never[]) => void>(), connect: vi.fn(), disconnect: vi.fn(), refresh: vi.fn(), replaced: vi.fn(), auth: undefined as undefined | ((callback: (data: { accessToken: string | null }) => void) => void) }));
-vi.mock('socket.io-client', () => ({ io: (_origin: string, options: { auth: typeof live.auth }) => { live.auth = options.auth; return { on: (name: string, handler: (...args: never[]) => void) => live.handlers.set(name, handler), connect: live.connect, disconnect: live.disconnect, connected: false }; } }));
+const live = vi.hoisted(() => ({ handlers: new Map<string, (...args: never[]) => void>(), connect: vi.fn(), disconnect: vi.fn(), refresh: vi.fn(), replaced: vi.fn(), opened: vi.fn(), auth: undefined as undefined | ((callback: (data: { accessToken: string | null }) => void) => void) }));
+vi.mock('socket.io-client', () => ({ io: (origin: string, options: { auth: typeof live.auth; path: string }) => { live.opened(origin, options.path); live.auth = options.auth; return { on: (name: string, handler: (...args: never[]) => void) => live.handlers.set(name, handler), connect: live.connect, disconnect: live.disconnect, connected: false }; } }));
 vi.mock('./api', () => ({ accountClient: { defaults: { baseURL: 'http://localhost:5001/api/v1' } }, refreshSession: live.refresh, sessionReplaced: live.replaced }));
 
 beforeEach(() => { vi.useFakeTimers(); live.refresh.mockResolvedValue(undefined); });
-afterEach(() => { cleanup(); live.handlers.clear(); live.auth = undefined; vi.clearAllMocks(); vi.useRealTimers(); useAuth.setState({ user: null, accessToken: null }); });
+afterEach(() => { cleanup(); live.handlers.clear(); live.auth = undefined; vi.clearAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); useAuth.setState({ user: null, accessToken: null }); });
 
 it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'] as const)('uses the connected %s token for replacement and reconnects with rotated credentials', async (role: Role) => {
   useAuth.setState({ user: { id: 'participant', role, approval: 'APPROVED', verified: true }, accessToken: 'old-token' });
@@ -36,4 +36,20 @@ it('retries a temporary socket dependency failure without rotating credentials',
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(live.connect).toHaveBeenCalledOnce();
   expect(live.refresh).not.toHaveBeenCalled();
+});
+
+it('does not open a socket when realtime is explicitly disabled for local development', () => {
+  vi.stubEnv('VITE_REALTIME_ENABLED', 'false');
+  useAuth.setState({ user: { id: 'participant', role: 'DONOR', approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  render(<SessionMonitor />);
+  act(() => window.dispatchEvent(new Event('online')));
+  expect(live.opened).not.toHaveBeenCalled();
+  expect(live.connect).not.toHaveBeenCalled();
+});
+
+it('uses the socket origin separately from the transport path', () => {
+  vi.stubEnv('VITE_SOCKET_URL', 'https://socket.example.org/api/v1');
+  useAuth.setState({ user: { id: 'participant', role: 'DONOR', approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  render(<SessionMonitor />);
+  expect(live.opened).toHaveBeenCalledWith('https://socket.example.org', '/api/socket.io');
 });

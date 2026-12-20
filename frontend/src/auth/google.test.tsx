@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { authTransport, googleApi } from './api';
 import { clearSession } from './store';
 import {
@@ -10,6 +10,7 @@ import {
   RegistrationPage,
 } from './public-pages';
 import { GoogleOnboarding } from './GoogleOnboarding';
+import { GoogleButton } from './GoogleButton';
 
 const flowId = '10000000-0000-4000-8000-000000000001';
 const next = {
@@ -187,4 +188,35 @@ it('offers a new attempt when the credential exchange fails', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await screen.findByRole('button', { name: 'Continue with Google' });
   expect(googleApi.start).toHaveBeenCalledTimes(2);
+});
+
+it('reuses one initialized, unconsumed flow when navigating between login and registration', async () => {
+  render(<StrictMode><MemoryRouter initialEntries={['/login']}><Routes>
+    <Route path="/login" element={<><Link to="/register">Register</Link><GoogleButton /></>} />
+    <Route path="/register" element={<><Link to="/login">Login</Link><GoogleButton signup role="VOLUNTEER" /></>} />
+    <Route path="/register/google" element={<p>Google onboarding</p>} />
+  </Routes></MemoryRouter></StrictMode>);
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  fireEvent.click(screen.getByRole('link', { name: 'Register' }));
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  expect(googleApi.start).toHaveBeenCalledTimes(1);
+  expect(window.google?.accounts?.id?.initialize).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+  await screen.findByText('Google onboarding');
+  expect(googleApi.exchange).toHaveBeenCalledTimes(1);
+});
+
+it('shares an in-flight Google flow if navigation occurs before startup completes', async () => {
+  let complete!: (flow: { flowId: string; nonce: string; clientId: string }) => void;
+  vi.mocked(googleApi.start).mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+  render(<StrictMode><MemoryRouter initialEntries={['/login']}><Routes>
+    <Route path="/login" element={<><Link to="/register">Register</Link><GoogleButton /></>} />
+    <Route path="/register" element={<GoogleButton signup />} />
+  </Routes></MemoryRouter></StrictMode>);
+  await waitFor(() => expect(googleApi.start).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('link', { name: 'Register' }));
+  await act(async () => { complete({ flowId, nonce: 'test-nonce', clientId: 'test-client' }); });
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  expect(googleApi.start).toHaveBeenCalledTimes(1);
+  expect(window.google?.accounts?.id?.initialize).toHaveBeenCalledTimes(1);
 });
