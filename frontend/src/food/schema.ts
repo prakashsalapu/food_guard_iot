@@ -22,8 +22,6 @@ export const donationFormSchema = z
     preparedAt: text(40),
     useBy: text(40),
     foodTags: z.array(z.enum(storedFoodTags)).max(20).refine(tags => !dietaryConflict(tags), 'Choose compatible dietary tags.'),
-    allergens: text(5050),
-    storageHistory: text(5000),
     pickupPoint: pointSchema,
     pickupAddress: text(1000),
   })
@@ -41,13 +39,6 @@ export const donationFormSchema = z
       issue('useBy', 'Enter a future use-by time after preparation.');
     if (['COOKED', 'PREPARED_MEALS'].includes(v.category) && expiry - prepared > 24 * 3600000)
       issue('useBy', 'Cooked food use-by must be within 24 hours of preparation. Storage conditions may require a much shorter interval.');
-    const allergens = v.allergens.split(',').map((x) => x.trim());
-    if (allergens.length > 1 && allergens.some(value => value.toUpperCase() === 'NONE')) issue('allergens', 'Use NONE on its own, or list known allergens and UNKNOWN when information is incomplete.');
-    if (allergens.length > 50 || allergens.some((x) => !x || x.length > 100))
-      issue(
-        'allergens',
-        'Enter up to 50 comma-separated allergens, each 1?100 characters.',
-      );
   });
 export type FormValues = z.infer<typeof donationFormSchema>;
 export function toLocalInput(iso: string) {
@@ -59,7 +50,6 @@ export function toLocalInput(iso: string) {
 export function toPayload(v: FormValues) {
   return {
     ...v,
-    allergens: v.allergens.split(',').map((s) => ['NONE', 'UNKNOWN'].includes(s.trim().toUpperCase()) ? s.trim().toUpperCase() : s.trim()),
     preparedAt: new Date(v.preparedAt).toISOString(),
     useBy: new Date(v.useBy).toISOString(),
   };

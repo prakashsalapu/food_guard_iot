@@ -19,7 +19,7 @@ export const navigation = [
 export const steps = [
   {
     title: 'Donate food',
-    text: 'Publish surplus food with its quantity, pickup location, allergens and declared use-by time.',
+    text: 'Publish surplus food with its quantity, pickup location and declared use-by time.',
     Icon: HandHeart,
     screen: 'A little surplus. A new possibility.',
     detail: 'One donation · One full lot',

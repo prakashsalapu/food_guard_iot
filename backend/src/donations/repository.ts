@@ -21,7 +21,7 @@ export async function insertDonation(tx: Tx, donorId: string, input: DonationInp
   const rows = await tx.$queryRaw<Donation[]>(Prisma.sql`
     WITH published AS (INSERT INTO donations (donor_id,category,description,quantity,unit,allergens,food_tags,storage_history,prepared_at,use_by,pickup_point,pickup_address,photo_id)
     VALUES (${donorId}::uuid,${input.category}::"Category",${input.description},${input.quantity}::numeric,${input.unit}::"Unit",
-      ${input.allergens}::text[],${input.foodTags ?? []}::text[],${input.storageHistory},${new Date(input.preparedAt)},${new Date(input.useBy)},
+      ARRAY['UNKNOWN']::text[],${input.foodTags ?? []}::text[],'UNKNOWN',${new Date(input.preparedAt)},${new Date(input.useBy)},
       ${geographyPoint(input.pickupPoint)},${input.pickupAddress},${input.photoId ?? null}::uuid)
     RETURNING id, donor_id, category, description, quantity, unit, allergens, food_tags, storage_history, prepared_at, use_by,
       pickup_address, photo_id, status, version, created_at),

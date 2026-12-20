@@ -98,8 +98,6 @@ function Editor({ initial, requirement }: { initial?: Food; requirement?: Requir
     unit: lot?.unit ?? requirement?.unit ?? 'SERVING',
     preparedAt: lot ? toLocalInput(lot.preparedAt) : '',
     useBy: lot ? toLocalInput(lot.useBy) : '',
-    allergens: lot?.allergens.join(', ') || 'UNKNOWN',
-    storageHistory: lot?.storageHistory || 'UNKNOWN',
     pickupAddress: lot?.pickupAddress ?? '',
     pickupPoint: lot?.pickupPoint,
   });
@@ -273,8 +271,6 @@ function Editor({ initial, requirement }: { initial?: Food; requirement?: Requir
                 <p className="field-hint">Donor-declared tags. Allergen safety not verified.</p>
               </fieldset>
               <div className="form-grid">
-                <Field name="allergens" label="Allergens" hint="Comma-separated allergens. Use UNKNOWN when information is incomplete; use NONE only when confirmed." required maxLength={5050} />
-                <Field name="storageHistory" label="Storage history" hint="Describe storage and temperature handling. Use UNKNOWN if it cannot be verified." required maxLength={5000} />
               </div>
             </Card>
             <Card className="food-editor-location">

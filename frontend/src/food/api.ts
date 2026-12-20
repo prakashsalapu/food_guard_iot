@@ -28,9 +28,7 @@ const food = z.object({
   description: z.string(),
   quantity: z.string(),
   unit: z.enum(units),
-  allergens: z.array(z.string()),
   foodTags: z.array(z.enum(storedFoodTags)).default([]),
-  storageHistory: z.string(),
   preparedAt: z.string(),
   useBy: z.string(),
   status: z.enum(statuses),
@@ -49,9 +47,7 @@ export type FoodInput = Pick<
   | 'description'
   | 'quantity'
   | 'unit'
-  | 'allergens'
   | 'foodTags'
-  | 'storageHistory'
   | 'preparedAt'
   | 'useBy'
 > & {

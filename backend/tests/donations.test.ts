@@ -30,24 +30,27 @@ test('publication fingerprint ignores object property order and detects changed 
     assert.notEqual(publicationDigest({ ...parsed, ...patch }), digest);
 });
 
-test('allergen sentinels remain explicit and cannot contradict a none declaration', () => {
-  assert.deepEqual(createSchema.parse({ ...input, allergens: ['unknown'] }).allergens, ['UNKNOWN']);
-  assert.deepEqual(createSchema.parse({ ...input, allergens: ['none'] }).allergens, ['NONE']);
-  assert.ok(createSchema.safeParse({ ...input, allergens: ['MILK', 'UNKNOWN'] }).success);
-  assert.equal(createSchema.safeParse({ ...input, allergens: ['MILK', 'NONE'] }).success, false);
+test('accepts omitted and legacy declarations without validating them', () => {
+  const { allergens: _allergens, storageHistory: _storageHistory, ...current } = input;
+  assert.deepEqual(_allergens, ['UNKNOWN']);
+  assert.equal(_storageHistory, 'Declared chilled storage');
+  assert.ok(createSchema.safeParse(current).success);
+  assert.equal(publicationDigest(createSchema.parse(current)), publicationDigest(createSchema.parse({ ...current, allergens: ['UNKNOWN'], storageHistory: 'UNKNOWN' })));
+  assert.ok(createSchema.safeParse({ ...input, allergens: [], storageHistory: '' }).success);
+  assert.ok(updateSchema.safeParse({ expectedVersion: 1, description: 'Updated' }).success);
 });
 test('donation payload uses strict approved fields, units and decimal bounds', () => {
   assert.ok(createSchema.safeParse(input).success);
   for (const changed of [{ status: 'DISTRIBUTED' }, { donorId: 'other' }, { foodName: 'unapproved field' },
     { quantity: '0' }, { quantity: '-1' }, { quantity: '1e3' }, { quantity: '1000000000' }, { quantity: '0.0001' },
-    { quantity: 12 }, { unit: 'LITRE' }, { allergens: [] }, { allergens: [' '] }, { storageHistory: '' },
+    { quantity: 12 }, { unit: 'LITRE' },
     { pickupPoint: { lat: 91, lng: 77 } }, { pickupPoint: { lat: 12, lng: 181 } }, { photoId: 'invalid' },
     { preparedAt: '2026-01-01T10:00:00' }]) assert.equal(createSchema.safeParse({ ...input, ...changed }).success, false);
   assert.equal(updateSchema.safeParse({ expectedVersion: 1 }).success, false);
   assert.equal(updateSchema.safeParse({ expectedVersion: 0, description: 'Changed' }).success, false);
   assert.equal(updateSchema.safeParse({ expectedVersion: 1, quantity: '1.5' }).success, true);
 });
-test('legacy values are preserved on edit and new selections keep allergen information', () => {
+test('legacy fields and existing dietary tags remain accepted', () => {
   assert.equal(updateSchema.safeParse({ expectedVersion: 1, category: 'COOKED', foodTags: ['Vegan', 'Nut-Free'] }).success, true);
   const parsed = createSchema.parse({ ...input, foodTags: ['Vegan'] });
   assert.deepEqual(parsed.allergens, ['UNKNOWN']);

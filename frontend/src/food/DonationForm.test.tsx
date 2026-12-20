@@ -31,7 +31,6 @@ it('prefills a requirement and retries fulfilment with the same submission key',
   await screen.findByText('Location confirmed');
   fireEvent.change(screen.getByLabelText('Preparation time'), { target: { value: toLocalInput(new Date(Date.now() - 3600000).toISOString()) } });
   fireEvent.change(screen.getByLabelText('Declared use-by'), { target: { value: toLocalInput(new Date(Date.now() + 3600000).toISOString()) } });
-  fireEvent.change(screen.getByLabelText('Storage history'), { target: { value: 'Stored safely' } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish donation' }));
   await waitFor(() => expect(fulfil).toHaveBeenCalledTimes(1));
   expect(fulfil.mock.calls[0][0]).toBe(`/food-requirements/${id}/fulfil`);
@@ -58,13 +57,15 @@ it('submits the confirmed pin and complete pickup address', async () => {
   fireEvent.change(screen.getByLabelText('Declared use-by'), { target: { value: toLocalInput(new Date(Date.now() + 3600000).toISOString()) } });
   fireEvent.click(screen.getByRole('button', { name: 'Vegetarian' }));
   fireEvent.click(screen.getByRole('button', { name: 'Homemade' }));
-  fireEvent.change(screen.getByLabelText('Allergens', { exact: true }), { target: { value: 'UNKNOWN' } });
-  fireEvent.change(screen.getByLabelText('Storage history'), { target: { value: 'UNKNOWN' } });
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['fixture'], 'food.png', { type: 'image/png' })] } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish donation' }));
   await waitFor(() => expect(save).toHaveBeenCalled());
   expect(save.mock.calls[0][0]).toMatchObject({ pickupAddress: 'Main Road, City', pickupPoint: { lat: 12, lng: 77 }, category: 'COOKED', foodTags: ['Vegetarian', 'Homemade'] });
-  expect(save.mock.calls[0][0]).toMatchObject({ allergens: ['UNKNOWN'], storageHistory: 'UNKNOWN', photoId: '33333333-3333-4333-8333-333333333333' });
+  expect(save.mock.calls[0][0]).toMatchObject({ photoId: '33333333-3333-4333-8333-333333333333' });
+  expect(save.mock.calls[0][0]).not.toHaveProperty('allergens');
+  expect(save.mock.calls[0][0]).not.toHaveProperty('storageHistory');
+  expect(screen.queryByLabelText('Allergens', { exact: true })).toBeNull();
+  expect(screen.queryByLabelText('Storage history')).toBeNull();
   await waitFor(() => expect((screen.getByRole('button', { name: 'Publish donation' }) as HTMLButtonElement).disabled).toBe(false));
   const retryButton = screen.getByRole('button', { name: 'Publish donation' });
   fireEvent.click(retryButton);
@@ -108,7 +109,7 @@ it('offers exactly the requested types and prevents conflicting dietary tags', (
   expect(nonVegetarian.getAttribute('aria-pressed')).toBe('true');
 });
 
-it('edits a legacy donation without losing its category, tags or allergens', async () => {
+it('edits a legacy donation without submitting historical declarations', async () => {
   const old = { id: '22222222-2222-4222-8222-222222222222', category: 'COOKED' as const, description: 'Existing food', quantity: '2', unit: 'SERVING' as const, allergens: ['MILK'], foodTags: ['Nut-Free' as const], storageHistory: 'Chilled', preparedAt: new Date(Date.now() - 3600000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), status: 'AVAILABLE' as const, version: 1, pickupAddress: 'Saved address', pickupPoint: { lat: 12, lng: 77 } };
   vi.spyOn(foodApi, 'detail').mockResolvedValue(old);
   const save = vi.spyOn(foodApi, 'save').mockRejectedValue(new Error('Test stops before publishing'));
@@ -117,7 +118,9 @@ it('edits a legacy donation without losing its category, tags or allergens', asy
   fireEvent.click(screen.getByRole('button', { name: 'Homemade' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][0]).toMatchObject({ category: 'COOKED', foodTags: ['Nut-Free', 'Homemade'], allergens: ['MILK'], storageHistory: 'Chilled' });
+  expect(save.mock.calls[0][0]).toMatchObject({ category: 'COOKED', foodTags: ['Nut-Free', 'Homemade'] });
+  expect(save.mock.calls[0][0]).not.toHaveProperty('allergens');
+  expect(save.mock.calls[0][0]).not.toHaveProperty('storageHistory');
 });
 it('filters donations by a newly selected food type', async () => {
   const list = vi.spyOn(foodApi, 'list').mockResolvedValue({ data: [], nextCursor: null });

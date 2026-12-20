@@ -10,7 +10,7 @@ import type { Tx } from '../src/donations/repository.js';
 import type { DonationInput } from '../src/donations/schemas.js';
 
 const donor: Principal = { id: 'donor', sessionId: 'session', role: 'DONOR', approval: 'APPROVED', verified: true };
-const input = (): DonationInput => ({ category: 'BAKERY', quantity: '5', unit: 'SERVING', description: 'Bread', allergens: ['UNKNOWN'], storageHistory: 'Stored safely', preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Pickup' });
+const input = (): DonationInput => ({ category: 'BAKERY', quantity: '5', unit: 'SERVING', description: 'Bread', preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Pickup' });
 function fixture(options: { eligible?: boolean; available?: boolean; near?: boolean; failSnapshot?: boolean; finalExpired?: boolean; donationExpired?: boolean } = {}) {
   const calls: string[] = [];
   const tx = {

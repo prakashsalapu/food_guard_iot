@@ -26,8 +26,6 @@ async function fillLot(page: Page, name: string) {
   await page
     .getByLabel('Declared use-by')
     .fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16));
-  await page.getByLabel('Allergens', { exact: true }).fill('Milk');
-  await page.getByLabel('Storage history').fill('Refrigerated');
   await page
     .getByLabel('Pickup address')
     .fill('Fixture kitchen, north entrance');

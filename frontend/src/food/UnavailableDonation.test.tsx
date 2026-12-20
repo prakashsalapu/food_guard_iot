@@ -7,7 +7,7 @@ import { foodApi } from './api';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it('keeps a reserved notification card and offers a route back to discovery', async () => {
-  vi.spyOn(foodApi, 'detail').mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111', category: 'COOKED', description: 'Rice', quantity: '2', unit: 'KG', allergens: [], foodTags: [], storageHistory: '', preparedAt: new Date().toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), status: 'RESERVED', version: 2, availability: 'ALREADY_RESERVED' });
+  vi.spyOn(foodApi, 'detail').mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111', category: 'COOKED', description: 'Rice', quantity: '2', unit: 'KG', foodTags: [], preparedAt: new Date().toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), status: 'RESERVED', version: 2, availability: 'ALREADY_RESERVED' });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/orphanage/donations/11111111-1111-4111-8111-111111111111']}><Routes><Route path="/orphanage/donations/:id" element={<DonationDetails role="orphanage" />} /></Routes></MemoryRouter></QueryClientProvider>);
   await screen.findByText('Donation Already Reserved!');

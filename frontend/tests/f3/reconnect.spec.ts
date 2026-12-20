@@ -29,8 +29,6 @@ test('F4 reconnect restores missed nearby notification without page refresh', as
     await donor.getByLabel('Lot quantity').fill('4');
     await donor.getByLabel('Preparation time').fill(new Date(Date.now()-3600000).toISOString().slice(0,16));
     await donor.getByLabel('Declared use-by').fill(new Date(Date.now()+86400000).toISOString().slice(0,16));
-    await donor.getByLabel('Allergens', { exact: true }).fill('UNKNOWN');
-    await donor.getByLabel('Storage history').fill('Synthetic refrigerated storage');
     await donor.getByLabel('Pickup address').fill('F4 synthetic reconnect pickup');
     await donor.getByRole('button', { name: 'Use registered location' }).click();
     const publication = donor.waitForResponse(r => r.url().endsWith('/api/v1/donations') && r.request().method() === 'POST');

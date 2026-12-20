@@ -36,7 +36,6 @@ test('Donor overhaul workflow: publish, reserve, GPS, hold, resume, verified han
     await donor.getByLabel('Quantity (servings)', { exact: true }).fill('4');
     await donor.getByLabel('Preparation time', { exact: true }).fill(localInput(new Date(Date.now() - 60000)));
     await donor.getByLabel('Declared use-by', { exact: true }).fill(localInput(new Date(Date.now() + 3600000)));
-    await donor.getByLabel('Storage history', { exact: true }).fill('Synthetic refrigerated transport; supervised manual inspection required');
     await expect(donor.getByLabel('Pickup address', { exact: true })).toHaveValue('Synthetic profile kitchen', ready);
     const published = donor.waitForResponse(response => response.url().endsWith('/api/v1/donations') && response.request().method() === 'POST', { timeout: 35000 });
     await donor.getByRole('button', { name: 'Publish donation', exact: true }).click();
@@ -77,7 +76,7 @@ test('Donor overhaul workflow: publish, reserve, GPS, hold, resume, verified han
     await expect(donor.getByText(/Live GPS ·/)).toBeVisible(ready);
     expect((await command(donor, `/deliveries/${id}/location`)).data.lat).toBe(12.001);
     await donor.screenshot({ path: info.outputPath('after-live-tracking-390.png'), fullPage: true });
-    for (const text of ['I verified the donor and food', 'I inspected the packaging', 'The packaging is intact', 'I manually checked the food, storage history and packaging for safety before pickup']) await volunteer.getByLabel(text, { exact: true }).check();
+    for (const text of ['I verified the donor and food', 'I inspected the packaging', 'The packaging is intact', 'I manually checked the food, storage conditions and packaging for safety before pickup']) await volunteer.getByLabel(text, { exact: true }).check();
     await volunteer.getByRole('button', { name: 'Confirm pickup', exact: true }).click();
     await volunteer.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect.poll(async () => (await command(donor, `/deliveries/${id}`)).data.status, ready).toBe('PICKED_UP');

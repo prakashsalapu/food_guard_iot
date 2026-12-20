@@ -394,7 +394,7 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
             />
             The packaging is intact
           </label>
-          {!d.iotRequired && <label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} />I manually checked the food, storage history and packaging for safety before pickup</label>}
+          {!d.iotRequired && <label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} />I manually checked the food, storage conditions and packaging for safety before pickup</label>}
           {d.iotRequired && !d.assignment?.enabled && (
             <p>Pair an enabled device before confirming pickup.</p>
           )}

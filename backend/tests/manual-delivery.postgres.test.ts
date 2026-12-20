@@ -191,7 +191,7 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
         if (pages.length) {
           const page = pages[2]!;
           assert.equal(await page.getByRole('button', { name: 'Confirm pickup', exact: true }).isDisabled(), true);
-          for (const name of ['I verified the donor and food', 'I inspected the packaging', 'The packaging is intact', 'I manually checked the food, storage history and packaging for safety before pickup']) await page.getByLabel(name, { exact: true }).check();
+          for (const name of ['I verified the donor and food', 'I inspected the packaging', 'The packaging is intact', 'I manually checked the food, storage conditions and packaging for safety before pickup']) await page.getByLabel(name, { exact: true }).check();
           await page.getByRole('button', { name: 'Confirm pickup', exact: true }).click();
           await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
         } else await api(2, path + '/pickup', 'POST', { ...collection, manualSafetyConfirmed: true });

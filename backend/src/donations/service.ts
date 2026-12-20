@@ -59,8 +59,8 @@ async function event(tx: Tx, id: string, actor: string | null, from: string | nu
 export function publicationDigest(input: DonationInput) {
   // Fixed field order makes property ordering irrelevant after schema validation.
   return createHash('sha256').update(JSON.stringify([
-    input.category, input.description, input.quantity, input.unit, input.allergens,
-    input.foodTags ?? [], input.storageHistory, input.preparedAt, input.useBy,
+    input.category, input.description, input.quantity, input.unit, input.allergens ?? ['UNKNOWN'],
+    input.foodTags ?? [], input.storageHistory ?? 'UNKNOWN', input.preparedAt, input.useBy,
     input.pickupPoint.lat, input.pickupPoint.lng, input.pickupAddress, input.photoId ?? null,
   ])).digest('hex');
 }
@@ -147,7 +147,7 @@ export async function updateDonation(principal: Principal, id: string, input: Do
     // Explicit field projection prevents status, ownership and quantity allocation mass assignment.
     await tx.donation.update({ where: { id }, data: {
       category: input.category, description: input.description, quantity: input.quantity, unit: input.unit,
-      allergens: input.allergens, food_tags: input.foodTags, storage_history: input.storageHistory, prepared_at: input.preparedAt ? new Date(input.preparedAt) : undefined,
+      food_tags: input.foodTags, prepared_at: input.preparedAt ? new Date(input.preparedAt) : undefined,
       use_by: input.useBy ? new Date(input.useBy) : undefined, pickup_address: input.pickupAddress, photo_id: input.photoId,
       version: { increment: 1 },
     } });

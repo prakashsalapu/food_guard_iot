@@ -11,10 +11,9 @@ import './food-display.css';
 
 export type FoodDisplayData = {
   description?: string; category?: string; quantity: string; unit: string;
-  foodTags?: readonly string[]; allergens?: readonly string[]; photoId?: string | null;
+  foodTags?: readonly string[]; photoId?: string | null;
   preparedAt?: string; useBy: string; status: string; pickupAddress?: string;
   distanceM?: number | null;
-  storageHistory?: string;
   availability?: string;
 };
 function useExpired(food: FoodDisplayData) {
@@ -34,7 +33,6 @@ function useExpired(food: FoodDisplayData) {
 }
 function FoodContent({ food, expired, details = false, href, children }: { food: FoodDisplayData; expired: boolean; details?: boolean; href?: string; children?: ReactNode }) {
   const [preview, setPreview] = useState(false);
-  const warnings = food.allergens?.filter(value => !['NONE', 'UNKNOWN'].includes(value)) ?? [];
   const title = food.description || 'Food donation';
   return <>
     {details && food.photoId ? <button type="button" className="food-display-image food-display-preview-trigger" aria-label="Preview full food image" onClick={() => setPreview(true)}><PrivatePhoto id={food.photoId} allowRetry={false} /><span className="food-display-preview-hint">View full image</span></button> : <div className="food-display-image">{food.photoId ? <PrivatePhoto id={food.photoId} /> : <span>No photo provided</span>}</div>}
@@ -50,7 +48,6 @@ function FoodContent({ food, expired, details = false, href, children }: { food:
         {food.pickupAddress && <><dt>Pickup</dt><dd>{food.pickupAddress}</dd></>}
       </dl>
       <div className="food-display-expiry"><ExpiryCountdown useBy={food.useBy} compact={!details} /></div>
-      {!!warnings.length && <p className="food-display-warning">Contains: {warnings.map(label).join(', ')}</p>}
       {details && <p className="food-display-safety">Food safety verification required before distribution.</p>}
       {details && children && <div className="food-display-actions">{children}</div>}
     </div>
@@ -60,7 +57,6 @@ export function FoodCard({ food, href, children }: { food: FoodDisplayData; href
   const expired = useExpired(food);
   const useByPassed = Date.parse(food.useBy) <= Date.now();
   const CategoryIcon = ({ PRODUCE: Apple, FRUITS: Apple, VEGETABLES: Apple, COOKED: Soup, PREPARED_MEALS: Soup, BAKERY: Cookie, BAKED_GOODS: Cookie, SNACKS: Cookie, GRAINS: Wheat, DAIRY: Milk, BEVERAGES: Coffee } as Record<string, typeof Apple>)[food.category ?? ''] ?? Package;
-  const warnings = food.allergens?.filter(value => !['NONE', 'UNKNOWN'].includes(value)) ?? [];
   const title = food.description || 'Food donation';
   return <Card className={`food-display food-donation-card ${expired ? 'food-display--expired' : ''}`}>
     <div className="food-display-image">{food.photoId ? <PrivatePhoto id={food.photoId} /> : <span>No photo provided</span>}</div>
@@ -78,7 +74,6 @@ export function FoodCard({ food, href, children }: { food: FoodDisplayData; href
         {food.pickupAddress && <div><MapPin aria-hidden="true" /><span><dt>Pickup</dt><dd className="food-card-pickup">{food.pickupAddress}</dd></span></div>}
       </dl>
       <div className={`food-display-expiry ${useByPassed ? 'food-card-expired-notice' : ''}`}>{useByPassed && <TriangleAlert size={16} aria-hidden="true" />}<ExpiryCountdown useBy={food.useBy} compact /></div>
-      {!!warnings.length && <p className="food-display-warning">Contains: {warnings.map(label).join(', ')}</p>}
     </div>
     <div className="food-display-actions">{children ?? (href && <Link className="fg-button fg-button--primary food-card-details-link" to={href}>View details <ArrowRight size={17} aria-hidden="true" /></Link>)}</div>
   </Card>;

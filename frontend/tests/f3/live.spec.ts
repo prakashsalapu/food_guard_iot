@@ -38,8 +38,6 @@ test('F3 live four-role workflow through device prerequisite', async ({ browser 
     await donor.getByLabel('Lot quantity').fill('4');
     await donor.getByLabel('Preparation time').fill(new Date(Date.now()-3600000).toISOString().slice(0,16));
     await donor.getByLabel('Declared use-by').fill(new Date(Date.now()+86400000).toISOString().slice(0,16));
-    await donor.getByLabel('Allergens', { exact: true }).fill('UNKNOWN');
-    await donor.getByLabel('Storage history').fill('Synthetic refrigerated storage');
     await donor.getByLabel('Pickup address').fill('F4 synthetic pickup');
     await donor.getByRole('button', { name: 'Use registered location' }).click();
     await donor.locator('input[type=file]').setInputFiles(fileURLToPath(new URL('../../src/auth/assets/community-donations.jpg', import.meta.url)));

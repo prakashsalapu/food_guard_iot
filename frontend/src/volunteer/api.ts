@@ -28,8 +28,6 @@ const base = z.object({
   status,
   version: z.number(),
   description: z.string().optional(),
-  allergens: z.array(z.string()).optional(),
-  storageHistory: z.string().optional(),
   foodTags: z.array(z.string()).optional(),
   preparedAt: z.string().optional(),
   photoId: z.uuid().nullish(),

@@ -8,8 +8,6 @@ const valid = {
   foodTags: ['Vegan'] as ('Vegan')[],
   preparedAt: '2026-11-28T06:00:01.123Z',
   useBy: '2026-11-28T15:00:00Z',
-  allergens: 'Milk, Wheat',
-  storageHistory: 'Refrigerated',
   pickupPoint: { lat: 0, lng: 0 },
   pickupAddress: 'North entrance',
 } as const;
@@ -18,7 +16,7 @@ describe('Donation form contract', () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-28T10:00:00Z')),
   );
   afterEach(() => vi.useRealTimers());
-  it('preserves quantity, split allergens, UTC timestamps and zero coordinates', () => {
+  it('preserves quantity, UTC timestamps and zero coordinates', () => {
     const fields = donationFormSchema.parse({
       ...valid,
       preparedAt: toLocalInput(valid.preparedAt),
@@ -26,7 +24,6 @@ describe('Donation form contract', () => {
     expect(toPayload(fields)).toMatchObject({
       ...valid,
       useBy: '2026-11-28T15:00:00.000Z',
-      allergens: ['Milk', 'Wheat'],
     });
   });
   it.each([
@@ -38,7 +35,6 @@ describe('Donation form contract', () => {
     { useBy: valid.preparedAt },
     { pickupPoint: { lat: 91, lng: 0 } },
     { pickupPoint: { lat: 0, lng: -181 } },
-    { allergens: 'Milk, ' },
     { category: 'INVALID' },
     { foodTags: ['Not a food tag'] },
     { useBy: '2026-11-30T10:00:00Z' },
