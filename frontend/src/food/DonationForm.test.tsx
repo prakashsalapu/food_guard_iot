@@ -9,6 +9,16 @@ import { accountClient, authApi, authTransport } from '../auth/api';
 import { toLocalInput } from './schema';
 vi.mock('../auth/LocationMap', () => ({ default: ({ onChange }: { onChange: (p: { lat: number; lng: number }) => void }) => <button type="button" onClick={() => onChange({ lat: 12, lng: 77 })}>Move pin</button> }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+it('accepts JPEG, PNG and WebP donation photos', () => {
+  vi.spyOn(authApi, 'profile').mockRejectedValue(new Error('No saved profile'));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><DonationEditor /></MemoryRouter></QueryClientProvider>);
+  const input = screen.getByLabelText('Food photo') as HTMLInputElement;
+  expect(input.accept).toBe('image/jpeg,image/png,image/webp');
+  for (const [name, type] of [['photo.jpg', 'image/jpeg'], ['photo.png', 'image/png'], ['photo.webp', 'image/webp']]) {
+    fireEvent.change(input, { target: { files: [new File(['fixture'], name, { type })] } });
+    expect(screen.getByText(name)).toBeTruthy();
+  }
+});
 it('prefills a requirement and retries fulfilment with the same submission key', async () => {
   vi.stubEnv('VITE_FOOD_REQUIREMENTS_ENABLED', 'true');
   const id = '10000000-0000-4000-8000-000000000001';

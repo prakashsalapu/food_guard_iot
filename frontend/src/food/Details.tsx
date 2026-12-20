@@ -1,4 +1,5 @@
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { ArrowLeft } from 'lucide-react';
 import { deliveryApi, keys as deliveryKeys } from '../volunteer/api';
 import { FoodDetails } from './FoodDisplay';
 import { useEffect, useState } from 'react';
@@ -263,7 +264,8 @@ export function DonationDetails({ role }: { role: Workspace }) {
   }
   return (
     <>
-      <Link to={back}>
+      <Link to={back} className={role === 'donor' ? 'delivery-back-link' : undefined}>
+        {role === 'donor' && <ArrowLeft size={16} aria-hidden="true" />}
         Back to {role === 'donor' ? 'my donations' : 'nearby food'}
       </Link>
       <FoodDetails food={{ ...lot, pickupAddress: showLocation ? lot.pickupAddress : undefined }}>

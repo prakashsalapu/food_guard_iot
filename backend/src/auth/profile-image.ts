@@ -7,8 +7,10 @@ import { env } from '../config/env.js';
 
 export async function prepareProfileImage(buffer: Buffer, mime: string) {
   if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) throw new AuthError(413, 'PAYLOAD_TOO_LARGE', 'Image must be at most 5 MiB.');
-  const formats: Record<string, string> = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' };
-  if (!formats[mime]) throw new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Choose a JPEG, PNG or WebP image.');
+  const formats: Record<string, string> = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+  if (!formats[mime]) throw new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Choose a JPEG, PNG, GIF or WebP image.');
+  if (mime === 'image/gif' && !['GIF87a', 'GIF89a'].includes(buffer.subarray(0, 6).toString('ascii')))
+    throw new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Image could not be decoded.');
   try {
     const image = sharp(buffer, { limitInputPixels: 25_000_000, failOn: 'warning' });
     const metadata = await image.metadata();

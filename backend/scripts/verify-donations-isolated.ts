@@ -369,7 +369,8 @@ async function verify() {
     return fetch(base + '/photos', { method: 'POST', headers: { Authorization: `Bearer ${a.token}` }, body: form });
   }
   assert.equal((await multipart([{ bytes: png, mime: 'image/png' }])).status, 503);
-  assert.equal((await multipart([{ bytes: png, mime: 'image/jpeg' }])).status, 415);
+  assert.equal((await multipart([{ bytes: png, mime: 'image/jpeg' }])).status, 503);
+  assert.equal((await multipart([{ bytes: Buffer.from('not an image'), mime: 'image/jpeg' }])).status, 415);
   assert.equal((await multipart([{ bytes: Buffer.from('<svg/>'), mime: 'image/svg+xml' }])).status, 415);
   assert.equal((await multipart([{ bytes: png, mime: 'image/png' }, { bytes: png, mime: 'image/png' }])).status, 400);
   assert.equal((await multipart([{ bytes: png, mime: 'image/png' }], true)).status, 400);

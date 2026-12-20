@@ -41,14 +41,14 @@ donationRouter.patch('/:id', writes, controller.update);
 donationRouter.post('/:id/cancel', writes, controller.cancel);
 const multipart = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 0, parts: 1 },
   fileFilter: (_req, file, callback) => {
-    if (!['image/jpeg', 'image/png'].includes(file.mimetype)) callback(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected JPEG or PNG.'));
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) callback(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected JPEG, PNG or WebP.'));
     else callback(null, true);
   } }).single('image');
 const upload: RequestHandler = (req, res, next) => {
   if (!req.is('multipart/form-data')) return next(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected multipart/form-data.'));
   multipart(req, res, (error: unknown) => {
     if (error instanceof multer.MulterError) return next(new AuthError(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400,
-      error.code === 'LIMIT_FILE_SIZE' ? 'PAYLOAD_TOO_LARGE' : 'VALIDATION_ERROR', 'Upload requires one JPEG or PNG image, at most 5 MiB.'));
+      error.code === 'LIMIT_FILE_SIZE' ? 'PAYLOAD_TOO_LARGE' : 'VALIDATION_ERROR', 'Upload requires one JPEG, PNG or WebP image, at most 5 MiB.'));
     if (error && !(error instanceof AuthError)) return next(new AuthError(400, 'VALIDATION_ERROR', 'Invalid multipart upload.'));
     next(error);
   });

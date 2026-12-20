@@ -141,9 +141,9 @@ function Editor({ initial, requirement }: { initial?: Food; requirement?: Requir
   function selectFile(selected?: File) {
     if (publication.current.input) return;
     if (!selected) return;
-    if (!['image/png', 'image/jpeg'].includes(selected.type) || !selected.size || selected.size > 5 * 1024 * 1024) {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(selected.type) || !selected.size || selected.size > 5 * 1024 * 1024) {
       if (fileInput.current) fileInput.current.value = '';
-      setImageError('Select one JPEG or PNG up to 5 MiB.');
+      setImageError('Select one JPEG, PNG or WebP up to 5 MiB.');
       return;
     }
     setFile(selected);
@@ -291,8 +291,8 @@ function Editor({ initial, requirement }: { initial?: Food; requirement?: Requir
                 <CloudUpload size={30} aria-hidden="true" />
                 <span>Drag &amp; drop your image here</span><span>or</span>
                 <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}>Browse Files</Button>
-                <small>JPEG or PNG &middot; up to 5 MiB</small>
-                <input type="file" aria-label="Food photo" accept="image/jpeg,image/png" ref={fileInput} className="food-upload-input" onChange={(event) => selectFile(event.target.files?.[0])} />
+                <small>JPEG, PNG or WebP &middot; up to 5 MiB</small>
+                <input type="file" aria-label="Food photo" accept="image/jpeg,image/png,image/webp" ref={fileInput} className="food-upload-input" onChange={(event) => selectFile(event.target.files?.[0])} />
               </div>
               {(file || (base?.photoId && !removed)) && <div className="food-upload-file">
                 {preview ? <img src={preview} alt="Selected food photo preview" /> : base?.photoId ? <PrivatePhoto id={base.photoId} /> : null}

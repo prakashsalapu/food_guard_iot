@@ -79,13 +79,18 @@ test('pagination rejects unsupported filters, bounds and malformed cursor data',
   const precise = { createdAt: '2026-11-28T12:00:00.123456Z', id: 'd65be29d-88d5-4b64-bbdd-3170abafc355' };
   assert.deepEqual(decodeCursor(Buffer.from(JSON.stringify(precise)).toString('base64url')), precise);
 });
-test('images reject MIME/signature mismatch, corrupt data and oversize and remove metadata', async () => {
+test('images use their validated contents, reject corrupt data and oversize, and remove metadata', async () => {
   const jpeg = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#ff0000' } }).jpeg().withExif({ IFD0: { Artist: 'Synthetic identifying metadata' } }).toBuffer();
   const clean = await inspectImage(jpeg, 'image/jpeg');
   assert.equal((await sharp(clean).metadata()).exif, undefined);
   const png = await sharp(jpeg).png().toBuffer();
   assert.ok((await inspectImage(png, 'image/png')).length);
-  await assert.rejects(inspectImage(jpeg, 'image/png'), { status: 415 });
+  assert.equal((await sharp(await inspectImage(jpeg, 'image/png')).metadata()).format, 'jpeg');
+  const webp = await sharp(jpeg).webp().toBuffer();
+  for (const mime of ['image/jpeg', 'image/png', 'image/webp']) {
+    assert.equal((await sharp(await inspectImage(webp, mime)).metadata()).format, 'png');
+  }
+  await assert.rejects(inspectImage(Buffer.from('RIFF0000WEBP'), 'image/webp'), { status: 415 });
   await assert.rejects(inspectImage(Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg'), { status: 415 });
   await assert.rejects(inspectImage(Buffer.from('<svg/>'), 'image/svg+xml'), { status: 415 });
   await assert.rejects(inspectImage(Buffer.alloc(MAX_IMAGE_BYTES + 1), 'image/png'), { status: 413 });

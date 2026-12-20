@@ -16,14 +16,16 @@ export async function inspectImage(buffer: Buffer, mime: string) {
   if (buffer.length > MAX_IMAGE_BYTES) throw new AuthError(413, 'PAYLOAD_TOO_LARGE', 'Image must not exceed 5 MiB.');
   const jpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   const png = buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-  if (!(mime === 'image/jpeg' && jpeg) && !(mime === 'image/png' && png))
-    throw new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected a matching JPEG or PNG image.');
+  const webp = buffer.subarray(0, 4).equals(Buffer.from('RIFF')) && buffer.subarray(8, 12).equals(Buffer.from('WEBP'));
+  const format = jpeg ? 'jpeg' : png ? 'png' : webp ? 'webp' : undefined;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime) || !format)
+    throw new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected a JPEG, PNG or WebP image.');
   try {
     const image = sharp(buffer, { limitInputPixels: 25_000_000, failOn: 'warning' });
     const metadata = await image.metadata();
-    if ((metadata.pages ?? 1) !== 1 || !['jpeg', 'png'].includes(metadata.format ?? '')) throw new Error('Invalid image');
+    if ((metadata.pages ?? 1) !== 1 || metadata.format !== format) throw new Error('Invalid image');
     // Re-encode to decode the complete input and strip EXIF/GPS and other metadata.
-    const output = await image.rotate().toFormat(mime === 'image/jpeg' ? 'jpeg' : 'png').toBuffer();
+    const output = await image.rotate().toFormat(format === 'jpeg' ? 'jpeg' : 'png').toBuffer();
     if (output.length > MAX_IMAGE_BYTES) throw new AuthError(413, 'PAYLOAD_TOO_LARGE', 'Processed image exceeds 5 MiB.');
     return output;
   } catch (error) {
@@ -90,7 +92,8 @@ export function photoService(provider: ImageProvider = cloudinaryProvider) {
     async upload(principal: Principal, buffer: Buffer, mime: string, key?: string) {
       const clean = await inspectImage(buffer, mime);
       const id = randomUUID();
-      const metadata = photoMetadata.parse({ id, key: `${env.CLOUDINARY_ASSET_FOLDER ?? 'foodguard/donations'}/${id}`, mime, size: clean.length });
+      const storedMime = clean[0] === 0xff ? 'image/jpeg' : 'image/png';
+      const metadata = photoMetadata.parse({ id, key: `${env.CLOUDINARY_ASSET_FOLDER ?? 'foodguard/donations'}/${id}`, mime: storedMime, size: clean.length });
       const lookup = key ? { actor_id: principal.id, route: '/photos', key } : undefined;
       const digest = createHash('sha256').update(mime).update(clean).digest('hex');
       // Do not hold identity locks across external I/O: a suspension during an

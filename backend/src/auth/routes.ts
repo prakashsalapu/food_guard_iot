@@ -217,7 +217,7 @@ meRouter.get('/', wrap(async (_req, res) => {
     operational: operationalEligibility(principal) } });
 }));
 meRouter.get('/profile', wrap(async (_req, res) => { res.json({ data: await getProfile(res.locals.principal!.id) }); }));
-const imageMultipart = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 0, parts: 1 }, fileFilter: (_req, file, done) => ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype) ? done(null, true) : done(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Choose a JPEG, PNG or WebP image.')) }).single('image');
+const imageMultipart = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 0, parts: 1 }, fileFilter: (_req, file, done) => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.mimetype) ? done(null, true) : done(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Choose a JPEG, PNG, GIF or WebP image.')) }).single('image');
 const imageUpload: RequestHandler = (req, res, next) => {
   if (!req.is('multipart/form-data')) return next(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected multipart/form-data.'));
   imageMultipart(req, res, error => { if (error instanceof multer.MulterError) return next(new AuthError(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400, 'VALIDATION_ERROR', 'Image upload exceeds the allowed limits.')); next(error); });
