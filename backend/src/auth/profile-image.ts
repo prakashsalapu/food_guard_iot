@@ -1,6 +1,6 @@
 ﻿import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { cloudinaryProvider, MAX_IMAGE_BYTES } from '../donations/photos.js';
+import { cloudinaryProvider, downloadImage, imageVersion, MAX_IMAGE_BYTES, type ImageWidth } from '../donations/photos.js';
 import { db } from './repository.js';
 import { AuthError } from './service.js';
 import { env } from '../config/env.js';
@@ -69,9 +69,14 @@ export async function removeProfileImage(userId: string) {
     if (profile.image_public_id) await tx.profileImageCleanup.upsert({ where: { asset_key: profile.image_public_id }, create: { asset_key: profile.image_public_id, owner_id: userId }, update: {} });
   });
 }
-export async function readProfileImage(userId: string) {
+export async function readProfileImageConditional(userId: string, width?: ImageWidth, previousVersion?: string) {
   const profile = await db().profile.findUnique({ where: { user_id: userId }, select: { image_public_id: true } });
   if (!profile?.image_public_id) throw new AuthError(404, 'NOT_FOUND', 'Profile image not found.');
-  try { return await cloudinaryProvider.download(profile.image_public_id, 'image/jpeg'); }
+  const version = imageVersion(profile.image_public_id, width);
+  if (previousVersion === version) return { buffer: Buffer.alloc(0), version, notModified: true };
+  try { return { buffer: (await downloadImage(cloudinaryProvider, profile.image_public_id, 'image/jpeg', width)).buffer, version, notModified: false }; }
   catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image unavailable.'); }
+}
+export async function readProfileImage(userId: string, width?: ImageWidth) {
+  return (await readProfileImageConditional(userId, width)).buffer;
 }

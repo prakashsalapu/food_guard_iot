@@ -101,7 +101,7 @@ export function NearbyDiscovery({ LotCard }: { LotCard: ComponentType<{ lot: Foo
         </form>
       </div>
     </div>}
-    {!started || results.isFetching ? <section className="nearby-intro" aria-live="polite">
+    {!started || (results.isFetching && !results.data) ? <section className="nearby-intro" aria-live="polite">
       <div className={`nearby-radar${results.isFetching ? ' is-searching' : ''}`} aria-hidden="true"><span /><span /><span /><div><MapPin size={39} strokeWidth={1.8} /></div></div>
       <h2>{results.isFetching ? 'Searching nearby' : 'Find food near you'}</h2><p>{results.isFetching ? 'Looking for available donations around your location.' : 'Discover available surplus food from donors around your location.'}</p>
       <Button type="button" className="nearby-discover-button" disabled={results.isFetching} onClick={() => { if (started) void results.refetch(); else setStarted(true); }}><Radar size={18} /> {results.isFetching ? 'Searching…' : 'Discover Nearby Food'}</Button>

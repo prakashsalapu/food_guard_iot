@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import {
@@ -9,8 +9,8 @@ import {
   Skeleton,
 } from '../components/ui/foundation';
 import { apiError } from '../auth/api';
-import { usableData } from '../lib/query-client';
-import { foodApi, localTime, refreshFood, type Page } from './api';
+import { useProtectedImage } from '../lib/protected-image';
+import { localTime, refreshFood, type Page } from './api';
 
 export function Failure({
   error,
@@ -101,29 +101,23 @@ export function ConnectionNotice({
   );
 }
 export function useBlobUrl(blob?: Blob) {
-  const [url, setUrl] = useState('');
+  const [current, setCurrent] = useState<{ blob: Blob; url: string }>();
   useEffect(() => {
     if (!blob) {
-      setUrl('');
+      setCurrent(undefined);
       return;
     }
     const next = URL.createObjectURL(blob);
-    setUrl(next);
+    setCurrent({ blob, url: next });
     return () => URL.revokeObjectURL(next);
   }, [blob]);
-  return url;
+  return current && current.blob === blob ? current.url : '';
 }
-export function PrivatePhoto({ id, allowRetry = true }: { id: string; allowRetry?: boolean }) {
-  const q = useQuery({
-    queryKey: ['private', 'food', 'photo', id],
-    queryFn: () => foodApi.photo(id),
-    gcTime: 0,
-  });
-  const data = usableData(q);
-  const url = useBlobUrl(data);
-  if (q.isError && !data) return <div className="food-photo-unavailable" role="status"><span>Food photo unavailable</span>{allowRetry && <button type="button" onClick={() => void q.refetch()}>Retry image</button>}</div>;
-  return url && data ? (
-    <><img className="food-photo" alt="Donor-provided food photo" src={url} />{q.isError && <span role="status">Photo refresh failed.</span>}</>
+export function PrivatePhoto({ id, allowRetry = true, enabled = true, width }: { id: string; allowRetry?: boolean; enabled?: boolean; width?: 160 | 256 | 640 | 960 }) {
+  const q = useProtectedImage('food', id, width, enabled);
+  if (q.isError && !q.imageUrl) return <div className="food-photo-unavailable" role="status"><span>Food photo unavailable</span>{allowRetry && <button type="button" onClick={() => void q.refetch()}>Retry image</button>}</div>;
+  return q.imageUrl ? (
+    <img className="food-photo" alt="Donor-provided food photo" src={q.imageUrl} decoding="async" />
   ) : (
     <Skeleton label="Loading donation photo" />
   );

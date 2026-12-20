@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
 import { accountClient, apiError } from './api';
 import { queryClient } from '../lib/query-client';
+import { invalidateProtectedImages } from '../lib/protected-image';
 import { ProfileAvatar } from './ProfileAvatar';
 import type { Profile } from './contracts';
 
@@ -35,7 +36,7 @@ export function ProfilePictureEditor({ profile }: { profile: Profile }) {
     return (await accountClient.post('/me/profile/image', form, { onUploadProgress: event => {
       if (event.total) setUploadProgress(Math.round(event.loaded * 100 / event.total));
     } })).data.data;
-  }, onSuccess: async updated => { queryClient.setQueryData(['private', 'profile'], updated); await queryClient.invalidateQueries({ queryKey: ['private', 'profile-image'] }); setSource(undefined); setMessage('Profile picture updated.'); }, onError: error => setMessage(apiError(error).message) });
+  }, onSuccess: async updated => { invalidateProtectedImages('profile'); queryClient.setQueryData(['private', 'profile'], updated); await queryClient.invalidateQueries({ queryKey: ['private', 'profile-image'] }); setSource(undefined); setMessage('Profile picture updated.'); }, onError: error => setMessage(apiError(error).message) });
   const hasError = !!message && message !== 'Profile picture updated.';
   return <section className="fg-picture-editor" aria-label="Profile picture" aria-busy={mutation.isPending}>
     <div className="fg-picture-row">

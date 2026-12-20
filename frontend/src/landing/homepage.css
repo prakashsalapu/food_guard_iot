@@ -3208,7 +3208,7 @@
 .home-step-visual { background: #f8f2df; }
 .home-workflow-orbit > div { background: #0c4d32; color: #dcf5b4; border-color: #e5e4d6; transform: none; animation: none; }
 .home-impact-art {
-  background: linear-gradient(0deg, rgba(9, 59, 41, .88), rgba(9, 59, 41, .48)), url('../auth/assets/community-donations.jpg') center / cover;
+  background: linear-gradient(0deg, rgba(9, 59, 41, .88), rgba(9, 59, 41, .48)), url('../auth/assets/community-donations.webp') center / cover;
   border-radius: 16px;
   overflow: hidden;
 }
@@ -3303,7 +3303,7 @@
 .home-footer { padding: 24px 0 0; background: #0d281c; color: #fff4d6; }
 .home-footer-artwork {
   height: clamp(80px, 8vw, 160px);
-  background: url('/foodguard/footerOverlayer.png') center top / auto 125% repeat-x;
+  background: url('/foodguard/footerOverlayer.webp') center top / auto 125% repeat-x;
   opacity: 0.25;
   pointer-events: none;
 }

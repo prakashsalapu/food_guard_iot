@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction, type RequestHandler } from 'express';
 import multer from 'multer';
-import { MAX_IMAGE_BYTES } from '../donations/photos.js';
-import { readProfileImage, removeProfileImage, replaceProfileImage } from './profile-image.js';
+import { imageWidth, MAX_IMAGE_BYTES } from '../donations/photos.js';
+import { readProfileImageConditional, removeProfileImage, replaceProfileImage } from './profile-image.js';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { ZodError, z } from 'zod';
 import { authenticate, requireOperational, requireRole } from './middleware.js';
@@ -222,7 +222,7 @@ const imageUpload: RequestHandler = (req, res, next) => {
   if (!req.is('multipart/form-data')) return next(new AuthError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected multipart/form-data.'));
   imageMultipart(req, res, error => { if (error instanceof multer.MulterError) return next(new AuthError(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400, 'VALIDATION_ERROR', 'Image upload exceeds the allowed limits.')); next(error); });
 };
-meRouter.get('/profile/image', wrap(async (_req, res) => { const image = await readProfileImage(res.locals.principal!.id); res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).send(image); }));
+meRouter.get('/profile/image', wrap(async (req, res) => { const image = await readProfileImageConditional(res.locals.principal!.id, imageWidth(req.query.width), req.get('If-None-Match')); res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'ETag': image.version, 'Access-Control-Expose-Headers': 'Retry-After, X-Request-Id, ETag' }); if (image.notModified) { res.status(304).end(); return; } res.send(image.buffer); }));
 meRouter.post('/profile/image', limiter, imageUpload, wrap(async (req, res) => { if (!req.file) throw new AuthError(400, 'VALIDATION_ERROR', 'Choose an image.'); await replaceProfileImage(res.locals.principal!.id, req.file.buffer, req.file.mimetype); res.json({ data: await getProfile(res.locals.principal!.id) }); }));
 meRouter.delete('/profile/image', limiter, wrap(async (_req, res) => { await removeProfileImage(res.locals.principal!.id); res.json({ data: await getProfile(res.locals.principal!.id) }); }));
 
@@ -267,7 +267,7 @@ meRouter.delete('/sessions/:id', wrap(async (req, res) => {
 }));
 adminRouter.use(authenticate, requireOperational, requireRole('ADMIN'));
 adminRouter.use(adminReadRouter);
-adminRouter.get('/users/:id/profile-image', wrap(async (req, res) => { const image = await readProfileImage(z.uuid().parse(req.params.id)); res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).send(image); }));
+adminRouter.get('/users/:id/profile-image', wrap(async (req, res) => { const image = await readProfileImageConditional(z.uuid().parse(req.params.id), imageWidth(req.query.width), req.get('If-None-Match')); res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'ETag': image.version, 'Access-Control-Expose-Headers': 'Retry-After, X-Request-Id, ETag' }); if (image.notModified) { res.status(304).end(); return; } res.send(image.buffer); }));
 adminRouter.get('/users', wrap(async (req, res) => {
   const query = z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: z.string().optional(), search: z.string().trim().max(160).optional(), role: z.enum(['ADMIN','DONOR','ORPHANAGE','VOLUNTEER']).optional(), approval: z.enum(['PENDING','APPROVED','SUSPENDED']).optional() }).parse(req.query);
   let cursor: { createdAt: Date; id: string } | undefined;

@@ -37,6 +37,15 @@ export interface ImageProvider {
   upload(key: string, buffer: Buffer): Promise<void>;
   destroy(key: string): Promise<void>;
   download(key: string, mime: string): Promise<Buffer>;
+  downloadVariant?(key: string, mime: string, width: ImageWidth): Promise<{ buffer: Buffer; mime: string }>;
+}
+export const imageWidths = [160, 256, 640, 960] as const;
+export type ImageWidth = typeof imageWidths[number];
+export function imageWidth(value: unknown): ImageWidth | undefined {
+  return typeof value === 'string' && imageWidths.some(width => String(width) === value) ? Number(value) as ImageWidth : undefined;
+}
+export function imageVersion(key: string, width?: ImageWidth) {
+  return `W/"${createHash('sha256').update(JSON.stringify([key, width ?? 'original'])).digest('base64url')}"`;
 }
 function configured() {
   if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET)
@@ -82,7 +91,47 @@ export const cloudinaryProvider: ImageProvider = {
     if (!bytes) throw new Error('Invalid provider image');
     return Buffer.concat(chunks, bytes);
   },
+  async downloadVariant(key, mime, width) {
+    configured();
+    // The signed URL stays server-side; the browser only receives the authorized bytes.
+    const url = cloudinary.url(key, { type: 'authenticated', resource_type: 'image', secure: true, sign_url: true,
+      crop: 'limit', width, quality: 'auto', fetch_format: 'auto' });
+    const response = await fetch(url, { signal: AbortSignal.timeout(1200), redirect: 'error', headers: { Accept: mime } });
+    if (!response.ok || !response.body) throw new Error('Image unavailable');
+    const contentType = response.headers.get('content-type')?.split(';', 1)[0].trim();
+    if (contentType !== mime) throw new Error('Invalid provider image');
+    const reader = response.body.getReader(); const chunks: Buffer[] = []; let bytes = 0;
+    try {
+      for (;;) {
+        const part = await reader.read(); if (part.done) break;
+        bytes += part.value.byteLength;
+        if (bytes > MAX_IMAGE_BYTES) { await reader.cancel(); throw new Error('Invalid provider image'); }
+        chunks.push(Buffer.from(part.value));
+      }
+    } finally { reader.releaseLock(); }
+    if (!bytes) throw new Error('Invalid provider image');
+    return { buffer: Buffer.concat(chunks, bytes), mime: contentType };
+  },
 };
+const derivativeFailures = new Map<string, number>();
+export async function downloadImage(provider: ImageProvider, key: string, mime: string, width?: ImageWidth) {
+  const failureKey = JSON.stringify([key, width]);
+  const blocked = provider === cloudinaryProvider && (derivativeFailures.get(failureKey) ?? 0) > Date.now();
+  if (width && provider.downloadVariant && !blocked) {
+    try {
+      const result = await provider.downloadVariant(key, mime, width);
+      if (provider === cloudinaryProvider) derivativeFailures.delete(failureKey);
+      return result;
+    } catch {
+      if (provider === cloudinaryProvider) {
+        derivativeFailures.delete(failureKey);
+        derivativeFailures.set(failureKey, Date.now() + 60000);
+        if (derivativeFailures.size > 512) derivativeFailures.delete(derivativeFailures.keys().next().value!);
+      }
+    }
+  }
+  return { buffer: await provider.download(key, mime), mime };
+}
 const photoMetadata = z.strictObject({ id: z.uuid(), key: z.string().regex(/^foodguard\/(?:donations|development\/e2e)\/[0-9a-f-]{36}$/),
   mime: z.enum(['image/jpeg', 'image/png']), size: z.number().int().positive().max(MAX_IMAGE_BYTES) });
 
@@ -144,7 +193,7 @@ export function photoService(provider: ImageProvider = cloudinaryProvider) {
         await tx.photo.delete({ where: { id } });
       });
     },
-    async read(principal: Principal, id: string) {
+    async read(principal: Principal, id: string, width?: ImageWidth, previousVersion?: string) {
       const photo = await transaction(async (tx) => {
         if (principal.role === 'DONOR') await eligibleDonor(tx, principal);
         const found = await tx.photo.findUnique({ where: { id }, include: { donations: { select: { id: true } } } });
@@ -175,7 +224,9 @@ export function photoService(provider: ImageProvider = cloudinaryProvider) {
         }
         return found;
       });
-      try { return { buffer: await provider.download(photo.private_asset_key, photo.verified_type), mime: photo.verified_type }; }
+      const version = imageVersion(photo.private_asset_key, width);
+      if (previousVersion === version) return { buffer: Buffer.alloc(0), mime: photo.verified_type, version, notModified: true };
+      try { return { ...await downloadImage(provider, photo.private_asset_key, photo.verified_type, width), version, notModified: false }; }
       catch (error) {
         if (error instanceof AuthError) throw error;
         throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image is unavailable.');

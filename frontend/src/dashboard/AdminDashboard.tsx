@@ -17,7 +17,7 @@ function RecentFoodTable({ items, kind }: { items: RecentFood[]; kind: 'donation
   return <table className="fg-admin-recent-table">
     <thead><tr><th scope="col">Food</th><th scope="col">Quantity</th><th scope="col">Status</th><th scope="col"><span className="fg-admin-sr-only">Details</span></th></tr></thead>
     <tbody>{items.slice(0, 5).map(item => <tr key={item.id}>
-      <td data-label="Food"><div className="fg-admin-food-identity"><div className="fg-admin-food-thumb">{item.photoId ? <PrivatePhoto id={item.photoId} allowRetry={false} /> : <Box size={20} aria-label="No photo provided" />}</div><div className="fg-admin-food-name"><strong>{item.description || 'Food donation'}</strong><small>{label(item.category)}</small></div></div></td>
+      <td data-label="Food"><div className="fg-admin-food-identity"><div className="fg-admin-food-thumb">{item.photoId ? <PrivatePhoto id={item.photoId} width={160} allowRetry={false} /> : <Box size={20} aria-label="No photo provided" />}</div><div className="fg-admin-food-name"><strong>{item.description || 'Food donation'}</strong><small>{label(item.category)}</small></div></div></td>
       <td data-label="Quantity">{amount(item.quantity, item.unit)}</td>
       <td data-label="Status"><StatusBadge status={item.status} /></td>
       <td><Link className="fg-admin-details-link" to={`/admin/${kind}/${item.id}`}>View details <ArrowUpRight size={14} aria-hidden="true" /></Link></td>

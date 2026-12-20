@@ -1,5 +1,5 @@
 import { StatusBadge } from '../components/ui/StatusBadge';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '../components/ui/feedback';
 import { Link } from 'react-router-dom';
 import { Badge, Card } from '../components/ui/foundation';
@@ -35,7 +35,7 @@ function FoodContent({ food, expired, details = false, href, children }: { food:
   const [preview, setPreview] = useState(false);
   const title = food.description || 'Food donation';
   return <>
-    {details && food.photoId ? <button type="button" className="food-display-image food-display-preview-trigger" aria-label="Preview full food image" onClick={() => setPreview(true)}><PrivatePhoto id={food.photoId} allowRetry={false} /><span className="food-display-preview-hint">View full image</span></button> : <div className="food-display-image">{food.photoId ? <PrivatePhoto id={food.photoId} /> : <span>No photo provided</span>}</div>}
+    {details && food.photoId ? <button type="button" className="food-display-image food-display-preview-trigger" aria-label="Preview full food image" onClick={() => setPreview(true)}><PrivatePhoto id={food.photoId} width={960} allowRetry={false} /><span className="food-display-preview-hint">View full image</span></button> : <div className="food-display-image">{food.photoId ? <PrivatePhoto id={food.photoId} width={960} /> : <span>No photo provided</span>}</div>}
     {details && preview && food.photoId && <Dialog open title="Food image" onClose={() => setPreview(false)}><div className={`food-display-full-image ${expired ? 'food-display--expired' : ''}`}><PrivatePhoto id={food.photoId} /></div></Dialog>}
     <div className="food-display-body">
       <div className="food-display-category"><span>{food.category ? label(food.category) : 'Food donation'}</span>{food.availability ? <Badge>{label(food.availability)}</Badge> : <StatusBadge status={food.status} />}</div>
@@ -55,11 +55,35 @@ function FoodContent({ food, expired, details = false, href, children }: { food:
 }
 export function FoodCard({ food, href, children }: { food: FoodDisplayData; href?: string; children?: ReactNode }) {
   const expired = useExpired(food);
+  const imageContainer = useRef<HTMLDivElement>(null);
+  const [imageVisible, setImageVisible] = useState(() => typeof IntersectionObserver === 'undefined');
+  const [imageWidth, setImageWidth] = useState<640 | 960>(() => typeof window !== 'undefined' && window.devicePixelRatio > 1.5 ? 960 : 640);
+  useLayoutEffect(() => {
+    const target = imageContainer.current;
+    if (!food.photoId || imageVisible || !target) return;
+    const rect = target.getBoundingClientRect();
+    if (rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth) {
+      setImageWidth(rect.width * (window.devicePixelRatio || 1) > 640 ? 960 : 640);
+      setImageVisible(true);
+    }
+  }, [food.photoId, imageVisible]);
+  useEffect(() => {
+    const target = imageContainer.current;
+    if (!food.photoId || imageVisible || !target) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setImageWidth(target.getBoundingClientRect().width * (window.devicePixelRatio || 1) > 640 ? 960 : 640);
+        setImageVisible(true); observer.disconnect();
+      }
+    }, { rootMargin: '300px' });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [food.photoId, imageVisible]);
   const useByPassed = Date.parse(food.useBy) <= Date.now();
   const CategoryIcon = ({ PRODUCE: Apple, FRUITS: Apple, VEGETABLES: Apple, COOKED: Soup, PREPARED_MEALS: Soup, BAKERY: Cookie, BAKED_GOODS: Cookie, SNACKS: Cookie, GRAINS: Wheat, DAIRY: Milk, BEVERAGES: Coffee } as Record<string, typeof Apple>)[food.category ?? ''] ?? Package;
   const title = food.description || 'Food donation';
   return <Card className={`food-display food-donation-card ${expired ? 'food-display--expired' : ''}`}>
-    <div className="food-display-image">{food.photoId ? <PrivatePhoto id={food.photoId} /> : <span>No photo provided</span>}</div>
+    <div className="food-display-image" ref={imageContainer}>{food.photoId ? <PrivatePhoto id={food.photoId} width={imageWidth} enabled={imageVisible} /> : <span>No photo provided</span>}</div>
     <div className="food-display-body">
       <div className="food-card-header">
         <span className="food-card-category"><Tag size={14} aria-hidden="true" />{food.category ? label(food.category) : 'Food donation'}</span>

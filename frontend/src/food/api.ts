@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { accountClient } from '../auth/api';
 import { pointSchema } from '../auth/contracts';
 import { queryClient } from '../lib/query-client';
+import { invalidateProtectedImages } from '../lib/protected-image';
 
 export const selectableCategories = ['COOKED', 'BAKERY', 'PRODUCE', 'VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'PREPARED_MEALS', 'BAKED_GOODS', 'CANNED_FOODS', 'BEVERAGES', 'SNACKS', 'OTHER'] as const;
 export const categories = selectableCategories;
@@ -206,10 +207,10 @@ export const foodApi = {
     });
     return z.object({ id: z.uuid() }).parse(result.data.data).id;
   },
-  photo: async (id: string) =>
-    (await accountClient.get<Blob>('/photos/' + id, { responseType: 'blob' }))
+  photo: async (id: string, width?: 160 | 256 | 640 | 960) =>
+    (await accountClient.get<Blob>('/photos/' + id, { responseType: 'blob', params: width ? { width } : undefined }))
       .data,
-  removePhoto: (id: string) => accountClient.delete('/photos/' + id),
+  removePhoto: async (id: string) => { const result = await accountClient.delete('/photos/' + id); invalidateProtectedImages('food', id); return result; },
 };
 export const label = (value: string) =>
   foodTypeLabels[value] ?? value

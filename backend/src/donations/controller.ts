@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AuthError } from '../auth/service.js';
 import { createSchema, updateSchema, cancelSchema, listSchema } from './schemas.js';
 import * as donations from './service.js';
-import { photoService } from './photos.js';
+import { imageWidth, photoService } from './photos.js';
 import { keySchema } from '../allocation/schemas.js';
 
 const id = (req: Request) => z.uuid().parse(req.params.id);
@@ -42,6 +42,8 @@ export const deletePhoto = async (req: Request, res: Response) => {
   await photos.remove(res.locals.principal!, id(req)); res.status(204).end();
 };
 export const readPhoto = async (req: Request, res: Response) => {
-  const result = await photos.read(res.locals.principal!, id(req));
-  res.set({ 'Content-Type': result.mime, 'Cache-Control': 'private, no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' }).send(result.buffer);
+  const result = await photos.read(res.locals.principal!, id(req), imageWidth(req.query.width), req.get('If-None-Match'));
+  res.set({ 'Content-Type': result.mime, 'Cache-Control': 'private, no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', 'ETag': result.version, 'Access-Control-Expose-Headers': 'Retry-After, X-Request-Id, ETag' });
+  if (result.notModified) { res.status(304).end(); return; }
+  res.send(result.buffer);
 };

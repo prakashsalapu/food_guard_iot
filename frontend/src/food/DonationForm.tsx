@@ -291,7 +291,7 @@ function Editor({ initial, requirement }: { initial?: Food; requirement?: Requir
                 <input type="file" aria-label="Food photo" accept="image/jpeg,image/png,image/webp" ref={fileInput} className="food-upload-input" onChange={(event) => selectFile(event.target.files?.[0])} />
               </div>
               {(file || (base?.photoId && !removed)) && <div className="food-upload-file">
-                {preview ? <img src={preview} alt="Selected food photo preview" /> : base?.photoId ? <PrivatePhoto id={base.photoId} /> : null}
+                {preview ? <img src={preview} alt="Selected food photo preview" /> : base?.photoId ? <PrivatePhoto id={base.photoId} width={160} /> : null}
                 <div className="food-upload-info"><strong>{file?.name ?? 'Current photo'}</strong>{file && <small>{(file.size / 1024).toFixed(1)} KB</small>}
                   {progress !== undefined && uploadState !== 'idle' && <><progress value={progress} max={100} aria-label="Photo upload progress" /><small>{progress}% {uploadState === 'success' ? 'Uploaded' : uploadState === 'error' ? 'Upload failed' : progress === 100 ? 'Processing' : 'Uploading'}</small></>}
                   {uploadState === 'error' && <button type="submit" className="food-upload-retry">Retry upload</button>}
