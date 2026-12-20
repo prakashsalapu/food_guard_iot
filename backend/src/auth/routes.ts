@@ -169,6 +169,9 @@ authRouter.post('/refresh', async (req, res, next) => {
     res.locals.refreshContext = { token, familyId: session.family_id };
     next();
   } catch (error) {
+    // Dependency failures are not invalid credentials and must not exhaust
+    // the client's invalid-refresh budget or be masked by a later 429.
+    if (!(error instanceof AuthError) || ![401, 403].includes(error.status)) return next(error);
     await invalidRefreshLimiter(req, res, limitError => next(limitError || error));
   }
 }, refreshLimiter, wrap(async (_req, res) => {

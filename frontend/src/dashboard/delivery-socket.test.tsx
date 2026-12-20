@@ -6,11 +6,12 @@ import { resolve } from 'node:path';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Notifications } from './Notifications';
+import { SessionMonitor } from '../auth/SessionMonitor';
 import { DeliverySummaryList } from '../deliveries/DeliverySummary';
 import { useAuth } from '../auth/store';
 import { keys, type Job } from '../volunteer/api';
 const connection = vi.hoisted(() => ({ defaults: { baseURL: 'http://127.0.0.1' } }));
-vi.mock('../auth/api', () => ({ accountClient: { defaults: connection.defaults, get: async () => ({ data: { data: { items: [], unread: 0 } } }) }, apiError: () => ({ message: 'Unavailable' }), refreshSession: vi.fn() }));
+vi.mock('../auth/api', () => ({ accountClient: { defaults: connection.defaults, get: async () => ({ data: { data: { items: [], unread: 0 } } }) }, apiError: () => ({ message: 'Unavailable' }), refreshSession: vi.fn(), sessionReplaced: vi.fn() }));
 vi.mock('../pwa/push', () => ({ pushConfigured: false, enablePush: vi.fn(), listenPush: vi.fn() }));
 vi.mock('../deliveries/roadRoute', async importOriginal => ({ ...await importOriginal<object>(), useRoadRoute: () => ({ data: undefined }) }));
 const backendRequire = createRequire(resolve('../backend/package.json'));
@@ -35,7 +36,7 @@ it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)('%s summary updates over a
   }
   try {
     useAuth.setState({ user: { id: 'test-participant', role, approval: 'APPROVED', verified: true }, accessToken: 'test-token' });
-    render(<QueryClientProvider client={client}><MemoryRouter><Notifications /><Tracking /></MemoryRouter></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><MemoryRouter><SessionMonitor><Notifications /><Tracking /></SessionMonitor></MemoryRouter></QueryClientProvider>);
     await connected;
     await screen.findByText('Socket delivery');
     status = 'IN_TRANSIT';

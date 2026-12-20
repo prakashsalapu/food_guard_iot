@@ -61,13 +61,12 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
       <h1 id="session-ended-title">Session ended</h1>
       <p>Your account was signed in on another device.<br />For your security, this session has been ended.</p>
       <Link className="session-ended-action" to={pathname === '/admin/login' ? '/admin/login' : '/login'} onClick={() => useAuth.setState({ error: null })}>Sign in again</Link>
-      <p className="session-ended-footer">One account. One secure session.</p>
     </section>
   </main>;
   // Older installations can retain their original start_url of "/".
   if (standalone && pathname === '/') return <AppEntry />;
   if (standalone && authPage && !initialized && !recovery) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
-  return <><SessionMonitor />{children}</>;
+  return <SessionMonitor>{children}</SessionMonitor>;
 }
 export function RequireAuth() {
   const { user, initialized, error, reconnecting } = useAuth();
@@ -105,10 +104,6 @@ export function AccountLayout() {
     refetchOnWindowFocus: true,
     refetchInterval: 60000,
   });
-  if (recoveryError) return <StartupScreen error={loading ? null : recoveryError} message="Restoring your session..." retry={() => {
-    useAuth.setState({ loading: true });
-    void refreshSession(true).catch(() => {}).finally(() => useAuth.setState({ loading: false }));
-  }} />;
   if (current.isPending)
     return (
       <StartupScreen message="Checking account access..." />
@@ -118,7 +113,14 @@ export function AccountLayout() {
       <StartupScreen error={apiError(current.error).message} retry={() => void current.refetch()} />
     );
   if (!user) return <Navigate to="/login" replace />;
-  return <DashboardShell user={user} />;
+  return <DashboardShell user={user} recovery={recoveryError ? {
+    message: recoveryError,
+    loading,
+    retry: () => {
+      useAuth.setState({ loading: true });
+      void refreshSession(true).catch(() => {}).finally(() => useAuth.setState({ loading: false }));
+    },
+  } : undefined} />;
 }
 export function AccountStatusPage() {
   const user = useAuth((state) => state.user);

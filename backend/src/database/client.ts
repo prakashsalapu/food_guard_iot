@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 
 let client: PrismaClient | undefined;
 let pool: Pool | undefined;
+let readinessQuery: Promise<boolean> | undefined;
 export const databasePoolStats = () => ({ total: pool?.totalCount ?? 0, idle: pool?.idleCount ?? 0, waiting: pool?.waitingCount ?? 0 });
 
 export function getPrisma(): PrismaClient {
@@ -34,10 +35,15 @@ export function getPrisma(): PrismaClient {
 
 export async function databaseReady(): Promise<boolean> {
   if (!env.DATABASE_URL) return false;
-  try {
-    await getPrisma().$queryRaw`SELECT 1`;
-    return true;
-  } catch { return false; }
+  // Concurrent probes share one query. Retain it until it settles even if a
+  // probe times out, so repeated probes cannot pile up behind a stalled pool.
+  if (!readinessQuery) {
+    readinessQuery = Promise.resolve().then(async () => { await getPrisma().$queryRaw`SELECT 1`; return true; }).catch(() => false)
+      .finally(() => { readinessQuery = undefined; });
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { return await Promise.race([readinessQuery, new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), 4000); })]); }
+  finally { clearTimeout(timer); }
 }
 
 export async function disconnectDatabase(): Promise<void> {

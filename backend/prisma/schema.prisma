@@ -61,6 +61,15 @@ enum RequestStatus {
   CANCELLED
 }
 
+enum RequirementStatus {
+  PENDING
+  ACCEPTED
+  IN_PROGRESS
+  FULFILLED
+  CANCELLED
+  EXPIRED
+}
+
 enum DeliveryStatus {
   AWAITING_CLAIM
   ASSIGNED
@@ -113,6 +122,8 @@ model User {
   photos           Photo[]
   donations        Donation[]
   requests         FoodRequest[]
+  requirements     FoodRequirement[] @relation("RequirementOwner")
+  accepted_requirements FoodRequirement[] @relation("RequirementDonor")
   received         Delivery[]         @relation("Recipient")
   volunteered      Delivery[]         @relation("Volunteer")
   acknowledged     Alert[]            @relation("AcknowledgedBy")
@@ -299,15 +310,44 @@ model FoodRequest {
   donation     Donation      @relation(fields: [donation_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   orphanage    User          @relation(fields: [orphanage_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   delivery     Delivery?
+  requirement  FoodRequirement?
 
   @@unique([id, donation_id, orphanage_id])
+  @@unique([id, orphanage_id])
   @@index([orphanage_id])
   @@index([donation_id])
   @@map("food_requests")
 }
 
+model FoodRequirement {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orphanage_id   String            @db.Uuid
+  donor_id       String?           @db.Uuid
+  category       Category
+  quantity       Decimal           @db.Decimal(12, 3)
+  unit           Unit
+  description    String
+  location       Unsupported("geography(Point,4326)")
+  address        String
+  required_by    DateTime          @db.Timestamptz(6)
+  status         RequirementStatus @default(PENDING)
+  reservation_id String?           @unique @db.Uuid
+  created_at     DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
+  orphanage      User              @relation("RequirementOwner", fields: [orphanage_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  donor          User?             @relation("RequirementDonor", fields: [donor_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reservation    FoodRequest?      @relation(fields: [reservation_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orphanage_id, created_at])
+  @@index([status, required_by])
+  @@index([location], type: Gist, map: "food_requirements_location_gist")
+  @@map("food_requirements")
+}
+
 model Delivery {
   id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  destination_point Unsupported("geography(Point,4326)")?
+  destination_address Unsupported("text")?
   request_id   String             @unique @db.Uuid
   donation_id  String             @db.Uuid
   orphanage_id String             @db.Uuid

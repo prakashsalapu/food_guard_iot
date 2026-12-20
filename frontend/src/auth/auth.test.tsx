@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Suspense } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import {
@@ -15,10 +17,23 @@ import {
 import { acceptSession, clearSession, useAuth } from './store';
 import { homePath, registrationSchema } from './contracts';
 import type { Role, SessionResult, User } from './contracts';
-import { AppEntry, RequireAuth, RequireRole, SessionBoundary } from './routes';
+import { AccountLayout, AppEntry, RequireAuth, RequireRole, SessionBoundary } from './routes';
 import { AccountSelectionPage, LoginPage } from './public-pages';
 import { queryClient } from '../lib/query-client';
 import { AppErrorBoundary, StartupScreen } from './StartupScreen';
+import { apiRoot } from '../lib/api';
+
+vi.mock('socket.io-client', () => ({ io: () => ({ on: vi.fn(), off: vi.fn(), onAny: vi.fn(), offAny: vi.fn(), disconnect: vi.fn(), connect: vi.fn(), connected: false }) }));
+
+it.each([
+  ['http://localhost:5001', 'http://localhost:5001/api'],
+  ['http://localhost:5001/', 'http://localhost:5001/api'],
+  ['http://localhost:5001/api/', 'http://localhost:5001/api'],
+  ['http://localhost:5001/api/v1', 'http://localhost:5001/api'],
+  ['/custom/api', '/custom/api'],
+])('normalizes API root %s', (input, expected) => {
+  expect(apiRoot(input)).toBe(expected);
+});
 
 const user: User = {
   id: 'a0000000-0000-4000-8000-000000000001',
@@ -88,6 +103,21 @@ it.each(['donor', 'orphanage', 'volunteer', 'admin'])('redirects a replaced %s s
   expect(screen.getByText(role === 'admin' ? '/admin/login' : '/login')).toBeTruthy();
   expect(queryClient.getQueryData(['private', 'sensitive'])).toBeUndefined();
   expect(useAuth.getState().accessToken).toBeNull();
+});
+
+it('keeps the dashboard available during temporary session recovery failure', async () => {
+  acceptSession(session);
+  useAuth.setState({ recoveryError: 'Session recovery is unavailable.' });
+  const profile = { displayName: 'Test User', adultContact: '123', address: null, servicePoint: { lat: 0, lng: 0 }, available: true };
+  vi.spyOn(authApi, 'profile').mockResolvedValue(profile);
+  vi.spyOn(accountClient, 'get').mockResolvedValue({ data: { data: { items: [], unread: 0, nextCursor: null } } });
+  queryClient.setQueryData(['private', 'profile'], profile);
+  render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/donor/dashboard']}><Suspense fallback={<p>Loading</p>}><Routes>
+    <Route element={<AccountLayout />}><Route path="/donor/dashboard" element={<p>Private dashboard</p>} /></Route>
+  </Routes></Suspense></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText('Private dashboard')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('Session recovery is unavailable.');
+  expect(screen.getByRole('button', { name: 'Retry session' })).toBeTruthy();
 });
 
 it('lets a participant restart email verification after a duplicate registration is rejected', async () => {

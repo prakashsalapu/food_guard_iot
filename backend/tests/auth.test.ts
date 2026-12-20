@@ -10,11 +10,15 @@ const { signAccess, verifyAccess, csrfFor, digest, approvedOrigin } = await impo
 const { registerSchema, signupCompletionSchema, password } = await import('../src/auth/schemas.js');
 const { requireOwner } = await import('../src/auth/middleware.js');
 const { getPrisma, disconnectDatabase } = await import('../src/database/client.js');
+const { AuthError } = await import('../src/auth/service.js');
 
 test('database outages return 503 without misclassifying a valid bearer as expired', async () => {
   const session = env.DATABASE_URL ? getPrisma().session : null;
   const lookup = session?.findUnique;
-  if (session) session.findUnique = () => { throw new Error('Database unavailable'); };
+  const originalLog = console.error;
+  const logged: unknown[][] = [];
+  console.error = (...args: unknown[]) => { logged.push(args); };
+  if (session) session.findUnique = () => { throw Object.assign(new Error('sensitive connection details'), { code: 'P2010', meta: { driverAdapterError: { cause: { originalCode: 'XX000', originalMessage: 'sensitive connection details' } } } }); };
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
@@ -25,11 +29,52 @@ test('database outages return 503 without misclassifying a valid bearer as expir
     });
     assert.equal(response.status, 503);
     assert.equal((await response.json()).code, 'TEMPORARILY_UNAVAILABLE');
+    if (session) {
+      assert.equal(logged.length, 1);
+      const detail = JSON.parse(String(logged[0][0])) as { prismaCode?: string; sqlState?: string };
+      assert.equal(detail.prismaCode, 'P2010');
+      assert.equal(detail.sqlState, 'XX000');
+      assert.equal(JSON.stringify(logged).includes('sensitive connection details'), false);
+    }
   } finally {
+    console.error = originalLog;
     if (session && lookup) session.findUnique = lookup;
     await new Promise<void>(resolve => server.close(() => resolve()));
     await disconnectDatabase();
   }
+});
+
+test('a failed session activity update does not block an authenticated request', async () => {
+  const db = getPrisma();
+  const lookup = db.session.findUnique, update = db.session.updateMany, originalLog = console.error;
+  const id = 'a0000000-0000-4000-8000-000000000001', sessionId = 'a0000000-0000-4000-8000-000000000002';
+  let writes = 0;
+  db.session.findUnique = (async () => ({ user_id: id, family_id: 'family', revoked_at: null, consumed_at: null, expires_at: new Date(Date.now() + 60000), last_seen_at: null, user: { email: 'user@example.com', role: 'DONOR', approval: 'APPROVED', verified_at: new Date(), policy_accepted_at: new Date() } })) as unknown as typeof lookup;
+  db.session.updateMany = (async () => { writes++; throw new Error('sensitive details'); }) as unknown as typeof update;
+  console.error = () => {};
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const address = server.address(); assert.ok(address && typeof address !== 'string');
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/me`, { headers: { Authorization: `Bearer ${signAccess(id, sessionId)}` } });
+    assert.equal(response.status, 200);
+    assert.equal(writes, 1);
+  } finally {
+    db.session.findUnique = lookup; db.session.updateMany = update; console.error = originalLog;
+    await new Promise<void>(resolve => server.close(() => resolve())); await disconnectDatabase();
+  }
+});
+
+test('refresh dependency failures do not consume the invalid-credential rate limit', async () => {
+  const db = getPrisma(); const lookup = db.session.findUnique;
+  db.session.findUnique = (async () => { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Unavailable'); }) as unknown as typeof lookup;
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const address = server.address(); assert.ok(address && typeof address !== 'string');
+  try {
+    for (let i = 0; i < 21; i++) {
+      const response: Response = await fetch(`http://127.0.0.1:${address.port}/api/v1/auth/refresh`, { method: 'POST', headers: { Origin: env.FRONTEND_ORIGIN, Cookie: `fg_refresh=${'a'.repeat(43)}` } });
+      assert.equal(response.status, 503);
+    }
+  } finally { db.session.findUnique = lookup; await new Promise<void>(resolve => server.close(() => resolve())); await disconnectDatabase(); }
 });
 
 test('public registration excludes admin and rejects mass assignment', () => {

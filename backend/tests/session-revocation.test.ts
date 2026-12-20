@@ -7,6 +7,25 @@ const { app } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
 const { signAccess, csrfFor, digest } = await import('../src/auth/security.js');
 const { getPrisma, disconnectDatabase } = await import('../src/database/client.js');
+const { issueSession } = await import('../src/auth/service.js');
+const { verifyAccess } = await import('../src/auth/security.js');
+import type { Tx } from '../src/auth/repository.js';
+
+test('new sign-ins create independent sessions without revoking earlier devices', async () => {
+  const user = { id: randomUUID(), email: 'user@example.com', role: 'DONOR', approval: 'APPROVED', verified_at: new Date(), policy_accepted_at: new Date(), password_hash: null };
+  const created: string[] = [];
+  const tx = {
+    $queryRaw: async () => [],
+    user: { findUnique: async () => user },
+    session: { create: async () => { const id = randomUUID(); created.push(id); return { id }; } },
+  } as unknown as Tx;
+  const first = await issueSession(user, tx);
+  const second = await issueSession(user, tx);
+  assert.equal(created.length, 2);
+  assert.notEqual(created[0], created[1]);
+  assert.equal(verifyAccess(first.data.accessToken).sessionId, created[0]);
+  assert.equal(verifyAccess(second.data.accessToken).sessionId, created[1]);
+});
 
 test('replaced sessions cannot read notifications, transmit location, refresh or log out newer sessions', async () => {
   const db = getPrisma();

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import express from 'express';
 import { getPrisma, disconnectDatabase } from '../src/database/client.js';
-import { detail } from '../src/deliveries/service.js';
+import { detail, preciseAddresses, deliveryDestinationProjection } from '../src/deliveries/service.js';
 import { reserve } from '../src/allocation/service.js';
 import { discover } from '../src/allocation/repository.js';
 import { discoverySchema } from '../src/allocation/schemas.js';
@@ -18,6 +18,42 @@ import { env } from '../src/config/env.js';
 
 // Exercise the real service and authenticated routes with isolated repository doubles.
 // No database queries, Firebase calls, account changes or migrations are performed.
+test('delivery destination query prefers the stored snapshot and retains the profile fallback', async () => {
+  let sql = '';
+  let values: unknown[] = [];
+  const tx = { $queryRaw: async (query: Prisma.Sql) => {
+    sql = query.strings.join('?'); values = query.values;
+    return [];
+  } } as unknown as Tx;
+  await preciseAddresses(tx, 'delivery-id', 'donation-id', 'recipient-id');
+  assert.match(sql, /COALESCE\(to_jsonb\(j\)->>'destination_address',\s*o\.address\)/);
+  assert.match(sql, /ST_Y\(COALESCE\(\(to_jsonb\(j\)->>'destination_point'\)::geography,\s*o\.service_point\)::geometry\)/);
+  assert.match(sql, /ST_X\(COALESCE\(\(to_jsonb\(j\)->>'destination_point'\)::geography,\s*o\.service_point\)::geometry\)/);
+  assert.match(sql, /j\.donation_id=d\.id/);
+  assert.deepEqual(values, ['delivery-id', 'recipient-id', 'donation-id']);
+});
+
+test('PostGIS destination projection uses the requirement snapshot or the regular profile location', { skip: !env.DATABASE_URL || process.env.FG_UNIT_TEST === '1' }, async () => {
+  const db = getPrisma();
+  try {
+    const rows = await db.$queryRaw<Array<{ dropoffAddress: string; dropoffLat: number; dropoffLng: number }>>(Prisma.sql`
+      WITH j(destination_address,destination_point) AS (VALUES
+        ('Requested address'::text,ST_SetSRID(ST_MakePoint(83,17),4326)::geography),
+        (NULL::text,NULL::geography)),
+      o(address,service_point) AS (VALUES ('Profile address'::text,ST_SetSRID(ST_MakePoint(77,12),4326)::geography))
+      SELECT ${deliveryDestinationProjection} FROM j CROSS JOIN o ORDER BY j.destination_address NULLS LAST`);
+    assert.deepEqual(rows, [
+      { dropoffAddress: 'Requested address', dropoffLat: 17, dropoffLng: 83 },
+      { dropoffAddress: 'Profile address', dropoffLat: 12, dropoffLng: 77 },
+    ]);
+    const legacy = await db.$queryRaw<typeof rows>(Prisma.sql`
+      WITH j(id) AS (VALUES (1)),
+      o(address,service_point) AS (VALUES ('Profile address'::text,ST_SetSRID(ST_MakePoint(77,12),4326)::geography))
+      SELECT ${deliveryDestinationProjection} FROM j CROSS JOIN o`);
+    assert.deepEqual(legacy, [{ dropoffAddress: 'Profile address', dropoffLat: 12, dropoffLng: 77 }]);
+  } finally { await disconnectDatabase(); }
+});
+
 test('delivery contact authorization, consent, terminal privacy and recorded timelines', async () => {
   if (!env.DATABASE_URL) return;
   const db = getPrisma(); const original = db.$transaction;

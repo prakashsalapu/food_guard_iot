@@ -13,6 +13,7 @@ const schema = z.object({
   GMAIL_REFRESH_TOKEN: z.string().min(1).optional(),
   GOOGLE_CLIENT_ID: z.string().trim().transform(value => value || undefined).optional(),
   FCM_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  FOOD_REQUIREMENTS_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
   JWT_AUDIENCE: z.string().min(1).default('foodguard-api'),
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),

@@ -7,6 +7,7 @@ import { markWorkflowChange, insertDonation, lockDonation, readDonation, donatio
 import { decodeCursor, type DonationInput, type DonationUpdate, type ListInput } from './schemas.js';
 import { operationalEligibility } from '../auth/eligibility.js';
 import { notifyAvailableFood } from '../notifications/matching.js';
+import { recoverRequirement } from '../allocation/requirement-status.js';
 
 export async function eligibleDonor(tx: Tx, principal: Principal) {
   return eligibleActor(tx, principal, ['DONOR']);
@@ -41,7 +42,7 @@ async function owned(tx: Tx, id: string, principal: Principal) {
   assertOwner(donation.donor_id, principal);
   return donation;
 }
-async function verifyPhoto(tx: Tx, photoId: string | null | undefined, donorId: string) {
+export async function verifyPhoto(tx: Tx, photoId: string | null | undefined, donorId: string) {
   if (!photoId) return;
   // Same lock order as unclaimed-photo deletion; never link an asset being removed.
   await tx.$queryRaw`SELECT id FROM photos WHERE id=${photoId}::uuid FOR UPDATE`;
@@ -105,6 +106,7 @@ export async function closeBeforePickup(tx: Tx, donation: NonNullable<Awaited<Re
     await tx.auditLog.create({ data: { actor_id: principal?.id, entity_type: 'FOOD_REQUEST', entity_id: current.request_id,
       from_state: 'ACCEPTED', to_state: 'CANCELLED', reason, request_id: requestId } });
     await tx.delivery.update({ where: { id: current.id }, data: { status: 'CANCELLED', version: { increment: 1 } } });
+    await recoverRequirement(tx, current.id, principal?.id ?? null, requestId, target === 'AVAILABLE' && principal?.role === 'ORPHANAGE');
     const assignments = await tx.deviceAssignment.findMany({ where: { delivery_id: current.id, end_at: null }, orderBy: { device_id: 'asc' } });
     for (const assignment of assignments) {
       await tx.$queryRaw`SELECT id FROM iot_devices WHERE id=${assignment.device_id}::uuid FOR UPDATE`;

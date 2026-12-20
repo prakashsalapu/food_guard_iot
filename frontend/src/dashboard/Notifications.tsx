@@ -2,11 +2,11 @@ import { successToastVisible, useSuccessToast } from '../components/ui/feedback'
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Bell, BellOff, CheckCheck, X, RefreshCw, PackageCheck, MapPin, Truck, CircleCheck, TriangleAlert, CircleX, Radio, Leaf, Info, ChevronRight } from 'lucide-react';
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { io } from 'socket.io-client';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { accountClient, apiError, refreshSession, sessionReplaced } from '../auth/api';
+import { accountClient, apiError } from '../auth/api';
 import { useAuth } from '../auth/store';
+import { useSessionSocket } from '../auth/SessionMonitor';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
 import { soundForNotification } from '../pwa/notification-sound';
 
@@ -15,6 +15,11 @@ const inbox = z.object({ data: z.object({ items: z.array(notificationSchema), un
 type Item = z.infer<typeof notificationSchema>;
 const notificationStyles: Record<string, { title: string; description: string; tone: string; icon: typeof Bell }> = {
   donation_available: { title: 'Food available nearby', description: 'A donation is available to view.', tone: 'teal', icon: Leaf },
+  food_requirement_available: { title: 'Food requested nearby', description: 'An organization needs food.', tone: 'teal', icon: Leaf },
+  food_requirement_accepted: { title: 'Food request accepted', description: 'A donor has fulfilled the request with a donation.', tone: 'green', icon: PackageCheck },
+  food_requirement_pending: { title: 'Food request reopened', description: 'The previous delivery ended and the request is open again.', tone: 'orange', icon: RefreshCw },
+  food_requirement_cancelled: { title: 'Food request cancelled', description: 'This food request is no longer active.', tone: 'grey', icon: CircleX },
+  food_requirement_expired: { title: 'Food request expired', description: 'The requested time has passed.', tone: 'orange', icon: TriangleAlert },
   donation_reserved: { title: 'Food reserved', description: 'A donation has been reserved.', tone: 'green', icon: PackageCheck },
   delivery_available: { title: 'Delivery task available', description: 'A delivery task is available to view.', tone: 'blue', icon: MapPin },
   delivery_claimed: { title: 'Volunteer assigned', description: 'A volunteer has claimed the delivery.', tone: 'blue', icon: Truck },
@@ -53,6 +58,7 @@ function notificationDay(value: string): 'Today' | 'Yesterday' | 'Earlier' {
   return date.getTime() >= start ? 'Today' : date.getTime() >= yesterday ? 'Yesterday' : 'Earlier';
 }
 export function notificationPath(item: Item, role: string) {
+  if (item.kind.startsWith('FOOD_REQUIREMENT_') && ['DONOR', 'ORPHANAGE'].includes(role)) return `/${role.toLowerCase()}/requests?requirement=${encodeURIComponent(item.resourceId)}`;
   if (role === 'ADMIN') {
     if (item.kind === 'DONATION_RESERVED' || item.kind === 'DONATION_AVAILABLE') return `/admin/donations/${item.resourceId}`;
     return `/admin/deliveries/${item.resourceId}`;
@@ -81,6 +87,7 @@ const workflowQueries = new Set(['notifications', 'admin-notifications', 'admin-
 export function Notifications() {
   const user = useAuth(s => s.user);
   const userId = useAuth(s => s.user?.id);
+  const socket = useSessionSocket();
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [toast, setToast] = useState('');
@@ -93,10 +100,8 @@ export function Notifications() {
   const location = useLocation();
   const toastTimer = useRef<number | undefined>(undefined);
   const known = useRef<{ userId: string; ids: Set<string> } | null>(null);
-  const socketAuthRetries = useRef(0);
   const liveEvents = useRef(new Set<string>());
   useEffect(() => { liveEvents.current.clear(); }, [userId]);
-  useEffect(() => { socketAuthRetries.current = 0; }, [userId]);
   useEffect(() => {
     if (!userId || !pushConfigured) return;
     const listeningSince = Date.now();
@@ -173,15 +178,7 @@ export function Notifications() {
     await cache.invalidateQueries({ queryKey: ['private', 'notifications'] });
   } });
   useEffect(() => {
-    // Production builds supply the API rewrite's backend origin for sockets.
-    if (!userId) return;
-    const socketOrigin = import.meta.env.VITE_SOCKET_URL || new URL(
-      accountClient.defaults.baseURL!, window.location.origin,
-    ).origin;
-    let connectedToken = useAuth.getState().accessToken;
-    let attemptedToken = connectedToken;
-    const socket = io(socketOrigin, { path: '/api/socket.io', auth: (callback) => { attemptedToken = useAuth.getState().accessToken; callback({ accessToken: attemptedToken }); },
-      transports: !import.meta.env.DEV && !import.meta.env.VITE_SOCKET_URL ? ['polling'] : ['polling', 'websocket'] });
+    if (!userId || !socket) return;
     let connectedAt = Date.now();
     let refreshing: Promise<void> | undefined;
     let refreshAgain = false;
@@ -220,35 +217,15 @@ export function Notifications() {
       refresh(event?.deliveryId);
     };
     const sound = (event: unknown) => void soundForNotification(event, userId, connectedAt, () => !disposed && useAuth.getState().user?.id === userId);
-    socket.on('connect', () => { connectedToken = attemptedToken; connectedAt = Date.now(); socketAuthRetries.current = 0; refresh(); });
-    socket.on('notification-created', event => { deliveryEvent(event); sound(event); });
-    socket.on('availability-changed', () => refresh());
-    socket.on('session-replaced', () => sessionReplaced(connectedToken));
-    socket.on('donation-updated', event => { deliveryEvent(event); sound(event); });
-    // Socket.IO does not automatically reconnect after middleware rejection or
-    // an explicit server disconnect (for example after access-token expiry).
-    let retry: number | undefined;
     let disposed = false;
-    const authenticateAgain = () => {
-      window.clearTimeout(retry);
-      if (disposed || socketAuthRetries.current >= 3) return;
-      const delay = 1000 * 2 ** socketAuthRetries.current;
-      socketAuthRetries.current += 1;
-      retry = window.setTimeout(() => {
-        // HTTP may already have rotated the session while the server was
-        // disconnecting the old socket. Reuse that token before rotating again.
-        const currentToken = useAuth.getState().accessToken;
-        const authenticate = currentToken && currentToken !== connectedToken ? Promise.resolve() : refreshSession();
-        void authenticate.then(() => { if (!disposed) socket.connect(); })
-          .catch(() => { if (!disposed && useAuth.getState().user?.id === userId) authenticateAgain(); });
-      }, delay);
+    const onConnect = () => { connectedAt = Date.now(); refresh(); };
+    const onNotification = (event: { eventId?: string; deliveryId?: string }) => { deliveryEvent(event); sound(event); };
+    const onAvailability = () => refresh();
+    const onDonation = (event: { eventId?: string; deliveryId?: string }) => { deliveryEvent(event); sound(event); };
+    const onAny = (eventName: string, event: { eventId?: string; deliveryId?: string }) => {
+      if (!['location-updated', 'notification-created', 'donation-updated'].includes(eventName) && event?.deliveryId) { deliveryEvent(event); sound(event); }
     };
-    socket.on('connect_error', error => { if (error.message === 'UNAUTHENTICATED') authenticateAgain(); });
-    socket.on('disconnect', reason => { if (reason === 'io server disconnect') authenticateAgain(); });
-    socket.onAny((eventName, event) => {
-      if (eventName !== 'location-updated' && eventName !== 'notification-created' && event?.deliveryId) { deliveryEvent(event); sound(event); }
-    });
-    socket.on('location-updated', (event: { deliveryId?: string }) => {
+    const onLocation = (event: { deliveryId?: string }) => {
       if (!event?.deliveryId) return;
       // GPS changes only the point and route. Reloading every dashboard query on
       // each fix needlessly competes with delivery commands for database slots.
@@ -256,11 +233,18 @@ export function Notifications() {
       const routeKey = ['private', 'delivery-road-route', event.deliveryId];
       if (Date.now() - (cache.getQueryState(routeKey)?.dataUpdatedAt ?? 0) >= 15000)
         void cache.invalidateQueries({ queryKey: routeKey });
-    });
+    };
+    socket.on('connect', onConnect);
+    socket.on('notification-created', onNotification);
+    socket.on('availability-changed', onAvailability);
+    socket.on('donation-updated', onDonation);
+    socket.onAny(onAny);
+    socket.on('location-updated', onLocation);
+    if (socket.connected) onConnect();
     const recover = () => refresh();
     window.addEventListener('focus', recover);
-    return () => { disposed = true; window.clearTimeout(retry); window.removeEventListener('focus', recover); socket.disconnect(); };
-  }, [userId, cache, showToast]);
+    return () => { disposed = true; window.removeEventListener('focus', recover); socket.off('connect', onConnect); socket.off('notification-created', onNotification); socket.off('availability-changed', onAvailability); socket.off('donation-updated', onDonation); socket.offAny(onAny); socket.off('location-updated', onLocation); };
+  }, [userId, socket, cache, showToast]);
   if (!user) return null;
   const unread = firstPage?.unread ?? 0;
   const close = () => { setOpen(false); trigger.current?.focus(); };

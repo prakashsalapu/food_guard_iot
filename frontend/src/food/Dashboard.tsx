@@ -13,6 +13,7 @@ import { DashboardDeliveryTracking } from '../deliveries/DeliverySummary';
 import { DonorDashboard } from './DonorDashboard';
 import { deliveryApi } from '../volunteer/api';
 import type { Workspace } from './Lists';
+import { listRequirements, requirementKey } from './Requirements';
 
 export function FoodDashboard({ role }: { role: Workspace }) {
   if (role === 'donor') return <DonorDashboard />;
@@ -22,9 +23,11 @@ export function FoodDashboard({ role }: { role: Workspace }) {
 function OrphanageDashboard() {
   const role: Workspace = 'orphanage';
   const donor = false;
+  const requirementsEnabled = import.meta.env.VITE_FOOD_REQUIREMENTS_ENABLED === 'true';
   const summary = useQuery({ queryKey: foodKeys.summary, queryFn: foodApi.summary, enabled: donor });
   const donations = useQuery({ queryKey: [...foodKeys.list('donor', {}), 'preview'], queryFn: () => foodApi.list({}), enabled: donor });
-  const requests = useQuery({ queryKey: [...foodKeys.requests('orphanage', {}), 'preview'], queryFn: () => foodApi.requests({}), enabled: !donor });
+  const requests = useQuery({ queryKey: [...foodKeys.requests('orphanage', {}), 'preview'], queryFn: () => foodApi.requests({}), enabled: !donor && !requirementsEnabled });
+  const requirements = useQuery({ queryKey: [...requirementKey, 'orphanage'], queryFn: listRequirements, enabled: requirementsEnabled });
   const nearby = useQuery({ queryKey: [...foodKeys.list('orphanage', {}), 'preview'], queryFn: () => foodApi.list({}), enabled: !donor });
 
   const allFood = useQuery({ queryKey: [...foodKeys.root, 'dashboard-all'], queryFn: allDonations, enabled: donor });
@@ -42,10 +45,10 @@ function OrphanageDashboard() {
         <StatCard label="Reserved donations" value={lots('RESERVED')} icon={ClipboardList} tone="orange" loading={summary.isPending} error={summary.isError} />
         <StatCard label="Distributed donations" value={lots('DISTRIBUTED')} icon={PackageCheck} tone="rose" loading={summary.isPending} error={summary.isError} />
       </> : <>
-        <StatCard to="/orphanage/requests" label="Active requests" value={metrics.data?.activeRequests} icon={ClipboardList} loading={metrics.isPending} error={metrics.isError} />
+        <StatCard to="/orphanage/requests" label="Active requests" value={requirementsEnabled ? requirements.data?.filter(row => ['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(row.status)).length : metrics.data?.activeRequests} icon={ClipboardList} loading={requirementsEnabled ? requirements.isPending : metrics.isPending} error={requirementsEnabled ? requirements.isError : metrics.isError} />
         <StatCard to="/orphanage/nearby" label="Nearby donations shown" value={nearby.data?.data.length} icon={Box} tone="lime" loading={nearby.isPending} error={nearby.isError} detail={nearby.data?.nextCursor ? 'More on discovery page' : undefined} />
         <StatCard to="/orphanage/deliveries" label="Incoming deliveries" value={metrics.data?.active} icon={Truck} tone="orange" loading={metrics.isPending} error={metrics.isError} />
-        <StatCard to="/orphanage/received" label="Received donations" value={metrics.data?.completed} icon={PackageCheck} tone="rose" loading={allHistoryRows.isPending} error={allHistoryRows.isError} />
+        <StatCard to="/orphanage/history" label="Received donations" value={metrics.data?.completed} icon={PackageCheck} tone="rose" loading={metrics.isPending} error={metrics.isError && !metrics.data} />
       </>}
     </div>
     {donor ? <div className="fg-dashboard-grid">
@@ -61,11 +64,11 @@ function OrphanageDashboard() {
         {allFood.isPending ? <Skeleton label="Loading food types" /> : allFood.isError ? <ErrorState message="Food types unavailable" retry={() => allFood.refetch()} /> : <CategoryAnalytics rows={allFood.data} />}
       </DashboardPanel></div>
     </div> : <div className="fg-dashboard-grid">
-      <div className="fg-span-6"><DashboardPanel title="Received donations" icon={PackageCheck} subtitle="Recent food donations for your orphanage" to="/orphanage/received">
+      <div className="fg-span-6"><DashboardPanel title="Received donations" icon={PackageCheck} subtitle="Recent food donations for your orphanage" to="/orphanage/history">
         {allHistoryRows.isPending ? <Skeleton label="Loading received donations" /> : allHistoryRows.isError ? <ErrorState message="Received donations unavailable" retry={() => allHistoryRows.refetch()} /> : allHistoryRows.data.filter((row) => row.status === 'DELIVERED').length ? <ul className="fg-record-list">{allHistoryRows.data.filter((row) => row.status === 'DELIVERED').slice(0, 5).map((row) => <li key={row.id}><div><strong>{label(row.category)} · {amount(row.quantity, row.unit)}</strong><small>Delivered</small></div><Link to={`/orphanage/deliveries/${row.id}`}>Details</Link></li>)}</ul> : <EmptyState title="No received donations" description="Completed deliveries will appear here." />}
       </DashboardPanel></div>
       <div className="fg-span-6"><DashboardPanel title="Food category insights" icon={Box} subtitle="Types of food received">
-        {allHistoryRows.isPending ? <Skeleton label="Loading category insights" /> : allHistoryRows.isError ? <ErrorState message="Insights unavailable" retry={() => allHistoryRows.refetch()} /> : <CategoryAnalytics rows={metrics.data?.categories ?? []} />}
+        {metrics.isPending ? <Skeleton label="Loading category insights" /> : !metrics.data ? <ErrorState message="Insights unavailable" retry={() => metrics.refetch()} /> : <CategoryAnalytics rows={metrics.data.categories} />}
       </DashboardPanel></div>
     </div>}
     <div className="fg-dashboard-columns">
@@ -78,7 +81,7 @@ function OrphanageDashboard() {
         </DashboardPanel>
       </> : <>
         <DashboardPanel title="Food requests" icon={ClipboardList} subtitle="Your food requirements and requests" to="/orphanage/requests">
-          {requests.isPending ? <Skeleton label="Loading requests" /> : requests.isError ? <ErrorState message="Requests unavailable" retry={() => requests.refetch()} /> : requestRows.length ? <ul className="fg-record-list">{requestRows.slice(0, 5).map((row) => <li key={row.id}><div><strong>{amount(row.quantity, row.unit)}</strong><small><StatusBadge status={row.status} /> · {localTime(row.createdAt)}</small></div><Link to={`/orphanage/requests/${row.id}`}>View request</Link></li>)}</ul> : <EmptyState title="No requests yet" description="Explore eligible food nearby to request food." />}
+          {requirementsEnabled ? requirements.isPending ? <Skeleton label="Loading requests" /> : requirements.isError ? <ErrorState message="Requests unavailable" retry={() => requirements.refetch()} /> : requirements.data?.length ? <ul className="fg-record-list">{requirements.data.slice(0, 5).map(row => <li key={row.id}><div><strong>{label(row.category)} · {amount(row.quantity, row.unit)}</strong><small><StatusBadge status={row.status} /> · {localTime(row.createdAt)}</small></div><Link to={`/orphanage/requests?requirement=${encodeURIComponent(row.id)}`}>View request</Link></li>)}</ul> : <EmptyState title="No requests yet" description="Create a food request to let nearby donors know what you need." /> : requests.isPending ? <Skeleton label="Loading requests" /> : requests.isError ? <ErrorState message="Requests unavailable" retry={() => requests.refetch()} /> : requestRows.length ? <ul className="fg-record-list">{requestRows.slice(0, 5).map((row) => <li key={row.id}><div><strong>{amount(row.quantity, row.unit)}</strong><small><StatusBadge status={row.status} /> · {localTime(row.createdAt)}</small></div><Link to={`/orphanage/requests/${row.id}`}>View request</Link></li>)}</ul> : <EmptyState title="No requests yet" description="Explore eligible food nearby to request food." />}
         </DashboardPanel>
       </>}
     </div>
@@ -90,6 +93,6 @@ function OrphanageDashboard() {
         {donor ? <div className="fg-quick-actions"><Link to="/donor/create-donation">Donate Food Now</Link><Link to="/donor/donations">View My Donations</Link><Link to="/donor/requests">View Requests</Link><Link to="/donor/deliveries">Track Deliveries</Link></div> : nearby.isPending ? <Skeleton label="Loading nearby food" /> : nearby.isError ? <ErrorState message="Nearby food unavailable" retry={() => nearby.refetch()} /> : nearby.data.data.length ? <ul className="fg-record-list">{nearby.data.data.slice(0, 4).map((row) => <li key={row.id}><div><strong>{row.description}</strong><small>{amount(row.quantity, row.unit)} · Use by {localTime(row.useBy)} · <ExpiryCountdown useBy={row.useBy} /></small></div><Link to={`/orphanage/donations/${row.id}`}>View food</Link></li>)}</ul> : <EmptyState title="No eligible food nearby" description="Please return later for new donations." />}
       </DashboardPanel>
     </div>
-    {!donor && <DashboardPanel title="Quick actions"><div className="fg-quick-actions"><Link to="/orphanage/nearby">Discover Food</Link><Link to="/orphanage/requests">View My Requests</Link><Link to="/orphanage/deliveries">Track Deliveries</Link><Link to="/orphanage/received">View Received Donations</Link></div></DashboardPanel>}
+    {!donor && <DashboardPanel title="Quick actions"><div className="fg-quick-actions"><Link to="/orphanage/nearby">Discover Food</Link><Link to="/orphanage/requests">View My Requests</Link><Link to="/orphanage/deliveries">Track Deliveries</Link><Link to="/orphanage/history">View Received Donations</Link></div></DashboardPanel>}
   </div>;
 }

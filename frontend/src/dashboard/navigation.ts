@@ -88,7 +88,7 @@ export const navigation: Record<Role, NavigationItem[]> = {
     ),
     item('Nearby food', 'nearby', MapPin, 'Discover eligible food nearby.'),
     item(
-      'Food requests',
+      'Request food',
       'requests',
       ClipboardList,
       'Review your food requests.',
@@ -98,12 +98,6 @@ export const navigation: Record<Role, NavigationItem[]> = {
       'deliveries',
       Truck,
       'Follow incoming deliveries.',
-    ),
-    item(
-      'Received donations',
-      'received',
-      PackageCheck,
-      'Review received donations.',
     ),
     item(
       'Donation history',

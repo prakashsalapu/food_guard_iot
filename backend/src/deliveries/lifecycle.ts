@@ -23,6 +23,7 @@ import {
 import { enforceHold, monitoring } from './monitoring.js';
 import { demoHandover, verifyCode } from './receipts.js';
 import { checklistOf, headingRecorded, heldStage } from './progress.js';
+import { recoverRequirement, syncRequirementFromDelivery } from '../allocation/requirement-status.js';
 
 type Command =
   | { action: 'claim' | 'heading' | 'transit'; body: Record<string, never> }
@@ -355,6 +356,8 @@ export async function run(
         break;
       }
     }
+    if (c.action === 'reject') await recoverRequirement(tx, id, p.id, trace);
+    await syncRequirementFromDelivery(tx, id, c.action, p.id, trace);
     const updated = await event(
       tx,
       j,

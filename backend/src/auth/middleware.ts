@@ -4,11 +4,14 @@ import { AuthError, replaced } from './service.js';
 import { verifyAccess } from './security.js';
 import { operationalEligibility } from './eligibility.js';
 import { isDisposableEmail } from './email-policy.js';
+import { databasePoolStats } from '../database/client.js';
 
 export type Principal = { id: string; email?: string; sessionId?: string; familyId?: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
 declare module 'express-serve-static-core' { interface Locals { principal?: Principal; requestId?: string; refreshContext?: { token: string; familyId: string } } }
+const activityUpdates = new Set<string>();
 export const authenticate: RequestHandler = async (req, res, next) => {
   let identity: ReturnType<typeof verifyAccess>;
+  let phase = 'session_lookup';
   try {
     const header = req.get('Authorization');
     if (!header?.startsWith('Bearer ') || header.slice(7).includes(' ')) throw new Error('Missing bearer token');
@@ -28,10 +31,28 @@ export const authenticate: RequestHandler = async (req, res, next) => {
     if (!session.user.verified_at && !verificationRoute) throw new AuthError(403, 'EMAIL_VERIFICATION_REQUIRED', 'Please verify your email to continue.');
     res.locals.principal = { id: userId, email: session.user.email, sessionId, familyId: session.family_id, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
     // Throttle writes, retain unknown legacy activity until an authenticated use.
-    if (!session.last_seen_at || +session.last_seen_at < Date.now() - 60000)
-      await db().session.updateMany({ where: { id: sessionId, OR: [{ last_seen_at: null }, { last_seen_at: { lt: new Date(Date.now() - 60000) } }] }, data: { last_seen_at: new Date() } });
+    phase = 'activity_update';
+    if ((!session.last_seen_at || +session.last_seen_at < Date.now() - 60000) && !activityUpdates.has(sessionId)) {
+      activityUpdates.add(sessionId);
+      void db().session.updateMany({ where: { id: sessionId, OR: [{ last_seen_at: null }, { last_seen_at: { lt: new Date(Date.now() - 60000) } }] }, data: { last_seen_at: new Date() } })
+        .catch(() => console.error(JSON.stringify({ message: 'Session activity update failed', requestId: res.locals.requestId, databasePool: databasePoolStats() })))
+        .finally(() => activityUpdates.delete(sessionId));
+    }
     next();
   } catch (error) {
+    if (!(error instanceof AuthError)) {
+      // Do not log exception messages: database errors can contain connection
+      // strings or request data. Codes are sufficient to distinguish outages.
+      const candidate = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      const code = typeof candidate === 'string' && /^P\d{4}$/.test(candidate) ? candidate : undefined;
+      const meta = error && typeof error === 'object' && 'meta' in error ? error.meta : undefined;
+      const adapter = meta && typeof meta === 'object' && 'driverAdapterError' in meta ? meta.driverAdapterError : undefined;
+      const cause = adapter && typeof adapter === 'object' && 'cause' in adapter ? adapter.cause : undefined;
+      const originalCode = cause && typeof cause === 'object' && 'originalCode' in cause ? cause.originalCode : undefined;
+      const sqlState = typeof originalCode === 'string' && /^[0-9A-Z]{5}$/.test(originalCode) ? originalCode : undefined;
+      const networkCode = typeof candidate === 'string' && ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN'].includes(candidate) ? candidate : undefined;
+      console.error(JSON.stringify({ message: 'Authentication session validation unavailable', requestId: res.locals.requestId, phase, prismaCode: code, sqlState, networkCode, databasePool: databasePoolStats() }));
+    }
     next(error instanceof AuthError ? error : new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Unable to connect. Please try again.'));
   }
 };

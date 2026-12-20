@@ -15,6 +15,7 @@ export function revealToken(value: string, secret: string) {
 }
 export function notificationPath(kind: string, resource: string, role: string) {
   const home = role.toLowerCase();
+  if (kind.startsWith('FOOD_REQUIREMENT_') && ['DONOR', 'ORPHANAGE'].includes(role)) return `/${home}/requests?requirement=${encodeURIComponent(resource)}`;
   if (kind === 'DELIVERY_AVAILABLE') return '/volunteer/tasks';
   if (kind === 'DONATION_AVAILABLE' || kind === 'DONATION_RESERVED') return `/${home}/donations/${resource}`;
   return role === 'VOLUNTEER' ? `/volunteer/history/${resource}` : `/${home}/deliveries/${resource}`;

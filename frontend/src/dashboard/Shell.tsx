@@ -34,7 +34,7 @@ import {
   overviewIcon as OverviewIcon,
 } from './navigation';
 
-export function DashboardShell({ user }: { user: User }) {
+export function DashboardShell({ user, recovery }: { user: User; recovery?: { message: string; loading: boolean; retry: () => void } }) {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -49,15 +49,15 @@ export function DashboardShell({ user }: { user: User }) {
   const items = operational ? navigation[user.role] : [];
   const roleBottomLinks = user.role === 'VOLUNTEER'
     ? [{ to: '/volunteer/tasks', label: 'Tasks', icon: ClipboardList }, { to: '/volunteer/delivery', label: 'Delivery', icon: Truck }, { to: '/volunteer/monitoring', label: 'Devices', icon: Radio }]
-    : [{ to: '/orphanage/requests', label: 'Requests', icon: ClipboardList }, { to: '/orphanage/nearby', label: 'Discover Food', icon: Search }, { to: '/orphanage/deliveries', label: 'Deliveries', icon: Truck }];
+    : [{ to: '/orphanage/requests', label: 'Request food', icon: ClipboardList }, { to: '/orphanage/nearby', label: 'Discover Food', icon: Search }, { to: '/orphanage/deliveries', label: 'Deliveries', icon: Truck }];
   const profile = useQuery({
     queryKey: ['private', 'profile'],
     queryFn: authApi.profile,
   });
 
-  const displayName = profile.data?.displayName ?? (profile.isError ? 'Profile unavailable' : 'Loading profile…');
+  const displayName = profile.data?.displayName ?? 'Account';
 
-  const firstName = profile.data?.displayName.trim().split(/\s+/)[0] || (profile.isError ? 'Profile unavailable' : 'Loading profile');
+  const firstName = profile.data?.displayName.trim().split(/\s+/)[0] || 'Account';
 
   const active = items.find(
     (item) => location.pathname.split('/')[2] === item.slug,
@@ -329,6 +329,7 @@ export function DashboardShell({ user }: { user: User }) {
           </div>
         </header>
         <main id="main-content" className="fg-content">
+          {recovery && <div role="alert"><p>{recovery.message}</p><button type="button" disabled={recovery.loading} onClick={recovery.retry}>{recovery.loading ? 'Reconnecting…' : 'Retry session'}</button></div>}
           <Suspense fallback={<div role="status">Loading page...</div>}><Outlet /></Suspense>
         </main>
         {operational && user.role === 'ADMIN' && (

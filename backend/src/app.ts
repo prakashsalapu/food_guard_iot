@@ -14,6 +14,7 @@ import { databasePoolStats, databaseReady } from './database/client.js';
 import { authRouter, meRouter, adminRouter, authError } from './auth/routes.js';
 import { donationRouter, photoRouter } from './donations/routes.js';
 import { allocationRouter } from './allocation/routes.js';
+import { requirementRouter } from './allocation/requirements.js';
 import { deliveryRouter } from './deliveries/routes.js';
 import { notificationRouter } from './notifications/routes.js';
 export const logger = pino();
@@ -25,9 +26,12 @@ app.use(helmet());
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === env.FRONTEND_ORIGIN), credentials: true, exposedHeaders: ['Retry-After', 'X-Request-Id'] }));
 app.use((req, res, next) => {
   const requestId = randomUUID(); res.locals.requestId = requestId; res.setHeader('X-Request-Id', requestId);
+  // Log the API module even when middleware rejects before Express matches a
+  // route. Never log arbitrary path components or query strings.
+  const module = /^\/api\/v1\/(auth|me|admin|deliveries|donations|photos|notifications|food-requirements|location)(?:\/|$)/.exec(req.path)?.[1];
   const start = Date.now(); res.on('finish', () => logger.info({ requestId, method: req.method,
-    route: req.route ? `${req.baseUrl}${String(req.route.path)}` : 'unmatched', status: res.statusCode,
-    durationMs: Date.now() - start, ...(process.env.FG_PROFILE_DB === 'yes' ? { databasePool: databasePoolStats() } : {}) }, 'request')); next();
+    route: req.route ? `${req.baseUrl}${String(req.route.path)}` : 'unmatched', apiModule: module, status: res.statusCode,
+    durationMs: Date.now() - start, ...(res.statusCode >= 500 || process.env.FG_PROFILE_DB === 'yes' ? { databasePool: databasePoolStats() } : {}) }, 'request')); next();
 });
 app.use(express.json());
 app.use(cookieParser());
@@ -47,6 +51,7 @@ app.use('/api/v1', deliveryRouter);
 app.use('/api/v1', notificationRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1', allocationRouter);
+if (env.FOOD_REQUIREMENTS_ENABLED) app.use('/api/v1/food-requirements', requirementRouter);
 app.use('/api/v1/donations', donationRouter);
 app.use('/api/v1/photos', photoRouter);
 const health = (_req: express.Request, res: express.Response) => { res.json({ data: { status: 'ok' } }); };
@@ -63,6 +68,11 @@ const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => 
   if (known) {
     if (known.status === 429 && !res.hasHeader('Retry-After')) res.setHeader('Retry-After','60');
     if (known.status === 401 || known.status === 403 || known.status === 429) logger.warn({ requestId: res.locals.requestId, code: known.body.code, status: known.status }, 'security decision');
+    if (known.status >= 500) {
+      const candidate = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      const errorCode = typeof candidate === 'string' && /^(?:P\d{4}|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)$/.test(candidate) ? candidate : undefined;
+      logger.error({ requestId: res.locals.requestId, status: known.status, code: known.body.code, errorCode, errorType: error instanceof Error ? error.name : 'unknown', databasePool: databasePoolStats() }, 'request unavailable');
+    }
     res.status(known.status).json(known.body); return;
   }
   const malformed = error instanceof SyntaxError && 'status' in error && error.status === 400;

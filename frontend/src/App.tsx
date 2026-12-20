@@ -1,6 +1,6 @@
 import { PermissionOnboarding } from './pwa/PermissionOnboarding';
 import { SuccessToastHost } from './components/ui/feedback';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
 import LandingPage from './LandingPage';
 import { PolicyPage } from './landing/Policies';
@@ -40,6 +40,7 @@ const AdminUsers = lazy(() => import('./dashboard/AdminUsers').then(module => ({
 const DonationEditor = lazy(() => import('./food/DonationForm').then(module => ({ default: module.DonationEditor })));
 const LotList = lazy(() => import('./food/Lists').then(module => ({ default: module.LotList })));
 const Requests = lazy(() => import('./food/Lists').then(module => ({ default: module.Requests })));
+const Requirements = lazy(() => import('./food/Requirements').then(module => ({ default: module.Requirements })));
 const DonationDetails = lazy(() => import('./food/Details').then(module => ({ default: module.DonationDetails })));
 const RequestDetails = lazy(() => import('./food/Details').then(module => ({ default: module.RequestDetails })));
 const FoodDashboard = lazy(() => import('./food/Dashboard').then(module => ({ default: module.FoodDashboard })));
@@ -139,7 +140,7 @@ export default function App() {
                       />
                       <Route
                         path="/donor/requests"
-                        element={<Requests role="donor" />}
+                        element={import.meta.env.VITE_FOOD_REQUIREMENTS_ENABLED === 'true' ? <Requirements role="donor" /> : <Requests role="donor" />}
                       />
                       <Route
                         path="/donor/requests/:id"
@@ -189,7 +190,7 @@ export default function App() {
                       />
                       <Route
                         path="/orphanage/requests"
-                        element={<Requests role="orphanage" />}
+                        element={import.meta.env.VITE_FOOD_REQUIREMENTS_ENABLED === 'true' ? <Requirements role="orphanage" /> : <Requests role="orphanage" />}
                       />
                       <Route
                         path="/orphanage/requests/:id"
@@ -201,9 +202,7 @@ export default function App() {
                       />
                       <Route
                         path="/orphanage/received"
-                        element={
-                          <ParticipantDeliveries role="orphanage" received />
-                        }
+                        element={<Navigate to="/orphanage/history" replace />}
                       />
                       <Route
                         path="/orphanage/history"

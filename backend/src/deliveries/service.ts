@@ -26,6 +26,24 @@ import {
 } from './repository.js';
 import type * as s from './schemas.js';
 
+// Destination snapshots are set when a requirement is fulfilled. Ordinary
+// reservations retain the existing profile-location behavior.
+export const deliveryDestinationProjection = Prisma.sql`COALESCE(to_jsonb(j)->>'destination_address', o.address) AS "dropoffAddress",
+    ST_Y(COALESCE((to_jsonb(j)->>'destination_point')::geography, o.service_point)::geometry) AS "dropoffLat",
+    ST_X(COALESCE((to_jsonb(j)->>'destination_point')::geography, o.service_point)::geometry) AS "dropoffLng"`;
+export function preciseAddresses(tx: Tx, deliveryId: string, donationId: string, orphanageId: string) {
+  return tx.$queryRaw<object[]>(Prisma.sql`SELECT d.pickup_address AS "pickupAddress",
+    ST_Y(d.pickup_point::geometry) AS "pickupLat", ST_X(d.pickup_point::geometry) AS "pickupLng",
+    donor.display_name AS "donorName", o.display_name AS "recipientName",
+    ${deliveryDestinationProjection},
+    CASE WHEN o.contact_consent THEN o.adult_contact END AS "recipientContact",
+    CASE WHEN donor.contact_consent THEN donor.adult_contact END AS "donorContact"
+    FROM donations d JOIN deliveries j ON j.id=${deliveryId}::uuid AND j.donation_id=d.id
+    JOIN profiles donor ON donor.user_id=d.donor_id
+    JOIN profiles o ON o.user_id=${orphanageId}::uuid
+    WHERE d.id=${donationId}::uuid`);
+}
+
 export function availability(
   p: Principal,
   input: z.output<typeof s.availability>,
@@ -117,13 +135,7 @@ export function detail(p: Principal, id: string, trace: string) {
       },
     });
     const [addresses] = precise
-      ? await tx.$queryRaw<object[]>`SELECT d.pickup_address AS "pickupAddress",
-     ST_Y(d.pickup_point::geometry) AS "pickupLat",ST_X(d.pickup_point::geometry) AS "pickupLng",
-     donor.display_name AS "donorName", o.display_name AS "recipientName",
-     o.address AS "dropoffAddress", ST_Y(o.service_point::geometry) AS "dropoffLat",ST_X(o.service_point::geometry) AS "dropoffLng",
-     CASE WHEN o.contact_consent THEN o.adult_contact END AS "recipientContact",
-     CASE WHEN donor.contact_consent THEN donor.adult_contact END AS "donorContact"
-     FROM donations d JOIN profiles donor ON donor.user_id=d.donor_id JOIN profiles o ON o.user_id=${j.orphanage_id}::uuid WHERE d.id=${j.donation_id}::uuid`
+      ? await preciseAddresses(tx, id, j.donation_id, j.orphanage_id)
       : [];
     const volunteer =
       j.volunteer_id

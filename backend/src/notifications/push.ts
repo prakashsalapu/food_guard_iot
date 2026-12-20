@@ -36,6 +36,17 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
             AND ST_DWithin(p.service_point,d.pickup_point,${env.MATCH_RADIUS_M})
             AND (u.approval='APPROVED' OR (u.approval='PENDING' AND u.verified_at IS NOT NULL))`;
           eligible = matches.length > 0;
+        } else if (notification.kind === 'FOOD_REQUIREMENT_AVAILABLE') {
+          const matches = await db.$queryRaw<{ id: string }[]>`SELECT r.id FROM food_requirements r
+            JOIN profiles p ON p.user_id=${device.owner_id}::uuid JOIN users recipient ON recipient.id=r.orphanage_id
+            WHERE r.id=${notification.resource_id}::uuid AND r.status='PENDING' AND r.required_by>clock_timestamp()
+              AND recipient.role='ORPHANAGE' AND (recipient.approval='APPROVED' OR (recipient.approval='PENDING' AND recipient.verified_at IS NOT NULL))
+              AND ST_DWithin(p.service_point,r.location,${env.MATCH_RADIUS_M})`;
+          eligible = device.owner.role === 'DONOR' && matches.length > 0;
+        } else if (notification.kind.startsWith('FOOD_REQUIREMENT_')) {
+          // These durable inbox entries were written for the participants in the
+          // same transaction as the transition, including former donors on recovery.
+          eligible = ['DONOR', 'ORPHANAGE'].includes(device.owner.role);
         } else if (notification.kind !== 'DONATION_RESERVED') {
           const delivery = await db.delivery.findUnique({ where: { id: notification.resource_id }, include: { donation: true, request: true } });
           if (notification.kind === 'DELIVERY_AVAILABLE') {

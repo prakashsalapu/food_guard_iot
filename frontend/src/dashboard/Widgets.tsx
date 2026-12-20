@@ -28,7 +28,7 @@ export function WelcomeBanner({
     queryFn: authApi.profile,
   });
   const hero = roleBannerImages[role];
-  const name = profile.data?.displayName ?? (profile.isError ? 'Profile unavailable' : 'Loading profile...');
+  const name = profile.data?.displayName;
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -36,8 +36,8 @@ export function WelcomeBanner({
   if (role === 'ADMIN') {
     return <section className="fg-welcome fg-welcome--admin fg-welcome--food">
       <div className="fg-welcome-copy"><span className="fg-kicker">{roleNames[role]} workspace</span>
-        <h1 className="fg-welcome-heading"><span className="fg-welcome-greeting">{greeting}, </span><span className="fg-welcome-name">{name}!</span></h1>
-        <p>{copy[role]}</p>{profile.isError && <small>Profile name unavailable.</small>}
+        <h1 className="fg-welcome-heading"><span className="fg-welcome-greeting">{greeting}</span>{name && <span className="fg-welcome-name">, {name}</span>}!</h1>
+        <p>{copy[role]}</p>{profile.isError && !profile.data && <small>Profile name unavailable. <button type="button" onClick={() => void profile.refetch()}>Retry</button></small>}
         {action && <Link className="fg-button fg-button--primary" to={action.to}>{action.label}<ArrowRight size={16} /></Link>}
       </div>
       <div className="fg-welcome-food-gallery"><img className="fg-welcome-role-image" src={hero.src} alt={hero.alt} width={1024} height={466} /></div>
@@ -62,11 +62,11 @@ export function WelcomeBanner({
         <div className="fg-welcome-copy">
           <span className="fg-kicker">{roleNames[role]} workspace</span>
           <h1 className="fg-welcome-heading">
-          <span className="fg-welcome-greeting">{role === 'DONOR' || role === 'VOLUNTEER' ? greeting : 'Welcome'},</span>{' '}
-          <span className="fg-welcome-name">{name}!</span>
+          <span className="fg-welcome-greeting">{role === 'DONOR' || role === 'VOLUNTEER' ? greeting : 'Welcome'}</span>
+          {name && <span className="fg-welcome-name">, {name}</span>}!
         </h1>
           <p>{copy[role]}</p>
-          {profile.isError && <small>Profile name unavailable.</small>}
+          {profile.isError && !profile.data && <small>Profile name unavailable. <button type="button" onClick={() => void profile.refetch()}>Retry</button></small>}
           {action && (
             <Link className="fg-button fg-button--primary" to={action.to}>
               {action.label}

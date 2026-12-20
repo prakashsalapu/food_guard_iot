@@ -42,11 +42,9 @@ export async function issueSession(user: { id: string; role: string; approval: s
   if (!current || current.approval === 'SUSPENDED') throw invalid();
   if (isDisposableEmail(current.email)) throw new AuthError(403, 'EMAIL_DISPOSABLE', 'This email address cannot be used to access FoodGuard.');
   if (current.password_hash && current.password_policy_version < 1) throw new AuthError(403, 'PASSWORD_RESET_REQUIRED', 'Please reset your password before signing in.');
-  await tx.session.updateMany({ where: { user_id: user.id, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'REPLACED' } });
   const session = await tx.session.create({ data: { user_id: user.id, family_id: randomUUID(), refresh_digest: refreshDigest,
     user_agent: context.userAgent?.slice(0, 512) ?? null, last_seen_at: new Date(),
     expires_at: new Date(Date.now() + refreshLifetimeMs) } });
-  await tx.$queryRaw`SELECT pg_notify('foodguard_session_replaced', ${user.id})::text AS notified`;
   return { token, data: { accessToken: signAccess(user.id, session.id), csrfToken: csrfFor(session.id, refreshDigest), user: publicUser(current) } };
 }
 export async function login(email: string, password: string, context: SessionContext = {}) {

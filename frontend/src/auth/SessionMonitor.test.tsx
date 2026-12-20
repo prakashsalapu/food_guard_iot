@@ -25,5 +25,15 @@ it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'] as const)('uses the connect
   expect(live.refresh).not.toHaveBeenCalled();
   act(() => window.dispatchEvent(new Event('online')));
   await act(async () => { await Promise.resolve(); });
-  expect(live.refresh).toHaveBeenCalledWith(true);
+  expect(live.connect).toHaveBeenCalledTimes(2);
+  expect(live.refresh).not.toHaveBeenCalled();
+});
+
+it('retries a temporary socket dependency failure without rotating credentials', async () => {
+  useAuth.setState({ user: { id: 'participant', role: 'DONOR', approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  render(<SessionMonitor />);
+  act(() => { (live.handlers.get('connect_error') as unknown as (error: Error) => void)(new Error('TEMPORARILY_UNAVAILABLE')); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(live.connect).toHaveBeenCalledOnce();
+  expect(live.refresh).not.toHaveBeenCalled();
 });

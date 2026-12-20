@@ -21,6 +21,28 @@ test('push deep links use existing role-authorized routes', () => {
   assert.equal(notificationPath('DELIVERY_AVAILABLE', 'id', 'VOLUNTEER'), '/volunteer/tasks');
   assert.equal(notificationPath('delivery-updated', 'id', 'DONOR'), '/donor/deliveries/id');
   assert.equal(notificationPath('delivery-updated', 'id', 'VOLUNTEER'), '/volunteer/history/id');
+  assert.equal(notificationPath('FOOD_REQUIREMENT_AVAILABLE', 'id', 'DONOR'), '/donor/requests?requirement=id');
+  assert.equal(notificationPath('FOOD_REQUIREMENT_ACCEPTED', 'id', 'ORPHANAGE'), '/orphanage/requests?requirement=id');
+});
+test('requirement pushes require the inbox owner and current nearby eligibility for discovery', async () => {
+  const previous = { enabled: env.FCM_ENABLED, secret: env.JWT_SECRET };
+  env.FCM_ENABLED = true; env.JWT_SECRET = 'test-key-for-push';
+  try {
+    for (const scenario of ['eligible', 'out-of-range', 'wrong-owner', 'wrong-role', 'accepted'] as const) {
+      let sent = 0; let checked = '';
+      const device = { id: 'device', session_family_id: 'family', owner_id: scenario === 'wrong-owner' ? 'other' : 'donor', protected_token: protectToken('synthetic-token', env.JWT_SECRET), owner: { email: 'donor@example.com', role: scenario === 'wrong-role' ? 'VOLUNTEER' : 'DONOR', approval: 'APPROVED', verified_at: new Date() } };
+      const db = {
+        $executeRaw: async () => 0,
+        $queryRaw: async (query: TemplateStringsArray) => { checked = query.join('?'); return scenario === 'out-of-range' ? [] : [{ id: 'requirement' }]; },
+        outbox: { findMany: async () => [{ id: 'job', destination: 'device', attempts: 0, payload: { notificationId: 'notification' } }], updateMany: async () => ({ count: 1 }), update: async () => ({}) },
+        pushToken: { findUnique: async () => device }, session: { findFirst: async () => ({ id: 'active' }) },
+        notification: { findUnique: async () => ({ id: 'notification', event_id: 'event', owner_id: 'donor', kind: scenario === 'accepted' ? 'FOOD_REQUIREMENT_ACCEPTED' : 'FOOD_REQUIREMENT_AVAILABLE', resource_id: 'requirement', event: { timestamp: new Date(), from_state: null, to_state: 'PENDING' } }) },
+      } as unknown as ReturnType<typeof getPrisma>;
+      await dispatchPush({ db, send: async message => { sent++; assert.match(message.data!.path, /^\/donor\/requests\?requirement=/); } });
+      assert.equal(sent, ['eligible', 'accepted'].includes(scenario) ? 1 : 0, scenario);
+      if (scenario === 'eligible') { assert.match(checked, /ST_DWithin/); assert.match(checked, /required_by>clock_timestamp/); }
+    }
+  } finally { env.FCM_ENABLED = previous.enabled; env.JWT_SECRET = previous.secret; }
 });
 test('push leases, current authorization, invalid-token removal and retry isolation', async () => {
   const previous = { enabled: env.FCM_ENABLED, secret: env.JWT_SECRET };

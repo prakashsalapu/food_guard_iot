@@ -4,11 +4,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Field, FormError, showFormError } from '../auth/form';
 import { LocationSelector } from '../auth/LocationSelector';
-import { authApi } from '../auth/api';
+import { authApi, accountClient } from '../auth/api';
+import { listRequirements, requirementKey, type Requirement } from './Requirements';
 import { useAuth } from '../auth/store';
 import {
   Button,
@@ -45,6 +46,9 @@ import {
 
 export function DonationEditor() {
   const { id } = useParams();
+  const [search] = useSearchParams();
+  const requirementId = !id && import.meta.env.VITE_FOOD_REQUIREMENTS_ENABLED === 'true' ? search.get('requirement') : null;
+  const requirements = useQuery({ queryKey: [...requirementKey, 'donor'], queryFn: listRequirements, enabled: !!requirementId });
   const q = useQuery({
     queryKey: foodKeys.detail('donor', id ?? ''),
     queryFn: () => foodApi.detail(id!),
@@ -60,9 +64,11 @@ export function DonationEditor() {
         <Link to={'/donor/donations/' + id}>View donation</Link>
       </Card>
     );
-  return <Editor key={id ?? 'create'} initial={id ? q.data : undefined} />;
+  if (requirementId && requirements.isPending) return <Skeleton label="Loading request" />;
+  if (requirementId && (requirements.isError || !requirements.data?.some(row => row.id === requirementId && row.status === 'PENDING' && Date.parse(row.requiredBy) > Date.now()))) return <Card><p role="alert">This food request is unavailable, expired, or already accepted.</p><Link to="/donor/requests">View food requests</Link></Card>;
+  return <Editor key={id ?? requirementId ?? 'create'} initial={id ? q.data : undefined} requirement={requirements.data?.find(row => row.id === requirementId)} />;
 }
-function Editor({ initial }: { initial?: Food }) {
+function Editor({ initial, requirement }: { initial?: Food; requirement?: Requirement }) {
   const navigate = useNavigate();
   const connected = useConnection();
   const [base, setBase] = useState(initial);
@@ -85,11 +91,11 @@ function Editor({ initial }: { initial?: Food }) {
     };
   }, []);
   const defaults = (lot?: Food) => ({
-    description: lot?.description ?? '',
-    category: lot?.category ?? 'COOKED',
+    description: lot?.description ?? requirement?.description ?? '',
+    category: lot?.category ?? requirement?.category ?? 'COOKED',
     foodTags: lot?.foodTags ?? [],
-    quantity: lot?.quantity ?? '',
-    unit: lot?.unit ?? 'SERVING',
+    quantity: lot?.quantity ?? requirement?.quantity ?? '',
+    unit: lot?.unit ?? requirement?.unit ?? 'SERVING',
     preparedAt: lot ? toLocalInput(lot.preparedAt) : '',
     useBy: lot ? toLocalInput(lot.useBy) : '',
     allergens: lot?.allergens.join(', ') || 'UNKNOWN',
@@ -151,6 +157,7 @@ function Editor({ initial }: { initial?: Food }) {
   const save = useMutation({
     mutationFn: async (v: FormValues) => {
       const actor = useAuth.getState().user?.id;
+      let fulfilmentCommitted = false;
       try {
         if (file && !publication.current.photoId && !publication.current.input) {
           setProgress(0);
@@ -173,13 +180,18 @@ function Editor({ initial }: { initial?: Food }) {
             photoId: publication.current.photoId ?? (removed ? null : base?.photoId),
           };
         if (!base && !publication.current.input) publication.current.input = structuredClone(input);
+        if (requirement) {
+          const result = await accountClient.post(`/food-requirements/${requirement.id}/fulfil`, publication.current.input ?? input, { headers: { 'Idempotency-Key': publication.current.key } });
+          fulfilmentCommitted = true;
+          return await foodApi.detail(result.data.data.donationId);
+        }
         return await foodApi.save(
           publication.current.input ?? input,
           base,
           publication.current.key,
         );
       } catch (error) {
-        if (axios.isAxiosError(error) && error.response && error.response.status < 500 && ![408, 429].includes(error.response.status)) {
+        if (!fulfilmentCommitted && axios.isAxiosError(error) && error.response && error.response.status < 500 && ![408, 429].includes(error.response.status)) {
           // A definitive rejection permits revising the next logical attempt.
           publication.current.input = undefined;
           publication.current.key = crypto.randomUUID();

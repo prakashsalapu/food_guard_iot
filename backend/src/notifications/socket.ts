@@ -13,13 +13,13 @@ export function startRealtime(server: HttpServer) {
   const io = new Server(server, { path: '/api/socket.io', cors: { origin: env.FRONTEND_ORIGIN, credentials: true } });
   const valid = async (token: unknown, monitor = false) => {
     if (typeof token !== 'string') return null;
-    try {
-      const { userId, sessionId } = verifyAccess(token);
-      const session = await getPrisma().session.findUnique({ where: { id: sessionId }, select: { user_id: true, revoked_at: true, consumed_at: true, expires_at: true, user: { select: { email: true, role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
-      if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED' || isDisposableEmail(session.user.email) ||
-          (!monitor && ((session.user.role !== 'ADMIN' && !session.user.policy_accepted_at) || !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })))) return null;
-      return { id: userId, role: session.user.role };
-    } catch { return null; }
+    let identity: ReturnType<typeof verifyAccess>;
+    try { identity = verifyAccess(token); } catch { return null; }
+    const { userId, sessionId } = identity;
+    const session = await getPrisma().session.findUnique({ where: { id: sessionId }, select: { user_id: true, revoked_at: true, consumed_at: true, expires_at: true, user: { select: { email: true, role: true, approval: true, verified_at: true, policy_accepted_at: true } } } });
+    if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED' || isDisposableEmail(session.user.email) ||
+        (!monitor && ((session.user.role !== 'ADMIN' && !session.user.policy_accepted_at) || !operationalEligibility({ role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at })))) return null;
+    return { id: userId, role: session.user.role };
   };
   async function authorizedSockets() {
     const tokens = new Map<string, { userId: string; sessionId: string }>();
@@ -50,23 +50,27 @@ export function startRealtime(server: HttpServer) {
   }
   io.use(async (socket, next) => {
     const monitor = socket.handshake.auth.monitor === true;
-    const userId = await valid(socket.handshake.auth.accessToken, monitor);
-    if (!userId) return next(new Error('UNAUTHENTICATED'));
-    socket.data.userId = userId.id;
-    socket.data.role = userId.role;
-    socket.data.monitor = monitor;
-    next();
+    try {
+      const userId = await valid(socket.handshake.auth.accessToken, monitor);
+      if (!userId) return next(new Error('UNAUTHENTICATED'));
+      socket.data.userId = userId.id;
+      socket.data.role = userId.role;
+      socket.data.monitor = monitor;
+      next();
+    } catch { next(new Error('TEMPORARILY_UNAVAILABLE')); }
   });
   io.on('connection', socket => {
     if (socket.data.monitor) return;
     socket.join(`user:${socket.data.userId as string}`);
     socket.on('join-delivery', async (id: unknown, ack?: (result: object) => void) => {
-      const principal = await valid(socket.handshake.auth.accessToken);
-      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) || !principal) { ack?.({ ok: false, status: 403 }); return; }
-      const delivery = await getPrisma().delivery.findUnique({ where: { id }, select: { donation: { select: { donor_id: true } }, orphanage_id: true, volunteer_id: true } });
-      if (!delivery || (principal.role !== 'ADMIN' && ![delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id].includes(principal.id))) { ack?.({ ok: false, status: 403 }); return; }
-      socket.join(`delivery:${id}`);
-      ack?.({ ok: true });
+      try {
+        const principal = await valid(socket.handshake.auth.accessToken);
+        if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) || !principal) { ack?.({ ok: false, status: 403 }); return; }
+        const delivery = await getPrisma().delivery.findUnique({ where: { id }, select: { donation: { select: { donor_id: true } }, orphanage_id: true, volunteer_id: true } });
+        if (!delivery || (principal.role !== 'ADMIN' && ![delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id].includes(principal.id))) { ack?.({ ok: false, status: 403 }); return; }
+        socket.join(`delivery:${id}`);
+        ack?.({ ok: true });
+      } catch { ack?.({ ok: false, status: 503 }); }
     });
   });
   const databaseTime = () => getPrisma().$queryRaw<Array<{ time: Date }>>`SELECT clock_timestamp() AS time`;
@@ -174,8 +178,8 @@ export function startRealtime(server: HttpServer) {
     })().catch(() => { /* The recovery tick retries after database availability returns. */ }).finally(() => { draining = undefined; if (requested && !stopped) wake(); });
   }
   workflowEvents.on('committed', wake);
-  // NOTIFY is delivered only after the login transaction commits and reaches
-  // every API worker. The existing polling loop is a recovery path.
+  // Password resets publish after commit so all workers promptly revalidate
+  // connected sessions. The periodic wake remains the recovery path.
   let listener: Client | undefined;
   let listenerRetry: ReturnType<typeof setTimeout> | undefined;
   const connectListener = async () => {

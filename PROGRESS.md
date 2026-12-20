@@ -1,5 +1,18 @@
 # Project status
 
+## FoodRequirement migration paused — 20 December 2026
+
+The FoodRequirement implementation and pending migration `202612200001_food_requirements` remain in the workspace. The migration has not been applied and the workflow is not release-ready. Keep `FOOD_REQUIREMENTS_ENABLED` and `VITE_FOOD_REQUIREMENTS_ENABLED` disabled. Do not resume migration, activation or deployment until explicitly requested and approved.
+
+Before resuming:
+
+- Establish a secure, restorable backup. The Supabase project is on the Free plan and has no confirmed backup or point-in-time recovery. Prior `pg_dump` attempts timed out and produced no usable backup; do not retry blindly or increase timeouts without identifying the cause. Supabase documents a manual CLI export of roles, schema and data; its default dump is not a complete backup, and Storage objects require separate handling. Verify restoration only in an explicitly authorized, existing isolated environment; no temporary schemas or database resets.
+- Confirm the effective migration and deployed Render database targets before any action. The local `DATABASE_URL` points to Supabase project `azpwhfvzhtzfntdenclp`, database `postgres`, schema `public`, through the session pooler; `DIRECT_URL` is unset. The deployed Render target has not been confirmed. Direct IPv6 TCP was reachable, but TLS verification failed with `SELF_SIGNED_CERT_IN_CHAIN`; use the project CA and verify the connection without disabling certificate validation or changing settings without evidence.
+- After the migration is separately approved and applied, verify schema and existing records, then test the request-to-confirmed-receipt workflow, concurrent fulfilment, rollback, destination snapshots, cancellation, expiry and notifications. Use explicitly authorized disposable test accounts and an isolated environment; do not assume existing `example.invalid` accounts are disposable, and prevent notifications from reaching real users. No isolated test environment has yet been confirmed.
+- Confirm both gates remain disabled until database verification and feature release are separately approved. Vercel's frontend flag was reported as not configured; confirm the actual deployed build and Render configuration before activation.
+
+Current supporting evidence: local Prisma status reported only `202612200001_food_requirements` pending. Previous code checks passed, but database-level concurrency, rollback and end-to-end verification remain outstanding. Resolve the application's reliability and performance issues before resuming this task.
+
 Baseline date: 27 November 2026. Source: FoodGuard_SRS(2).docx, version 1.0, draft for stakeholder approval. Stage: specification drafted; approval pending.
 
 | Deliverable | Current evidence | Status |
