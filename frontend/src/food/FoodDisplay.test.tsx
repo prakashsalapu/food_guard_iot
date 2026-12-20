@@ -18,9 +18,9 @@ it.each([
   ['AY Sweets & Bakery, Service Road, Sanghivalasa, Tagarapuvalasa', 'Sanghivalasa'],
   ['ANITS ACADEMIC BLOCK, Tallavalasa - 531162, AP, India', 'Tallavalasa'],
   ['Pedderu Right Main Canal, Ravipalem - 531025, AP, India', 'Ravipalem'],
-  ['42 Main Street, Near the market', 'Pickup location'],
-  ['Shop 12, Andhra Pradesh, India', 'Pickup location'],
-  ['Shop 12, 531162, India', 'Pickup location'],
+  ['42 Main Street, Near the market', '42 Main Street, Near the market'],
+  ['Shop 12, Andhra Pradesh, India', 'Shop 12, Andhra Pradesh, India'],
+  ['Shop 12, 531162, India', 'Shop 12, 531162, India'],
 ])('shows a safe compact pickup for %s', (address, expected) => {
   const view = render(<MemoryRouter><FoodCard food={{ ...published, pickupAddress: address }} /></MemoryRouter>);
   expect(screen.getByText(expected)).toBeTruthy();
@@ -34,7 +34,7 @@ it('uses an explicitly labelled locality and preserves the full address in detai
   view.rerender(<MemoryRouter><FoodDetails food={{ ...published, pickupAddress: address }} /></MemoryRouter>);
   expect(screen.getByText(address)).toBeTruthy();
   view.rerender(<MemoryRouter><FoodCard food={{ ...published, pickupAddress: 'Shop 12, Main Street' }} /></MemoryRouter>);
-  expect(screen.getByText('Pickup location')).toBeTruthy();
+  expect(screen.getByText('Shop 12, Main Street')).toBeTruthy();
 });
 it('shows the missing-photo placeholder only when no photo is provided', () => {
   vi.spyOn(accountClient, 'get').mockImplementation(() => new Promise(() => {}));

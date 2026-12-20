@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Badge, Card } from '../components/ui/foundation';
 import { amount, label, shortDateTime } from './api';
 import { NoFoodPhoto, PrivatePhoto } from './shared';
+import { formatPickupLocation } from './pickup-location';
 import { ExpiryCountdown } from './ExpiryCountdown';
 import { Apple, ArrowRight, CalendarCheck, CalendarDays, Coffee, Cookie, MapPin, Milk, Package, Soup, Tag, TriangleAlert, Wheat } from 'lucide-react';
 import './food-display.css';
@@ -17,20 +18,6 @@ export type FoodDisplayData = {
   distanceM?: number | null;
   availability?: string;
 };
-export function compactPickup(address: string) {
-  const excluded = /\b(?:park|bakery|sweets|shop|store|restaurant|hotel|school|college|hospital|block|temple|office|building|canal|road|rd|street|st|lane|ln|highway|hwy|avenue|ave|near|market)\b/i;
-  const administrative = /^(?:india|bharat|united states|united kingdom|ap|andhra pradesh|arunachal pradesh|assam|bihar|chhattisgarh|goa|gujarat|haryana|himachal pradesh|jharkhand|karnataka|kerala|madhya pradesh|maharashtra|manipur|meghalaya|mizoram|nagaland|odisha|punjab|rajasthan|sikkim|tamil nadu|telangana|tripura|uttar pradesh|uttarakhand|west bengal|delhi)$/i;
-  const clean = (value: string) => {
-    const candidate = value.replace(/\s*[-–]\s*\d{5,6}\b.*$/, '').trim();
-    return candidate && !excluded.test(candidate) && !administrative.test(candidate) && /^[\p{L}\p{M} .'-]+$/u.test(candidate) ? candidate : undefined;
-  };
-  const labelled = address.match(/(?:^|,)\s*(?:village|locality|town|city)\s*:\s*([^,]+)/i);
-  if (labelled) return clean(labelled[1]) ?? 'Pickup location';
-  const parts = address.split(',').map(part => part.trim()).filter(Boolean);
-  if (parts.length < 2 || !excluded.test(parts[0])) return 'Pickup location';
-  const index = excluded.test(parts[1]) ? 2 : 1;
-  return parts[index] ? clean(parts[index]) ?? 'Pickup location' : 'Pickup location';
-}
 function useExpired(food: FoodDisplayData) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -110,7 +97,7 @@ export function FoodCard({ food, href, children }: { food: FoodDisplayData; href
       <dl className="food-card-facts">
         {food.preparedAt && <div><CalendarDays aria-hidden="true" /><span><dt>Prepared on</dt><dd>{shortDateTime(food.preparedAt)}</dd></span></div>}
         <div><CalendarCheck aria-hidden="true" /><span><dt>Donor-declared use-by</dt><dd>{shortDateTime(food.useBy)}</dd></span></div>
-        {food.pickupAddress && <div><MapPin aria-hidden="true" /><span><dt>Pickup</dt><dd className="food-card-pickup">{compactPickup(food.pickupAddress)}</dd></span></div>}
+        <div><MapPin aria-hidden="true" /><span><dt>Pickup</dt><dd className="food-card-pickup">{formatPickupLocation(food.pickupAddress)}</dd></span></div>
       </dl>
       <div className={`food-display-expiry ${useByPassed ? 'food-card-expired-notice' : ''}`}>{useByPassed && <TriangleAlert size={16} aria-hidden="true" />}<ExpiryCountdown useBy={food.useBy} compact /></div>
     </div>
