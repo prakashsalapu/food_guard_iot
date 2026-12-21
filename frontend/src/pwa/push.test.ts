@@ -30,3 +30,12 @@ it('denied notification permission never registers a device', async () => {
   client.post.mockClear(); await expect(push.enablePush()).rejects.toThrow('Allow notifications');
   expect(client.post).not.toHaveBeenCalled();
 });
+it('does not ask Firebase to delete a token when notification permission was never granted', async () => {
+  const push = await load();
+  Object.defineProperty(window, 'Notification', { configurable: true, value: { permission: 'default' } });
+  sdk.getToken.mockClear(); sdk.deleteToken.mockClear(); client.delete.mockClear();
+  await push.disablePush();
+  expect(sdk.getToken).not.toHaveBeenCalled();
+  expect(sdk.deleteToken).not.toHaveBeenCalled();
+  expect(client.delete).not.toHaveBeenCalled();
+});

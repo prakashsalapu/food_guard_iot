@@ -12,6 +12,18 @@ import './index.css';
 import { registerWorker } from './pwa/push';
 import { OfflineNotice } from './pwa/Settings';
 import { installNotificationAudio } from './pwa/notification-sound';
+import { startLifecycleDiagnostics } from './lib/lifecycle-diagnostics';
+import { useAuth } from './auth/store';
+import { lifecycle } from './lib/lifecycle-diagnostics';
+startLifecycleDiagnostics();
+if (import.meta.env.DEV) {
+  useAuth.subscribe((state, previous) => {
+    const snapshot = (value: typeof state) => ({ initialized: value.initialized, authenticated: !!value.user,
+      loading: value.loading, reconnecting: value.reconnecting, error: !!value.error, recoveryError: !!value.recoveryError });
+    const next = snapshot(state);
+    if (JSON.stringify(next) !== JSON.stringify(snapshot(previous))) lifecycle('auth-state', next);
+  });
+}
 installNotificationAudio();
 void registerWorker()?.catch(() => {});
 createRoot(document.getElementById('root')!).render(

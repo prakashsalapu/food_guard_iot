@@ -81,24 +81,29 @@ export function effectiveStatus(donation: { status: string; use_by: Date }, now 
 }
 export const workflowEvents = new EventEmitter();
 const changedTransactions = new WeakSet<Tx>();
-export function markWorkflowChange(tx: Tx) {
+const requirementPushTransactions = new WeakSet<Tx>();
+export function markWorkflowChange(tx: Tx, requirementPush = false) {
   changedTransactions.add(tx);
+  if (requirementPush) requirementPushTransactions.add(tx);
 }
 
 export async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       let changed = false;
+      let requirementPush = false;
       const started = performance.now();
       let acquired = started;
       const result = await db().$transaction(async tx => {
         acquired = performance.now();
         const value = await work(tx);
         changed = changedTransactions.delete(tx);
+        requirementPush = requirementPushTransactions.delete(tx);
         return value;
       }, { maxWait: 30000, timeout: 30000 });
       if (process.env.FG_PROFILE_DB === 'yes') console.log(JSON.stringify({ transactionAcquireMs: Math.round(acquired - started), transactionTotalMs: Math.round(performance.now() - started) }));
       if (changed) workflowEvents.emit('committed');
+      if (requirementPush) workflowEvents.emit('requirement-committed');
       return result;
     }
     catch (error) {

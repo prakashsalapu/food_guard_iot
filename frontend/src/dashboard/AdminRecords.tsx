@@ -9,7 +9,7 @@ import { adminApi } from './adminApi';
 import type { AdminDonation, AdminRequest, AdminDelivery } from './adminApi';
 import { ParticipantDetail } from '../deliveries/Participant';
 import { InlineSelect } from '../food/DonationForm';
-import { label, localTime } from '../food/api';
+import { amount, label, localTime } from '../food/api';
 import { NotificationGroups, notificationPath, notificationSchema } from './Notifications';
 
 type Kind = 'donations' | 'requests' | 'deliveries';
@@ -19,6 +19,7 @@ const states: Record<Kind, string[]> = { donations: ['AVAILABLE','RESERVED','IN_
 const labels: Record<Kind, string> = { donations: 'Food donations', requests: 'Food requests', deliveries: 'Deliveries' };
 const date = (value: string | null) => value ? localTime(value) : '—';
 export function AdminRecords({ kind }: { kind: Kind }) {
+  const [requestView, setRequestView] = useState<'reservations' | 'requirements'>('reservations');
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -28,11 +29,25 @@ export function AdminRecords({ kind }: { kind: Kind }) {
   const status = allowedStatuses.includes(statusParam) ? statusParam : '';
   const setStatus = (value: string) => setSearchParams(current => { const next = new URLSearchParams(current); if (value) next.set('status', value); else next.delete('status'); return next; });
   const params = { page, limit: 20, ...(search ? { search } : {}), ...(status ? { status } : {}) };
-  const query = useQuery({ queryKey: ['private', 'admin', kind, params], queryFn: async (): Promise<RecordPage> => kind === 'donations' ? await adminApi.donations(params) : kind === 'requests' ? await adminApi.requests(params) : await adminApi.deliveries(params) });
+  const query = useQuery({ queryKey: ['private', 'admin', kind, params], queryFn: async (): Promise<RecordPage> => kind === 'donations' ? await adminApi.donations(params) : kind === 'requests' ? await adminApi.requests(params) : await adminApi.deliveries(params), enabled: kind !== 'requests' || requestView === 'reservations' });
+  if (kind === 'requests' && import.meta.env.VITE_FOOD_REQUIREMENTS_ENABLED === 'true' && requestView === 'requirements') return <><PageHeader eyebrow="Administrator workspace" title="Food requests" description="Platform records and current lifecycle state." /><button type="button" onClick={() => setRequestView('reservations')}>View donation reservations</button><AdminRequirements /></>;
   return <><PageHeader eyebrow="Administrator workspace" title={labels[kind]} description="Platform records and current lifecycle state." />
+    {kind === 'requests' && import.meta.env.VITE_FOOD_REQUIREMENTS_ENABLED === 'true' && <button type="button" onClick={() => setRequestView('requirements')}>View orphanage requests</button>}
     <Card><form className="fg-admin-filters" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(draft.trim()); }}><label>Search<input value={draft} maxLength={160} onChange={event => setDraft(event.target.value)} placeholder="Description or account email" /></label><InlineSelect required={false} label="Status" value={status} options={[{ value: '', label: 'All statuses' }, ...(kind === 'deliveries' ? [{ value: 'ACTIVE', label: 'Active deliveries' }, { value: 'CANCELLED_OR_REJECTED', label: 'Cancelled or rejected' }] : []), ...states[kind].map(value => ({ value, label: label(value) }))]} onChange={value => { setPage(1); setStatus(value); }} /><button type="submit" className="fg-button fg-button--primary">Search</button></form>
     {query.isPending ? <Skeleton label={`Loading ${labels[kind]}`} /> : query.isError ? <ErrorState message={apiError(query.error).message} retry={() => query.refetch()} /> : !query.data?.data.length ? <EmptyState title="No records found" /> : <>{kind === 'donations' ? <div className="food-grid">{query.data.data.map(row => 'donorEmail' in row ? <FoodCard key={row.id} food={row} href={`/admin/donations/${row.id}`} /> : null)}</div> : <div className="food-grid">{query.data.data.map(row => 'donation' in row ? <FoodCard key={row.id} food={{ ...row.donation, status: row.status }} href={'delivery' in row ? `/admin/donations/${row.donation.id}` : `/admin/deliveries/${row.id}`} /> : null)}</div>}<div className="fg-admin-pagination"><span>Page {query.data.page} of {Math.max(1, query.data.pages)} · {query.data.total} records</span><button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><button disabled={page >= query.data.pages} onClick={() => setPage(page + 1)}>Next</button></div></>}
     </Card></>;
+}
+function AdminRequirements() {
+  const [page, setPage] = useState(1);
+  const [draft, setDraft] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const query = useQuery({ queryKey: ['private', 'admin', 'requirements', page, search, status], queryFn: () => adminApi.requirements({ page, limit: 20, ...(search ? { search } : {}), ...(status ? { status } : {}) }) });
+  return <Card><form className="fg-admin-filters" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(draft.trim()); }}>
+    <label>Search<input value={draft} maxLength={160} onChange={event => setDraft(event.target.value)} /></label>
+    <InlineSelect required={false} label="Status" value={status} options={[{ value: '', label: 'All statuses' }, ...['PENDING','ACCEPTED','IN_PROGRESS','FULFILLED','CANCELLED','EXPIRED'].map(value => ({ value, label: label(value) }))]} onChange={value => { setPage(1); setStatus(value); }} />
+    <button type="submit" className="fg-button fg-button--primary">Search</button>
+  </form>{query.isPending ? <Skeleton label="Loading requests" /> : query.isError ? <ErrorState message={apiError(query.error).message} retry={() => query.refetch()} /> : !query.data.data.length ? <EmptyState title="No records found" /> : <><div className="food-grid">{query.data.data.map(row => <Card key={row.id}><h2>{row.orphanageName}</h2><p>{label(row.category)} · {amount(row.quantity, row.unit)} · {row.urgent ? 'Urgent' : 'Normal'}</p><p>{label(row.status)} · Needed by {localTime(row.requiredBy)}</p>{row.donorName && <p>Donor: {row.donorName}</p>}{row.deliveryId && <Link to={`/admin/deliveries/${row.deliveryId}`}>View delivery ({label(row.deliveryStatus ?? '')})</Link>}</Card>)}</div><div className="fg-admin-pagination"><span>Page {query.data.page} of {Math.max(1, query.data.pages)} · {query.data.total} records</span><button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><button disabled={page >= query.data.pages} onClick={() => setPage(page + 1)}>Next</button></div></>}</Card>;
 }
 export function AdminRecordDetail({ kind }: { kind: 'donations' | 'users' | 'deliveries' }) {
   if (kind === 'deliveries') return <ParticipantDetail role="admin" />;

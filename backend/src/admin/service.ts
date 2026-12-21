@@ -62,6 +62,26 @@ export async function requests(q: ListQuery) {
   const [rows, total] = await Promise.all([db().foodRequest.findMany({ where, orderBy: { created_at: 'desc' }, ...paging(q), select: { id: true, status: true, created_at: true, orphanage: { select: { id: true, email: true, profile: { select: { display_name: true } } } }, donation: { select: donationSelect }, delivery: { select: { id: true, status: true, volunteer: { select: { email: true } } } } } }), db().foodRequest.count({ where })]);
   return { data: rows.map(r => ({ id: r.id, status: r.status, createdAt: r.created_at, orphanage: { id: r.orphanage.id, email: r.orphanage.email, displayName: r.orphanage.profile?.display_name ?? null }, donation: donationDto(r.donation), delivery: r.delivery })), total, page: q.page, pages: Math.ceil(total / q.limit) };
 }
+export async function requirements(q: ListQuery) {
+  const filter = Prisma.sql`
+    WHERE (${q.status ?? null}::text IS NULL OR
+      (CASE WHEN r.status='PENDING' AND r.required_by<=clock_timestamp() THEN 'EXPIRED' ELSE r.status::text END)=${q.status ?? null})
+      AND (${q.search ?? null}::text IS NULL OR strpos(lower(r.description),lower(${q.search ?? null}))>0
+        OR strpos(lower(u.email),lower(${q.search ?? null}))>0 OR strpos(lower(p.display_name),lower(${q.search ?? null}))>0)`;
+  const [rows, counts] = await Promise.all([
+    db().$queryRaw<Array<{ id: string; status: string; createdAt: Date; requiredBy: Date; category: string; quantity: string; unit: string; urgent: boolean; description: string; orphanageName: string; donorName: string | null; deliveryId: string | null; deliveryStatus: string | null }>>(Prisma.sql`
+      SELECT r.id, CASE WHEN r.status='PENDING' AND r.required_by<=clock_timestamp() THEN 'EXPIRED' ELSE r.status::text END AS status,
+        r.created_at AS "createdAt",r.required_by AS "requiredBy",r.category::text,r.quantity::text,r.unit::text,r.urgent,r.description,
+        p.display_name AS "orphanageName", donor.display_name AS "donorName",d.id AS "deliveryId",d.status::text AS "deliveryStatus"
+      FROM food_requirements r JOIN users u ON u.id=r.orphanage_id JOIN profiles p ON p.user_id=u.id
+      LEFT JOIN profiles donor ON donor.user_id=r.donor_id LEFT JOIN deliveries d ON d.request_id=r.reservation_id
+      ${filter} ORDER BY r.created_at DESC,r.id DESC LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`),
+    db().$queryRaw<Array<{ total: bigint }>>(Prisma.sql`SELECT count(*)::bigint AS total FROM food_requirements r
+      JOIN users u ON u.id=r.orphanage_id JOIN profiles p ON p.user_id=u.id ${filter}`),
+  ]);
+  const total = Number(counts[0]?.total ?? 0);
+  return { data: rows, total, page: q.page, pages: Math.ceil(total / q.limit) };
+}
 export async function deliveries(q: ListQuery) {
   const where: Prisma.DeliveryWhereInput = { ...(q.search ? { OR: [{ donation: { description: { contains: q.search, mode: 'insensitive' } } }, { volunteer: { email: { contains: q.search, mode: 'insensitive' } } }] } : {}), ...(q.status === 'ACTIVE' ? { status: { notIn: ['DELIVERED', 'REJECTED', 'CANCELLED'] } } : q.status === 'CANCELLED_OR_REJECTED' ? { status: { in: ['CANCELLED', 'REJECTED'] } } : q.status ? { status: q.status as Prisma.DeliveryWhereInput['status'] } : {}) };
   const [rows, total] = await Promise.all([db().delivery.findMany({ where, orderBy: { request: { created_at: 'desc' } }, ...paging(q), select: { id: true, status: true, pickup_at: true, completed_at: true, request: { select: { created_at: true } }, donation: { select: donationSelect }, orphanage: { select: { id: true, email: true, profile: { select: { display_name: true, address: true } } } }, volunteer: { select: { id: true, email: true, profile: { select: { display_name: true } } } }, assignments: { orderBy: { start_at: 'desc' }, take: 1, select: { device: { select: { code: true, mode: true } }, start_at: true, end_at: true } } } }), db().delivery.count({ where })]);

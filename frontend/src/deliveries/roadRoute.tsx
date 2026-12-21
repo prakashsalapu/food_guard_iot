@@ -1,18 +1,52 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import axios from 'axios';
 import { z } from 'zod';
 import { accountClient } from '../auth/api';
 import { pointSchema } from '../auth/contracts';
+import { deliveryApi, keys } from '../volunteer/api';
 
 export function useRoadRoute(id: string, enabled: boolean) {
-  return useQuery({
-    queryKey: ['private', 'delivery-road-route', id],
-    queryFn: async () => z.object({ distanceM: z.number().nonnegative(), durationSeconds: z.number().nonnegative(), lines: z.array(z.array(pointSchema)), source: z.enum(['pickup', 'volunteer']).default('pickup'), destination: z.enum(['pickup', 'dropoff']).default('dropoff'), calculatedAt: z.string().optional(), locationCapturedAt: z.string().optional() }).parse((await accountClient.get(`/deliveries/${id}/route`)).data.data),
-    enabled,
+  const client = useQueryClient();
+  const delivery = useQuery({ queryKey: keys.detail(id), queryFn: () => deliveryApi.detail(id), enabled, staleTime: 10000, refetchInterval: enabled ? 15000 : false });
+  const heading = delivery.data?.progressStatus === 'HEADING_TO_PICKUP';
+  const pickup = pointSchema.safeParse({ lat: delivery.data?.pickupLat, lng: delivery.data?.pickupLng });
+  const dropoff = pointSchema.safeParse({ lat: delivery.data?.dropoffLat, lng: delivery.data?.dropoffLng });
+  const custody = !!delivery.data && ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(delivery.data.status);
+  const needLocation = enabled && custody && heading && pickup.success && dropoff.success && !delivery.isError;
+  const location = useQuery({ queryKey: keys.location(id), queryFn: () => deliveryApi.latest(id), enabled: needLocation, refetchInterval: needLocation ? 15000 : false });
+  // The server requires a fresh, shared GPS fix for the journey to pickup.
+  const fresh = !location.isError && !!location.data && !location.data.stale && isFreshLocation(location.data.capturedAt, Date.now() + 5000);
+  const blockedKey = ['private', 'delivery-route-unavailable-location', id];
+  const blocked = useQuery<string | null>({ queryKey: blockedKey, queryFn: async () => null, enabled: false });
+  const ready = enabled && custody && !delivery.isError && pickup.success && dropoff.success && (!heading || (fresh && location.data?.capturedAt !== blocked.data));
+  const route = useQuery({
+    queryKey: ['private', 'delivery-road-route', id, heading ? 'pickup' : 'dropoff'],
+    queryFn: async () => {
+      const attemptedLocation = location.data?.capturedAt;
+      try {
+        return z.object({ distanceM: z.number().nonnegative(), durationSeconds: z.number().nonnegative(), lines: z.array(z.array(pointSchema)), source: z.enum(['pickup', 'volunteer']).default('pickup'), destination: z.enum(['pickup', 'dropoff']).default('dropoff'), calculatedAt: z.string().optional(), locationCapturedAt: z.string().optional() }).parse((await accountClient.get(`/deliveries/${id}/route`)).data.data);
+      } catch (error) {
+        if (heading && attemptedLocation && locationUnavailable(error)) client.setQueryData(blockedKey, attemptedLocation);
+        throw error;
+      }
+    },
+    enabled: ready,
     staleTime: 300000,
-    refetchInterval: enabled ? 60000 : false,
+    refetchInterval: query => ready && !locationUnavailable(query.state.error) ? 60000 : false,
     retry: false,
   });
+  const unavailable = locationUnavailable(route.error);
+  useEffect(() => {
+    if (ready && unavailable && location.data?.capturedAt && location.data.capturedAt !== blocked.data) void route.refetch();
+  }, [ready, unavailable, location.data?.capturedAt, blocked.data, route.refetch]);
+  return { ...route, data: ready && !unavailable ? route.data : undefined,
+    isError: delivery.isError || (needLocation && location.isError) || (route.isError && !unavailable),
+    error: delivery.error || (needLocation && location.error) || (unavailable ? null : route.error) };
+}
+
+function locationUnavailable(error: unknown) {
+  return axios.isAxiosError(error) && error.response?.status === 409 && error.response.data?.code === 'LOCATION_UNAVAILABLE';
 }
 
 export function arrivalEstimate(route: { source: string; calculatedAt?: string; locationCapturedAt?: string; durationSeconds: number } | undefined, now: number) {

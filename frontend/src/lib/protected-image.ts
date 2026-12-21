@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { accountClient } from '../auth/api';
 import { useAuth } from '../auth/store';
+import { lifecycle } from './lifecycle-diagnostics';
 
 type Kind = 'food' | 'profile';
 type Width = 160 | 256 | 640 | 960;
@@ -84,7 +85,7 @@ const unsubscribeAuth = useAuth.subscribe((state, previous) => {
 // Reload the development page instead of retaining an incompatible Fast Refresh tree.
 if (import.meta.hot) {
   import.meta.hot.dispose(() => { unsubscribeAuth(); clearProtectedImages(); });
-  import.meta.hot.accept(() => window.location.reload());
+  import.meta.hot.accept(() => { lifecycle('protected-image-hot-reload'); window.location.reload(); });
 }
 
 async function requestImage(account: string, kind: Kind, id: string, width?: Width): Promise<Entry> {

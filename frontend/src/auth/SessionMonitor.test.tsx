@@ -38,6 +38,34 @@ it('retries a temporary socket dependency failure without rotating credentials',
   expect(live.refresh).not.toHaveBeenCalled();
 });
 
+it('tries the existing credential after a server disconnect and refreshes at most once after rejection', async () => {
+  useAuth.setState({ user: { id: 'participant', role: 'VOLUNTEER', approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  render(<SessionMonitor><p>Active delivery</p></SessionMonitor>);
+  act(() => { live.auth?.(() => {}); live.handlers.get('connect')?.(); });
+  act(() => { (live.handlers.get('disconnect') as unknown as (reason: string) => void)('io server disconnect'); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(live.connect).toHaveBeenCalledOnce();
+  expect(live.refresh).not.toHaveBeenCalled();
+  act(() => { (live.handlers.get('connect_error') as unknown as (error: Error) => void)(new Error('UNAUTHENTICATED')); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  expect(live.refresh).toHaveBeenCalledOnce();
+  act(() => { (live.handlers.get('connect_error') as unknown as (error: Error) => void)(new Error('UNAUTHENTICATED')); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
+  expect(live.refresh).toHaveBeenCalledOnce();
+  expect(live.connect).toHaveBeenCalledTimes(2);
+});
+
+it('keeps retrying a temporary socket outage beyond three attempts', async () => {
+  useAuth.setState({ user: { id: 'participant', role: 'DONOR', approval: 'APPROVED', verified: true }, accessToken: 'token' });
+  render(<SessionMonitor />);
+  for (const delay of [1000, 2000, 4000, 8000]) {
+    act(() => { (live.handlers.get('connect_error') as unknown as (error: Error) => void)(new Error('TEMPORARILY_UNAVAILABLE')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(delay); });
+  }
+  expect(live.connect).toHaveBeenCalledTimes(4);
+  expect(live.refresh).not.toHaveBeenCalled();
+});
+
 it('does not open a socket when realtime is explicitly disabled for local development', () => {
   vi.stubEnv('VITE_REALTIME_ENABLED', 'false');
   useAuth.setState({ user: { id: 'participant', role: 'DONOR', approval: 'APPROVED', verified: true }, accessToken: 'token' });

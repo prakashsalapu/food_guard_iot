@@ -35,7 +35,7 @@ worker.addEventListener('notificationclick', event => {
     if (target.origin !== worker.location.origin || !/^\/(donor|orphanage|volunteer|admin)(\/|$)/.test(target.pathname)) return;
     const clients = await worker.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const existing = clients.find(client => new URL(client.url).origin === target.origin);
-    if (existing) { await existing.navigate(target.href); await existing.focus(); }
+    if (existing) { if (existing.url !== target.href) await existing.navigate(target.href); await existing.focus(); }
     else await worker.clients.openWindow(target.href);
   })());
 });
@@ -52,8 +52,8 @@ if (Object.values(__FIREBASE_CONFIG__).every(Boolean)) {
       first = claim.display;
       sound = claim.sound && isFreshNotification(event) && await readSoundPreference() === true;
     } catch { /* Preserve visible notifications but fail quiet if storage is blocked. */ }
-    if (first) await worker.registration.showNotification(event.severity === 'CRITICAL' ? 'FoodGuard food safety alert' : 'FoodGuard update', {
-      body: 'Open FoodGuard to view your update.', icon: '/icons/icon-192.png?v=foodguard-20261219', badge: '/icons/icon-192.png?v=foodguard-20261219',
+    if (first) await worker.registration.showNotification(event.severity === 'CRITICAL' ? 'FoodGuard food safety alert' : payload.data?.title || 'FoodGuard update', {
+      body: event.severity === 'CRITICAL' ? 'Open FoodGuard to view your update.' : payload.data?.body || 'Open FoodGuard to view your update.', icon: '/icons/icon-192.png?v=foodguard-20261219', badge: '/icons/icon-192.png?v=foodguard-20261219',
       // null permits the platform's default sound and respects its silent/DND settings.
       silent: sound ? null : true,
       tag: `${event.ownerId}:${id}`, data: { path: payload.data?.path },

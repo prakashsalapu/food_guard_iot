@@ -327,6 +327,7 @@ model FoodRequirement {
   quantity       Decimal           @db.Decimal(12, 3)
   unit           Unit
   description    String
+  urgent         Boolean           @default(false)
   location       Unsupported("geography(Point,4326)")
   address        String
   required_by    DateTime          @db.Timestamptz(6)

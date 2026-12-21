@@ -23,7 +23,7 @@ export function DeliverySummary({ delivery, role, now = Date.now() }: { delivery
   const phase = delivery.progress?.phase ?? delivery.status;
   const current = stages.findIndex(([id]) => id === phase);
   const arrival = arrivalEstimate(route.data, now);
-  const eta = held ? 'Paused for safety review' : arrival ? arrival.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : 'Awaiting live location';
+  const eta = held ? 'Paused for safety review' : route.isError ? 'Route unavailable' : arrival ? arrival.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : 'Awaiting live location';
   const href = role === 'volunteer' ? '/volunteer/delivery?id=' + encodeURIComponent(delivery.id) : `/${role}/deliveries/${encodeURIComponent(delivery.id)}`;
   return <article className="fg-delivery-summary" aria-label={`Delivery: ${delivery.description || 'Food donation'}`}>
     <div className="fg-delivery-summary-heading"><div><h3>{delivery.description || 'Food donation'}</h3><span>{amount(delivery.quantity, delivery.unit)}</span></div><StatusBadge status={delivery.status} /></div>

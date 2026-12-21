@@ -6,6 +6,7 @@ import type { Tx } from '../src/donations/repository.js';
 import { cancelPendingRequirement } from '../src/allocation/requirements.js';
 import type { Principal } from '../src/auth/middleware.js';
 import { AuthError } from '../src/auth/service.js';
+import { env } from '../src/config/env.js';
 
 test('only the owner can cancel a current pending requirement once', async () => {
   let pending = true; let audits = 0;
@@ -29,6 +30,7 @@ test('only the owner can cancel a current pending requirement once', async () =>
 function recoveryFixture(options: { status?: string; delivery?: string; expired?: boolean; active?: boolean; available?: boolean } = {}) {
   let status = options.status ?? 'IN_PROGRESS';
   let sql = '';
+  let notificationSql = '';
   const audits: Array<{ to_state: string }> = [];
   const notifications: string[] = [];
   const tx = {
@@ -40,11 +42,11 @@ function recoveryFixture(options: { status?: string; delivery?: string; expired?
       const previous = status; status = next;
       return [{ id: 'requirement', owner: 'recipient', donor: 'donor', previous, next, reservation: 'reservation' }];
     },
-    $executeRaw: async () => 1,
+    $executeRaw: async (query: Prisma.Sql) => { notificationSql = query.text; return 1; },
     auditLog: { create: async ({ data }: { data: { to_state: string } }) => { audits.push(data); return { id: 'event' }; } },
     notification: { createMany: async ({ data }: { data: Array<{ kind: string }> }) => { notifications.push(...data.map(row => row.kind)); return { count: data.length }; } },
   } as unknown as Tx;
-  return { tx, audits, notifications, get status() { return status; }, get sql() { return sql; } };
+  return { tx, audits, notifications, get status() { return status; }, get sql() { return sql; }, get notificationSql() { return notificationSql; } };
 }
 
 test('a cancelled or rejected attempt reopens only once when still needed', async () => {
@@ -56,6 +58,17 @@ test('a cancelled or rejected attempt reopens only once when still needed', asyn
     assert.ok(f.notifications.includes('FOOD_REQUIREMENT_PENDING'));
     assert.match(f.sql, /FOR UPDATE OF r/); assert.match(f.sql, /NOT EXISTS/);
   }
+});
+test('reopened requirements preserve urgent discovery when the feature is enabled', async () => {
+  const previous = env.FOOD_REQUIREMENTS_ENABLED;
+  env.FOOD_REQUIREMENTS_ENABLED = true;
+  try {
+    const f = recoveryFixture();
+    await recoverRequirement(f.tx, 'delivery', 'donor', 'trace');
+    assert.match(f.notificationSql, /CASE WHEN r\.urgent THEN 'FOOD_REQUIREMENT_URGENT'/);
+    assert.match(f.notificationSql, /ST_DWithin/);
+    assert.match(f.notificationSql, /ON CONFLICT\(owner_id,event_id\) DO NOTHING/);
+  } finally { env.FOOD_REQUIREMENTS_ENABLED = previous; }
 });
 test('recipient cancellation and elapsed needed-by time do not reopen', async () => {
   const cancelled = recoveryFixture();
