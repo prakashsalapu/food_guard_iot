@@ -211,8 +211,8 @@ test('Autonomous monitored custody with three participants and no administrator 
     expect((await command(volunteer, job + '/location', 'POST', {
       lat: 12, lng: 77, accuracyM: 5, consent: true, capturedAt: (await command(volunteer, '/__fixture/time')).capturedAt,
     })).status).toBe(201);
-    const pickup = { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT' };
-    expect((await command(volunteer, job + '/pickup', 'POST', pickup)).status).toBe(409);
+    const pickup = { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT', manualSafetyConfirmed: true };
+    expect((await command(volunteer, job + '/pickup', 'POST', { checklist: pickup.checklist, packagingCondition: pickup.packagingCondition })).status).toBe(409);
     expect((await command(volunteer, job + '/device-assignment', 'POST', { code: 'BROWSER-DEVICE' })).status).toBe(201);
     expect((await command(volunteer, job + '/pickup', 'POST', pickup)).data.status).toBe('PICKED_UP');
     expect((await command(volunteer, '/__fixture/reading', 'POST', {})).count).toBe(1);
@@ -227,11 +227,12 @@ test('Autonomous monitored custody with three participants and no administrator 
       lat: 12, lng: 77, accuracyM: 5, consent: true, capturedAt: (await command(volunteer, '/__fixture/time')).capturedAt,
     })).status).toBe(201);
     expect((await command(volunteer, '/__fixture/reading', 'POST', {})).count).toBe(1);
-    expect((await command(recipient, job + '/receipt-code', 'POST', {})).status).toBe(202);
-    const otp = (await command(recipient, '/__fixture/otp')).otp;
+    const challenge = await command(recipient, job + '/receipt-code', 'POST', { manualSafetyConfirmed: true, inspection: 'Isolated inspection' });
+    expect(challenge.status).toBe(202);
+    const otp = challenge.data.deliveryCode;
     expect(otp).toMatch(/^\d{6}$/);
     expect((await command(volunteer, '/__fixture/reading', 'POST', {})).count).toBe(1);
-    const receipt = await command(recipient, job + '/receipt', 'POST', { otp, inspection: 'Isolated inspection', quantity: '1', unit: 'SERVING' });
+    const receipt = await command(volunteer, job + '/volunteer-receipt', 'POST', { otp, inspection: 'Isolated inspection', quantity: '1', unit: 'SERVING', manualSafetyConfirmed: true });
     expect(receipt.data.status).toBe('DELIVERED');
     for (const page of [donor, recipient, volunteer]) expect((await command(page, job)).data.status).toBe('DELIVERED');
     await recipient.reload();

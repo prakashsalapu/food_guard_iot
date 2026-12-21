@@ -9,6 +9,7 @@ import type { Role } from '../src/auth/contracts';
 import { ActivePage } from '../src/volunteer/Delivery';
 import { ParticipantDetail } from '../src/deliveries/Participant';
 import { Notifications } from '../src/dashboard/Notifications';
+import { SessionMonitor } from '../src/auth/SessionMonitor';
 import '../src/index.css';
 import '../src/food/food.css';
 import '../src/volunteer/volunteer.css';
@@ -23,8 +24,8 @@ export function mountDelivery(input: { id: string; role: Role; token: string; ba
   acceptSession({ user: { id: input.id, role: input.role, approval: 'APPROVED', verified: true, policyAccepted: true }, accessToken: input.token, csrfToken: 'rollback-test' });
   createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/delivery/' + input.delivery + '?id=' + encodeURIComponent(input.delivery)]}>
-      <Notifications />
-      <Routes><Route path="/delivery/:id" element={input.role === 'VOLUNTEER' ? <ActivePage /> : <ParticipantDetail role={input.role === 'DONOR' ? 'donor' : input.role === 'ORPHANAGE' ? 'orphanage' : 'admin'} />} /></Routes>
+      <SessionMonitor><Notifications />
+      <Routes><Route path="/delivery/:id" element={input.role === 'VOLUNTEER' ? <ActivePage /> : <ParticipantDetail role={input.role === 'DONOR' ? 'donor' : input.role === 'ORPHANAGE' ? 'orphanage' : 'admin'} />} /></Routes></SessionMonitor>
     </MemoryRouter></QueryClientProvider>,
   );
 }

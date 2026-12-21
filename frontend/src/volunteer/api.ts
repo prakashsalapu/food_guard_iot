@@ -164,19 +164,17 @@ export const deliveryApi = {
           .data.data,
       ),
   unpair: (id: string) => accountClient.delete(path(id) + '/device-assignment'),
-  receiptCode: (id: string, confirmation?: { manualSafetyConfirmed: true; inspection: string }) =>
-    accountClient.post(path(id) + '/receipt-code', confirmation ?? {}),
+  receiptCode: (id: string, confirmation: { manualSafetyConfirmed: true; inspection: string }) =>
+    accountClient.post(path(id) + '/receipt-code', confirmation),
   manualResume: (id: string, key: string, inspection: string) =>
     accountClient.post(path(id) + '/manual-resume', { manualSafetyConfirmed: true, inspection }, { headers: { 'Idempotency-Key': key } }),
   resume: (id: string, key: string, body: { inspection: string; disposition: string }) =>
     accountClient.post(path(id) + '/resume', body, { headers: { 'Idempotency-Key': key } }),
   handover: (
     id: string,
-    action: 'receipt' | 'demo-receipt' | 'reject',
+    action: 'volunteer-receipt' | 'reject',
     key: string,
-    body: { inspection: string; quantity: string; unit: Delivery['unit']; manualSafetyConfirmed?: boolean } & (
-      { otp: string } | { reason: string; disposalOutcome: string }
-    ),
+    body: { otp: string } | { inspection: string; quantity: string; unit: Delivery['unit']; reason: string; disposalOutcome: string },
   ) =>
     accountClient.post(path(id) + '/' + action, body, {
       headers: { 'Idempotency-Key': key },

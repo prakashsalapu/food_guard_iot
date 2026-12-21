@@ -1,3 +1,4 @@
+import { OtpInput } from '../auth/OtpInput';
 import { FoodDetails } from '../food/FoodDisplay';
 import { DeliveryProgress, DeliveryContact, NavigationButtons, DeliveryStageNotice, DeliveryAlert, safetyExplanation } from '../deliveries/Enhancements';
 import { ExpiryCountdown } from '../food/ExpiryCountdown';
@@ -9,6 +10,8 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   ArrowLeft,
+  ArrowRight,
+  ShieldCheck,
   Check,
   Phone,
   Droplets,
@@ -226,7 +229,7 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
       {d.permittedActions.includes('pickup') && <a href="#rider-actions">Mark picked up</a>}
       {d.permittedActions.includes('heading') && <a href="#rider-actions">Head to pickup</a>}
       {d.permittedActions.includes('transit') && <a href="#rider-actions">Start transit</a>}
-      {d.permittedActions.includes('demo-receipt') && !d.iotRequired && <a href="#rider-handover">Verify delivery OTP</a>}
+      {d.permittedActions.includes('volunteer-receipt') && <a href="#rider-handover">Verify delivery OTP</a>}
     </nav>
   </div>;
 }
@@ -478,28 +481,23 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
 }
 function DemoVolunteerHandover({ delivery: d }: { delivery: Delivery }) {
   const [otp, setOtp] = useState('');
-  const [inspection, setInspection] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
   const saved = useRef({ digest: '', key: '' });
   const complete = useMutation({
     mutationFn: () => {
-      const body = { quantity: d.quantity, unit: d.unit, otp, inspection: inspection.trim(), manualSafetyConfirmed: true };
+      const body = { otp };
       const digest = JSON.stringify(body);
       if (saved.current.digest !== digest) saved.current = { digest, key: crypto.randomUUID() };
-      return deliveryApi.handover(d.id, 'demo-receipt', saved.current.key, body);
+      return deliveryApi.handover(d.id, 'volunteer-receipt', saved.current.key, body);
     },
     onSuccess: async () => { setOtp(''); notifySuccess(`receipt:${d.id}`, 'Delivery completed. Recipient OTP verified'); await refreshDeliveries(); },
     onError: () => refreshDeliveries(),
   });
-  if (d.iotRequired || !d.permittedActions.includes('demo-receipt')) return null;
-  return <Card className="volunteer-panel"><h2>Verify delivery handover</h2>
-    <p>After handing over the food, ask the assigned Orphanage for their four-digit delivery OTP.</p>
-    <form className="volunteer-stack" onSubmit={event => { event.preventDefault(); if (confirmed && /^\d{4}$/.test(otp)) complete.mutate(); }}>
-      <label>Delivery OTP<input value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{4}" maxLength={4} required /></label>
-      <label>Handover inspection<textarea required maxLength={1000} value={inspection} onChange={event => setInspection(event.target.value)} /></label>
-      <label className="volunteer-check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I handed over the food and completed manual food safety checks</label>
-      {complete.isError && <Failure error={complete.error} />}
-      <Button type="submit" disabled={!confirmed || !inspection.trim() || !/^\d{4}$/.test(otp) || complete.isPending || !navigator.onLine}>Verify OTP and mark delivered</Button>
+  if (!d.permittedActions.includes('volunteer-receipt')) return null;
+  return <Card className="volunteer-panel volunteer-handover">
+    <div className="volunteer-handover__header"><span className="volunteer-handover__icon"><ShieldCheck size={22} aria-hidden="true" /></span><div><span className="volunteer-handover__eyebrow">SECURE HANDOVER</span><h2>Complete delivery</h2><p>Verify the handover after the recipient has received and inspected the food.</p></div></div>
+    <form className="volunteer-handover__form" onSubmit={event => { event.preventDefault(); if (/^\d{6}$/.test(otp)) complete.mutate(); }}>
+      <div className="volunteer-handover__section"><div className="volunteer-handover__step"><span>1</span><div><h3>Enter delivery OTP</h3><p>Ask the assigned orphanage for their six-digit code after handover.</p></div></div><div className="volunteer-handover__otp"><OtpInput value={otp} onChange={setOtp} /></div><p className="volunteer-handover__hint">You can type or paste the code.</p></div>
+      <div className="volunteer-handover__footer">{complete.isError && <Failure error={complete.error} />}<Button type="submit" disabled={!/^\d{6}$/.test(otp) || complete.isPending || !navigator.onLine}>{complete.isPending ? 'Verifying?' : 'Verify & Complete Delivery'}<ArrowRight size={17} aria-hidden="true" /></Button>{!navigator.onLine && <p role="status">Reconnect to complete this delivery.</p>}</div>
     </form>
   </Card>;
 }

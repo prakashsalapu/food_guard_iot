@@ -4,8 +4,7 @@ import { RouteEstimate, useRoadRoute, useTrackingClock, isFreshLocation } from '
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import axios from 'axios';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock3, ShieldCheck, LockKeyhole } from 'lucide-react';
 import {
   Button,
   Card,
@@ -286,257 +285,68 @@ export function DemoRecipientCode({ delivery: d }: { delivery: Delivery }) {
     mutationFn: () => deliveryApi.receiptCode(d.id, { manualSafetyConfirmed: true, inspection: inspection.trim() }),
     onSuccess: response => {
       const result = response.data.data;
-      if (/^\d{4}$/.test(result.demoCode) && typeof result.expiresAt === 'string') setCode({ value: result.demoCode, expiresAt: result.expiresAt });
+      setNow(Date.now());
+      if (/^\d{6}$/.test(result.deliveryCode) && typeof result.expiresAt === 'string') setCode({ value: result.deliveryCode, expiresAt: result.expiresAt });
       setRetryAt(Date.now() + 60000);
     },
   });
-  if (d.iotRequired || d.status !== 'IN_TRANSIT') return null;
+  if (d.status !== 'IN_TRANSIT') return null;
   const expired = code && Date.parse(code.expiresAt) <= now;
-  return <Card className="volunteer-panel"><h2>Delivery OTP for the assigned Orphanage</h2>
-    <p>Supervised demo only. After receiving and inspecting the food, share this code with your assigned Volunteer to complete handover. No email is sent.</p>
-    <p>Manual food safety verification required.</p>
-    <label>Recipient food safety inspection<textarea value={inspection} maxLength={1000} onChange={event => setInspection(event.target.value)} /></label>
-    <label className="volunteer-check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I received and manually inspected the food and packaging</label>
-    <Button disabled={!confirmed || !inspection.trim() || !connected || generate.isPending || now < retryAt} onClick={() => generate.mutate()}>Generate delivery OTP</Button>
-    {code && !expired && <p role="status">Delivery OTP <strong aria-label="Recipient delivery OTP">{code.value}</strong> · Expires <time dateTime={code.expiresAt}>{localTime(code.expiresAt)}</time>. Single use.</p>}
-    {expired && <p role="status">Delivery OTP expired. Generate a new code after checking the food.</p>}
-    {generate.isError && <Failure error={generate.error} />}
+  const remainingSeconds = code ? Math.max(0, Math.ceil((Date.parse(code.expiresAt) - now) / 1000)) : 0;
+  const remaining = `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
+  const retrySeconds = Math.max(0, Math.ceil((retryAt - now) / 1000));
+  return <Card className="volunteer-panel recipient-otp">
+    <div className="recipient-otp__header">
+      <span className="recipient-otp__icon"><ShieldCheck size={22} aria-hidden="true" /></span>
+      <div><span className="recipient-otp__eyebrow">SECURE HANDOVER</span><h2>Delivery verification</h2><p>Confirm the food is safe before completing the handover.</p></div>
+    </div>
+    <div className="recipient-otp__body">
+      <div className="recipient-otp__inspection">
+        <div className="recipient-otp__step"><span>1</span><div><h3>Inspect your delivery</h3><p>Check the food, storage conditions and packaging after receiving it.</p></div></div>
+        <label className="recipient-otp__label" htmlFor="recipient-inspection">Food safety inspection <span>Required</span></label>
+        <textarea id="recipient-inspection" aria-label="Recipient food safety inspection" value={inspection} maxLength={1000} onChange={event => setInspection(event.target.value)} placeholder="Describe the condition of the food and packaging" rows={3} />
+        <label className="recipient-otp__check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>I received and manually inspected the food and packaging</span></label>
+      </div>
+      <div className="recipient-otp__handover">
+        <div className="recipient-otp__step"><span>2</span><div><h3>Share the delivery OTP</h3><p>Share it only with your assigned volunteer after inspection.</p></div></div>
+        {code && !expired ? <div className="recipient-otp__code-panel" role="status"><span className="recipient-otp__code-label">YOUR DELIVERY OTP</span><strong aria-label="Recipient delivery OTP" className="recipient-otp__digits">{code.value.split('').map((digit, index) => <span key={index} aria-hidden="true">{digit}</span>)}</strong><span className="recipient-otp__expiry"><Clock3 size={15} aria-hidden="true" /> Expires in {remaining}</span></div> : <div className="recipient-otp__placeholder"><LockKeyhole size={19} aria-hidden="true" /><span>Your six-digit OTP will appear here after your safety check.</span></div>}
+        {expired && <p className="recipient-otp__expired" role="status">Delivery OTP expired. Generate a new code after checking the food.</p>}
+        <Button className="recipient-otp__button" disabled={!confirmed || !inspection.trim() || !connected || generate.isPending || now < retryAt} onClick={() => generate.mutate()}>{generate.isPending ? 'Generating OTP?' : code ? 'Generate a new OTP' : 'Generate delivery OTP'}<ArrowRight size={17} aria-hidden="true" /></Button>
+        {retrySeconds > 0 && <p className="recipient-otp__hint">You can request a new code in {retrySeconds}s.</p>}
+        {!connected && <p className="recipient-otp__hint" role="status">Reconnect to generate a delivery OTP.</p>}
+        {generate.isError && <Failure error={generate.error} />}
+      </div>
+    </div>
   </Card>;
 }
 
 function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
   const connected = useConnection();
-  const [action, setAction] = useState<'receipt' | 'reject'>();
-  const [safety, setSafety] = useState(false);
-  const [codeMessage, setCodeMessage] = useState('');
-  const [resendUntil, setResendUntil] = useState(0);
-  const [resendSeconds, setResendSeconds] = useState(0);
-  const [form, setForm] = useState({
-    inspection: '',
-    otp: '',
-    reason: '',
-    disposalOutcome: '',
-  });
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ inspection: '', reason: '', disposalOutcome: '' });
   const saved = useRef({ digest: '', key: '' });
-  const receipt = d.permittedActions.includes('receipt');
   const reject = d.permittedActions.includes('reject');
-  const challenge = useMutation({
-    mutationFn: () => deliveryApi.receiptCode(d.id),
-    onSuccess: () => setCodeMessage('Code requested. Check your verified email.'),
-    onSettled: (_data, error) => {
-      if (
-        !error ||
-        (axios.isAxiosError(error) && error.response?.status === 429)
-      ) {
-        setResendSeconds(60);
-        setResendUntil(Date.now() + 60000);
-      }
-      void refreshDeliveries();
-    },
-  });
-  useEffect(() => {
-    if (!resendUntil) return;
-    const timer = window.setInterval(() => {
-      const remaining = Math.max(
-        0,
-        Math.ceil((resendUntil - Date.now()) / 1000),
-      );
-      setResendSeconds(remaining);
-      if (remaining === 0) window.clearInterval(timer);
-    }, 250);
-    return () => window.clearInterval(timer);
-  }, [resendUntil]);
   const command = useMutation({
-    mutationFn: (kind: 'receipt' | 'reject') => {
-      const base = {
-        inspection: form.inspection.trim(),
-        quantity: d.quantity,
-        unit: d.unit,
-      };
-      const body =
-        kind === 'receipt'
-          ? { ...base, otp: form.otp, manualSafetyConfirmed: safety }
-          : {
-              ...base,
-              reason: form.reason.trim(),
-              disposalOutcome: form.disposalOutcome.trim(),
-            };
-      const digest = JSON.stringify([kind, body]);
-      if (saved.current.digest !== digest)
-        saved.current = { digest, key: crypto.randomUUID() };
-      return deliveryApi.handover(d.id, kind, saved.current.key, body);
+    mutationFn: () => {
+      const body = { inspection: form.inspection.trim(), quantity: d.quantity, unit: d.unit, reason: form.reason.trim(), disposalOutcome: form.disposalOutcome.trim() };
+      const digest = JSON.stringify(body);
+      if (saved.current.digest !== digest) saved.current = { digest, key: crypto.randomUUID() };
+      return deliveryApi.handover(d.id, 'reject', saved.current.key, body);
     },
-    onSuccess: (_result, kind) => {
-      if (kind === 'receipt') notifySuccess(`receipt:${d.id}`, 'Delivery completed. Receipt confirmed');
-      saved.current = { digest: '', key: '' };
-      setAction(undefined);
-      setForm({ inspection: '', otp: '', reason: '', disposalOutcome: '' });
-    },
+    onSuccess: () => { saved.current = { digest: '', key: '' }; setOpen(false); setForm({ inspection: '', reason: '', disposalOutcome: '' }); },
     onSettled: () => Promise.all([refreshDeliveries(), refreshFood()]),
   });
-  if (
-    !['AWAITING_CLAIM', 'ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(
-      d.status,
-    )
-  )
-    return null;
-  const open = (kind: 'receipt' | 'reject') => {
-    command.reset();
-    setAction(kind);
-  };
-  return (
-    <Card className="volunteer-panel">
-      <h2>Recipient handover</h2>
-      {(!d.assignment || d.monitoringAvailability) && <p role="status">Manual verification</p>}
-      {d.pickupAt && (
-        <p>
-          Monitoring {d.quality ? label(d.quality) : 'unavailable'}
-          {d.latestCaptureAt &&
-            ' · Last capture ' + localTime(d.latestCaptureAt)}
-        </p>
-      )}
-      {!receipt && (
-        <p role="status">
-          {d.status === 'HOLD'
-            ? 'Receipt is blocked while delivery is on hold.'
-            : !d.assignment
-              ? 'Verified handover becomes available after pickup and starting transit. Manual food safety inspection and a recipient code are required.'
-              : !d.pickupAt
-              ? 'Receipt becomes available after pickup and transit.'
-              : 'Receipt becomes available after pickup and transit, subject to safety checks.'}
-        </p>
-      )}
-      <div className="volunteer-actions">
-        {receipt && (
-          <Button
-            disabled={command.isPending || !connected}
-            onClick={() => open('receipt')}
-          >
-            Confirm receipt
-          </Button>
-        )}
-        {reject && (
-          <Button
-            variant="secondary"
-            disabled={command.isPending || !connected}
-            onClick={() => open('reject')}
-          >
-            Reject food
-          </Button>
-        )}
-      </div>
-      <Dialog
-        open={!!action}
-        title={
-          action === 'reject' ? 'Reject full lot' : 'Confirm full-lot receipt'
-        }
-        onClose={() => {
-          if (!command.isPending) setAction(undefined);
-        }}
-      >
-        {action && (
-          <form
-            className="volunteer-stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              command.mutate(action);
-            }}
-          >
-            <p>
-              {amount(d.quantity, d.unit)} · Use by {localTime(d.useBy)}
-            </p>
-            {action === "receipt" && <label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} />I manually inspected the food and packaging and confirm the safety checks for receipt</label>}
-            <label>
-              Inspection
-              <textarea
-                required
-                maxLength={1000}
-                value={form.inspection}
-                onChange={(e) =>
-                  setForm({ ...form, inspection: e.target.value })
-                }
-              />
-            </label>
-            {action === 'receipt' ? (
-              <>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={
-                    !receipt ||
-                    challenge.isPending ||
-                    resendSeconds > 0 ||
-                    !connected
-                  }
-                  onClick={() => {
-                    setCodeMessage('');
-                    challenge.mutate();
-                  }}
-                >
-                  {resendSeconds > 0
-                    ? `Resend available in ${resendSeconds}s`
-                    : 'Send receipt code'}
-                </Button>
-                {codeMessage && <p role="status">{codeMessage}</p>}
-                {challenge.isError && <Failure error={challenge.error} />}
-                <label>
-                  Receipt code
-                  <input
-                    required
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={form.otp}
-                    onChange={(e) => setForm({ ...form, otp: e.target.value })}
-                  />
-                </label>
-              </>
-            ) : (
-              <>
-                <label>
-                  Reason
-                  <textarea
-                    required
-                    maxLength={1000}
-                    value={form.reason}
-                    onChange={(e) =>
-                      setForm({ ...form, reason: e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Disposal outcome
-                  <textarea
-                    required
-                    maxLength={1000}
-                    value={form.disposalOutcome}
-                    onChange={(e) =>
-                      setForm({ ...form, disposalOutcome: e.target.value })
-                    }
-                  />
-                </label>
-              </>
-            )}
-            {command.isError && <Failure error={command.error} />}
-            <Button
-              type="submit"
-              disabled={
-                !connected ||
-                command.isPending ||
-                !form.inspection.trim() ||
-                (action === 'receipt'
-                  ? !receipt || !safety || !/^\d{6}$/.test(form.otp)
-                  : !reject ||
-                    !form.reason.trim() ||
-                    !form.disposalOutcome.trim())
-              }
-            >
-              {action === 'receipt' ? 'Record receipt' : 'Record rejection'}
-            </Button>
-          </form>
-        )}
-      </Dialog>
-    </Card>
-  );
+  if (!reject) return null;
+  return <Card className="volunteer-panel"><h2>Food safety</h2><p>Report food that cannot be accepted.</p>
+    <Button variant="secondary" disabled={command.isPending || !connected} onClick={() => { command.reset(); setOpen(true); }}>Reject food</Button>
+    <Dialog open={open} title="Reject full lot" onClose={() => { if (!command.isPending) setOpen(false); }}>
+      <form className="volunteer-stack receipt-dialog-form" onSubmit={event => { event.preventDefault(); command.mutate(); }}>
+        <p>{amount(d.quantity, d.unit)} ? Use by {localTime(d.useBy)}</p>
+        <label>Inspection<textarea required maxLength={1000} value={form.inspection} onChange={event => setForm({ ...form, inspection: event.target.value })} /></label>
+        <label>Reason<textarea required maxLength={1000} value={form.reason} onChange={event => setForm({ ...form, reason: event.target.value })} /></label>
+        <label>Disposal outcome<textarea required maxLength={1000} value={form.disposalOutcome} onChange={event => setForm({ ...form, disposalOutcome: event.target.value })} /></label>
+        {command.isError && <Failure error={command.error} />}
+        <Button type="submit" disabled={!connected || command.isPending || !form.inspection.trim() || !form.reason.trim() || !form.disposalOutcome.trim()}>Record rejection</Button>
+      </form>
+    </Dialog></Card>;
 }
