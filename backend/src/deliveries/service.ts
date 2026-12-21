@@ -8,7 +8,7 @@ import { cursorSchema } from '../donations/schemas.js';
 import type { Tx } from '../donations/repository.js';
 import { deliveryProgress } from './progress.js';
 import { actions } from './lifecycle.js';
-import { enforceHold, monitoring } from './monitoring.js';
+import { enforceHold, monitoring, monitoringOnlyHold } from './monitoring.js';
 import { notifyAvailableTasks } from '../notifications/matching.js';
 import {
   conflict,
@@ -163,8 +163,8 @@ export function detail(p: Principal, id: string, trace: string) {
           select: { id: true, from_state: true, to_state: true, timestamp: true }, orderBy: [{ timestamp: 'asc' }, { id: 'asc' }] })).filter(e => e.to_state !== e.from_state),
       ];
     const progress = deliveryProgress(j, timeline);
-    const hold = j.status === 'HOLD' ? await tx.auditLog.findFirst({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: 'HOLD', OR: [{ from_state: { not: 'HOLD' } }, { from_state: null }] }, orderBy: [{ timestamp: 'desc' }, { id: 'desc' }], select: { reason: true } }) : null;
-    const criticalAlerts = j.status === 'HOLD' ? await tx.alert.findMany({ where: { delivery_id: id, severity: 'CRITICAL', status: { not: 'RESOLVED' }, ...(!env.IOT_REQUIRED ? { cause: { notIn: ['MONITORING_UNAVAILABLE', 'MONITORING_STALE'] } } : {}) }, select: { cause: true }, orderBy: { created_at: 'desc' } }) : [];
+    const hold = j.status === 'HOLD' ? await tx.auditLog.findFirst({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: 'HOLD', OR: [{ from_state: { not: 'HOLD' } }, { from_state: null }] }, orderBy: [{ timestamp: 'desc' }, { id: 'desc' }], select: { reason: true, from_state: true, actor_id: true } }) : null;
+    const criticalAlerts = j.status === 'HOLD' ? await tx.alert.findMany({ where: { delivery_id: id, severity: 'CRITICAL', status: { not: 'RESOLVED' }, cause: { notIn: ['MONITORING_UNAVAILABLE', 'MONITORING_STALE', 'MONITORING_DEGRADED', 'MONITORING_UNREVIEWED'] } }, select: { cause: true }, orderBy: { created_at: 'desc' } }) : [];
     return {
       id,
       status: j.status,
@@ -211,12 +211,13 @@ export function detail(p: Principal, id: string, trace: string) {
           }
         : null,
       iotRequired: env.IOT_REQUIRED,
-      latestCaptureAt: env.IOT_REQUIRED ? m.capturedAt : null,
-      quality: env.IOT_REQUIRED ? m.quality : null,
+      monitoringAvailability: m.availability,
+      latestCaptureAt: m.capturedAt,
+      quality: m.quality,
       risk:
         j.status === 'HOLD'
           ? 'HOLD'
-          : !env.IOT_REQUIRED || m.cause || !m.quality
+          : !m.paired || m.cause || m.availability || !m.quality
             ? 'UNKNOWN'
             : m.warning
               ? 'WARNING'
@@ -225,8 +226,8 @@ export function detail(p: Principal, id: string, trace: string) {
         ? []
         : actions(p, j).filter(a => a !== 'heading' || !(j.checklist && typeof j.checklist === 'object' && !Array.isArray(j.checklist) && j.checklist.headingToPickupAt)).filter(
             (a) =>
-              !['resume', 'receipt', 'demo-receipt'].includes(a) ||
-              (!m.critical && !m.cause && (!env.IOT_REQUIRED || m.quality === 'COMPLETE')),
+              a === 'manual-resume' ? !!hold && hold.actor_id === null && monitoringOnlyHold(hold.reason) && ['PICKED_UP', 'IN_TRANSIT'].includes(hold.from_state ?? '') && !m.critical && !m.cause : !['resume', 'receipt', 'demo-receipt'].includes(a) ||
+              (!m.critical && !m.cause),
           ),
       ...addresses,
     };
@@ -322,7 +323,7 @@ export function alerts(p: Principal, id: string, q: z.output<typeof paging>) {
         ruleVersion: string;
       }[]
     >(Prisma.sql`
-      SELECT a.id,a.cause,CASE WHEN NOT ${env.IOT_REQUIRED} AND a.cause IN ('MONITORING_UNAVAILABLE','MONITORING_STALE') THEN 'INFO' ELSE a.severity::text END AS severity,a.status,r.version AS "ruleVersion",
+      SELECT a.id,a.cause,CASE WHEN a.cause IN ('MONITORING_UNAVAILABLE','MONITORING_STALE','MONITORING_DEGRADED','MONITORING_UNREVIEWED') THEN 'INFO' ELSE a.severity::text END AS severity,a.status,r.version AS "ruleVersion",
         to_char(a.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
       FROM alerts a JOIN risk_rules r ON r.id=a.rule_id WHERE a.delivery_id=${id}::uuid
         ${c ? Prisma.sql`AND (a.created_at,a.id)<(${c.createdAt}::timestamptz,${c.id}::uuid)` : Prisma.empty}

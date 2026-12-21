@@ -157,7 +157,7 @@ function DeliveryContent({
         {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + safetyExplanation(d.holdReason) : '.'} Safety review and an authorized resolution are required before transport can resume.</p>}
         {d.donationId && role === 'donor' && <Link to={'/donor/donations/' + d.donationId}>View donation and audit history</Link>}
         {d.status === 'AWAITING_CLAIM' && <p>Waiting for a volunteer to claim this delivery.</p>}
-        {!d.iotRequired && <p role="status">Manual food safety verification required. Supervised demonstration/testing only.</p>}
+        {!d.assignment && <p role="status">Manual verification</p>}
         {d.volunteer && <p>Assigned volunteer: {d.volunteer.displayName || 'Name unavailable'}</p>}
       </FoodDetails>
       {role === 'orphanage' && <><DemoRecipientCode delivery={d} /><ReceiptActions delivery={d} /></>}
@@ -294,7 +294,7 @@ export function DemoRecipientCode({ delivery: d }: { delivery: Delivery }) {
   const expired = code && Date.parse(code.expiresAt) <= now;
   return <Card className="volunteer-panel"><h2>Delivery OTP for the assigned Orphanage</h2>
     <p>Supervised demo only. After receiving and inspecting the food, share this code with your assigned Volunteer to complete handover. No email is sent.</p>
-    <p>IoT monitoring unavailable — manual food safety verification required.</p>
+    <p>Manual food safety verification required.</p>
     <label>Recipient food safety inspection<textarea value={inspection} maxLength={1000} onChange={event => setInspection(event.target.value)} /></label>
     <label className="volunteer-check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I received and manually inspected the food and packaging</label>
     <Button disabled={!confirmed || !inspection.trim() || !connected || generate.isPending || now < retryAt} onClick={() => generate.mutate()}>Generate delivery OTP</Button>
@@ -355,7 +355,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
       };
       const body =
         kind === 'receipt'
-          ? { ...base, otp: form.otp, ...(!d.iotRequired ? { manualSafetyConfirmed: safety } : {}) }
+          ? { ...base, otp: form.otp, manualSafetyConfirmed: safety }
           : {
               ...base,
               reason: form.reason.trim(),
@@ -387,7 +387,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
   return (
     <Card className="volunteer-panel">
       <h2>Recipient handover</h2>
-      {!d.iotRequired && <p role="status">IoT monitoring unavailable — manual food safety verification required.</p>}
+      {(!d.assignment || d.monitoringAvailability) && <p role="status">Manual verification</p>}
       {d.pickupAt && (
         <p>
           Monitoring {d.quality ? label(d.quality) : 'unavailable'}
@@ -399,11 +399,11 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
         <p role="status">
           {d.status === 'HOLD'
             ? 'Receipt is blocked while delivery is on hold.'
-            : !d.iotRequired
+            : !d.assignment
               ? 'Verified handover becomes available after pickup and starting transit. Manual food safety inspection and a recipient code are required.'
               : !d.pickupAt
-              ? 'Receipt becomes available after pickup and monitoring checks.'
-              : 'Receipt is blocked until the backend has current evaluated monitoring and clears the delivery for handover.'}
+              ? 'Receipt becomes available after pickup and transit.'
+              : 'Receipt becomes available after pickup and transit, subject to safety checks.'}
         </p>
       )}
       <div className="volunteer-actions">
@@ -445,7 +445,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
             <p>
               {amount(d.quantity, d.unit)} · Use by {localTime(d.useBy)}
             </p>
-            {!d.iotRequired && action === "receipt" && <label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} />I manually inspected the food and packaging and confirm the safety checks for receipt</label>}
+            {action === "receipt" && <label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} />I manually inspected the food and packaging and confirm the safety checks for receipt</label>}
             <label>
               Inspection
               <textarea
@@ -526,7 +526,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
                 command.isPending ||
                 !form.inspection.trim() ||
                 (action === 'receipt'
-                  ? !receipt || (!d.iotRequired && !safety) || !/^\d{6}$/.test(form.otp)
+                  ? !receipt || !safety || !/^\d{6}$/.test(form.otp)
                   : !reject ||
                     !form.reason.trim() ||
                     !form.disposalOutcome.trim())

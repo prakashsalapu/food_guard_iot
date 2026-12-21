@@ -87,6 +87,7 @@ const detail = base.extend({
       endAt: z.string().nullable(),
     })
     .nullish(),
+  monitoringAvailability: z.string().nullish(),
   latestCaptureAt: z.string().nullish(),
   quality: z.string().nullish(),
   risk: z.string().optional(),
@@ -165,6 +166,8 @@ export const deliveryApi = {
   unpair: (id: string) => accountClient.delete(path(id) + '/device-assignment'),
   receiptCode: (id: string, confirmation?: { manualSafetyConfirmed: true; inspection: string }) =>
     accountClient.post(path(id) + '/receipt-code', confirmation ?? {}),
+  manualResume: (id: string, key: string, inspection: string) =>
+    accountClient.post(path(id) + '/manual-resume', { manualSafetyConfirmed: true, inspection }, { headers: { 'Idempotency-Key': key } }),
   resume: (id: string, key: string, body: { inspection: string; disposition: string }) =>
     accountClient.post(path(id) + '/resume', body, { headers: { 'Idempotency-Key': key } }),
   handover: (

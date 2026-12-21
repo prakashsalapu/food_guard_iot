@@ -183,8 +183,8 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
           assert.ok(Number.isFinite(Date.parse(route.calculatedAt)));
         }
         const collection = { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT' };
-        await api(2, path + '/pickup', 'POST', collection, 400);
-        // Reactivation must restore the device gate even for this assigned job.
+        await api(2, path + '/pickup', 'POST', collection, 409);
+        // Manual confirmation remains mandatory regardless of the global setting.
         env.IOT_REQUIRED = true;
         try { await api(2, path + '/pickup', 'POST', collection, 409); }
         finally { env.IOT_REQUIRED = false; }
@@ -198,13 +198,20 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
         await assertProgress('Picked Up');
         const picked = await tx.delivery.findUniqueOrThrow({ where: { id: job.id } });
         assert.equal(picked.status, 'PICKED_UP'); assert.ok(picked.rule_id);
-        // Retain a legacy telemetry alert to exercise the real SQL in both modes.
+        // A legacy monitoring-only hold needs a real volunteer inspection, while
+        // a genuine unresolved critical alert still blocks recovery.
         await tx.alert.create({ data: { delivery_id: job.id, rule_id: picked.rule_id!, cause: 'MONITORING_UNAVAILABLE', severity: 'CRITICAL' } });
+        await tx.delivery.update({ where: { id: job.id }, data: { status: 'HOLD' } });
+        await tx.auditLog.create({ data: { entity_type: 'DELIVERY', entity_id: job.id, from_state: 'PICKED_UP', to_state: 'HOLD', reason: 'MONITORING_UNAVAILABLE', request_id: randomUUID() } });
         assert.equal((await monitoring(tx, job.id)).critical, false);
-        assert.equal((await api(3, path + '/alerts')).find((alert: { cause: string }) => alert.cause === 'MONITORING_UNAVAILABLE').severity, 'INFO');
-        env.IOT_REQUIRED = true;
-        try { assert.equal((await monitoring(tx, job.id)).critical, true); }
-        finally { env.IOT_REQUIRED = false; }
+        assert.ok((await api(2, path)).permittedActions.includes('manual-resume'));
+        await api(2, path + '/manual-resume', 'POST', { manualSafetyConfirmed: false, inspection: 'Checked food' }, 400);
+        const blocking = await tx.alert.create({ data: { delivery_id: job.id, rule_id: picked.rule_id!, cause: 'SPOILAGE', severity: 'CRITICAL' } });
+        await api(2, path + '/manual-resume', 'POST', { manualSafetyConfirmed: true, inspection: 'Checked food and packaging' }, 409);
+        await tx.alert.update({ where: { id: blocking.id }, data: { status: 'RESOLVED' } });
+        await api(2, path + '/manual-resume', 'POST', { manualSafetyConfirmed: true, inspection: 'Checked food and packaging' });
+        assert.equal((await tx.delivery.findUniqueOrThrow({ where: { id: job.id } })).status, 'PICKED_UP');
+        assert.equal((await tx.auditLog.findFirstOrThrow({ where: { entity_id: job.id, to_state: 'RESUMED' }, orderBy: { timestamp: 'desc' } })).actor_id, actors[2]!.id);
         await api(1, path + '/hold', 'POST', { reason: 'Supervised pickup inspection review' });
         await api(2, path + '/location', 'POST', { lat: 12.001, lng: 77.001, accuracyM: 5, capturedAt: new Date().toISOString(), consent: true }, 201);
         for (const index of [0, 1, 2, 3]) {

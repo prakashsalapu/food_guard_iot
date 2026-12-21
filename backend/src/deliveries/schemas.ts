@@ -51,8 +51,6 @@ export const unpairQuery = z.strictObject({
 });
 export const pairing = z.strictObject({ code });
 const manualSafetyConfirmed = z.literal(true).optional();
-const confirmed = (body: { manualSafetyConfirmed?: true }) => env.IOT_REQUIRED || body.manualSafetyConfirmed === true;
-const safetyMessage = 'Manual food safety confirmation is required.';
 export const pickup = z.strictObject({
   checklist: z.strictObject({
     identityChecked: z.literal(true),
@@ -60,12 +58,13 @@ export const pickup = z.strictObject({
   }),
   packagingCondition: z.literal('INTACT'),
   manualSafetyConfirmed,
-}).refine(confirmed, safetyMessage);
+});
 export const review = z.strictObject({ inspection: note, disposition: note });
+export const manualResume = z.strictObject({ manualSafetyConfirmed: z.literal(true), inspection: note });
 const outcome = donationFields
   .pick({ quantity: true, unit: true })
   .extend({ inspection: note });
-export const receipt = outcome.extend({ manualSafetyConfirmed, otp: z.string().regex(/^\d{6}$/) }).refine(confirmed, safetyMessage);
+export const receipt = outcome.extend({ manualSafetyConfirmed, otp: z.string().regex(/^\d{6}$/) });
 export const demoChallenge = z.strictObject({ manualSafetyConfirmed: z.literal(true), inspection: note });
 export const demoReceipt = outcome.extend({ manualSafetyConfirmed: z.literal(true), otp: z.string().regex(/^\d{4}$/) });
 export const rejection = outcome.extend({

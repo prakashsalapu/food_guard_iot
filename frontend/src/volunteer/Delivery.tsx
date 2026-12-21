@@ -118,10 +118,10 @@ function DeliveryContent({
   return (
     <div className="volunteer-stack">
       <FoodDetails food={delivery}>{delivery.mode === "SIMULATED" && <p role="status">Simulated delivery</p>}</FoodDetails>
-      {!delivery.iotRequired && <Card><p role="status">IoT monitoring unavailable — manual food safety verification required. Supervised demonstration/testing only.</p></Card>}
+      {(!delivery.assignment || delivery.monitoringAvailability) && <Card><p role="status">Manual verification</p></Card>}
       {device ? (
         <>
-          {delivery.iotRequired && <DevicePanel delivery={delivery} />}
+          <DevicePanel delivery={delivery} />
           <Monitoring delivery={delivery} />
           <Alerts id={id} />
         </>
@@ -157,7 +157,7 @@ function DeliveryContent({
           </div>
           {!ended && (
             <>
-              {delivery.iotRequired && <DevicePanel delivery={delivery} />}
+              <DevicePanel delivery={delivery} />
               <DeliveryActions delivery={delivery} />
               <DemoVolunteerHandover delivery={delivery} />
               <Tracking
@@ -207,8 +207,8 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
       <div className="rider-stops"><RiderStop title="PICKUP" name={d.donorName || donorName || 'Donor'} address={d.pickupAddress} phone={d.donorContact} /><RiderStop title="DROP-OFF" name={d.recipientName || 'Orphanage'} address={d.dropoffAddress} phone={d.recipientContact} /></div>
       <div className="rider-use-by">Use by <time dateTime={d.useBy}>{localTime(d.useBy)}</time> <ExpiryCountdown useBy={d.useBy} /></div>
     </Card>
-    {!d.iotRequired && <div className="rider-safety" role="status"><strong>Manual safety check required</strong><span>IoT monitoring is unavailable. Inspect the food and packaging during this supervised delivery.</span></div>}
-    {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.holdReason ? safetyExplanation(d.holdReason) : 'Safety review and an authorized resolution are required before delivery can resume.'}</span></div>}
+    {(!d.assignment || d.monitoringAvailability) && <div className="rider-safety" role="status"><strong>Manual verification</strong><span>Inspect the food and packaging for safety.</span></div>}
+    {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.permittedActions.includes('manual-resume') ? 'Inspect the food and packaging, then use the manual inspection action to continue.' : d.holdReason ? safetyExplanation(d.holdReason) : 'Safety review and an authorized resolution are required before delivery can resume.'}</span></div>}
     <Card className="rider-progress-card"><div className="rider-section-heading"><div><span className="rider-eyebrow">YOUR JOURNEY</span><h2>Delivery progress</h2></div><strong>{d.status === 'PICKED_UP' ? 'Picked Up' : progress?.label ?? label(d.status)}</strong></div>
       <DeliveryStageNotice delivery={d} />
       {progress ? <ol className="rider-steps" aria-label="Delivery progress">{progress.steps.map((step, index) => <li key={step.id} className={`rider-step is-${step.state}`} aria-current={step.state === 'active' || (step.state === 'blocked' && step.id === progress.phase) ? 'step' : undefined}><span>{step.state === 'completed' ? <Check size={17} aria-hidden="true" /> : index + 1}</span><strong>{step.id === 'HEADING_TO_PICKUP' && step.state === 'completed' ? 'Headed to pickup' : step.label}</strong></li>)}</ol> : <p>Detailed progress unavailable.</p>}
@@ -216,7 +216,7 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
     </Card>
     <Tracking id={d.id} pickupAt={d.pickupAt} allowed={d.progressStatus === 'HEADING_TO_PICKUP' || ['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status)} pickup={d.pickupLat === undefined || d.pickupLng === undefined ? undefined : { lat: d.pickupLat, lng: d.pickupLng }} destination={d.dropoffLat === undefined || d.dropoffLng === undefined ? undefined : { lat: d.dropoffLat, lng: d.dropoffLng }} />
     <Card className="rider-activity"><div className="rider-section-heading"><div><span className="rider-eyebrow">LATEST UPDATES</span><h2>Delivery activity</h2></div></div><dl>{['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT'].map(id => { const step = progress?.steps.find(item => item.id === id); return <div key={id}><dt>{id === 'ASSIGNED' ? 'Accepted' : id === 'PICKED_UP' ? 'Picked up' : 'In transit'}</dt><dd>{step?.timestamp ? <time dateTime={step.timestamp}>{localTime(step.timestamp)}</time> : 'Not recorded'}</dd></div>; })}<div><dt>Current update</dt><dd>{progress?.timestamp ? <time dateTime={progress.timestamp}>{localTime(progress.timestamp)}</time> : 'Not recorded'}</dd></div></dl></Card>
-    {d.iotRequired && <DevicePanel delivery={d} />}
+    <DevicePanel delivery={d} />
     <div id="rider-actions"><DeliveryActions delivery={d} /></div>
     <div id="rider-handover"><DemoVolunteerHandover delivery={d} /></div>
     <details className="rider-alerts"><summary>Delivery alerts</summary><Alerts id={d.id} /></details>
@@ -257,7 +257,7 @@ function DevicePanel({ delivery: d }: { delivery: Delivery }) {
     d.status === 'ASSIGNED' && d.permittedActions.includes('pickup');
   return (
     <Card className="volunteer-panel">
-      <h2>Assigned device</h2>
+      <h2>IoT device (Optional)</h2>
       {d.assignment ? (
         <>
           <dl className="volunteer-facts">
@@ -331,6 +331,7 @@ const actionLabels = {
   pickup: 'Confirm pickup',
   release: 'Release assignment',
   hold: 'Report a concern',
+  'manual-resume': 'Resume after manual inspection',
 };
 function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
   const [safety, setSafety] = useState(false);
@@ -340,13 +341,13 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
   const [action, setAction] = useState<keyof typeof actionLabels>();
   const key = useRef('');
   const mutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       action,
       reason,
     }: {
       action: keyof typeof actionLabels;
       reason?: string;
-    }) => deliveryApi.command(d.id, action, key.current, reason, !d.iotRequired && safety),
+    }) => { const result = action === 'manual-resume' ? await deliveryApi.manualResume(d.id, key.current, reason ?? '') : await deliveryApi.command(d.id, action, key.current, reason, safety); return { data: result.data }; },
     onSuccess: async (result, variables) => {
       if (variables.action === 'pickup') await applyPickupConfirmation(d.id, result.data.data);
       if (variables.action === 'pickup') notifySuccess(`pickup:${d.id}`, 'Pickup confirmed successfully');
@@ -394,13 +395,10 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
             />
             The packaging is intact
           </label>
-          {!d.iotRequired && <label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} />I manually checked the food, storage conditions and packaging for safety before pickup</label>}
-          {d.iotRequired && !d.assignment?.enabled && (
-            <p>Pair an enabled device before confirming pickup.</p>
-          )}
+          <label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} />I manually checked the food, storage conditions and packaging for safety before pickup</label>
         </fieldset>
       )}
-      {d.status === 'HOLD' && (
+      {d.status === 'HOLD' && !d.permittedActions.includes('manual-resume') && (
         <p role="status">
           On hold. Safety review and an authorized resolution are required before delivery can resume.
         </p>
@@ -412,7 +410,7 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
               !identity ||
               !packaging ||
               !intact ||
-              (d.iotRequired ? !d.assignment?.enabled : !safety) ||
+              !safety ||
               mutation.isPending ||
               !navigator.onLine
             }
@@ -421,7 +419,7 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
             Confirm pickup
           </Button>
         )}
-        {(['heading', 'transit', 'hold', 'release'] as const)
+        {(['heading', 'transit', 'hold', 'release', 'manual-resume'] as const)
           .filter((a) => d.permittedActions.includes(a))
           .map((a) => (
             <Button
@@ -448,12 +446,15 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
               const reason = String(
                 new FormData(e.currentTarget).get('reason') ?? '',
               ).trim();
-              if (['hold', 'release'].includes(action) && !reason) return;
+              if (['hold', 'release', 'manual-resume'].includes(action) && !reason) return;
+              if (action === 'manual-resume' && !safety) return;
               mutation.mutate({ action, ...(reason ? { reason } : {}) });
             }}
           >
             {action === 'heading' || action === 'transit' ? <p>{action === 'heading' ? 'Confirm you are heading to the donor pickup.' : 'Confirm you are transporting the inspected food to the recipient.'}</p> : action === 'pickup' ? (
-              <p>Start {d.iotRequired ? "monitored" : "manually verified"} custody for {amount(d.quantity, d.unit)}.</p>
+              <p>Start {d.assignment ? "monitored" : "manually verified"} custody for {amount(d.quantity, d.unit)}.</p>
+            ) : action === 'manual-resume' ? (
+              <><label>Describe the food, storage conditions and packaging inspection<textarea required name="reason" maxLength={500} /></label><label className="volunteer-check"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} required />I inspected the food, storage conditions and packaging and confirm they are safe to continue</label></>
             ) : (
               <label>
                 Reason
@@ -464,7 +465,7 @@ function DeliveryActions({ delivery: d }: { delivery: Delivery }) {
             <Button
               type="submit"
               disabled={
-                mutation.isPending || !d.permittedActions.includes(action)
+                mutation.isPending || !d.permittedActions.includes(action) || (action === 'manual-resume' && !safety)
               }
             >
               {mutation.isPending ? 'Saving…' : 'Confirm'}
@@ -532,7 +533,7 @@ const sensors = [
   ['Buzzer state', Radio],
 ] as const;
 function Monitoring({ delivery: d }: { delivery: Delivery }) {
-  if (!d.iotRequired) return null;
+  if (!d.assignment) return <Card><p role="status">Manual verification</p></Card>;
   const risk =
     d.risk === 'HOLD'
       ? 'On hold — review required'

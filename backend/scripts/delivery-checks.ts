@@ -127,7 +127,7 @@ allergens: ['UNKNOWN'], storageHistory: 'Fixture',       pickupPoint: { lat: 12,
     await expect(a, job.path + '/heading', 200, 'POST', {}, randomUUID());
     await expect(a, job.path + '/device-assignment', 201, 'POST', { code: device });
     await expect(a, job.path + '/pickup', 200, 'POST', {
-      checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT',
+      checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT', manualSafetyConfirmed: true,
     }, randomUUID());
     await reading(job);
     assert.equal((await expect(a, job.path + '/transit', 200, 'POST', {}, randomUUID())).data.status, 'IN_TRANSIT');
@@ -141,11 +141,41 @@ allergens: ['UNKNOWN'], storageHistory: 'Fixture',       pickupPoint: { lat: 12,
     // Exercise the existing persisted telemetry contract separately from broker ingestion.
     await reading(job);
     assert.equal((await expect(org, job.path + '/receipt', 200, 'POST', {
-      otp: code, inspection: 'Recipient inspected the isolated lot', unit: 'SERVING', quantity: '3',
+      otp: code, inspection: 'Recipient inspected the isolated lot', unit: 'SERVING', quantity: '3', manualSafetyConfirmed: true,
     }, randomUUID())).data.status, 'DELIVERED');
     const result = await db.query("SELECT d.status, c.reserved::int, (SELECT count(*)::int FROM users WHERE role='ADMIN') AS admins FROM donations d JOIN capacities c ON c.orphanage_id=$2 WHERE d.id=$1", [job.lot, org.id]);
     assert.deepEqual(result.rows, [{ status: 'DISTRIBUTED', reserved: 0, admins: 0 }]);
-    mark('Autonomous monitored receipt with verified pending accounts, evaluated reading fixtures and no administrator account');
+    mark('Paired delivery and verified receipt with evaluated telemetry');
+    const manual = await reserved();
+    await expect(a, manual.path + '/claim', 200, 'POST', {}, randomUUID());
+    await expect(a, manual.path + '/heading', 200, 'POST', {}, randomUUID());
+    await expect(a, manual.path + '/pickup', 200, 'POST', { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT', manualSafetyConfirmed: true }, randomUUID());
+    await expect(a, manual.path + '/hold', 200, 'POST', { reason: 'MONITORING_UNAVAILABLE' });
+    await expect(a, manual.path + '/manual-resume', 409, 'POST', { manualSafetyConfirmed: true, inspection: 'Synthetic inspection' }, randomUUID());
+    await db.query("UPDATE deliveries SET status='HOLD' WHERE id=$1", [manual.id]);
+    await db.query("INSERT INTO audit_logs(entity_type,entity_id,from_state,to_state,reason,request_id) VALUES('DELIVERY',$1,'PICKED_UP','HOLD','MONITORING_UNAVAILABLE',$2)", [manual.id, randomUUID()]);
+    await expect(a, manual.path + '/manual-resume', 200, 'POST', { manualSafetyConfirmed: true, inspection: 'Synthetic food and packaging inspection' }, randomUUID());
+    await sweepCustody();
+    assert.equal((await expect(a, manual.path, 200)).data.status, 'PICKED_UP');
+    await expect(a, manual.path + '/transit', 200, 'POST', {}, randomUUID());
+    await sweepCustody();
+    assert.equal((await expect(a, manual.path, 200)).data.status, 'IN_TRANSIT');
+    let manualCode = '';
+    receiptMail.send = async (_to, otp) => { manualCode = otp; };
+    try { await expect(org, manual.path + '/receipt-code', 202, 'POST', {}); }
+    finally { receiptMail.send = send; }
+    await expect(org, manual.path + '/receipt', 200, 'POST', { otp: manualCode, inspection: 'Synthetic recipient inspection', unit: 'SERVING', quantity: '3', manualSafetyConfirmed: true }, randomUUID());
+    assert.equal((await db.query('SELECT status FROM deliveries WHERE id=$1', [manual.id])).rows[0].status, 'DELIVERED');
+    mark('Manual recovery, worker sweeps, transit and verified receipt without IoT');
+    const unsafe = await reserved();
+    await expect(a, unsafe.path + '/claim', 200, 'POST', {}, randomUUID());
+    await expect(a, unsafe.path + '/heading', 200, 'POST', {}, randomUUID());
+    await expect(a, unsafe.path + '/pickup', 200, 'POST', { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT', manualSafetyConfirmed: true }, randomUUID());
+    await db.query("INSERT INTO alerts(delivery_id,rule_id,cause,severity) SELECT id,rule_id,'SPOILAGE','CRITICAL' FROM deliveries WHERE id=$1", [unsafe.id]);
+    await sweepCustody();
+    assert.equal((await expect(a, unsafe.path, 200)).data.status, 'HOLD');
+    await expect(a, unsafe.path + '/manual-resume', 409, 'POST', { manualSafetyConfirmed: true, inspection: 'Synthetic inspection' }, randomUUID());
+    mark('Genuine critical safety alert remains on hold during worker sweep');
     return;
   }
   const admin = await make('ADMIN'), b = await make('VOLUNTEER'), c = await make('VOLUNTEER');

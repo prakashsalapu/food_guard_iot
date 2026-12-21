@@ -66,6 +66,9 @@ export function command(
       case 'release':
         data = await execute({ action, body: cancelSchema.parse(req.body) });
         break;
+      case 'manual-resume':
+        data = await execute({ action, body: s.manualResume.parse(req.body) }, key(req));
+        break;
       case 'resume':
         data = await execute({ action, body: s.review.parse(req.body) });
         break;

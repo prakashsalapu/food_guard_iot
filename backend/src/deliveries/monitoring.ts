@@ -16,31 +16,36 @@ const source = Prisma.sql`
      AND j.pickup_at IS NOT NULL AND s.captured_at>=GREATEST(a.start_at,j.pickup_at) AND s.captured_at<=clock_timestamp()+interval '5 seconds'
    ORDER BY s.captured_at DESC,s.boot_id DESC,s.sequence DESC LIMIT 1
  ) reading ON true`;
-const cause = () => Prisma.sql`CASE
- WHEN d.use_by<=clock_timestamp() THEN 'EXPIRED'
- WHEN NOT ${env.IOT_REQUIRED} THEN NULL
+export const monitoringOnlyCauses = ['MONITORING_UNAVAILABLE', 'MONITORING_STALE', 'MONITORING_DEGRADED', 'MONITORING_UNREVIEWED'] as const;
+export function monitoringOnlyHold(reason: string | null | undefined) {
+  return monitoringOnlyCauses.some(cause => cause === reason);
+}
+const cause = () => Prisma.sql`CASE WHEN d.use_by<=clock_timestamp() THEN 'EXPIRED' END`;
+const availability = () => Prisma.sql`CASE
+ WHEN a.id IS NULL THEN 'MONITORING_UNAVAILABLE'
  WHEN dev.enabled IS DISTINCT FROM true OR dev.mode::text IS DISTINCT FROM ${env.DEVICE_ENVIRONMENT}
    OR rule.category IS DISTINCT FROM d.category OR rule.demo IS DISTINCT FROM (${env.DEVICE_ENVIRONMENT}='SIMULATED') THEN 'MONITORING_UNAVAILABLE'
  WHEN reading.quality='DEGRADED' THEN 'MONITORING_DEGRADED'
  WHEN reading.captured_at IS NOT NULL AND reading.evaluated_rule_id IS DISTINCT FROM j.rule_id THEN 'MONITORING_UNREVIEWED'
  WHEN COALESCE(reading.captured_at,j.pickup_at)<=clock_timestamp()-interval '45 seconds' THEN 'MONITORING_STALE'
  END`;
-// Keep historical alerts intact so mandatory monitoring applies again if re-enabled.
-// Only missing or stale telemetry alerts are informational in supervised demo mode.
+// Availability alerts are retained for history, but are not food safety violations.
 const blockingAlert = () => Prisma.sql`severity='CRITICAL' AND status<>'RESOLVED'
-  AND (${env.IOT_REQUIRED} OR cause NOT IN ('MONITORING_UNAVAILABLE','MONITORING_STALE'))`;
+  AND cause NOT IN ('MONITORING_UNAVAILABLE','MONITORING_STALE','MONITORING_DEGRADED','MONITORING_UNREVIEWED')`;
 export async function monitoring(tx: Tx, id: string) {
   const [row] = await tx.$queryRaw<
     {
       cause: string | null;
+      availability: string | null;
       capturedAt: Date | null;
       quality: string | null;
       mode: string | null;
+      paired: boolean;
       critical: boolean;
       warning: boolean;
     }[]
   >(Prisma.sql`
-   SELECT ${cause()} AS cause,reading.captured_at AS "capturedAt",reading.quality,dev.mode,
+   SELECT ${cause()} AS cause,${availability()} AS availability,reading.captured_at AS "capturedAt",reading.quality,dev.mode,(a.id IS NOT NULL) AS paired,
    EXISTS (SELECT 1 FROM alerts WHERE delivery_id=j.id AND ${blockingAlert()}) AS critical,
    EXISTS (SELECT 1 FROM alerts WHERE delivery_id=j.id AND severity='WARNING' AND status<>'RESOLVED') AS warning
    ${source} WHERE j.id=${id}::uuid`);

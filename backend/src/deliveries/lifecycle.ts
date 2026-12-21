@@ -20,7 +20,7 @@ import {
   summary,
   type Job,
 } from './repository.js';
-import { enforceHold, monitoring } from './monitoring.js';
+import { enforceHold, monitoring, monitoringOnlyHold } from './monitoring.js';
 import { demoHandover, verifyCode } from './receipts.js';
 import { checklistOf, headingRecorded, heldStage } from './progress.js';
 import { recoverRequirement, syncRequirementFromDelivery } from '../allocation/requirement-status.js';
@@ -30,6 +30,7 @@ type Command =
   | { action: 'pickup'; body: z.output<typeof s.pickup> }
   | { action: 'release' | 'hold'; body: { reason: string } }
   | { action: 'resume'; body: z.output<typeof s.review> }
+  | { action: 'manual-resume'; body: z.output<typeof s.manualResume> }
   | { action: 'receipt'; body: z.output<typeof s.receipt> }
   | { action: 'demo-receipt'; body: z.output<typeof s.demoReceipt> }
   | { action: 'reject'; body: z.output<typeof s.rejection> };
@@ -42,6 +43,7 @@ const allowed: Record<Command['action'], DeliveryStatus[]> = {
   pickup: ['ASSIGNED'],
   hold: ['PICKED_UP', 'IN_TRANSIT'],
   resume: ['HOLD'],
+  'manual-resume': ['HOLD'],
   receipt: ['IN_TRANSIT'],
   'demo-receipt': ['IN_TRANSIT'],
   reject: ['PICKED_UP', 'IN_TRANSIT', 'HOLD'],
@@ -63,6 +65,8 @@ export function canAct(p: Principal, j: Job, action: Command['action']) {
       return related(p, j);
     case 'resume':
       return p.role === 'ADMIN';
+    case 'manual-resume':
+      return p.role === 'VOLUNTEER' && j.volunteer_id === p.id;
     case 'receipt':
       return !demoHandover() && p.role === 'ORPHANAGE' && p.id === j.orphanage_id;
     case 'demo-receipt':
@@ -107,14 +111,15 @@ async function pickup(
 ) {
   const at = await now(tx);
   let ruleId: string;
-  if (env.IOT_REQUIRED) {
-    const [device] = await tx.$queryRaw<
-      { mode: string }[]
-    >`SELECT dev.mode FROM device_assignments a JOIN iot_devices dev ON dev.id=a.device_id
-      WHERE a.delivery_id=${j.id}::uuid AND a.end_at IS NULL AND dev.enabled AND dev.mode::text=${env.DEVICE_ENVIRONMENT} FOR SHARE OF dev`;
-    if (!device) throw conflict('An enabled paired device is required.');
+  const [device] = await tx.$queryRaw<
+      { mode: string; enabled: boolean }[]
+    >`SELECT dev.mode, dev.enabled FROM device_assignments a JOIN iot_devices dev ON dev.id=a.device_id
+      WHERE a.delivery_id=${j.id}::uuid AND a.end_at IS NULL FOR SHARE OF dev`;
+  if (!body.manualSafetyConfirmed) throw conflict('Manual food safety confirmation is required.');
+  let rule: { id: string } | null = null;
+  if (device && device.enabled && device.mode === env.DEVICE_ENVIRONMENT) {
     const demo = device.mode === 'SIMULATED';
-    const rule = await tx.riskRule.findFirst({
+    rule = await tx.riskRule.findFirst({
       where: {
         category: j.donation.category,
         demo,
@@ -123,7 +128,8 @@ async function pickup(
       },
       orderBy: [{ effective_at: 'desc' }, { id: 'desc' }],
     });
-    if (!rule) throw conflict('No applicable monitoring rule is configured.');
+  }
+  if (rule) {
     ruleId = rule.id;
   } else {
     // The existing custody constraint requires a rule reference. This records a
@@ -143,7 +149,7 @@ async function pickup(
       version: { increment: 1 },
       pickup_at: at,
       rule_id: ruleId,
-      checklist: { ...(j.checklist && typeof j.checklist === 'object' && !Array.isArray(j.checklist) ? j.checklist : {}), ...body.checklist, ...(!env.IOT_REQUIRED ? { manualSafetyConfirmed: body.manualSafetyConfirmed, supervisedDemo: true } : {}) },
+      checklist: { ...(j.checklist && typeof j.checklist === 'object' && !Array.isArray(j.checklist) ? j.checklist : {}), ...body.checklist, manualSafetyConfirmed: body.manualSafetyConfirmed },
       packaging: body.packagingCondition,
     },
   });
@@ -205,8 +211,8 @@ async function finish(
   });
   if (accepted) {
     const m = await monitoring(tx, j.id);
-    if (m.cause || m.critical || (env.IOT_REQUIRED && m.quality !== 'COMPLETE'))
-      throw conflict('Current monitoring is required.');
+    if (m.cause || m.critical)
+      throw conflict('Delivery requires safety review.');
   }
   await changeLot(tx, j, accepted ? 'DISTRIBUTED' : 'REJECTED', p, trace);
   const at = await now(tx);
@@ -315,19 +321,30 @@ export async function run(
         reason = c.body.reason;
         break;
       case 'pickup':
+        if (m.critical) return conflict('Delivery requires safety review.');
         s.pickup.parse(c.body);
         await pickup(tx, j, c.body, p, trace);
         to = 'PICKED_UP';
-        reason = env.IOT_REQUIRED ? 'Monitored custody started.' : 'Manual safety confirmation recorded; custody started.';
+        reason = m.paired ? 'Monitored custody started.' : 'Manual safety confirmation recorded; custody started.';
         break;
+      case 'manual-resume': {
+        s.manualResume.parse(c.body);
+        const latest = await tx.auditLog.findFirst({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: 'HOLD', OR: [{ from_state: { not: 'HOLD' } }, { from_state: null }] }, orderBy: [{ timestamp: 'desc' }, { id: 'desc' }], select: { reason: true, from_state: true, actor_id: true } });
+        if (!latest || latest.actor_id !== null || !monitoringOnlyHold(latest.reason) || !['PICKED_UP', 'IN_TRANSIT'].includes(latest.from_state ?? '') || m.cause || m.critical)
+          return conflict('This hold requires an authorized safety review.');
+        to = latest.from_state as 'PICKED_UP' | 'IN_TRANSIT';
+        reason = 'Manual safety inspection after monitoring-only hold: ' + c.body.inspection;
+        await tx.delivery.update({ where: { id }, data: { status: to, version: { increment: 1 }, checklist: { ...checklistOf(j), manualSafetyConfirmed: true, resumedAt: (await now(tx)).toISOString() } } });
+        break;
+      }
       case 'hold':
       case 'resume':
         if (
           c.action === 'resume' &&
-          (m.cause || m.critical || (env.IOT_REQUIRED && m.quality !== 'COMPLETE'))
+          (m.cause || m.critical)
         )
           return conflict(
-            'Review and current complete monitoring are required.',
+            'Delivery requires safety review.',
           );
         if (c.action === 'resume') {
           const history = await tx.auditLog.findMany({ where: { entity_type: 'DELIVERY', entity_id: id, to_state: { in: ['HOLD', 'IN_TRANSIT'] } }, select: { from_state: true, to_state: true, timestamp: true }, orderBy: [{ timestamp: 'asc' }, { id: 'asc' }] });
@@ -346,9 +363,10 @@ export async function run(
         if (c.action === 'demo-receipt') s.demoReceipt.parse(c.body);
         if (
           c.action !== 'reject' &&
-          ((env.IOT_REQUIRED && m.quality !== 'COMPLETE') || m.cause || m.critical)
+          (m.cause || m.critical)
         )
-          return conflict('Current complete monitoring is required.');
+          return conflict('Delivery requires safety review.');
+        if (c.action === 'receipt' && !c.body.manualSafetyConfirmed) return conflict('Manual food safety confirmation is required.');
         const failure = await finish(tx, j, c, p, trace);
         if (failure) return failure;
         to = c.action !== 'reject' ? 'DELIVERED' : 'REJECTED';
@@ -365,7 +383,7 @@ export async function run(
       trace,
       'delivery-updated',
       reason,
-      c.action === 'heading' ? 'HEADING_TO_PICKUP' : c.action === 'resume' ? 'RESUMED' : to,
+      c.action === 'heading' ? 'HEADING_TO_PICKUP' : (c.action === 'resume' || c.action === 'manual-resume') ? 'RESUMED' : to,
       j.status,
     );
     const response = summary(updated);

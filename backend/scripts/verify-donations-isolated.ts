@@ -44,13 +44,31 @@ async function verify() {
   stage = 'isolated migrations';
   const migrationRoot = join(process.cwd(), 'prisma', 'migrations');
   const directories = (await readdir(migrationRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  for (const directory of directories) await admin.query(await readFile(join(migrationRoot, directory, 'migration.sql'), 'utf8'));
+  for (const directory of directories) {
+    let sql = await readFile(join(migrationRoot, directory, 'migration.sql'), 'utf8');
+    if (directory === '202611270001_initial') sql = sql.replace('CREATE SCHEMA IF NOT EXISTS "public";', '');
+    if (directory === '202612200001_food_requirements') sql = sql.replace('SET LOCAL search_path = public, extensions;', `SET LOCAL search_path = "${schema}", public, extensions;`);
+    if (directory === '202612210003_protect_public_tables') {
+      sql = sql.replaceAll('public.%I', `"${schema}".%I`).replace("'_prisma_migrations', ", '');
+    }
+    // Never execute a migration that can explicitly target shared public objects.
+    if (/\bpublic\s*\./i.test(sql) || /search_path\s*=\s*public\b/i.test(sql) || /CREATE\s+SCHEMA\s+IF\s+NOT\s+EXISTS\s+"public"/i.test(sql)) throw new Error(`Unsafe public schema reference in ${directory}`);
+    stage = `isolated migration ${directory}`;
+    try { await admin.query(sql); }
+    catch (error) {
+      const e = error as { code?: string; message?: string };
+      const duplicate = e.code === '42710' ? e.message?.match(/^(type|relation|constraint|function|trigger|extension) ["']([^"']+)["'] already exists/i) : null;
+      if (duplicate) console.error(JSON.stringify({ migration: directory, conflictingObjectType: duplicate[1], conflictingObject: duplicate[2] }));
+      throw error;
+    }
+  }
   const indexes = await admin.query<{ count: number }>(`SELECT count(*)::integer AS count FROM pg_indexes WHERE schemaname=$1 AND indexname IN
     ('profiles_service_point_gist','donations_pickup_point_gist','location_history_point_gist') AND indexdef LIKE '%USING gist%'`, [schema]);
   assert.equal(indexes.rows[0]?.count, 3); checks.push('all migrations and spatial GiST indexes in isolated schema');
   const scoped = new URL(target); scoped.searchParams.set('schema', schema);
   process.env.DATABASE_URL = scoped.toString(); process.env.NODE_ENV = 'test';
   if (deliveryOnly) process.env.DEVICE_ENVIRONMENT = 'SIMULATED';
+  if (process.argv.includes('--autonomous')) { process.env.IOT_REQUIRED = 'true'; process.env.SUPERVISED_DEMO = 'false'; }
   // Allow two waves of twenty simultaneous HTTP requests through the ten-connection remote pool.
   process.env.DATABASE_CONNECT_TIMEOUT_MS = '30000';
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');

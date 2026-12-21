@@ -124,8 +124,8 @@ test('Realtime workflow: three authenticated participants and reconnect recovery
     const pickup = await command(volunteer, job + '/pickup', 'POST', {
       checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT' });
     expect(pickup.status).toBe(409);
-    expect(pickup.message).toBe('An enabled paired device is required.');
-    console.log('PASS real sockets, PostgreSQL persistence, nearby dashboard visibility, reservation/claim idempotency; pickup blocked by existing device safety gate.');
+    expect(pickup.message).toBe('Manual food safety confirmation is required.');
+    console.log('PASS real sockets, PostgreSQL persistence, nearby dashboard visibility, reservation/claim idempotency; pickup requires manual food safety confirmation.');
 
     // Keep the mounted dashboard offline while another participant commits an event.
     await expect(org.getByText('New FoodGuard update', { exact: true })).toHaveCount(0, { timeout: 7000 });

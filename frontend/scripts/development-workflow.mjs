@@ -200,10 +200,10 @@ try {
     return { distanceM: route.distanceM, durationSeconds: route.durationSeconds };
   });
 
-  await check('Disconnected-device safety and pre-pickup GPS restrictions', async () => {
+  await check('Manual safety and pre-pickup GPS restrictions', async () => {
     const id = reservation.deliveryId;
     const pickup = await send('VOLUNTEER', `/deliveries/${id}/pickup`, 'POST', { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT' }, randomUUID());
-    assert.equal(pickup.status, 409); assert.equal(pickup.message, 'An enabled paired device is required.');
+    assert.equal(pickup.status, 409); assert.equal(pickup.message, 'Manual food safety confirmation is required.');
     assert.equal((await good('VOLUNTEER', '/deliveries/' + id)).status, 'ASSIGNED');
     const r = await send('VOLUNTEER', `/deliveries/${id}/location`, 'POST', { lat: 17.79, lng: 82.79, accuracyM: 10, capturedAt: new Date().toISOString(), consent: true });
     assert.equal(r.status, 409);

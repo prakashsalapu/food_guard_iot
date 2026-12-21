@@ -57,6 +57,7 @@ for (const action of [
   'hold',
   'release',
   'resume',
+  'manual-resume',
 ] as const)
   deliveryRouter.post(
     '/deliveries/:id/' + action,

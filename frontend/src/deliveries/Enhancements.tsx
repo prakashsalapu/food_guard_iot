@@ -47,10 +47,10 @@ export function DeliveryProgress({ delivery }: { delivery: Pick<Delivery, 'progr
 
 export function safetyExplanation(cause: string) {
   return ({ EXPIRED: 'The declared use-by time has passed. Do not continue delivery; arrange safe review or disposal.',
-    MONITORING_UNAVAILABLE: 'Food monitoring is unavailable. An authorized safety review is required.',
-    MONITORING_STALE: 'Food monitoring has stopped updating. Restore monitoring before safety review.',
-    MONITORING_DEGRADED: 'Food monitoring is incomplete. Check the device and request safety review.',
-    MONITORING_UNREVIEWED: 'Monitoring has not been evaluated under this delivery’s safety rule.',
+    MONITORING_UNAVAILABLE: 'Monitoring is unavailable. Manually inspect the food and packaging.',
+    MONITORING_STALE: 'Monitoring has stopped updating. Manually inspect the food and packaging.',
+    MONITORING_DEGRADED: 'Monitoring is incomplete. Manually inspect the food and packaging.',
+    MONITORING_UNREVIEWED: 'Monitoring is awaiting evaluation. Manually inspect the food and packaging.',
     SPOILAGE: 'Possible spoilage was reported. Stop transport and request a safety review.' } as Record<string, string>)[cause] ?? label(cause);
 }
 export function DeliveryAlert({ alert }: { alert: { cause: string; severity: string; status: string; createdAt: string } }) {

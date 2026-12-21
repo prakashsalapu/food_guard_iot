@@ -15,6 +15,8 @@ import { Prisma } from '../src/generated/prisma/client.js';
 import type { Tx } from '../src/donations/repository.js';
 import type { Principal } from '../src/auth/middleware.js';
 import { env } from '../src/config/env.js';
+import { monitoring, monitoringOnlyHold } from '../src/deliveries/monitoring.js';
+import { manualResume } from '../src/deliveries/schemas.js';
 
 // Exercise the real service and authenticated routes with isolated repository doubles.
 // No database queries, Firebase calls, account changes or migrations are performed.
@@ -155,4 +157,29 @@ test('device registration requires authentication, supports multiple devices and
     db.session.findUnique = originalSession; db.pushToken.upsert = originalUpsert; db.pushToken.deleteMany = originalDelete; env.FCM_ENABLED = previousEnabled;
     await new Promise<void>(resolve => server.close(() => resolve())); await disconnectDatabase();
   }
+});
+
+
+test('monitoring availability never blocks while other critical alerts remain blocking', async () => {
+  let sql = '';
+  const tx = { $queryRaw: async (query: Prisma.Sql) => {
+    sql = query.strings.join('?');
+    return [{ cause: null, critical: false, warning: false, quality: null, capturedAt: null, paired: false }];
+  } } as unknown as Tx;
+  await monitoring(tx, 'delivery');
+  assert.match(sql, /WHEN d\.use_by<=clock_timestamp\(\) THEN 'EXPIRED'/);
+  assert.match(sql, /AS availability/);
+  assert.match(sql, /\(a\.id IS NOT NULL\) AS paired/);
+  assert.match(sql, /severity='CRITICAL' AND status<>'RESOLVED'/);
+  assert.match(sql, /cause NOT IN \('MONITORING_UNAVAILABLE','MONITORING_STALE','MONITORING_DEGRADED','MONITORING_UNREVIEWED'\)/);
+});
+
+
+test('manual recovery accepts only monitoring-origin holds with an explicit inspection', () => {
+  assert.equal(monitoringOnlyHold('MONITORING_UNAVAILABLE'), true);
+  assert.equal(monitoringOnlyHold('MONITORING_STALE'), true);
+  for (const reason of ['EXPIRED', 'SPOILAGE', 'Unresolved critical review.', 'Volunteer concern', null]) assert.equal(monitoringOnlyHold(reason), false);
+  assert.equal(manualResume.safeParse({ manualSafetyConfirmed: true, inspection: 'Checked food and packaging' }).success, true);
+  assert.equal(manualResume.safeParse({ manualSafetyConfirmed: false, inspection: 'Checked' }).success, false);
+  assert.equal(manualResume.safeParse({ manualSafetyConfirmed: true, inspection: '  ' }).success, false);
 });
