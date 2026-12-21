@@ -49,14 +49,14 @@ export async function recoverRequirement(tx: Tx, deliveryId: string, actorId: st
   if (!row) return;
   const event = await tx.auditLog.create({ data: { actor_id: actorId, entity_type: 'FOOD_REQUIREMENT', entity_id: row.id,
     from_state: row.previous, to_state: row.next, reason: `Delivery attempt closed; reservation ${row.reservation}.`, request_id: trace } });
-  await tx.notification.createMany({ data: [...new Set([row.owner, row.donor].filter((id): id is string => !!id))].map(owner_id => ({ owner_id, event_id: event.id, kind: 'FOOD_REQUIREMENT_' + row.next, resource_id: row.id })) });
   if (row.next === 'PENDING') await tx.$executeRaw(Prisma.sql`INSERT INTO notifications(owner_id,event_id,kind,resource_id)
-    SELECT u.id,${event.id}::uuid,'FOOD_REQUIREMENT_AVAILABLE',r.id FROM food_requirements r
+    SELECT u.id,${event.id}::uuid,${env.FOOD_REQUIREMENTS_ENABLED ? Prisma.sql`CASE WHEN r.urgent THEN 'FOOD_REQUIREMENT_URGENT' ELSE 'FOOD_REQUIREMENT_AVAILABLE' END` : Prisma.sql`'FOOD_REQUIREMENT_AVAILABLE'`},r.id FROM food_requirements r
     JOIN profiles p ON ST_DWithin(p.service_point,r.location,${env.MATCH_RADIUS_M}) JOIN users u ON u.id=p.user_id
     WHERE r.id=${row.id}::uuid AND r.status='PENDING' AND r.required_by>clock_timestamp() AND u.role='DONOR'
       AND (u.approval='APPROVED' OR (u.approval='PENDING' AND u.verified_at IS NOT NULL))
     ON CONFLICT(owner_id,event_id) DO NOTHING`);
-  markWorkflowChange(tx);
+  await tx.notification.createMany({ data: [...new Set([row.owner, row.donor].filter((id): id is string => !!id))].map(owner_id => ({ owner_id, event_id: event.id, kind: 'FOOD_REQUIREMENT_' + row.next, resource_id: row.id })), skipDuplicates: true });
+  markWorkflowChange(tx, true);
 }
 
 export async function expirePendingRequirements(tx: Tx, trace: string) {
@@ -73,8 +73,8 @@ export async function expirePendingRequirements(tx: Tx, trace: string) {
     await tx.notification.create({ data: { owner_id: row.owner, event_id: event.id, kind: 'FOOD_REQUIREMENT_EXPIRED', resource_id: row.id } });
     await tx.$executeRaw`INSERT INTO notifications(owner_id,event_id,kind,resource_id)
       SELECT DISTINCT owner_id,${event.id}::uuid,'FOOD_REQUIREMENT_EXPIRED',${row.id}::uuid FROM notifications
-      WHERE resource_id=${row.id}::uuid AND kind='FOOD_REQUIREMENT_AVAILABLE'
+      WHERE resource_id=${row.id}::uuid AND kind IN ('FOOD_REQUIREMENT_AVAILABLE','FOOD_REQUIREMENT_URGENT')
       ON CONFLICT(owner_id,event_id) DO NOTHING`;
   }
-  if (rows.length) markWorkflowChange(tx);
+  if (rows.length) markWorkflowChange(tx, true);
 }

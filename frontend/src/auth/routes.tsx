@@ -28,7 +28,7 @@ export function AppEntry() {
     if (initialized) return;
     void initializeSession();
   }, [initialized]);
-  if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
+  if (!initialized) return <StartupScreen diagnosticReason="app-entry-session" message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
   return <Navigate to={user ? homePath(user) : '/login'} replace />;
 }
 
@@ -66,7 +66,7 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
   </main>;
   // Older installations can retain their original start_url of "/".
   if (standalone && pathname === '/') return <AppEntry />;
-  if (standalone && authPage && !initialized && !recovery) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
+  if (standalone && authPage && !initialized && !recovery) return <StartupScreen diagnosticReason="standalone-auth-session" message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
   return <SessionMonitor>{children}</SessionMonitor>;
 }
 export function RequireAuth() {
@@ -79,7 +79,7 @@ export function RequireAuth() {
     if (initialized) return;
     void initializeSession();
   }, [initialized]);
-  if (!initialized) return <StartupScreen message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
+  if (!initialized) return <StartupScreen diagnosticReason="protected-route-session" message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
   if (user && user.role !== 'ADMIN' && user.policyAccepted === false) return <main className="session-screen"><section className="account-card"><h1>Privacy Policy and Terms of Service</h1><PolicyConsent checked={accepted} onChange={event => setAccepted(event.target.checked)} /><p><button className="primary-button" disabled={!accepted || saving} onClick={async () => { setSaving(true); setPolicyError(''); try { await authApi.acceptPolicy(); } catch (error) { setPolicyError(apiError(error).message); } finally { setSaving(false); } }}>Continue</button></p>{policyError && <p role="alert">{policyError}</p>}<button type="button" onClick={() => void authApi.logout()}>Sign out</button></section></main>;
   if (user && !user.verified) return <EmailVerificationBanner />;
   return user ? <Outlet /> : <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
@@ -107,11 +107,11 @@ export function AccountLayout() {
   });
   if (current.isPending)
     return (
-      <StartupScreen message="Checking account access..." />
+      <StartupScreen diagnosticReason="account-access-pending" message="Checking account access..." />
     );
   if (current.isError && !usableData(current))
     return (
-      <StartupScreen error={apiError(current.error).message} retry={() => void current.refetch()} />
+      <StartupScreen diagnosticReason="account-access-error" error={apiError(current.error).message} retry={() => void current.refetch()} />
     );
   if (!user) return <Navigate to="/login" replace />;
   return <DashboardShell user={user} recovery={recoveryError ? {

@@ -13,6 +13,7 @@ const donor: Principal = { id: 'donor', sessionId: 'session', role: 'DONOR', app
 const input = (): DonationInput => ({ category: 'BAKERY', quantity: '5', unit: 'SERVING', description: 'Bread', preparedAt: new Date(Date.now() - 60000).toISOString(), useBy: new Date(Date.now() + 3600000).toISOString(), pickupPoint: { lat: 12, lng: 77 }, pickupAddress: 'Pickup' });
 function fixture(options: { eligible?: boolean; available?: boolean; near?: boolean; failSnapshot?: boolean; finalExpired?: boolean; donationExpired?: boolean } = {}) {
   const calls: string[] = [];
+  const recipients: Array<{ owner_id: string; kind: string }> = [];
   const tx = {
     $queryRaw: async (query: Prisma.Sql | TemplateStringsArray) => {
       const sql = Array.from('strings' in query ? query.strings : query).join('?');
@@ -34,17 +35,22 @@ function fixture(options: { eligible?: boolean; available?: boolean; near?: bool
     delivery: { create: async () => { calls.push('delivery'); return { id: 'delivery' }; } },
     donation: { update: async () => { calls.push('reserved'); } },
     auditLog: { create: async () => ({ id: 'event' }), createMany: async () => ({ count: 2 }) },
-    notification: { createMany: async () => ({ count: 2 }) }, outbox: { create: async () => ({}) },
+    notification: { createMany: async ({ data }: { data: typeof recipients }) => { recipients.push(...data); return { count: data.length }; } }, outbox: { create: async () => ({}) },
   } as unknown as Tx;
-  return { tx, calls };
+  return { tx, calls, recipients };
 }
 test('fulfilment creates linked records, snapshots destination and dispatches volunteers', async () => {
-  const { tx, calls } = fixture();
+  const { tx, calls, recipients } = fixture();
   const result = await fulfilRequirementInTransaction(tx, donor, 'requirement', input(), 'trace');
   assert.deepEqual(result, { donationId: 'donation', reservationId: 'reservation', deliveryId: 'delivery' });
   assert.ok(calls.some(sql => sql.includes('FOR UPDATE OF r') && sql.includes('required_by>clock_timestamp()')));
   assert.ok(calls.some(sql => sql.includes('destination_point=r.location') && sql.includes('destination_address=r.address')));
   assert.ok(calls.some(sql => sql.includes('DELIVERY_AVAILABLE') && sql.includes('ST_DWithin')));
+  assert.deepEqual(recipients.map(({ owner_id, kind }) => ({ owner_id, kind })), [
+    { owner_id: 'recipient', kind: 'FOOD_REQUIREMENT_ACCEPTED' },
+    { owner_id: 'donor', kind: 'FOOD_REQUIREMENT_ACCEPTED_BY_YOU' },
+  ]);
+  assert.ok(calls.some(sql => sql.includes('FOOD_REQUIREMENT_UNAVAILABLE') && sql.includes('FOOD_REQUIREMENT_URGENT') && sql.includes('n.owner_id<>') && sql.includes("u.role='DONOR'") && sql.includes('ST_DWithin') && sql.includes('ON CONFLICT')));
 });
 test('a repeated fulfilment key returns the same result and rejects changed input', { skip: !env.DATABASE_URL }, async () => {
   const db = getPrisma(); const original = db.$transaction;

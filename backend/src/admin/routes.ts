@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AuthError } from '../auth/service.js';
 import { adminDb, donationSelect } from './repository.js';
 import * as service from './service.js';
+import { env } from '../config/env.js';
 
 export const adminReadRouter = Router();
 const wrap = (handler: (req: Request, res: Response) => Promise<void>) =>
@@ -18,7 +19,14 @@ adminReadRouter.get('/donations/:id', wrap(async (req, res) => {
   const history = await adminDb().auditLog.findMany({ where: { entity_type: 'DONATION', entity_id: id }, orderBy: { timestamp: 'desc' }, take: 50, select: { id: true, from_state: true, to_state: true, reason: true, timestamp: true } });
   res.json({ data: { ...service.donationDto(row), history } });
 }));
-adminReadRouter.get('/requests', wrap(async (req, res) => { res.json(await service.requests(listSchema(['ACCEPTED','CANCELLED'] as const).parse(req.query))); }));
+adminReadRouter.get('/requests', wrap(async (req, res) => {
+  if (req.query.source === 'requirements' && env.FOOD_REQUIREMENTS_ENABLED) {
+    const query = pageSchema.extend({ source: z.literal('requirements'), status: z.enum(['PENDING','ACCEPTED','IN_PROGRESS','FULFILLED','CANCELLED','EXPIRED']).optional() }).parse(req.query);
+    res.json(await service.requirements(query));
+    return;
+  }
+  res.json(await service.requests(listSchema(['ACCEPTED','CANCELLED'] as const).parse(req.query)));
+}));
 adminReadRouter.get('/deliveries', wrap(async (req, res) => { res.json(await service.deliveries(listSchema(['AWAITING_CLAIM','ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD','DELIVERED','REJECTED','CANCELLED','ACTIVE','CANCELLED_OR_REJECTED'] as const).parse(req.query))); }));
 adminReadRouter.get('/deliveries/:id', wrap(async (req, res) => {
   const id = z.uuid().parse(req.params.id);

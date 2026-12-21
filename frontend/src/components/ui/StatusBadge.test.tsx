@@ -22,6 +22,21 @@ it('preserves supplied progress wording', () => {
   render(<StatusBadge status="HOLD">Safety review pending</StatusBadge>);
   expect(screen.getByText('Safety review pending').classList.contains('fg-status-badge--hold')).toBe(true);
 });
+it('keeps badges intact and dashboard metric rows equally sized', () => {
+  const badgeStyles = readFileSync('src/components/ui/status-badge.css', 'utf8');
+  const gridRule = readFileSync('src/dashboard/dashboard.css', 'utf8').match(/\.fg-metric-grid\s*\{[^}]+\}/)?.[0];
+  expect(gridRule).toBeTruthy();
+  const style = document.createElement('style');
+  style.textContent = badgeStyles + gridRule;
+  document.head.appendChild(style);
+  try {
+    const { container } = render(<div className="fg-metric-grid"><StatusBadge status="ASSIGNED" /></div>);
+    const badge = getComputedStyle(screen.getByText('Assigned'));
+    expect(badge.whiteSpace).toBe('nowrap');
+    expect(badge.flexShrink).toBe('0');
+    expect(getComputedStyle(container.firstElementChild!).gridAutoRows).toBe('1fr');
+  } finally { style.remove(); }
+});
 it('all semantic text/background pairs meet WCAG AA contrast', () => {
   const css = readFileSync('src/components/ui/status-badge.css', 'utf8');
   const luminance = (hex: string) => hex.match(/../g)!.map(channel => parseInt(channel, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import dotenv from 'dotenv';
+import { localPoolLimit } from './dev-pool.mjs';
 
 // Normal local startup uses .env. Isolated testing must explicitly opt in.
 const local = dotenv.parse(readFileSync('.env'));
@@ -32,8 +33,11 @@ const reuseFrontend = withFrontend && await hasLocalFrontend();
 if (reuseFrontend) process.stdout.write('Using the running FoodGuard frontend on localhost:5173.\n');
 // Keep in-flight sign-ins alive in the paired local stack, including during builds.
 const watchArgs = withFrontend ? [] : ['--watch'];
+const serviceEnvironment = { ...local, ...process.env, ...isolatedEnvironment };
+const poolLimit = localPoolLimit(serviceEnvironment, withFrontend);
+if (poolLimit !== undefined) serviceEnvironment.DATABASE_POOL_MAX = poolLimit;
 const child = spawn(process.execPath, ['--import', 'tsx', ...watchArgs, 'src/server.ts'], {
-  stdio: 'inherit', env: { ...local, ...process.env, ...isolatedEnvironment },
+  stdio: 'inherit', env: serviceEnvironment,
 });
 const children = [child];
 if (withFrontend && !reuseFrontend) {

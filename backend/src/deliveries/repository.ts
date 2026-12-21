@@ -176,7 +176,8 @@ export async function event(
   to: string = j.status,
   from = j.status,
 ) {
-  markWorkflowChange(tx);
+  // Wake push after a committed inbox event, but never for location-only updates.
+  markWorkflowChange(tx, kind !== 'location-updated');
   const audit = await tx.auditLog.create({
     data: {
       entity_type: 'DELIVERY',
@@ -188,21 +189,24 @@ export async function event(
       reason,
     },
   });
+  const participants = kind === 'delivery-updated' && to === 'DELIVERED'
+    ? [j.donation.donor_id, j.volunteer_id]
+    : [j.donation.donor_id, j.orphanage_id, j.volunteer_id].filter(id => kind !== 'delivery-updated' || id !== actor);
   const owners = [
     ...new Set(
-      [j.donation.donor_id, j.orphanage_id, j.volunteer_id].filter(
-        (x): x is string => !!x,
-      ),
+      participants.filter((x): x is string => !!x),
     ),
   ];
+  const notificationKind = kind === 'delivery-updated' && to === 'DELIVERED' ? 'DELIVERY_RECEIPT_CONFIRMED' : kind;
   if (kind !== 'location-updated')
     await tx.notification.createMany({
       data: owners.map((owner_id) => ({
         owner_id,
         event_id: audit.id,
-        kind,
+        kind: notificationKind,
         resource_id: j.id,
       })),
+      skipDuplicates: true,
     });
   const updated = await tx.delivery.findUniqueOrThrow({
     where: { id: j.id },

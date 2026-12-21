@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { api } from '../lib/api';
 import { queryClient } from '../lib/query-client';
 import { acceptSession, clearSession, useAuth } from './store';
+import { lifecycle } from '../lib/lifecycle-diagnostics';
 import {
   loginSchema,
   passwordChangeSchema,
@@ -222,7 +223,8 @@ if (import.meta.hot)
   });
 
 export function refreshSession(retry = false): Promise<void> {
-  if (refreshing) return refreshing;
+  if (refreshing) { lifecycle('refresh-shared'); return refreshing; }
+  lifecycle('refresh-start', { retry });
   const started = epoch;
   const hadSession = !!useAuth.getState().user;
   refreshing = cookieLock(async () => {
@@ -256,9 +258,11 @@ export function refreshSession(retry = false): Promise<void> {
       useAuth.setState({ retryAt: 0 });
       try { localStorage.removeItem(retryStorageKey); } catch { /* Optional cooldown persistence. */ }
       publishSession();
+      lifecycle('refresh-success');
     }
   })
     .catch((error: unknown) => {
+      lifecycle('refresh-failed', { kind: isReplaced(error) ? 'replaced' : isExpired(error) ? 'expired' : axios.isAxiosError(error) && !error.response ? 'network' : 'other' });
       if (epoch === started && isReplaced(error)) sessionReplaced();
       else if (epoch === started && isExpired(error))
         forget(
@@ -274,9 +278,10 @@ export function refreshSession(retry = false): Promise<void> {
   return refreshing;
 }
 export function initializeSession(retry = false): Promise<void> {
-  if (initializing) return initializing;
-  if (useAuth.getState().initialized) return Promise.resolve();
-  if (useAuth.getState().error && !retry) return Promise.resolve();
+  if (initializing) { lifecycle('initialize-shared'); return initializing; }
+  if (useAuth.getState().initialized) { lifecycle('initialize-skipped', { reason: 'already-initialized' }); return Promise.resolve(); }
+  if (useAuth.getState().error && !retry) { lifecycle('initialize-skipped', { reason: 'recovery-required' }); return Promise.resolve(); }
+  lifecycle('initialize-start', { retry });
   const hadSession = !!useAuth.getState().user;
   useAuth.setState({ loading: true, error: null });
   initializing = refreshSession(retry)
@@ -295,6 +300,7 @@ export function initializeSession(retry = false): Promise<void> {
     .finally(() => {
       useAuth.setState({ loading: false });
       initializing = null;
+      lifecycle('initialize-finished', { initialized: useAuth.getState().initialized });
     });
   return initializing;
 }

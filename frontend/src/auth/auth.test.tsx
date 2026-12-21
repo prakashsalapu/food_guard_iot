@@ -105,6 +105,27 @@ it.each(['donor', 'orphanage', 'volunteer', 'admin'])('redirects a replaced %s s
   expect(useAuth.getState().accessToken).toBeNull();
 });
 
+it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'] as const)('preserves %s route and cached data on background and focus', role => {
+  acceptSession({ ...session, user: { ...user, role } });
+  const adapter = vi.fn();
+  authTransport.defaults.adapter = adapter;
+  queryClient.setQueryData(['private', 'volunteer', 'delivery', 'delivery-id'], { progress: 'PICKED_UP' });
+  const route = `/${role.toLowerCase()}/delivery?id=delivery-id`;
+  function Location() { const location = useLocation(); return <output>{location.pathname + location.search}</output>; }
+  render(<MemoryRouter initialEntries={[route]}><Location /><SessionBoundary><Routes><Route element={<RequireAuth />}><Route path="*" element={<p>Delivery remains mounted</p>} /></Route></Routes></SessionBoundary></MemoryRouter>);
+  act(() => {
+    window.dispatchEvent(new Event('blur'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pageshow'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  expect(screen.getByText(route)).toBeTruthy();
+  expect(screen.getByText('Delivery remains mounted')).toBeTruthy();
+  expect(queryClient.getQueryData(['private', 'volunteer', 'delivery', 'delivery-id'])).toEqual({ progress: 'PICKED_UP' });
+  expect(useAuth.getState().user?.role).toBe(role);
+  expect(adapter).not.toHaveBeenCalled();
+});
+
 it('keeps the dashboard available during temporary session recovery failure', async () => {
   acceptSession(session);
   useAuth.setState({ recoveryError: 'Session recovery is unavailable.' });

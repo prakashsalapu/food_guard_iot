@@ -1,12 +1,17 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { WifiOff, CloudOff } from 'lucide-react';
 import { useAuth } from './store';
+import { lifecycle } from '../lib/lifecycle-diagnostics';
 
-export function StartupScreen({ error, reconnecting = false, retry, message = 'Connecting to FoodGuard...' }: {
-  error?: string | null; reconnecting?: boolean; retry?: () => void; message?: string;
+export function StartupScreen({ error, reconnecting = false, retry, message = 'Connecting to FoodGuard...', diagnosticReason = 'error-boundary-or-default' }: {
+  error?: string | null; reconnecting?: boolean; retry?: () => void; message?: string; diagnosticReason?: string;
 }) {
   const retryAt = useAuth(state => state.retryAt);
   const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    lifecycle('splash-visible', { reason: diagnosticReason, error: !!error, reconnecting });
+    return () => lifecycle('splash-hidden', { reason: diagnosticReason });
+  }, [diagnosticReason, !!error, reconnecting]);
   useEffect(() => {
     if (!error || retryAt <= Date.now()) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);

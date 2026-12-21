@@ -1,4 +1,5 @@
 BEGIN;
+SET LOCAL search_path = public, extensions;
 CREATE TYPE "RequirementStatus" AS ENUM ('PENDING', 'ACCEPTED', 'IN_PROGRESS', 'FULFILLED', 'CANCELLED', 'EXPIRED');
 
 CREATE TABLE "food_requirements" (
@@ -19,6 +20,19 @@ CREATE TABLE "food_requirements" (
   CONSTRAINT "food_requirements_fulfilment_pair" CHECK (("donor_id" IS NULL) = ("reservation_id" IS NULL)),
   CONSTRAINT "food_requirements_status_link" CHECK (("status" IN ('ACCEPTED', 'IN_PROGRESS', 'FULFILLED')) = ("reservation_id" IS NOT NULL))
 );
+-- Supabase can grant new public tables to API roles by default. Requirement
+-- access is enforced by the backend, so deny direct API access as well.
+ALTER TABLE "food_requirements" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "food_requirements" FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON TABLE "food_requirements" FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON TABLE "food_requirements" FROM authenticated;
+  END IF;
+END $$;
 CREATE UNIQUE INDEX "food_requests_id_orphanage_id_key" ON "food_requests"("id", "orphanage_id");
 ALTER TABLE "food_requirements" ADD CONSTRAINT "food_requirements_reservation_owner_fkey"
   FOREIGN KEY ("reservation_id", "orphanage_id") REFERENCES "food_requests"("id", "orphanage_id") ON DELETE RESTRICT ON UPDATE RESTRICT;

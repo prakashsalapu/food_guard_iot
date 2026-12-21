@@ -16,6 +16,7 @@ import {
 } from './auth/routes';
 import type { Role } from './auth/contracts';
 import { StartupScreen } from './auth/StartupScreen';
+import { lifecycle } from './lib/lifecycle-diagnostics';
 
 import './food/food.css';
 import './volunteer/volunteer.css';
@@ -67,12 +68,16 @@ function RouteFocus() {
   return null;
 }
 export default function App() {
+  useEffect(() => {
+    lifecycle('app-mounted');
+    return () => lifecycle('app-unmounted');
+  }, []);
   return (
     <SessionBoundary>
       <RouteFocus />
       <SuccessToastHost />
       <PermissionOnboarding />
-      <Suspense fallback={<StartupScreen message="Opening FoodGuard..." />}>
+      <Suspense fallback={<StartupScreen diagnosticReason="route-suspense" message="Opening FoodGuard..." />}>
       <Routes>
         <Route path="/app" element={<AppEntry />} />
         <Route path="/" element={<LandingPage />} />

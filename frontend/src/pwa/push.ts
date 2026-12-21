@@ -1,6 +1,7 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { deleteToken, getMessaging, getToken, isSupported, onMessage, type MessagePayload } from 'firebase/messaging';
 import { accountClient } from '../auth/api';
+import { lifecycle } from '../lib/lifecycle-diagnostics';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -15,6 +16,12 @@ let registration: Promise<ServiceWorkerRegistration> | undefined;
 export function registerWorker() {
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return undefined;
   return registration ??= navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(async worker => {
+    lifecycle('worker-registered', { active: !!worker.active, waiting: !!worker.waiting, installing: !!worker.installing });
+    if (import.meta.env.DEV) worker.addEventListener?.('updatefound', () => {
+      lifecycle('worker-update-found');
+      const installing = worker.installing;
+      installing?.addEventListener('statechange', () => lifecycle('worker-state-change', { state: installing.state }));
+    });
     await navigator.serviceWorker.ready;
     return worker;
   }).catch(error => { registration = undefined; throw error; });
@@ -61,8 +68,10 @@ export async function disablePush() {
     const worker = await registerWorker();
     const token = currentToken ?? (Notification.permission === 'granted' && worker ? await getToken(instance, { vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY, serviceWorkerRegistration: worker }) : undefined);
     // Revoke on the server before completing logout. Offline failure keeps logout retryable.
-    if (token) await accountClient.delete('/notifications/devices', { data: { token } });
-    await deleteToken(instance);
+    if (token) {
+      await accountClient.delete('/notifications/devices', { data: { token } });
+      await deleteToken(instance);
+    }
     currentToken = undefined;
   } finally { disabling = false; }
 }

@@ -10,19 +10,23 @@ import { useSessionSocket } from '../auth/SessionMonitor';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
 import { soundForNotification } from '../pwa/notification-sound';
 
-export const notificationSchema = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable(), availability: z.string().nullish() });
+export const notificationSchema = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable(), availability: z.string().nullish(), content: z.object({ title: z.string(), description: z.string() }).optional(), context: z.object({ state: z.string().nullish(), actorName: z.string().nullish(), donorName: z.string().nullish(), organizationName: z.string().nullish(), category: z.string().nullish(), quantity: z.string().nullish(), unit: z.string().nullish(), deadline: z.string().nullish(), distanceM: z.number().nullish() }).nullish() });
 const inbox = z.object({ data: z.object({ items: z.array(notificationSchema), unread: z.number(), nextCursor: z.string().nullable().default(null) }) });
 type Item = z.infer<typeof notificationSchema>;
 const notificationStyles: Record<string, { title: string; description: string; tone: string; icon: typeof Bell }> = {
   donation_available: { title: 'Food available nearby', description: 'A donation is available to view.', tone: 'teal', icon: Leaf },
   food_requirement_available: { title: 'Food requested nearby', description: 'An organization needs food.', tone: 'teal', icon: Leaf },
-  food_requirement_accepted: { title: 'Food request accepted', description: 'A donor has fulfilled the request with a donation.', tone: 'green', icon: PackageCheck },
+  food_requirement_urgent: { title: 'Urgent food request nearby', description: 'An organization urgently needs food.', tone: 'orange', icon: TriangleAlert },
+  food_requirement_accepted: { title: 'Your food request has been accepted.', description: 'A donor has agreed to fulfil your request.', tone: 'green', icon: PackageCheck },
+  food_requirement_accepted_by_you: { title: 'You have successfully accepted the food request.', description: 'Your donation is linked to this request.', tone: 'green', icon: PackageCheck },
+  food_requirement_unavailable: { title: 'This food request is no longer available.', description: 'Another donor has accepted this request.', tone: 'grey', icon: CircleX },
   food_requirement_pending: { title: 'Food request reopened', description: 'The previous delivery ended and the request is open again.', tone: 'orange', icon: RefreshCw },
   food_requirement_cancelled: { title: 'Food request cancelled', description: 'This food request is no longer active.', tone: 'grey', icon: CircleX },
   food_requirement_expired: { title: 'Food request expired', description: 'The requested time has passed.', tone: 'orange', icon: TriangleAlert },
   donation_reserved: { title: 'Food reserved', description: 'A donation has been reserved.', tone: 'green', icon: PackageCheck },
   delivery_available: { title: 'Delivery task available', description: 'A delivery task is available to view.', tone: 'blue', icon: MapPin },
   delivery_claimed: { title: 'Volunteer assigned', description: 'A volunteer has claimed the delivery.', tone: 'blue', icon: Truck },
+  delivery_receipt_confirmed: { title: 'Delivery received', description: 'The orphanage has confirmed receipt of the delivery.', tone: 'green', icon: CircleCheck },
   pickup: { title: 'Food picked up', description: 'The pickup has been recorded.', tone: 'green', icon: PackageCheck },
   receipt: { title: 'Delivery completed', description: 'The delivery receipt has been recorded.', tone: 'green', icon: CircleCheck },
   reject: { title: 'Delivery rejected', description: 'A delivery was rejected.', tone: 'red', icon: CircleX },
@@ -30,10 +34,34 @@ const notificationStyles: Record<string, { title: string; description: string; t
   'alert-resolved': { title: 'Alert reviewed', description: 'A delivery alert has been reviewed.', tone: 'green', icon: CircleCheck },
   'delivery-updated': { title: 'Delivery activity', description: 'Open the delivery to view its details.', tone: 'blue', icon: Truck },
 };
-function presentation(kind: string) {
+function presentation(item: Item, role?: string) {
+  const { kind, context } = item;
   const normalized = kind.toLowerCase();
   const known = notificationStyles[normalized];
-  if (known) return known;
+  if (known) {
+    if (item.content) return { ...known, ...item.content };
+    const human = (value: string) => value.replace(/_/g, ' ').toLowerCase();
+    const amount = context?.quantity && context.unit ? `${Number(context.quantity)} ${context.unit === 'SERVING' ? (Number(context.quantity) === 1 ? 'serving' : 'servings') : human(context.unit)}` : undefined;
+    const food = context?.category ? human(context.category) : undefined;
+    if (['food_requirement_available', 'food_requirement_urgent'].includes(normalized) && context && amount && food) {
+      const deadline = context.deadline && Number.isFinite(Date.parse(context.deadline)) ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(context.deadline)) : undefined;
+      const distance = context.distanceM != null ? `${(context.distanceM / 1000).toFixed(1)} km away` : undefined;
+      return { ...known, title: `${amount} of ${food} requested${normalized.endsWith('urgent') ? ' urgently' : ''}`, description: [context.organizationName ? `Orphanage ${context.organizationName} needs food` : 'An organization needs food', deadline ? `by ${deadline}` : null, distance].filter(Boolean).join(' · ') };
+    }
+    if (normalized === 'food_requirement_accepted' && context?.actorName) return { ...known, title: `Donor ${context.actorName} has accepted your food request`, description: amount && food ? `Your request for ${amount} of ${food} is being fulfilled.` : known.description };
+    if (normalized === 'delivery_receipt_confirmed') return { ...known, title: 'Your kindness made a difference', description: context?.organizationName ? `Orphanage ${context.organizationName} has confirmed receipt of the delivery.` : 'The orphanage has confirmed receipt of the delivery.' };
+    if (normalized === 'delivery-updated') {
+      if (context?.state === 'ASSIGNED') return { ...known, title: context.actorName ? `Volunteer ${context.actorName} is handling your delivery` : 'A volunteer accepted the delivery', description: 'Your delivery has been assigned to a volunteer.' };
+      if (context?.state === 'HEADING_TO_PICKUP') {
+        if (role === 'VOLUNTEER') return { ...known, title: amount && food && context?.donorName ? `Collect ${amount} of ${food} from Donor ${context.donorName}` : 'Head to the pickup location', description: 'Open the delivery for pickup details.' };
+        if (role === 'ORPHANAGE') return { ...known, title: context.actorName && context.donorName ? `Volunteer ${context.actorName} is collecting your food from Donor ${context.donorName}` : context.actorName ? `Volunteer ${context.actorName} is collecting your food` : 'Your food is being collected', description: 'The volunteer is on the way to collect the food.' };
+        return { ...known, title: context.actorName ? `Volunteer ${context.actorName} is heading to your pickup location` : 'Your volunteer is heading to pickup', description: 'The volunteer is on the way to collect the food.' };
+      }
+      if (context?.state === 'PICKED_UP') return { ...known, title: 'The food has been picked up', description: context.actorName ? `Volunteer ${context.actorName} has collected the food.` : 'The volunteer has collected the food.' };
+      if (context?.state === 'IN_TRANSIT') return { ...known, title: 'Your food is on its way!', description: context.organizationName ? `The delivery is on its way to Orphanage ${context.organizationName}.` : 'The food is on its way to the orphanage.' };
+    }
+    return known;
+  }
   const title = kind.replace(/[_-]+/g, ' ').trim();
   const tone = /critical|reject|cancel/.test(normalized) ? 'red' : /hold|warning|alert|pending/.test(normalized) ? 'orange' : /device|monitor/.test(normalized) ? 'purple' : 'grey';
   return { title: title ? title[0].toUpperCase() + title.slice(1).toLowerCase() : 'Notification', description: 'Open to view details.', tone, icon: tone === 'red' ? CircleX : tone === 'orange' ? TriangleAlert : tone === 'purple' ? Radio : Info };
@@ -68,16 +96,16 @@ export function notificationPath(item: Item, role: string) {
   if (item.kind === 'DONATION_RESERVED') return role === 'DONOR' ? `/donor/donations/${item.resourceId}` : `/orphanage/donations/${item.resourceId}`;
   return role === 'DONOR' ? `/donor/deliveries/${item.resourceId}` : role === 'ORPHANAGE' ? `/orphanage/deliveries/${item.resourceId}` : `/volunteer/delivery?id=${encodeURIComponent(item.resourceId)}`;
 }
-export function NotificationGroups({ items, onOpen }: { items: Item[]; onOpen: (item: Item) => void }) {
+export function NotificationGroups({ items, onOpen, role }: { items: Item[]; onOpen: (item: Item) => void; role?: string }) {
   return <>{(['Today', 'Yesterday', 'Earlier'] as const).map(day => {
     const group = items.filter(item => notificationDay(item.createdAt) === day);
     if (!group.length) return null;
     return <section className="fg-notification-group" key={day} aria-label={day}><h3>{day}</h3>{group.map(item => {
-      const base = presentation(item.kind);
+      const base = presentation(item, role);
       const { title, description, tone, icon: Icon } = item.availability === 'ALREADY_RESERVED' ? { ...base, title: 'Donation Already Reserved' } : item.availability === 'ALREADY_ASSIGNED' ? { ...base, title: 'Delivery Already Assigned' } : base;
       return <button type="button" key={item.id} className={`fg-notification-row ${item.readAt ? '' : 'unread'}`} onClick={() => onOpen(item)}>
         <span className={`fg-notification-row-icon is-${tone}`}><Icon size={18} aria-hidden="true" /></span>
-        <span className="fg-notification-row-copy"><strong>{title}</strong><span>{description}</span><time dateTime={item.createdAt}>{notificationAge(item.createdAt)}</time></span>
+        <span className="fg-notification-row-copy"><strong>{title}</strong><span>{description}</span><span className="fg-notification-action">{item.kind.toLowerCase().startsWith('food_requirement_') ? 'View food request' : item.kind.toLowerCase().includes('delivery') ? 'View delivery' : 'View details'} →</span><time dateTime={item.createdAt}>{notificationAge(item.createdAt)}</time></span>
         {!item.readAt && <span className="fg-notification-dot" aria-label="Unread" />}
       </button>;
     })}</section>;
@@ -94,6 +122,9 @@ export function Notifications() {
   const successMessage = useSuccessToast(state => state.message);
   useEffect(() => { if (successMessage) setToast(''); }, [successMessage]);
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'all' | 'unread'>('all');
+  const [, setClock] = useState(0);
+  useEffect(() => { if (!open) return; const timer = window.setInterval(() => setClock(value => value + 1), 60000); return () => window.clearInterval(timer); }, [open]);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -151,6 +182,7 @@ export function Notifications() {
     queryFn: async ({ pageParam }) => inbox.parse((await accountClient.get('/notifications', { params: { cursor: pageParam } })).data).data,
     getNextPageParam: page => page.nextCursor ?? undefined, enabled: !!user, refetchInterval: 30000 });
   const items = [...new Map(q.data?.pages.flatMap(page => page.items).map(item => [item.id, item]) ?? []).values()];
+  const visibleItems = tab === 'unread' ? items.filter(item => !item.readAt) : items;
   const firstPage = q.data?.pages[0];
   useEffect(() => {
     if (!userId || !q.data) return;
@@ -293,14 +325,14 @@ export function Notifications() {
             <button type="button" className="fg-notification-close" aria-label="Close notifications" onClick={close}><X size={18} /></button>
           </div>
           <div className="fg-notification-toolbar">
-            <span>{unread ? `${unread} unread` : 'All caught up'}</span>
+            <div className="fg-notification-tabs" role="tablist" aria-label="Filter notifications"><button type="button" role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>All</button><button type="button" role="tab" aria-selected={tab === 'unread'} onClick={() => setTab('unread')}>Unread{unread ? ` (${unread})` : ''}</button></div>
             <button type="button" disabled={!unread || all.isPending || mark.isPending} onClick={() => all.mutate()}><CheckCheck size={16} /> {all.isPending ? 'Updating…' : 'Mark all read'}</button>
           </div>
           <div className="fg-notification-list" aria-busy={q.isPending}>
             {q.isError && <div className="fg-notification-empty"><p role="alert">{apiError(q.error).message}</p><button type="button" onClick={() => void q.refetch()}><RefreshCw size={15} /> Retry</button></div>}
             {q.isPending && <div className="fg-notification-empty" role="status">Loading notifications…</div>}
-            {!q.isPending && !q.isError && items.length === 0 && <div className="fg-notification-empty"><span className="fg-notification-empty-icon"><BellOff size={25} /></span><strong>No notifications yet</strong></div>}
-            <NotificationGroups items={items} onOpen={item => { if (!item.readAt) mark.mutate(item.id); setOpen(false); navigate(notificationPath(item, user.role)); }} />
+            {!q.isPending && !q.isError && visibleItems.length === 0 && <div className="fg-notification-empty"><span className="fg-notification-empty-icon"><BellOff size={25} /></span><strong>{tab === 'unread' ? (q.hasNextPage ? 'No unread notifications in loaded results' : 'You’re all caught up') : 'No notifications yet'}</strong></div>}
+            <NotificationGroups role={user.role} items={visibleItems} onOpen={item => { if (!item.readAt) mark.mutate(item.id); setOpen(false); navigate(notificationPath(item, user.role)); }} />
             {q.hasNextPage && <button className="fg-notification-load-more" type="button" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{q.isFetchingNextPage ? 'Loading older notifications…' : 'Load older notifications'}</button>}
           </div>
           {user.role === 'ADMIN' && <button type="button" className="fg-notification-view-all" onClick={() => { setOpen(false); navigate('/admin/notifications'); }}>View all notifications <ChevronRight size={16} aria-hidden="true" /></button>}

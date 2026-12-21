@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useLayoutEffect } from 'react';
 import { AppSettings } from './Settings';
 
 vi.mock('../auth/api', () => ({ accountClient: { get: vi.fn(async () => ({ data: { data: { consent: false } } })) } }));
@@ -34,4 +35,11 @@ it('clears a stale prompt even if installation happens before settings opens', (
   settings();
   expect(screen.queryByRole('button', { name: 'Install FoodGuard' })).toBeNull();
   expect(screen.getByText(/Install FoodGuard from your browser menu/)).toBeTruthy();
+});
+
+it('shows an install event received between render and subscribing to updates', () => {
+  function BrowserPrompt() { useLayoutEffect(() => { installEvent(); }, []); return null; }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><AppSettings section="notifications" /><BrowserPrompt /></QueryClientProvider>);
+  expect(screen.getByRole('button', { name: 'Install FoodGuard' })).toBeTruthy();
 });

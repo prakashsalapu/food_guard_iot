@@ -41,6 +41,7 @@ export function AppSettings({ section }: { section: 'notifications' | 'privacy' 
     const installed = () => { prompt = null; setAvailable(false); setMessage('FoodGuard is installed.'); };
     window.addEventListener('foodguard-install-ready', ready);
     window.addEventListener('appinstalled', installed);
+    ready();
     return () => { window.removeEventListener('foodguard-install-ready', ready); window.removeEventListener('appinstalled', installed); };
   }, []);
   const consent = useQuery({ queryKey: ['private', 'contact-consent'], queryFn: async () => (await accountClient.get('/me/contact-consent')).data.data as { consent: boolean } });

@@ -9,6 +9,10 @@ import { verifyAccess } from '../auth/security.js';
 import { operationalEligibility } from '../auth/eligibility.js';
 import { isDisposableEmail } from '../auth/email-policy.js';
 
+export function ownsNotification(ownerId: string, principalId: string | undefined, socketUserId: unknown) {
+  return principalId === ownerId && socketUserId === ownerId;
+}
+
 export function startRealtime(server: HttpServer) {
   const io = new Server(server, { path: '/api/socket.io', cors: { origin: env.FRONTEND_ORIGIN, credentials: true } });
   const valid = async (token: unknown, monitor = false) => {
@@ -111,7 +115,7 @@ export function startRealtime(server: HttpServer) {
           for (const socketId of room ?? []) {
             const socket = io.sockets.sockets.get(socketId);
             const principal = principals.get(socketId);
-            if (socket && principal?.id === row.owner_id) socket.emit('notification-created', {
+            if (socket && ownsNotification(row.owner_id, principal?.id, socket.data.userId)) socket.emit('notification-created', {
               id: row.id, notificationId: row.id, eventId: row.event_id, ownerId: row.owner_id,
               createdAt: row.event.timestamp.toISOString(), severity: row.event.to_state === 'HOLD' && row.event.from_state !== 'HOLD' ? 'CRITICAL' : 'NORMAL',
             });
