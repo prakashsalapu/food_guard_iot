@@ -9,7 +9,8 @@ import { useAuth } from './store';
 afterEach(() => { cleanup(); vi.restoreAllMocks(); useAuth.setState({ user: null }); });
 
 it('prefills the email entered on the sign-in page', () => {
-  render(<MemoryRouter initialEntries={[{ pathname: '/forgot-password', state: { email: 'person@example.com' } }]}><ForgotPasswordPage /></MemoryRouter>);
+  const { container } = render(<MemoryRouter initialEntries={[{ pathname: '/forgot-password', state: { email: 'person@example.com' } }]}><ForgotPasswordPage /></MemoryRouter>);
+  expect(container.querySelector('.auth-experience--recovery')).toBeTruthy();
   expect(screen.getByLabelText('Email address')).toHaveProperty('value', 'person@example.com');
 });
 

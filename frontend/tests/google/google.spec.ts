@@ -1,6 +1,41 @@
 import { expect, test } from '@playwright/test';
 import { fixtureMapTiles, selectRegistrationPoint } from '../registration';
 
+test('Google button is centered on desktop and mobile', async ({ page }) => {
+  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.google = { accounts: { id: {
+      initialize() {},
+      renderButton(host, options) {
+        const button = document.createElement('button');
+        button.textContent = 'Continue with Google';
+        button.style.width = options.width + 'px';
+        button.dataset.size = options.size;
+        host.append(button);
+      }
+    } } };`,
+  }));
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/google/start')) return route.fulfill({ json: { data: { flowId: 'ad010000-0000-4000-8000-000000000001', clientId: 'ui-test-client', nonce: 'test-nonce' } } });
+    return route.fulfill({ status: 401, json: { code: 'UNAUTHENTICATED', message: 'No session.' } });
+  });
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 384, height: 704 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/login');
+    const button = page.getByRole('button', { name: 'Continue with Google' });
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAttribute('data-size', 'large');
+    const social = await page.locator('.auth-social').boundingBox();
+    const control = await button.boundingBox();
+    expect(social).not.toBeNull();
+    expect(control).not.toBeNull();
+    expect(Math.abs((social!.x + social!.width / 2) - (control!.x + control!.width / 2))).toBeLessThanOrEqual(1);
+    expect(control!.width).toBeLessThanOrEqual(social!.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
 test('Google popup cancellation, role preservation, reload and session acceptance with fixture transport', async ({ page }) => {
   const flowId = 'ad010000-0000-4000-8000-000000000001';
   const user = { id: flowId, role: 'ORPHANAGE', verified: true, approval: 'PENDING' };

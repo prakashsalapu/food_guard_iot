@@ -27,7 +27,7 @@ export function AuthFrame({
   title: string;
   description: string;
   children: ReactNode;
-  variant?: 'login' | 'signup';
+  variant?: 'login' | 'signup' | 'recovery';
 }) {
   return (
     <AuthLayout title={title} description={description} variant={variant}>

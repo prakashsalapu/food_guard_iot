@@ -60,7 +60,7 @@ beforeEach(() => {
         }),
         renderButton: (element, options) => {
           const button = document.createElement('button');
-          expect(options).toMatchObject({ shape: 'pill', theme: 'outline', text: 'continue_with', width: 360 });
+          expect(options).toMatchObject({ shape: 'pill', theme: 'outline', size: 'large', text: 'continue_with', width: 360 });
           button.textContent = 'Continue with Google';
           button.onclick = () => {
             credential({ credential: 'test-credential' });

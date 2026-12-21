@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test, type Page } from '@playwright/test';
 import {
   fixtureMapTiles,
   selectRegistrationPoint,
@@ -47,6 +47,58 @@ async function anonymousApi(page: Page) {
 test.beforeEach(async ({ page }) => {
   await anonymousApi(page);
   await fixtureMapTiles(page);
+});
+
+test.describe('responsive authentication branding', () => {
+  for (const viewport of [
+    { width: 320, height: 740 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`keeps branding stable across pages at ${viewport.width}px`, async () => {
+      const browser = await chromium.launch({ channel: 'chrome' });
+      const context = await browser.newContext({ viewport, baseURL: 'http://localhost:5187', reducedMotion: 'reduce' });
+      const page = await context.newPage();
+      try {
+        await anonymousApi(page);
+        await page.goto('/login');
+        const logo = page.locator('.auth-brand-icon');
+        const branding = page.locator('.auth-story-copy');
+        const initialLogo = await logo.boundingBox();
+        const initialBranding = await branding.boundingBox();
+        expect(initialLogo).not.toBeNull();
+        expect(initialBranding).not.toBeNull();
+
+        for (const [link, path] of [
+          [/Create an account/i, '/register'],
+          [/^Sign in/i, '/login'],
+          [/Forgot password/i, '/forgot-password'],
+        ] as const) {
+          await page.getByRole('link', { name: link }).click();
+          await expect(page).toHaveURL(path);
+          await expect(page.locator('.auth-form-content h1')).toBeVisible();
+          await expect(logo).toBeVisible();
+          await expect.poll(async () => {
+            const nextLogo = await logo.boundingBox();
+            const nextBranding = await branding.boundingBox();
+            return !!nextLogo && !!nextBranding &&
+              Math.abs(nextLogo.y - initialLogo!.y) <= 1 &&
+              Math.abs(nextLogo.height - initialLogo!.height) <= 1 &&
+              Math.abs(nextBranding.height - initialBranding!.height) <= 1;
+          }).toBe(true);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+          if (path === '/forgot-password') {
+            await expect(page.locator('.auth-form-content h1')).toHaveCSS('font-size', viewport.width <= 680 ? '23px' : '24px');
+          }
+        }
+      } finally {
+        await context.close();
+        await browser.close();
+      }
+    });
+  }
 });
 
 test('UI-02C browser geolocation requires a click and explicit confirmation', async ({ page, context }) => {

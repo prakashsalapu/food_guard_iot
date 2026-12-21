@@ -68,7 +68,7 @@ export function ForgotPasswordPage() {
   }
   const title = stage === 'success' ? 'Password reset' : stage === 'password' ? 'Create a new password' : stage === 'code' ? 'Check your email' : 'Forgot your password?';
   const description = stage === 'success' ? 'Your password has been updated.' : stage === 'password' ? 'Create a strong, mixed-character password.' : stage === 'code' ? 'If an eligible account exists, a code has been sent to that email address.' : 'Enter your email address and we’ll help you reset your password.';
-  return <AuthFrame title={title} description={description}>
+  return <AuthFrame variant="recovery" title={title} description={description}>
     {stage === 'email' && <form className="auth-signup-form" noValidate onSubmit={event => { event.preventDefault(); void send(); }}>
       <div className="form-field"><label htmlFor="reset-email">Email address</label><input id="reset-email" type="email" autoComplete="email" required aria-invalid={emailInvalid} value={email} onChange={event => { emailEdited.current = true; setEmail(event.target.value); setEmailInvalid(false); setError(''); }} /></div>
       <FormError message={error} /><Submit pending={busy}>Send OTP</Submit>

@@ -67,7 +67,7 @@ export function LoginPage() {
   return (
     <AuthFrame
       variant="login"
-      title="Welcome back"
+      title="Welcome Back"
       description="Enter your credentials to access your dashboard."
     >
       <FormProvider {...form}>

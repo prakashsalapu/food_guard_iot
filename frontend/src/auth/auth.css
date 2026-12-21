@@ -535,8 +535,14 @@
   margin-inline: auto;
 }
 .gis-button {
-  width: 100%;
+  width: min(100%, 400px);
+  margin-inline: auto;
   min-height: 40px;
+}
+.gis-button:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .auth-social > p {
   font-size: 9px;
@@ -1529,6 +1535,7 @@
 .auth-experience--compact .auth-form-content { margin-block: clamp(14px, 2.8dvh, 26px) 0; flex: 0 0 auto; }
 .auth-experience--compact .auth-introduction { margin: 9px 0 18px; line-height: 1.6; }
 .auth-experience--login .auth-introduction { margin-bottom: 30px; }
+.auth-experience--login .auth-form-panel h1 { text-transform: none; }
 .auth-experience--compact .form-field { margin-bottom: 11px; }
 .auth-experience--compact .form-field label { margin-bottom: 5px; }
 .auth-experience--compact .form-field input { height: 46px; min-height: 46px; padding-block: 10px; }
@@ -1559,4 +1566,79 @@
 .auth-experience--signup .auth-registration-progress { margin-bottom: 16px; }
 @media (max-width: 680px) {
   .auth-experience--signup .auth-role-choice { min-height: 72px; }
+}
+
+/* Shared authentication presentation */
+.auth-experience, .auth-experience--compact { display: block; min-height: 100dvh; padding: 0; background: #fff; }
+.auth-experience .auth-split, .auth-experience--compact .auth-split { width: 100%; min-height: 100dvh; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.auth-experience .auth-story, .auth-experience--compact .auth-story { position: relative; min-width: 0; padding: 90px 45px; border-radius: 0; overflow: hidden; justify-content: center; align-items: center; background: linear-gradient(135deg, #008246 0%, #006238 48%, #003d27 100%); text-align: center; }
+.auth-story::before, .auth-story::after { content: ''; position: absolute; width: 115%; height: 140%; border: 1px solid #ffffff26; border-radius: 50%; transform: rotate(43deg); pointer-events: none; }
+.auth-story::before { left: -60%; top: 4%; box-shadow: none; }
+.auth-story::after { left: -35%; top: 24%; }
+.auth-experience .auth-story-copy, .auth-experience--compact .auth-story-copy { position: relative; z-index: 1; width: 100%; max-width: 580px; margin: 0; }
+.auth-brand-icon { display: block; width: clamp(68px, 6.5vw, 104px); height: auto; margin: 0 auto clamp(18px, 2.5vh, 26px); }
+.auth-experience .auth-display { font-size: clamp(36px, 3.5vw, 60px); line-height: 1.1; letter-spacing: -.045em; color: white; }
+.auth-experience .auth-story-description { max-width: 460px; margin: 20px auto 30px; color: #effaf2; font-size: clamp(14px, 1.12vw, 18px); font-weight: 400; line-height: 1.55; }
+.auth-community { display: block; width: min(100%, 500px); height: auto; margin: 0 auto; color: white; }
+.auth-experience .auth-story-footer { position: absolute; z-index: 1; bottom: 4%; left: 0; width: 100%; display: block; margin: 0; padding: 0 15px; border: 0; color: white; font-size: clamp(11px, .85vw, 14px); font-weight: 400; }
+@media (max-width: 850px) {
+  .auth-experience .auth-story, .auth-experience--compact .auth-story { padding: 25px; }
+  .auth-experience .auth-display { font-size: clamp(32px, 4.5vw, 40px); }
+  .auth-experience .auth-story-description { font-size: 14px; }
+}
+@media (max-width: 680px) {
+  .auth-experience .auth-split, .auth-experience--compact .auth-split { display: flex; flex-direction: column; min-height: 100dvh; max-width: none; }
+  .auth-experience .auth-story, .auth-experience--compact .auth-story { order: 0; padding: 16px 24px; }
+  .auth-experience .auth-story-copy, .auth-experience--compact .auth-story-copy { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 0; }
+  .auth-brand-icon { width: 34px; margin: 0; }
+  .auth-experience .auth-display { font-size: 21px; line-height: 1.2; }
+  .auth-display br, .auth-story-description, .auth-community, .auth-experience .auth-story-footer { display: none; }
+}
+
+/* Shared authentication form composition */
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-form-panel { padding: clamp(28px, 5vh, 48px) clamp(28px, 6vw, 80px) 24px; border-radius: 0; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-back-home { margin-left: max(0px, (100% - 420px) / 2); font-size: 12px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-form-content { width: min(100%, 420px); margin: clamp(30px, 5vh, 48px) auto auto; padding: 0 0 36px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-form-panel h1 { font-size: clamp(27px, 2.1vw, 32px); line-height: 1.25; letter-spacing: -.02em; word-spacing: .08em; text-transform: none; }
+.auth-experience--recovery .auth-form-panel h1 { font-size: 24px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-introduction { margin: 10px 0 30px; font-size: 14px; line-height: 1.55; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .form-field { margin-bottom: 18px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .form-field label { display: block; margin-bottom: 7px; font-size: 11px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .form-field input { height: 50px; min-height: 50px; font-size: 14px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-input-icon, :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .password-toggle { height: 50px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-forgot-link { margin: 0 0 18px; font-size: 13px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) form > .primary-button { min-height: 52px; margin-top: 0; font-size: 14px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-divider { margin: 24px 0 20px; font-size: 10px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-switch { margin-top: 24px; font-size: 12px; }
+:is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-form-footnote { margin-top: 0; }
+@media (max-width: 680px) {
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-form-panel { padding: 22px 24px 24px; }
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-form-content { margin: 24px auto auto; padding-bottom: 28px; }
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .form-field input { font-size: 16px; }
+  .auth-experience--recovery .auth-form-panel h1 { font-size: 23px; }
+}
+
+@media (min-width: 681px) {
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-story {
+    justify-content: flex-start;
+    padding-top: calc(clamp(28px, 5vh, 48px) + 44px + clamp(30px, 5vh, 48px));
+    padding-bottom: 80px;
+  }
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-story-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: clamp(370px, 55vh, 500px);
+    min-height: max-content;
+  }
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-brand-icon { flex: none; margin: 0; }
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-brand-message { flex: none; }
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-story-description { margin: 18px auto 0; }
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-community { flex: none; margin: 0 auto; }
+}
+@media (max-width: 680px) {
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-story { flex: 0 0 auto; }
+  :is(.auth-experience--login, .auth-experience--signup, .auth-experience--recovery) .auth-brand-message { min-width: 0; }
 }
