@@ -128,12 +128,12 @@ test('PostgreSQL requirement publication, FCFS, rollback, expiry and confirmed d
     assert.equal((await db.foodRequirement.findUniqueOrThrow({ where: { id: requirementId } })).status, 'IN_PROGRESS');
     const progressNotifications = await db.notification.count({ where: { resource_id: winner.deliveryId, owner_id: recipient!.id } });
     assert.ok(progressNotifications >= 3);
-    const challenge = await issueCode(recipient!, winner.deliveryId, trace(), undefined, { manualSafetyConfirmed: true, inspection: 'Food inspected' });
-    assert.ok(challenge.demoCode);
-    const invalidOtp = challenge.demoCode === '0000' ? '0001' : '0000';
-    await assert.rejects(run(volunteer!, winner.deliveryId, { action: 'demo-receipt', body: { quantity: '5', unit: 'SERVING', inspection: 'Food inspected', manualSafetyConfirmed: true, otp: invalidOtp } }, trace()), (error: unknown) => error instanceof Error && 'code' in error && error.code === 'INVALID_OTP');
+    const challenge = await issueCode(recipient!, winner.deliveryId, trace(), { manualSafetyConfirmed: true, inspection: 'Food inspected' });
+    assert.ok(challenge.deliveryCode);
+    const invalidOtp = challenge.deliveryCode === '000000' ? '000001' : '000000';
+    await assert.rejects(run(volunteer!, winner.deliveryId, { action: 'volunteer-receipt', body: { quantity: '5', unit: 'SERVING', inspection: 'Food inspected', manualSafetyConfirmed: true, otp: invalidOtp } }, trace()), (error: unknown) => error instanceof Error && 'code' in error && error.code === 'INVALID_OTP');
     assert.equal((await db.foodRequirement.findUniqueOrThrow({ where: { id: requirementId } })).status, 'IN_PROGRESS');
-    await run(volunteer!, winner.deliveryId, { action: 'demo-receipt', body: { quantity: '5', unit: 'SERVING', inspection: 'Food inspected', manualSafetyConfirmed: true, otp: challenge.demoCode } }, trace());
+    await run(volunteer!, winner.deliveryId, { action: 'volunteer-receipt', body: { quantity: '5', unit: 'SERVING', inspection: 'Food inspected', manualSafetyConfirmed: true, otp: challenge.deliveryCode } }, trace());
     assert.equal((await db.foodRequirement.findUniqueOrThrow({ where: { id: requirementId } })).status, 'FULFILLED');
     assert.ok(await db.notification.count({ where: { resource_id: winner.deliveryId, owner_id: recipient!.id } }) > progressNotifications);
     const reopened = await request(recipient!, '/food-requirements', 'POST', requirement);

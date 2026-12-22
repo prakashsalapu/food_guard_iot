@@ -4,7 +4,7 @@ import { empty, keySchema, paging } from '../allocation/schemas.js';
 import { cancelSchema } from '../donations/schemas.js';
 import * as devices from './devices.js';
 import { run } from './lifecycle.js';
-import { demoHandover, issueCode } from './receipts.js';
+import { issueCode } from './receipts.js';
 import * as s from './schemas.js';
 import * as service from './service.js';
 
@@ -47,14 +47,11 @@ export function command(
           key(req),
         );
         break;
-      case 'receipt':
+      case 'volunteer-receipt':
         data = await execute(
           { action, body: s.receipt.parse(req.body) },
           key(req),
         );
-        break;
-      case 'demo-receipt':
-        data = await execute({ action, body: s.demoReceipt.parse(req.body) }, key(req));
         break;
       case 'reject':
         data = await execute(
@@ -77,9 +74,7 @@ export function command(
   };
 }
 export const issue: RequestHandler = async (req, res) => {
-  const confirmation = demoHandover() ? s.demoChallenge.parse(req.body) : undefined;
-  if (!demoHandover()) empty.parse(req.body);
-  const result = await issueCode(user(res), id(req), trace(res), undefined, confirmation);
+  const result = await issueCode(user(res), id(req), trace(res), s.demoChallenge.parse(req.body));
   res.status(202).json({ data: { requested: true, ...result } });
 };
 export const resolve: RequestHandler = async (req, res) => {

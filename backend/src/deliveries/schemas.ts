@@ -64,9 +64,8 @@ export const manualResume = z.strictObject({ manualSafetyConfirmed: z.literal(tr
 const outcome = donationFields
   .pick({ quantity: true, unit: true })
   .extend({ inspection: note });
-export const receipt = outcome.extend({ manualSafetyConfirmed, otp: z.string().regex(/^\d{6}$/) });
+export const receipt = z.strictObject({ otp: z.string().regex(/^\d{6}$/), quantity: donationFields.shape.quantity.optional(), unit: donationFields.shape.unit.optional(), inspection: note.optional(), manualSafetyConfirmed });
 export const demoChallenge = z.strictObject({ manualSafetyConfirmed: z.literal(true), inspection: note });
-export const demoReceipt = outcome.extend({ manualSafetyConfirmed: z.literal(true), otp: z.string().regex(/^\d{4}$/) });
 export const rejection = outcome.extend({
   reason: note,
   disposalOutcome: note,

@@ -14,7 +14,7 @@ test('cooked-food declarations cannot exceed the documented refrigerated ceiling
 });
 import { effectiveStatus } from '../src/donations/repository.js';
 import { inspectImage, MAX_IMAGE_BYTES } from '../src/donations/photos.js';
-import { autocompleteAddress, reverseGeocode } from '../src/donations/geocoding.js';
+import { autocompleteAddress, reverseGeocode, roadRoute } from '../src/donations/geocoding.js';
 import { env } from '../src/config/env.js';
 import { discoverySchema } from '../src/allocation/schemas.js';
 
@@ -99,56 +99,45 @@ test('images use their validated contents, reject corrupt data and oversize, and
   await assert.rejects(inspectImage(Buffer.alloc(MAX_IMAGE_BYTES + 1), 'image/png'), { status: 413 });
 });
 
-test('reverse geocoding uses configured provider and retains a clear unavailable state', async () => {
-  const previousUrl = env.GEOCODING_BASE_URL;
-  const previousKey = env.GEOCODING_API_KEY;
+test('Google geocoding preserves location responses and handles missing results and quota', async () => {
+  const previousKey = env.GOOGLE_MAPS_SERVER_API_KEY;
   const previousFetch = globalThis.fetch;
   try {
-    env.GEOCODING_BASE_URL = undefined;
+    env.GOOGLE_MAPS_SERVER_API_KEY = undefined;
     await assert.rejects(reverseGeocode({ lat: 12, lng: 77 }), { status: 503 });
-    env.GEOCODING_BASE_URL = 'https://api.geoapify.com/v1/geocode/';
-    env.GEOCODING_API_KEY = 'test-only-key';
+    env.GOOGLE_MAPS_SERVER_API_KEY = 'test-only-key';
     globalThis.fetch = async (input, options) => {
-      const url = new URL(String(input));
-      assert.equal(url.pathname, '/v1/geocode/reverse');
-      assert.equal(url.searchParams.get('lat'), '12');
-      assert.equal(url.searchParams.get('lon'), '77');
-      assert.equal(url.searchParams.get('apiKey'), 'test-only-key');
-      assert.equal(url.searchParams.get('lang'), 'en');
-      assert.equal((options?.headers as Record<string, string>).Authorization, undefined);
-      return new Response(JSON.stringify({ results: [{ formatted: 'Address supplied by provider' }] }), { status: 200 });
+      assert.match(String(input), /^https:\/\/geocode\.googleapis\.com\/v4\/geocode\//);
+      assert.equal((options?.headers as Record<string, string>)['X-Goog-Api-Key'], 'test-only-key');
+      return new Response(JSON.stringify({ results: [{ formattedAddress: 'Village, District', location: { latitude: 12, longitude: 77 }, granularity: 'APPROXIMATE' }] }));
     };
-    assert.equal(await reverseGeocode({ lat: 12, lng: 77 }), 'Address supplied by provider');
-    globalThis.fetch = async () => new Response('{}', { status: 200 });
-    await assert.rejects(reverseGeocode({ lat: 12, lng: 77 }), { status: 503 });
-  } finally {
-    env.GEOCODING_BASE_URL = previousUrl;
-    env.GEOCODING_API_KEY = previousKey;
-    globalThis.fetch = previousFetch;
-  }
+    assert.equal(await reverseGeocode({ lat: 12, lng: 77 }), 'Village, District');
+    assert.deepEqual(await autocompleteAddress('Village'), [{ address: 'Village, District', point: { lat: 12, lng: 77 }, reliable: false }]);
+    globalThis.fetch = async () => new Response('{}');
+    await assert.rejects(reverseGeocode({ lat: 12, lng: 77 }), { status: 422 });
+    globalThis.fetch = async () => new Response('{}', { status: 429 });
+    await assert.rejects(reverseGeocode({ lat: 12, lng: 77 }), { status: 429 });
+  } finally { env.GOOGLE_MAPS_SERVER_API_KEY = previousKey; globalThis.fetch = previousFetch; }
 });
 
-
-test('address search only marks a complete high confidence building as reliable', async () => {
-  const previousUrl = env.GEOCODING_BASE_URL;
-  const previousKey = env.GEOCODING_API_KEY;
+test('Google routes returns decoded road geometry, distance and duration', async () => {
+  const previousKey = env.GOOGLE_MAPS_SERVER_API_KEY;
   const previousFetch = globalThis.fetch;
   try {
-    env.GEOCODING_BASE_URL = 'https://api.geoapify.com';
-    env.GEOCODING_API_KEY = 'test-only-key';
-    globalThis.fetch = async () => new Response(JSON.stringify({ results: [
-      { formatted: 'House 1, City', lat: 12, lon: 77, result_type: 'building', rank: { confidence: 0.99, match_type: 'full_match' } },
-      { formatted: 'City', lat: 13, lon: 78, result_type: 'city', rank: { confidence: 0.99, match_type: 'full_match' } },
-    ] }));
-    const results = await autocompleteAddress('House 1, City');
-    assert.equal(results[0]?.reliable, true);
-    assert.equal(results[1]?.reliable, false);
-    assert.deepEqual(results[0]?.point, { lat: 12, lng: 77 });
-  } finally {
-    env.GEOCODING_BASE_URL = previousUrl; env.GEOCODING_API_KEY = previousKey; globalThis.fetch = previousFetch;
-  }
+    env.GOOGLE_MAPS_SERVER_API_KEY = 'test-only-key';
+    globalThis.fetch = async (input, options) => {
+      assert.equal(String(input), 'https://routes.googleapis.com/directions/v2:computeRoutes');
+      assert.equal((options?.headers as Record<string, string>)['X-Goog-FieldMask'], 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline');
+      assert.equal(JSON.parse(String(options?.body)).travelMode, 'DRIVE');
+      return new Response(JSON.stringify({ routes: [{ distanceMeters: 1000, duration: '120s', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' } }] }));
+    };
+    const route = await roadRoute({ lat: 12, lng: 77 }, { lat: 13, lng: 78 });
+    assert.equal(route.distanceM, 1000); assert.equal(route.durationSeconds, 120);
+    assert.deepEqual(route.lines[0]?.[0], { lat: 38.5, lng: -120.2 });
+    globalThis.fetch = async () => new Response(JSON.stringify({ routes: [] }));
+    await assert.rejects(roadRoute({ lat: 12, lng: 77 }, { lat: 13, lng: 78 }), { status: 503 });
+  } finally { env.GOOGLE_MAPS_SERVER_API_KEY = previousKey; globalThis.fetch = previousFetch; }
 });
-
 
 test('Indian food types and dietary tags validate for creation, editing and filters', () => {
   const types = ['RICE_BIRYANI', 'MEALS_THALIS', 'BREAKFAST_TIFFINS', 'CURRIES_DAL', 'SNACKS_BAKERY', 'SWEETS_DESSERTS', 'FRUITS_VEGETABLES', 'DAIRY_BEVERAGES', 'GRAINS_GROCERIES', 'OTHER'];

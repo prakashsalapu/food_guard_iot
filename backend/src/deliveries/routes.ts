@@ -64,13 +64,7 @@ for (const action of [
     ...guards,
     c.command(action),
   );
-deliveryRouter.post(
-  '/deliveries/:id/receipt',
-  ...guards,
-  challengeLimit,
-  c.command('receipt'),
-);
-deliveryRouter.post('/deliveries/:id/demo-receipt', ...guards, challengeLimit, c.command('demo-receipt'));
+deliveryRouter.post('/deliveries/:id/volunteer-receipt', ...guards, challengeLimit, c.command('volunteer-receipt'));
 deliveryRouter.post(
   '/deliveries/:id/receipt-code',
   ...guards,

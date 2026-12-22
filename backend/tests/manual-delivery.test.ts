@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { env } from '../src/config/env.js';
-import { pickup, receipt, demoReceipt } from '../src/deliveries/schemas.js';
+import { pickup, receipt } from '../src/deliveries/schemas.js';
 import { enforceHold, monitoring } from '../src/deliveries/monitoring.js';
 import type { Tx } from '../src/donations/repository.js';
 import type { Job } from '../src/deliveries/repository.js';
@@ -139,46 +139,43 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
     await postLocation(actor, job.id, { consent: true, lat: 12, lng: 77, accuracyM: 5, capturedAt: at.toISOString() }, 'trace');
     job.donation.status = 'IN_DELIVERY';
     actor = { ...actor, id: 'recipient', role: 'ORPHANAGE' };
-    env.IOT_REQUIRED = true;
-    let emailed = '';
-    const emailResult = await issueCode(actor, job.id, 'trace', async (_email, code) => { emailed = code; });
-    assert.match(emailed, /^\d{6}$/);
-    assert.equal(emailResult.demoCode, undefined);
-    challenge = null;
-    env.IOT_REQUIRED = false;
-    const result = await issueCode(actor, job.id, 'trace', async () => { throw new Error('Demo must not send mail'); }, { manualSafetyConfirmed: true, inspection: 'Recipient inspected food' });
-    const otp = result.demoCode!;
+    const result = await issueCode(actor, job.id, 'trace', { manualSafetyConfirmed: true, inspection: 'Recipient inspected food' });
+    const otp = result.deliveryCode;
     actor = { ...actor, id: 'volunteer', role: 'VOLUNTEER' };
     const body = { quantity: '1', unit: 'KG', inspection: 'Manually inspected food and packaging', manualSafetyConfirmed: true, otp };
-    await assert.rejects(run(actor, job.id, { action: 'demo-receipt', body: demoReceipt.parse({ ...body, otp: otp === '0000' ? '1111' : '0000' }) }, 'trace'), /invalid or expired/);
-    await run(actor, job.id, { action: 'demo-receipt', body: demoReceipt.parse(body) }, 'trace');
+    await assert.rejects(run(actor, job.id, { action: 'volunteer-receipt', body: receipt.parse({ ...body, otp: otp === '000000' ? '111111' : '000000' }) }, 'trace'), /invalid or expired/);
+    await run(actor, job.id, { action: 'volunteer-receipt', body: receipt.parse(body) }, 'trace');
     assert.equal(job.status, 'DELIVERED');
     for (const state of ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED']) assert.ok(states.includes(state));
     assert.ok(sockets.length >= 4);
   } finally { db.$transaction = original; env.IOT_REQUIRED = previous; env.SUPERVISED_DEMO = previousDemo; await disconnectDatabase(); }
 });
 
-test('four-digit OTP expires, locks after five failures, and is single use; email mode stays six digits', async () => {
+test('delivery OTP expires, locks after five failures, and is single use', async () => {
   const { createHmac } = await import('node:crypto');
   const { verifyCode } = await import('../src/deliveries/receipts.js');
   const at = new Date();
-  const code = '0042';
+  const code = '000042';
   const make = () => ({ id: 'challenge', attempts: 0, expires_at: new Date(+at + 600000), used_at: null as Date | null, invalidated_at: null as Date | null,
     code_digest: createHmac('sha256', env.JWT_SECRET!).update('foodguard/receipt/challenge/' + code).digest('hex') });
   let challenge = make();
+  let inspected = false;
   const tx = {
     $queryRaw: async () => [{ at }],
+    auditLog: { findFirst: async () => inspected ? { id: 'inspection' } : null },
     receiptChallenge: {
       findFirst: async () => challenge.expires_at > at && !challenge.used_at && !challenge.invalidated_at && challenge.attempts < 5 ? challenge : null,
       update: async ({ data }: { data: { attempts?: { increment: number }; used_at?: Date; invalidated_at?: Date } }) => { if (data.attempts) challenge.attempts += data.attempts.increment; if (data.used_at) challenge.used_at = data.used_at; if (data.invalidated_at) challenge.invalidated_at = data.invalidated_at; },
     },
   } as unknown as Tx;
   const job = { id: 'delivery', orphanage_id: 'recipient' } as Job;
-  for (let attempt = 0; attempt < 5; attempt++) assert.equal(await verifyCode(tx, job, '9999'), false);
+  assert.equal(await verifyCode(tx, job, code), false);
+  inspected = true;
+  for (let attempt = 0; attempt < 5; attempt++) assert.equal(await verifyCode(tx, job, '999999'), false);
   assert.equal(await verifyCode(tx, job, code), false);
   challenge = make(); challenge.expires_at = new Date(+at - 1);
   assert.equal(await verifyCode(tx, job, code), false);
   challenge = make(); assert.equal(await verifyCode(tx, job, code), true);
   assert.equal(await verifyCode(tx, job, code), false);
-  assert.equal(demoReceipt.safeParse({ quantity: '1', unit: 'KG', inspection: 'Inspected', manualSafetyConfirmed: true, otp: '123456' }).success, false);
+  assert.equal(receipt.safeParse({ quantity: '1', unit: 'KG', inspection: 'Inspected', manualSafetyConfirmed: true, otp: '1234' }).success, false);
 });

@@ -2,13 +2,12 @@ import { Prisma } from '../generated/prisma/client.js';
 import { markWorkflowChange, type Tx } from '../donations/repository.js';
 import { env } from '../config/env.js';
 
-type DeliveryAction = 'claim' | 'pickup' | 'transit' | 'receipt' | 'demo-receipt';
+type DeliveryAction = 'claim' | 'pickup' | 'transit' | 'volunteer-receipt';
 const transitions: Record<DeliveryAction, { from: 'ACCEPTED' | 'IN_PROGRESS'; to: 'IN_PROGRESS' | 'FULFILLED'; delivery: 'ASSIGNED' | 'PICKED_UP' | 'IN_TRANSIT' | 'DELIVERED' }> = {
   claim: { from: 'ACCEPTED', to: 'IN_PROGRESS', delivery: 'ASSIGNED' },
   pickup: { from: 'ACCEPTED', to: 'IN_PROGRESS', delivery: 'PICKED_UP' },
   transit: { from: 'ACCEPTED', to: 'IN_PROGRESS', delivery: 'IN_TRANSIT' },
-  receipt: { from: 'IN_PROGRESS', to: 'FULFILLED', delivery: 'DELIVERED' },
-  'demo-receipt': { from: 'IN_PROGRESS', to: 'FULFILLED', delivery: 'DELIVERED' },
+  'volunteer-receipt': { from: 'IN_PROGRESS', to: 'FULFILLED', delivery: 'DELIVERED' },
 };
 
 export async function syncRequirementFromDelivery(tx: Tx, deliveryId: string, action: string, actorId: string, trace: string) {

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import type { Principal } from '../src/auth/middleware.js';
-import { receiptMail } from '../src/deliveries/receipts.js';
 import { sweepCustody } from '../src/deliveries/monitoring.js';
 
 type Actor = { id: string; token: string };
@@ -131,18 +130,16 @@ allergens: ['UNKNOWN'], storageHistory: 'Fixture',       pickupPoint: { lat: 12,
     }, randomUUID());
     await reading(job);
     assert.equal((await expect(a, job.path + '/transit', 200, 'POST', {}, randomUUID())).data.status, 'IN_TRANSIT');
-    const send = receiptMail.send;
-    let code = '';
-    receiptMail.send = async (to, otp) => { assert.equal(to, org.id + '@example.invalid'); code = otp; };
-    try {
-      await expect(org, job.path + '/receipt-code', 202, 'POST', {});
-    } finally { receiptMail.send = send; }
-    assert.match(code, /^\d{6}$/);
-    // Exercise the existing persisted telemetry contract separately from broker ingestion.
+    // Recipient displays the existing delivery-scoped challenge; only its assigned volunteer may submit it.
+    await expect(a, job.path + '/receipt-code', 403, 'POST', { manualSafetyConfirmed: true, inspection: 'Synthetic inspection' });
+    const challenge = await api<{ deliveryCode: string }>(org, job.path + '/receipt-code', 'POST', { manualSafetyConfirmed: true, inspection: 'Synthetic inspection' });
+    assert.equal(challenge.status, 202); const code = challenge.data.deliveryCode; assert.match(code, /^\d{6}$/);
+    const handover = { otp: code };
+    await expect(donor, job.path + '/volunteer-receipt', 403, 'POST', handover, randomUUID());
+    await expect(a, job.path + '/volunteer-receipt', 400, 'POST', { ...handover, otp: code === '000000' ? '111111' : '000000' }, randomUUID());
     await reading(job);
-    assert.equal((await expect(org, job.path + '/receipt', 200, 'POST', {
-      otp: code, inspection: 'Recipient inspected the isolated lot', unit: 'SERVING', quantity: '3', manualSafetyConfirmed: true,
-    }, randomUUID())).data.status, 'DELIVERED');
+    assert.equal((await expect(a, job.path + '/volunteer-receipt', 200, 'POST', handover, randomUUID())).data.status, 'DELIVERED');
+    await expect(a, job.path + '/volunteer-receipt', 409, 'POST', handover, randomUUID());
     const result = await db.query("SELECT d.status, c.reserved::int, (SELECT count(*)::int FROM users WHERE role='ADMIN') AS admins FROM donations d JOIN capacities c ON c.orphanage_id=$2 WHERE d.id=$1", [job.lot, org.id]);
     assert.deepEqual(result.rows, [{ status: 'DISTRIBUTED', reserved: 0, admins: 0 }]);
     mark('Paired delivery and verified receipt with evaluated telemetry');
@@ -160,12 +157,12 @@ allergens: ['UNKNOWN'], storageHistory: 'Fixture',       pickupPoint: { lat: 12,
     await expect(a, manual.path + '/transit', 200, 'POST', {}, randomUUID());
     await sweepCustody();
     assert.equal((await expect(a, manual.path, 200)).data.status, 'IN_TRANSIT');
-    let manualCode = '';
-    receiptMail.send = async (_to, otp) => { manualCode = otp; };
-    try { await expect(org, manual.path + '/receipt-code', 202, 'POST', {}); }
-    finally { receiptMail.send = send; }
-    await expect(org, manual.path + '/receipt', 200, 'POST', { otp: manualCode, inspection: 'Synthetic recipient inspection', unit: 'SERVING', quantity: '3', manualSafetyConfirmed: true }, randomUUID());
+    const manualChallenge = await api<{ deliveryCode: string }>(org, manual.path + '/receipt-code', 'POST', { manualSafetyConfirmed: true, inspection: 'Synthetic recipient inspection' });
+    assert.equal(manualChallenge.status, 202); assert.match(manualChallenge.data.deliveryCode, /^\d{6}$/);
+    await expect(a, manual.path + '/volunteer-receipt', 200, 'POST', { otp: manualChallenge.data.deliveryCode }, randomUUID());
     assert.equal((await db.query('SELECT status FROM deliveries WHERE id=$1', [manual.id])).rows[0].status, 'DELIVERED');
+    const recipients = await db.query("SELECT owner_id FROM notifications WHERE resource_id=$1 AND kind='DELIVERY_RECEIPT_CONFIRMED'", [manual.id]);
+    assert.deepEqual(new Set(recipients.rows.map(row => row.owner_id)), new Set([donor.id, org.id]));
     mark('Manual recovery, worker sweeps, transit and verified receipt without IoT');
     const unsafe = await reserved();
     await expect(a, unsafe.path + '/claim', 200, 'POST', {}, randomUUID());
@@ -433,16 +430,7 @@ allergens: ['UNKNOWN'], storageHistory: 'Fixture',       pickupPoint: { lat: 12,
   let otp = '';
   await reading(first);
   await expect(outsider, first.path + '/receipt-code', 403, 'POST', {});
-  const original = receiptMail.send;
-  receiptMail.send = async (to, value) => {
-    assert.equal(to, org.id + '@example.invalid');
-    otp = value;
-  };
-  try {
-    await expect(org, first.path + '/receipt-code', 202, 'POST', {});
-  } finally {
-    receiptMail.send = original;
-  }
+  otp = (await api<{ deliveryCode: string }>(org, first.path + '/receipt-code', 'POST', { manualSafetyConfirmed: true, inspection: 'Synthetic inspection' })).data.deliveryCode;
   assert.match(otp, /^\d{6}$/);
   await expect(org, first.path + '/receipt-code', 429, 'POST', {});
   const wrong = { ...outcome, otp: otp === '000000' ? '000001' : '000000' };

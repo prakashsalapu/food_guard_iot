@@ -1,140 +1,59 @@
 import { useEffect, useRef, useState } from 'react';
-import { LocateFixed } from 'lucide-react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { Crosshair, Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
+import { loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
 import type { ServiceLocation } from './LocationSelector';
 
-export default function LocationMap({
-  value,
-  onChange,
-}: {
-  value?: ServiceLocation;
-  onChange: (value: ServiceLocation) => void;
-}) {
+const rounded = (point: ServiceLocation): ServiceLocation => ({ lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) });
+
+export default function LocationMap({ value, onChange, onLocate, onMoving, busy, fullscreen, onFullscreen }: { value?: ServiceLocation; onChange: (value: ServiceLocation) => void; onLocate?: () => void; onMoving?: () => void; busy?: boolean; fullscreen?: boolean; onFullscreen?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
-  const instance = useRef<L.Map | null>(null);
-  const marker = useRef<L.Marker | null>(null);
-  const change = useRef(onChange);
-  const initialPoint = useRef(value);
+  const map = useRef<google.maps.Map | null>(null);
+  const change = useRef(onChange); change.current = onChange;
+  const initial = useRef(value);
+  const lastPoint = useRef(value ? rounded(value) : undefined);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const failed = useRef(false);
-  const [tileError, setTileError] = useState(false);
-  const [canChoose, setCanChoose] = useState(!!value);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
   useEffect(() => {
-    change.current = onChange;
-  }, [onChange]);
-  useEffect(() => {
-    if (!host.current) return;
-    const point = initialPoint.current;
-    // Viewport only. No default point is ever written into the form.
-    const map = L.map(host.current, {
-      scrollWheelZoom: false,
-      zoomAnimation: !window.matchMedia('(prefers-reduced-motion: reduce)')
-        .matches,
-      fadeAnimation: !window.matchMedia('(prefers-reduced-motion: reduce)')
-        .matches,
-    }).setView(point ? [point.lat, point.lng] : [15, 30], point ? 14 : 2);
-    instance.current = map;
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-    })
-      .on('tileerror', () => {
-        failed.current = true;
-        setTileError(true);
-      })
-      .addTo(map);
-    const choose = (point: L.LatLng) => {
-      if (failed.current || map.getZoom() < 10) return;
-      const wrapped = point.wrap();
-      if (Math.abs(wrapped.lat) > 90) return;
-      change.current({
-        lat: +wrapped.lat.toFixed(6),
-        lng: +wrapped.lng.toFixed(6),
+    let active = true;
+    const off = onMapsFailure(() => { if (active) { failed.current = true; setError('Google Maps could not authenticate. Check the key, restrictions and quota.'); } });
+    void loadGoogleMaps().then(maps => {
+      if (!active || !host.current) return;
+      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: false, zoomControl: false, disableDefaultUI: true, clickableIcons: false });
+      map.current = instance;
+      instance.addListener('idle', () => {
+        clearTimeout(timer.current);
+        if (failed.current || (instance.getZoom() ?? 0) < 10) return;
+        const center = instance.getCenter();
+        if (!center) return;
+        const point = { lat: +center.lat().toFixed(6), lng: +center.lng().toFixed(6) };
+        if (lastPoint.current?.lat === point.lat && lastPoint.current?.lng === point.lng) return;
+        timer.current = setTimeout(() => { lastPoint.current = point; change.current(point); }, 350);
       });
-    };
-    map.on('zoomend', () => setCanChoose(map.getZoom() >= 10));
-    map.on('click', (event: L.LeafletMouseEvent) => {
-      if (map.getZoom() < 10)
-        map.setView(event.latlng, Math.min(map.getZoom() + 3, 10));
-      else choose(event.latlng);
-    });
-    const keyboard = (event: KeyboardEvent) => {
-      if (event.key === 'Enter' && event.target === host.current) {
-        event.preventDefault();
-        choose(map.getCenter());
-      }
-    };
-    const element = host.current;
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => map.invalidateSize());
-    observer?.observe(element);
-    element.addEventListener('keydown', keyboard);
-    return () => {
-      observer?.disconnect();
-      element.removeEventListener('keydown', keyboard);
-      map.remove();
-      instance.current = null;
-      marker.current = null;
-      failed.current = false;
-    };
+      instance.addListener('dragstart', () => { clearTimeout(timer.current); lastPoint.current = undefined; onMoving?.(); });
+      setReady(true);
+    }).catch(() => { if (active) setError('Google Maps could not load. Check your connection and map configuration.'); });
+    return () => { active = false; clearTimeout(timer.current); off(); if (map.current) google.maps.event.clearInstanceListeners(map.current); map.current = null; };
   }, []);
   useEffect(() => {
-    const map = instance.current;
-    marker.current?.remove();
-    marker.current = null;
-    if (!map || !value) return;
-    marker.current = L.marker([value.lat, value.lng], {
-      draggable: true,
-      icon: L.divIcon({ className: 'auth-location-marker', html: '<span></span>', iconSize: [24, 24] }),
-    }).on('dragend', (event: L.LeafletEvent) => {
-      const point = (event.target as L.Marker).getLatLng().wrap();
-      change.current({ lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) });
-    }).addTo(map);
-    map.setView([value.lat, value.lng], Math.max(map.getZoom(), 14));
-  }, [value]);
-  return (
-    <div className="auth-location-map-content">
-      <p id="auth-map-instructions">
-        Zoom to your neighborhood, then select a pin. With a keyboard, focus the
-        map, use arrows to pan, +/− to zoom and Enter to choose the center.
-      </p>
-      <div
-        ref={host}
-        className="auth-leaflet-map"
-        role="region"
-        aria-label="Service location map"
-        aria-describedby="auth-map-instructions"
-        tabIndex={0}
-      />
-      <button
-        type="button"
-        className="auth-map-center"
-        disabled={!canChoose || tileError}
-        onClick={() => {
-          const map = instance.current;
-          if (!map || failed.current || map.getZoom() < 10) return;
-          const point = map.getCenter().wrap();
-          if (Math.abs(point.lat) <= 90)
-            onChange({
-              lat: +point.lat.toFixed(6),
-              lng: +point.lng.toFixed(6),
-            });
-        }}
-      >
-        Use map center
-      </button>
-      {value && <button type="button" className="auth-map-center" onClick={() => instance.current?.setView([value.lat, value.lng], 14)}><LocateFixed size={16} /> Recenter</button>}
-      {!canChoose && !tileError && (
-        <p className="auth-map-helper">
-          Zoom in to neighborhood level to choose an accurate service point.
-        </p>
-      )}
-      {tileError && (
-        <p role="alert" className="field-error">
-          Map tiles could not load. Check your connection, then close and reopen
-          the map. No default location will be used.
-        </p>
-      )}
-    </div>
-  );
+    const instance = map.current;
+    if (!ready || !instance || !value) return;
+    const normalized = rounded(value);
+    if (lastPoint.current?.lat === normalized.lat && lastPoint.current?.lng === normalized.lng) return;
+    clearTimeout(timer.current);
+    lastPoint.current = normalized;
+    instance.panTo(value); instance.setZoom(Math.max(instance.getZoom() ?? 0, 14));
+  }, [ready, value?.lat, value?.lng]);
+  return <div className="fg-map-area">
+    <div ref={host} className="auth-leaflet-map" role="region" aria-label="Service location map" />
+    {ready && !error && <><div className="fg-map-pin" aria-hidden="true"><span>Move map to select location</span><i /></div><div className="fg-map-controls">
+      <button type="button" aria-label="Use current location" onClick={onLocate} disabled={busy}><Crosshair size={19} /></button>
+      <div className="fg-map-zoom"><button type="button" aria-label="Zoom in" onClick={() => map.current?.setZoom((map.current.getZoom() ?? 2) + 1)}><Plus size={19} /></button><button type="button" aria-label="Zoom out" onClick={() => map.current?.setZoom((map.current.getZoom() ?? 2) - 1)}><Minus size={19} /></button></div>
+      <button type="button" aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen map'} onClick={onFullscreen}>{fullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button>
+    </div></>}
+    {!ready && !error && <p className="fg-map-status" role="status">Loading Google Mapsâ€¦</p>}
+    {error && <p className="fg-map-status field-error" role="alert">{error}</p>}
+  </div>;
 }
+

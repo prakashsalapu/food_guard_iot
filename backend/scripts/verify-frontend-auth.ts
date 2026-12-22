@@ -219,9 +219,6 @@ try {
   if (process.env.FG_TEST_GREP?.includes('Autonomous monitored custody')) {
     const { authenticate, requireRole } = await import('../src/auth/middleware.js');
     const { getPrisma } = await import('../src/database/client.js');
-    const { receiptMail } = await import('../src/deliveries/receipts.js');
-    const codes = new Map<string, string>();
-    receiptMail.send = async (email, otp) => { codes.set(email, otp); };
     fixtureApp.use((await import('cors')).default({ origin: process.env.FRONTEND_ORIGIN, credentials: true }));
     fixtureApp.use(express.json());
     fixtureApp.get('/api/v1/__fixture/time', authenticate, async (_req, res) => {
@@ -236,10 +233,7 @@ try {
         WHERE j.volunteer_id=${actor}::uuid AND j.status IN ('PICKED_UP','IN_TRANSIT')`;
       res.json({ count });
     });
-    fixtureApp.get('/api/v1/__fixture/otp', authenticate, requireRole('ORPHANAGE'), async (_req, res) => {
-      const user = await getPrisma().user.findUniqueOrThrow({ where: { id: res.locals.principal!.id }, select: { email: true } });
-      res.json({ otp: codes.get(user.email) });
-    });
+
   }
   fixtureApp.use(app);
   server = fixtureApp.listen(5084, '127.0.0.1');

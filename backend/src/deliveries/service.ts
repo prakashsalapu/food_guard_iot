@@ -226,7 +226,7 @@ export function detail(p: Principal, id: string, trace: string) {
         ? []
         : actions(p, j).filter(a => a !== 'heading' || !(j.checklist && typeof j.checklist === 'object' && !Array.isArray(j.checklist) && j.checklist.headingToPickupAt)).filter(
             (a) =>
-              a === 'manual-resume' ? !!hold && hold.actor_id === null && monitoringOnlyHold(hold.reason) && ['PICKED_UP', 'IN_TRANSIT'].includes(hold.from_state ?? '') && !m.critical && !m.cause : !['resume', 'receipt', 'demo-receipt'].includes(a) ||
+              a === 'manual-resume' ? !!hold && hold.actor_id === null && monitoringOnlyHold(hold.reason) && ['PICKED_UP', 'IN_TRANSIT'].includes(hold.from_state ?? '') && !m.critical && !m.cause : !['resume', 'volunteer-receipt'].includes(a) ||
               (!m.critical && !m.cause),
           ),
       ...addresses,

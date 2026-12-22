@@ -21,7 +21,7 @@ import {
   type Job,
 } from './repository.js';
 import { enforceHold, monitoring, monitoringOnlyHold } from './monitoring.js';
-import { demoHandover, verifyCode } from './receipts.js';
+import { verifyCode } from './receipts.js';
 import { checklistOf, headingRecorded, heldStage } from './progress.js';
 import { recoverRequirement, syncRequirementFromDelivery } from '../allocation/requirement-status.js';
 
@@ -31,8 +31,7 @@ type Command =
   | { action: 'release' | 'hold'; body: { reason: string } }
   | { action: 'resume'; body: z.output<typeof s.review> }
   | { action: 'manual-resume'; body: z.output<typeof s.manualResume> }
-  | { action: 'receipt'; body: z.output<typeof s.receipt> }
-  | { action: 'demo-receipt'; body: z.output<typeof s.demoReceipt> }
+  | { action: 'volunteer-receipt'; body: z.output<typeof s.receipt> }
   | { action: 'reject'; body: z.output<typeof s.rejection> };
 
 const allowed: Record<Command['action'], DeliveryStatus[]> = {
@@ -44,8 +43,7 @@ const allowed: Record<Command['action'], DeliveryStatus[]> = {
   hold: ['PICKED_UP', 'IN_TRANSIT'],
   resume: ['HOLD'],
   'manual-resume': ['HOLD'],
-  receipt: ['IN_TRANSIT'],
-  'demo-receipt': ['IN_TRANSIT'],
+  'volunteer-receipt': ['IN_TRANSIT'],
   reject: ['PICKED_UP', 'IN_TRANSIT', 'HOLD'],
 };
 export function canAct(p: Principal, j: Job, action: Command['action']) {
@@ -67,10 +65,8 @@ export function canAct(p: Principal, j: Job, action: Command['action']) {
       return p.role === 'ADMIN';
     case 'manual-resume':
       return p.role === 'VOLUNTEER' && j.volunteer_id === p.id;
-    case 'receipt':
-      return !demoHandover() && p.role === 'ORPHANAGE' && p.id === j.orphanage_id;
-    case 'demo-receipt':
-      return demoHandover() && p.role === 'VOLUNTEER' && p.id === j.volunteer_id;
+    case 'volunteer-receipt':
+      return p.role === 'VOLUNTEER' && p.id === j.volunteer_id;
     case 'reject':
       return (
         (p.role === 'ORPHANAGE' && p.id === j.orphanage_id) ||
@@ -182,13 +178,13 @@ async function changeLot(
 async function finish(
   tx: Tx,
   j: Job,
-  c: Extract<Command, { action: 'receipt' | 'demo-receipt' | 'reject' }>,
+  c: Extract<Command, { action: 'volunteer-receipt' | 'reject' }>,
   p: Principal,
   trace: string,
 ) {
   if (
-    c.body.unit !== j.donation.unit ||
-    !j.donation.quantity.equals(c.body.quantity)
+    (c.body.unit !== undefined && c.body.unit !== j.donation.unit) ||
+    (c.body.quantity !== undefined && !j.donation.quantity.equals(c.body.quantity))
   )
     throw conflict('Receipt must reconcile the full reserved lot.');
   if (c.action !== 'reject' && !(await verifyCode(tx, j, c.body.otp)))
@@ -356,21 +352,18 @@ export async function run(
           data: { status: to, version: { increment: 1 }, checklist: { ...checklistOf(j), ...(c.action === 'hold' ? { heldStage: j.status } : { resumedAt: (await now(tx)).toISOString() }) } },
         });
         break;
-      case 'receipt':
-      case 'demo-receipt':
+      case 'volunteer-receipt':
       case 'reject': {
-        if (c.action === 'receipt') s.receipt.parse(c.body);
-        if (c.action === 'demo-receipt') s.demoReceipt.parse(c.body);
+        if (c.action === 'volunteer-receipt') s.receipt.parse(c.body);
         if (
           c.action !== 'reject' &&
           (m.cause || m.critical)
         )
           return conflict('Delivery requires safety review.');
-        if (c.action === 'receipt' && !c.body.manualSafetyConfirmed) return conflict('Manual food safety confirmation is required.');
         const failure = await finish(tx, j, c, p, trace);
         if (failure) return failure;
         to = c.action !== 'reject' ? 'DELIVERED' : 'REJECTED';
-        reason = c.action === 'demo-receipt' ? 'Supervised handover verified by recipient OTP. Manual safety confirmation: ' + c.body.inspection : c.body.inspection;
+        reason = c.action === 'reject' ? c.body.inspection : 'Recipient OTP verified; delivery completed.';
         break;
       }
     }

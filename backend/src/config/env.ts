@@ -23,6 +23,7 @@ const schema = z.object({
   CLOUDINARY_ASSET_FOLDER: z.literal('foodguard/development/e2e').optional(),
   GEOCODING_BASE_URL: z.url().refine(value => new URL(value).origin === 'https://api.geoapify.com', 'Use the HTTPS Geoapify API endpoint.').optional(),
   GEOCODING_API_KEY: z.string().min(1).optional(),
+  GOOGLE_MAPS_SERVER_API_KEY: z.string().trim().transform(value => value || undefined).optional(),
   MATCH_RADIUS_M: z.coerce.number().int().positive().max(100000).default(5000),
   // Device checks remain the default; bypass is an explicit supervised local opt-in.
   IOT_REQUIRED: z.enum(['true', 'false']).default('true').transform(value => value === 'true'),

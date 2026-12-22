@@ -1,160 +1,131 @@
 import { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
 import type { Point } from './api';
-
-export type MapProps = {
-  routeLines?: Point[][];
-  point?: Point;
-  onPick?: (point: Point) => void;
-  radius?: number;
-  distances?: number[];
-  markers?: { point: Point; label: string; color: string }[];
-};
-export default function Canvas({
-  point,
-  onPick,
-  radius,
-  distances,
-  markers,
-  routeLines,
-}: MapProps) {
+import { deliveryMarkerIcon, type DeliveryMarkerKind } from './delivery-markers';
+export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number };
+export default function Canvas({ point, onPick, radius, distances, markers, routeLines, viewportKey, recenterRequest }: MapProps) {
   const host = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
-  const pick = useRef(onPick);
-  const [tileError, setTileError] = useState(false);
+  const map = useRef<google.maps.Map | null>(null);
+  const deliveryMarkers = useRef(new Map<string, google.maps.Marker | google.maps.marker.AdvancedMarkerElement>());
+  const markerLibrary = useRef<google.maps.MarkerLibrary | null>(null);
+  const displayedPositions = useRef(new Map<string, Point>());
+  const targets = useRef(new Map<string, Point>());
+  const movement = useRef(new Map<string, number>());
+  const pick = useRef(onPick); pick.current = onPick;
+  const failed = useRef(false);
+  const viewport = useRef({ key: viewportKey, request: recenterRequest, fitted: false, hadRoute: false, interacted: false });
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
   useEffect(() => {
-    pick.current = onPick;
-  }, [onPick]);
-  useEffect(() => {
-    if (!host.current) return;
-    const instance = L.map(host.current, { scrollWheelZoom: false }).setView(
-      [15, 30],
-      2,
-    );
-    map.current = instance;
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-      maxZoom: 19,
-    })
-      .on('tileerror', () => setTileError(true))
-      .addTo(instance);
-    instance.on('click', (e: L.LeafletMouseEvent) =>
-      pick.current?.({
-        lat: +e.latlng.lat.toFixed(6),
-        lng: +e.latlng.wrap().lng.toFixed(6),
-      }),
-    );
-    return () => {
-      instance.remove();
-      map.current = null;
-    };
+    let active = true;
+    const off = onMapsFailure(() => { if (active) { failed.current = true; setError('Google Maps could not authenticate. Check the key, restrictions and quota.'); } });
+    void loadGoogleMaps().then(async maps => {
+      const deliveryMap = markers !== undefined;
+      const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID?.trim();
+      if (deliveryMap && mapId) {
+        try { markerLibrary.current = await maps.importLibrary('marker') as google.maps.MarkerLibrary; }
+        catch { markerLibrary.current = null; }
+      }
+      if (!active || !host.current) return;
+      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', cameraControl: false, zoomControl: false, mapTypeControl: false, streetViewControl: false, ...(deliveryMap ? { mapTypeId: 'hybrid', colorScheme: 'LIGHT', ...(mapId ? { mapId, renderingType: 'VECTOR', tilt: 45, headingInteractionEnabled: true, tiltInteractionEnabled: true } : {}) } : {}) });
+      map.current = instance;
+      const markInteraction = () => { viewport.current.interacted = true; };
+      host.current.addEventListener('pointerdown', markInteraction);
+      host.current.addEventListener('wheel', markInteraction, { passive: true });
+      host.current.addEventListener('keydown', markInteraction);
+      instance.addListener('dragstart', markInteraction);
+      instance.addListener('click', (event: google.maps.MapMouseEvent) => { if (!failed.current && event.latLng) pick.current?.({ lat: +event.latLng.lat().toFixed(6), lng: +event.latLng.lng().toFixed(6) }); });
+      setReady(true);
+    }).catch(() => { if (active) setError('Google Maps could not load. Coordinates and list results remain available.'); });
+    return () => { active = false; off(); movement.current.forEach(cancelAnimationFrame); movement.current.clear(); targets.current.clear(); displayedPositions.current.clear(); deliveryMarkers.current.forEach(marker => { if ('setMap' in marker) marker.setMap(null); else marker.map = null; }); deliveryMarkers.current.clear(); if (map.current) google.maps.event.clearInstanceListeners(map.current); map.current = null; };
   }, []);
-  const lat = point?.lat,
-    lng = point?.lng;
-  useEffect(() => {
-    if (!map.current || !routeLines?.length) return;
-    const layer = L.layerGroup().addTo(map.current);
-    for (const line of routeLines) L.polyline(line.map(point => [point.lat, point.lng] as L.LatLngTuple), { color: '#15803d', weight: 4 }).addTo(layer);
-    return () => { layer.remove(); };
-  }, [routeLines]);
-  const rings = [...new Set(distances)].sort((a, b) => a - b).join(',');
   useEffect(() => {
     const instance = map.current;
-    if (!instance || !markers?.length) return;
-    const layers = L.layerGroup().addTo(instance);
-    const bounds = L.latLngBounds([]);
-    for (const { point, label, color } of markers) {
-      const center = L.latLng(point.lat, point.lng);
-      bounds.extend(center);
-      const tooltip = document.createElement('span');
-      tooltip.textContent = label;
-      L.circleMarker(center, {
-        radius: 8,
-        color: '#fff',
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 1,
-      })
-        .bindTooltip(tooltip)
-        .addTo(layers);
-    }
-    instance.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
-    return () => {
-      layers.remove();
-    };
-  }, [markers]);
-  useEffect(() => {
-    const instance = map.current;
-    if (
-      !instance ||
-      lat === undefined ||
-      lng === undefined ||
-      !Number.isFinite(lat) ||
-      !Number.isFinite(lng) ||
-      Math.abs(lat) > 90 ||
-      Math.abs(lng) > 180
-    )
-      return;
-    const center: L.LatLngTuple = [lat, lng];
-    const layers = L.layerGroup().addTo(instance);
-    L.circleMarker(center, {
-      radius: 7,
-      color: '#fff',
-      weight: 2,
-      fillColor: '#047857',
-      fillOpacity: 1,
-    }).addTo(layers);
-    const searchRadius =
-      Number.isFinite(radius) && Number(radius) > 0 ? radius : undefined;
-    if (searchRadius)
-      L.circle(center, {
-        radius: searchRadius,
-        color: '#047857',
-        weight: 2,
-        fillOpacity: 0.05,
-      }).addTo(layers);
-    for (const distance of rings.split(',').map(Number).filter(Boolean)) {
-      L.circle(center, {
-        radius: distance,
-        color: '#2563a1',
-        weight: 1,
-        dashArray: '5 5',
-        fill: false,
-      }).addTo(layers);
-    }
-    const extent = Math.max(searchRadius ?? 0, ...rings.split(',').map(Number));
-    if (extent)
-      instance.fitBounds(L.latLng(center).toBounds(extent * 2), {
-        padding: [8, 8],
-        maxZoom: 15,
-      });
-    else instance.setView(center, 14);
-    return () => {
-      layers.remove();
-    };
-  }, [lat, lng, radius, rings]);
-  return (
-    <>
-      <div
-        className="food-map"
-        ref={host}
-        role="region"
-        aria-label={
-          markers
-            ? 'Delivery locations map'
-            : onPick
-              ? 'Pickup location map'
-              : 'Search area map'
+    if (!ready || !instance) return;
+    const used = new Set<string>();
+    (markers ?? []).forEach((item, index) => {
+      const key = item.kind ?? `marker:${index}`;
+      used.add(key);
+      const icon = item.kind ? deliveryMarkerIcon(item.kind, item.stale, item.heading) : { path: google.maps.SymbolPath.CIRCLE, fillColor: item.color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, scale: 8 };
+      const existing = deliveryMarkers.current.get(key);
+      if (existing) {
+        const target = targets.current.get(key);
+        const changed = !target || target.lat !== item.point.lat || target.lng !== item.point.lng;
+        const previous = displayedPositions.current.get(key);
+        const setPosition = (position: Point) => { displayedPositions.current.set(key, position); if ('setPosition' in existing) existing.setPosition(position); else existing.position = position; };
+        const frame = movement.current.get(key);
+        if ((changed || item.stale) && frame !== undefined) cancelAnimationFrame(frame);
+        if (changed || item.stale) movement.current.delete(key);
+        if (changed && item.kind === 'volunteer' && !item.stale && previous && (previous.lat !== item.point.lat || previous.lng !== item.point.lng)) {
+          const start = performance.now();
+          const from = previous;
+          const longitudeDelta = ((item.point.lng - from.lng + 540) % 360) - 180;
+          const animate = (time: number) => {
+            const progress = Math.min(1, (time - start) / 500);
+            const eased = progress * (2 - progress);
+            setPosition({ lat: from.lat + (item.point.lat - from.lat) * eased, lng: ((from.lng + longitudeDelta * eased + 540) % 360) - 180 });
+            if (progress < 1) movement.current.set(key, requestAnimationFrame(animate));
+            else movement.current.delete(key);
+          };
+          movement.current.set(key, requestAnimationFrame(animate));
+        } else if (changed || item.stale) setPosition(item.point);
+        if ('setTitle' in existing) { existing.setTitle(item.label); existing.setIcon(icon); }
+        else {
+          existing.title = item.label;
+          const image = existing.firstElementChild;
+          if (image instanceof HTMLImageElement && 'url' in icon && image.src !== icon.url) image.src = icon.url;
         }
-      />
-      {tileError && (
-        <p role="status">
-          Map tiles are unavailable. Coordinates and list results remain
-          available.
-        </p>
-      )}
-    </>
-  );
+      }
+      else if (markerLibrary.current && item.kind && 'url' in icon) {
+        const image = document.createElement('img');
+        image.src = icon.url; image.width = 48; image.height = 54; image.alt = '';
+        const marker = new markerLibrary.current.AdvancedMarkerElement({ map: instance, position: item.point, title: item.label, anchorLeft: '-50%', anchorTop: '-77.78%' });
+        marker.append(image);
+        deliveryMarkers.current.set(key, marker);
+        displayedPositions.current.set(key, item.point);
+      } else {
+        deliveryMarkers.current.set(key, new google.maps.Marker({ map: instance, position: item.point, title: item.label, icon }));
+        displayedPositions.current.set(key, item.point);
+      }
+      targets.current.set(key, item.point);
+    });
+    deliveryMarkers.current.forEach((marker, key) => { if (!used.has(key)) { const frame = movement.current.get(key); if (frame !== undefined) cancelAnimationFrame(frame); movement.current.delete(key); targets.current.delete(key); displayedPositions.current.delete(key); if ('setMap' in marker) marker.setMap(null); else marker.map = null; deliveryMarkers.current.delete(key); } });
+  }, [ready, markers]);
+  const rings = [...new Set(distances)].filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b).join(',');
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const overlays: (google.maps.Marker | google.maps.Circle | google.maps.Polyline)[] = [];
+    const bounds = new google.maps.LatLngBounds();
+    for (const line of routeLines ?? []) {
+      if (line.length) { overlays.push(new google.maps.Polyline({ map: instance, path: line, strokeColor: '#2563eb', strokeWeight: 4 })); line.forEach(p => bounds.extend(p)); }
+    }
+    for (const item of markers ?? []) {
+      bounds.extend(item.point);
+    }
+    if (point && Number.isFinite(point.lat) && Number.isFinite(point.lng) && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180) {
+      bounds.extend(point);
+      overlays.push(new google.maps.Marker({ map: instance, position: point, title: 'Search location' }));
+      for (const distance of [radius, ...rings.split(',').map(Number)]) {
+        if (!distance || !Number.isFinite(distance) || distance <= 0) continue;
+        const circle = new google.maps.Circle({ map: instance, center: point, radius: distance, strokeColor: '#047857', strokeWeight: 1, fillColor: '#047857', fillOpacity: 0.05 });
+        overlays.push(circle); const circleBounds = circle.getBounds(); if (circleBounds) bounds.union(circleBounds);
+      }
+    }
+    const state = viewport.current;
+    if (viewportKey !== undefined && (state.key !== viewportKey || state.request !== recenterRequest)) {
+      state.key = viewportKey; state.request = recenterRequest; state.fitted = false; state.hadRoute = false; state.interacted = false;
+    }
+    const hasRoute = !!routeLines?.some(line => line.length > 0);
+    const shouldFit = viewportKey === undefined || !state.fitted || (hasRoute && !state.hadRoute && !state.interacted);
+    let fitListener: google.maps.MapsEventListener | undefined;
+    if (!bounds.isEmpty() && shouldFit) {
+      state.fitted = true;
+      if ((markers?.length ?? 0) + (point ? 1 : 0) === 1 && !radius && !rings && !routeLines?.length) { instance.setCenter(bounds.getCenter()); instance.setZoom(14); }
+      else { instance.fitBounds(bounds, 24); fitListener = google.maps.event.addListenerOnce(instance, 'idle', () => { if ((viewportKey === undefined || !state.interacted) && (instance.getZoom() ?? 0) > 15) instance.setZoom(15); if (markers && !state.interacted && import.meta.env.VITE_GOOGLE_MAPS_MAP_ID && instance.getRenderingType() === 'VECTOR') instance.setTilt(45); }); }
+    }
+    if (hasRoute) state.hadRoute = true;
+    return () => { fitListener?.remove(); overlays.forEach(overlay => overlay.setMap(null)); };
+  }, [ready, point?.lat, point?.lng, radius, rings, markers, routeLines, viewportKey, recenterRequest]);
+  return <><div className="food-map" ref={host} role="region" aria-label={markers ? 'Delivery locations map' : onPick ? 'Pickup location map' : 'Search area map'} />{!ready && !error && <p role="status">Loading Google Maps…</p>}{error && <p role="status">{error}</p>}</>;
 }

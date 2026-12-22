@@ -58,7 +58,7 @@ beforeEach(() => {
           expect(options.button_auto_select).toBe(false);
           credential = options.callback;
         }),
-        renderButton: (element, options) => {
+        renderButton: (element: HTMLElement, options: unknown) => {
           const button = document.createElement('button');
           expect(options).toMatchObject({ shape: 'pill', theme: 'outline', size: 'large', text: 'continue_with', width: 360 });
           button.textContent = 'Continue with Google';
@@ -70,7 +70,7 @@ beforeEach(() => {
         },
       },
     },
-  };
+  } as unknown as typeof window.google;
   vi.spyOn(googleApi, 'start').mockResolvedValue({
     flowId,
     nonce: 'test-nonce',
@@ -82,7 +82,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
-  delete window.google;
+  Reflect.deleteProperty(window, 'google');
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });

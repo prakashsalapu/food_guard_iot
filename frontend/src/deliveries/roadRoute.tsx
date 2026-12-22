@@ -65,11 +65,15 @@ export function useTrackingClock() {
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   return now;
 }
+export function GoogleMapsAttribution() {
+  return <span translate="no" style={{ fontFamily: 'Roboto, sans-serif', fontStyle: 'normal', fontWeight: 400, fontSize: '12px', color: '#1f1f1f', whiteSpace: 'nowrap', letterSpacing: 'normal' }}>Google Maps</span>;
+}
+
 export function RouteEstimate({ route }: { route: NonNullable<ReturnType<typeof useRoadRoute>['data']> }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const arrival = arrivalEstimate(route, now);
   return <p>{route.source === 'pickup' ? 'Static pickup-to-destination route · ' : arrival ? 'Live GPS route · ' : 'Last calculated GPS route · '}{(route.distanceM / 1000).toFixed(1)} km to {route.destination === 'pickup' ? 'pickup' : 'recipient'} · Estimated driving time {Math.ceil(route.durationSeconds / 60)} min.
     {arrival && <> Estimated arrival <time dateTime={arrival.toISOString()}>{arrival.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>.</>}
-    {' '}<a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Routing by Geoapify</a>. Traffic and stops may change arrival time.</p>;
+    {' '}<GoogleMapsAttribution />. Traffic and stops may change arrival time.</p>;
 }

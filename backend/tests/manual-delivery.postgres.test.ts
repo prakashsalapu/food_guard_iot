@@ -9,7 +9,6 @@ import { getPrisma, disconnectDatabase } from '../src/database/client.js';
 import { deliveryRouter } from '../src/deliveries/routes.js';
 import { authError } from '../src/auth/routes.js';
 import { signAccess } from '../src/auth/security.js';
-import { receiptMail } from '../src/deliveries/receipts.js';
 import { monitoring } from '../src/deliveries/monitoring.js';
 import { startRealtime } from '../src/notifications/socket.js';
 import { notificationRouter } from '../src/notifications/routes.js';
@@ -33,7 +32,6 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
   const db = getPrisma();
   const original = db.$transaction;
   const rollback = new Error('ROLLBACK_DELIVERY_TEST');
-  const previousMail = receiptMail.send;
   let fixtureId = '';
   let verified = false;
   try {
@@ -85,7 +83,6 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
       bind(db.outbox, 'findMany', (args: Prisma.OutboxFindManyArgs) => tx.outbox.findMany({ ...args, where: { AND: [args.where ?? {}, { destination: `delivery:${job.id}`, sent_at: null }] } }));
       bind(db.outbox, 'updateMany', tx.outbox.updateMany.bind(tx.outbox));
       let otp = '';
-      receiptMail.send = async (_email, code) => { otp = code; };
       const app = express().use(cors({ origin: env.FRONTEND_ORIGIN, credentials: true })).use(express.json());
       app.use((_req, res, next) => { res.locals.requestId = randomUUID(); next(); });
       app.use('/api/v1', deliveryRouter);
@@ -244,19 +241,16 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
           await page.getByLabel('Recipient delivery OTP', { exact: true }).waitFor();
           otp = (await page.getByLabel('Recipient delivery OTP', { exact: true }).innerText()).trim();
           for (const index of [0, 2, 3]) assert.equal(await pages[index]!.getByLabel('Recipient delivery OTP', { exact: true }).count(), 0);
-        } else otp = (await api(1, path + '/receipt-code', 'POST', confirmation, 202)).demoCode;
-        assert.match(otp, /^\d{4}$/);
+        } else otp = (await api(1, path + '/receipt-code', 'POST', confirmation, 202)).deliveryCode;
+        assert.match(otp, /^\d{6}$/);
         const handover = { quantity: '1', unit: 'KG', inspection: 'Supervised manual food and packaging inspection', otp, manualSafetyConfirmed: true };
-        await api(1, path + '/demo-receipt', 'POST', handover, 403);
-        await api(2, path + '/demo-receipt', 'POST', { ...handover, otp: otp === '0000' ? '1111' : '0000' }, 400);
+        await api(1, path + '/volunteer-receipt', 'POST', handover, 403);
+        await api(2, path + '/volunteer-receipt', 'POST', { ...handover, otp: otp === '000000' ? '111111' : '000000' }, 400);
         if (pages.length) {
           const page = pages[2]!;
-          await page.getByLabel('Delivery OTP', { exact: true }).fill(otp);
-          await page.getByLabel('Handover inspection', { exact: true }).fill(handover.inspection);
-          assert.equal(await page.getByRole('button', { name: 'Verify OTP and mark delivered', exact: true }).isDisabled(), true);
-          await page.getByLabel('I handed over the food and completed manual food safety checks', { exact: true }).check();
-          await page.getByRole('button', { name: 'Verify OTP and mark delivered', exact: true }).click();
-        } else await api(2, path + '/demo-receipt', 'POST', handover);
+          await page.getByLabel('Verification code digit 1 of 6', { exact: true }).fill(otp);
+          await page.getByRole('button', { name: 'Verify & Complete Delivery', exact: true }).click();
+        } else await api(2, path + '/volunteer-receipt', 'POST', handover);
         await assertProgress('Delivered');
         // A GPS read queued before completion can finish after handover. The
         // backend must revoke terminal GPS access rather than disclose a point.
@@ -293,7 +287,7 @@ test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verif
       throw rollback;
     }, { timeout: 850000, maxWait: 30000 });
   } catch (error) { if (error !== rollback) { await disconnectDatabase(); throw error; } }
-  finally { receiptMail.send = previousMail; db.$transaction = original; }
+  finally { db.$transaction = original; }
   try {
     assert.equal(verified, true);
     assert.equal(await db.delivery.count({ where: { id: fixtureId } }), 0, 'Fixture must roll back');

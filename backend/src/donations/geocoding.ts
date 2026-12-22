@@ -1,67 +1,75 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import { env } from '../config/env.js';
 import { AuthError } from '../auth/service.js';
 import { pointSchema } from '../database/geography.js';
 
-let windowStart = Date.now();
-let requests = 0;
-let dayStart = Date.now();
-let dailyRequests = 0;
-function providerUrl(path: string) {
-  if (!env.GEOCODING_BASE_URL || !env.GEOCODING_API_KEY) throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Location service is not configured.');
-  const base = new URL(env.GEOCODING_BASE_URL);
-  if (base.origin !== 'https://api.geoapify.com') throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Expected a Geoapify service endpoint.');
-  // Accept both the API root and the previously configured geocoding root.
-  return new URL('/v1/' + path, base.origin);
-}
+type Point = z.infer<typeof pointSchema>;
+let windowStart = Date.now(), requests = 0, dayStart = Date.now(), dailyRequests = 0;
 function consumeBudget() {
-  if (Date.now() - dayStart >= 86_400_000) { dayStart = Date.now(); dailyRequests = 0; }
+  if (Date.now() - dayStart >= 86400000) { dayStart = Date.now(); dailyRequests = 0; }
   if (dailyRequests >= 1000) throw new AuthError(429, 'RATE_LIMITED', 'Daily location-service budget reached.');
-  if (Date.now() - windowStart >= 60_000) { windowStart = Date.now(); requests = 0; }
+  if (Date.now() - windowStart >= 60000) { windowStart = Date.now(); requests = 0; }
   if (requests >= 30) throw new AuthError(429, 'RATE_LIMITED', 'Location service is busy. Please retry shortly.');
-  requests++;
-  dailyRequests++;
+  requests++; dailyRequests++;
 }
-
-export async function autocompleteAddress(text: string) {
-  if (!env.GEOCODING_BASE_URL || !env.GEOCODING_API_KEY) throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Address search is not configured.');
+async function google(url: string, mask: string, body?: object): Promise<unknown> {
+  const key = env.GOOGLE_MAPS_SERVER_API_KEY;
+  if (!key) throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Google location service is not configured.');
   consumeBudget();
-  const url = providerUrl('geocode/autocomplete');
-  url.search = new URLSearchParams({ text, format: 'json', lang: 'en', limit: '5', apiKey: env.GEOCODING_API_KEY }).toString();
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: 'error' });
+    const response = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': mask, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(8000), redirect: 'error' });
+    if (response.status === 429) throw new AuthError(429, 'RATE_LIMITED', 'Google location service quota reached. Please try again later.');
     if (!response.ok) throw new Error('Provider unavailable');
-    return z.object({ results: z.array(z.object({ formatted: z.string().min(1).max(1000), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), result_type: z.string().optional(), rank: z.object({ confidence: z.number().optional(), match_type: z.string().optional() }).optional() })).max(5) }).parse(await response.json()).results.map(result => ({ address: result.formatted, point: { lat: result.lat, lng: result.lon }, reliable: (result.rank?.confidence ?? 0) >= 0.9 && result.rank?.match_type === 'full_match' && ['building', 'amenity'].includes(result.result_type ?? '') }));
-  } catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Address search is unavailable.'); }
-}
-
-export async function roadRoute(from: z.infer<typeof pointSchema>, to: z.infer<typeof pointSchema>) {
-  const url = providerUrl('routing');
-  consumeBudget();
-  url.search = new URLSearchParams({ waypoints: `${from.lat},${from.lng}|${to.lat},${to.lng}`, mode: 'drive', apiKey: env.GEOCODING_API_KEY! }).toString();
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: 'error' });
-    if (!response.ok) throw new Error('Provider unavailable');
-    const coordinate = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
-    const data = z.object({ features: z.array(z.object({ properties: z.object({ distance: z.number().nonnegative(), time: z.number().nonnegative() }), geometry: z.object({ type: z.literal('MultiLineString'), coordinates: z.array(z.array(coordinate)) }) })).min(1) }).parse(await response.json());
-    const feature = data.features[0]!;
-    return { distanceM: feature.properties.distance, durationSeconds: feature.properties.time, lines: feature.geometry.coordinates.map(line => line.map(([lng, lat]) => ({ lat, lng }))) };
-  } catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Road route is unavailable.'); }
-}
-
-export async function reverseGeocode(point: z.infer<typeof pointSchema>) {
-  if (!env.GEOCODING_BASE_URL || !env.GEOCODING_API_KEY) throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Automatic address lookup is not configured.');
-  consumeBudget();
-  const url = providerUrl('geocode/reverse');
-  url.search = new URLSearchParams({ format: 'json', lat: String(point.lat), lon: String(point.lng), lang: 'en', apiKey: env.GEOCODING_API_KEY }).toString();
-  try {
-    const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000), redirect: 'error' });
-    if (!response.ok) throw new Error('Provider unavailable');
-    const data: unknown = await response.json();
-    const result = z.object({ results: z.array(z.object({ formatted: z.string().trim().min(1).max(1000) })).min(1) }).safeParse(data);
-    if (!result.success) throw new Error('Invalid provider response');
-    return result.data.results[0]!.formatted;
-  } catch {
-    throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Automatic address lookup is unavailable. Enter the address manually.');
+    return await response.json();
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Google location service is unavailable. Please try again.');
   }
+}
+const result = z.object({ formattedAddress: z.string().trim().min(1).max(500), location: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }), granularity: z.string().optional() });
+// Retain the existing search response for older clients; the current picker uses Places directly.
+export async function autocompleteAddress(text: string) {
+  const data = await google(`https://geocode.googleapis.com/v4/geocode/address/${encodeURIComponent(text)}`, 'results.formattedAddress,results.location,results.granularity');
+  const parsed = z.object({ results: z.array(result).optional() }).safeParse(data);
+  if (!parsed.success) throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Address search is unavailable.');
+  return (parsed.data.results ?? []).slice(0, 5).map(item => ({ address: item.formattedAddress, point: { lat: item.location.latitude, lng: item.location.longitude }, reliable: item.granularity === 'ROOFTOP' }));
+}
+export async function reverseGeocode(point: Point) {
+  const data = await google(`https://geocode.googleapis.com/v4/geocode/location/${point.lat},${point.lng}`, 'results.formattedAddress');
+  const parsed = z.object({ results: z.array(z.object({ formattedAddress: z.string().trim().min(1).max(500) })).optional() }).safeParse(data);
+  if (!parsed.success) throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Automatic address lookup is unavailable.');
+  const address = parsed.data.results?.[0]?.formattedAddress;
+  if (!address) throw new AuthError(422, 'VALIDATION_ERROR', 'No address was found for this point. Try a nearby point or search for a village or landmark.');
+  return address;
+}
+function decodePolyline(encoded: string): Point[] {
+  let index = 0, lat = 0, lng = 0;
+  const points: Point[] = [];
+  function read() {
+    let value = 0, shift = 0, byte: number;
+    do {
+      if (index >= encoded.length || shift > 30) throw new Error('Invalid route');
+      byte = encoded.charCodeAt(index++) - 63;
+      if (byte < 0 || byte > 63) throw new Error('Invalid route');
+      value |= (byte & 31) << shift; shift += 5;
+    } while (byte >= 32);
+    return value & 1 ? ~(value >> 1) : value >> 1;
+  }
+  while (index < encoded.length) {
+    lat += read(); lng += read();
+    points.push(pointSchema.parse({ lat: lat / 1e5, lng: lng / 1e5 }));
+  }
+  if (points.length < 2) throw new Error('Empty route');
+  return points;
+}
+export async function roadRoute(from: Point, to: Point) {
+  const data = await google('https://routes.googleapis.com/directions/v2:computeRoutes', 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline', {
+    origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } }, destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } }, travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE',
+  });
+  try {
+    const parsed = z.object({ routes: z.array(z.object({ distanceMeters: z.number().nonnegative(), duration: z.string().regex(/^\d+(?:\.\d+)?s$/), polyline: z.object({ encodedPolyline: z.string().min(1) }) })).optional() }).parse(data);
+    const route = parsed.routes?.[0];
+    if (!route) throw new Error('No route');
+    return { distanceM: route.distanceMeters, durationSeconds: Number(route.duration.slice(0, -1)), lines: [decodePolyline(route.polyline.encodedPolyline)] };
+  } catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'No road route is available for these locations.'); }
 }

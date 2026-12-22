@@ -7,7 +7,7 @@ import { Skeleton } from '../components/ui/foundation';
 import { amount } from '../food/api';
 import { Failure } from '../food/shared';
 import { deliveryApi, keys, type Job } from '../volunteer/api';
-import { arrivalEstimate, useRoadRoute } from './roadRoute';
+import { arrivalEstimate, GoogleMapsAttribution, useRoadRoute } from './roadRoute';
 import './delivery-summary.css';
 import { usableData } from '../lib/query-client';
 
@@ -27,7 +27,7 @@ export function DeliverySummary({ delivery, role, now = Date.now() }: { delivery
   const href = role === 'volunteer' ? '/volunteer/delivery?id=' + encodeURIComponent(delivery.id) : `/${role}/deliveries/${encodeURIComponent(delivery.id)}`;
   return <article className="fg-delivery-summary" aria-label={`Delivery: ${delivery.description || 'Food donation'}`}>
     <div className="fg-delivery-summary-heading"><div><h3>{delivery.description || 'Food donation'}</h3><span>{amount(delivery.quantity, delivery.unit)}</span></div><StatusBadge status={delivery.status} /></div>
-    <p className="fg-delivery-summary-eta">ETA: {eta}</p>
+    <p className="fg-delivery-summary-eta">ETA: {eta} {arrival && <GoogleMapsAttribution />}</p>
     <ol className="fg-delivery-summary-progress" aria-label="Delivery progress">{stages.map(([id, title], index) => {
       const recorded = delivery.progress?.steps.find(step => step.id === id);
       const state = recorded ? recorded.state === 'active' ? held ? 'blocked' : 'current' : recorded.state : index < current ? 'completed' : index === current ? held ? 'blocked' : 'current' : 'pending';

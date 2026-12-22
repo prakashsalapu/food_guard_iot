@@ -37,17 +37,17 @@ for (const [action, delivery] of [['claim', 'ASSIGNED'], ['pickup', 'PICKED_UP']
 }
 test('confirmed delivery completes only an in-progress requirement and is idempotent', async () => {
   const f = fixture('IN_PROGRESS', 'DELIVERED', true);
-  await syncRequirementFromDelivery(f.tx, 'delivery', 'receipt', 'actor', 'trace');
-  await syncRequirementFromDelivery(f.tx, 'delivery', 'receipt', 'actor', 'trace');
+  await syncRequirementFromDelivery(f.tx, 'delivery', 'volunteer-receipt', 'actor', 'trace');
+  await syncRequirementFromDelivery(f.tx, 'delivery', 'volunteer-receipt', 'actor', 'trace');
   assert.equal(f.status, 'FULFILLED');
   assert.equal(f.events.length, 1);
   assert.match(f.statement, /d\.completed_at IS NOT NULL/);
 });
 test('unconfirmed, invalid and outdated events cannot advance or roll back status', async () => {
   for (const [status, delivery, action, completed] of [
-    ['IN_PROGRESS', 'IN_TRANSIT', 'receipt', false],
-    ['IN_PROGRESS', 'DELIVERED', 'receipt', false],
-    ['ACCEPTED', 'DELIVERED', 'receipt', true],
+    ['IN_PROGRESS', 'IN_TRANSIT', 'volunteer-receipt', false],
+    ['IN_PROGRESS', 'DELIVERED', 'volunteer-receipt', false],
+    ['ACCEPTED', 'DELIVERED', 'volunteer-receipt', true],
     ['FULFILLED', 'ASSIGNED', 'claim', true],
     ['CANCELLED', 'PICKED_UP', 'pickup', false],
   ] as const) {
