@@ -42,10 +42,12 @@ export async function issueSession(user: { id: string; role: string; approval: s
   if (!current || current.approval === 'SUSPENDED') throw invalid();
   if (isDisposableEmail(current.email)) throw new AuthError(403, 'EMAIL_DISPOSABLE', 'This email address cannot be used to access FoodGuard.');
   if (current.password_hash && current.password_policy_version < 1) throw new AuthError(403, 'PASSWORD_RESET_REQUIRED', 'Please reset your password before signing in.');
-  const session = await tx.session.create({ data: { user_id: user.id, family_id: randomUUID(), refresh_digest: refreshDigest,
+  const familyId = randomUUID();
+  const issuedAt = new Date();
+  const session = await tx.session.create({ data: { user_id: user.id, family_id: familyId, refresh_digest: refreshDigest,
     user_agent: context.userAgent?.slice(0, 512) ?? null, last_seen_at: new Date(),
     expires_at: new Date(Date.now() + refreshLifetimeMs) } });
-  return { token, data: { accessToken: signAccess(user.id, session.id), csrfToken: csrfFor(session.id, refreshDigest), user: publicUser(current) } };
+  return { token, audit: { userId: user.id, familyId, issuedAt }, data: { accessToken: signAccess(user.id, session.id), csrfToken: csrfFor(session.id, refreshDigest), user: publicUser(current) } };
 }
 export async function login(email: string, password: string, context: SessionContext = {}) {
   const user = await db().user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
@@ -66,7 +68,7 @@ export async function refresh(token: string) {
   if (isDisposableEmail(old.user.email)) throw invalid();
   if (old.revoked_reason === 'REPLACED') throw replaced();
   if (old.consumed_at || old.revoked_at) {
-    await db().session.updateMany({ where: { family_id: old.family_id }, data: { revoked_at: new Date() } });
+    await db().session.updateMany({ where: { family_id: old.family_id, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'SECURITY_REVOCATION' } });
     throw invalid();
   }
   if (old.expires_at <= new Date() || old.user.approval === 'SUSPENDED') throw invalid();
@@ -87,7 +89,7 @@ export async function refresh(token: string) {
     return true;
   });
   if (!rotated) {
-    await db().session.updateMany({ where: { family_id: old.family_id }, data: { revoked_at: new Date() } });
+    await db().session.updateMany({ where: { family_id: old.family_id, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'SECURITY_REVOCATION' } });
     throw invalid();
   }
   return { token: nextToken, data: { accessToken: signAccess(old.user_id, newId), csrfToken: csrfFor(newId, nextDigest), user: publicUser(old.user) } };
@@ -97,7 +99,7 @@ export async function logout(token: string) {
     const session = await tx.session.findUnique({ where: { refresh_digest: digest(token) } });
     if (!session) return;
     await lockSessionFamily(tx, session.family_id);
-    await tx.session.updateMany({ where: { family_id: session.family_id, revoked_at: null }, data: { revoked_at: new Date() } });
+    await tx.session.updateMany({ where: { family_id: session.family_id, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'MANUAL_LOGOUT' } });
   });
 }
 export async function changePassword(userId: string, current: string, next: string) {
@@ -110,7 +112,7 @@ export async function changePassword(userId: string, current: string, next: stri
   await db().$transaction(async (tx) => {
     const result = await tx.user.updateMany({ where: { id: userId, password_hash: user.password_hash }, data: { password_hash: nextHash, password_policy_version: 1 } });
     if (result.count !== 1) throw new AuthError(409, 'STATE_CONFLICT', 'Password changed concurrently.');
-    await tx.session.updateMany({ where: { user_id: userId, revoked_at: null }, data: { revoked_at: new Date() } });
+    await tx.session.updateMany({ where: { user_id: userId, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'PASSWORD_CHANGE' } });
   });
 }
 export async function getProfile(userId: string) {

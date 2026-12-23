@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { env } from '../config/env.js';
 import { digest, setRefreshCookie, REFRESH_COOKIE } from './security.js';
 import { AuthError, type issueSession } from './service.js';
+import { recordLogin } from './account-activity.js';
 import {
   completeGoogle,
   exchangeGoogle,
@@ -41,6 +42,7 @@ function signedIn(
   res: Response,
   session: Awaited<ReturnType<typeof issueSession>>,
 ) {
+  recordLogin(session.audit, 'GOOGLE');
   res.clearCookie(cookieName, options());
   setRefreshCookie(res, session.token);
   res.json({ data: { step: 'authenticated', ...session.data } });

@@ -1103,3 +1103,9 @@ Replaced user-facing lot terminology with food/donation wording across role dash
 Production Google Maps authentication is resolved: the user updated the Vercel Production API key, redeployed, and confirmed Maps loads on their actual mobile device. This confirmation does not independently verify every role, address search, GPS or delivery tracking workflow.
 
 Unexpected mobile logouts remain open and have not been reproduced or attributed to a confirmed root cause. Continue investigating session refresh, cookie expiry, concurrency, background/resume and reconnection when a reproducible case is available; do not make speculative authentication changes.
+
+### Account Activity — implemented and locally verified, 23 December 2026
+
+Admin → User Management → Account details displays recorded sign-ins, manual logouts, session expiry and revocation in IST, with summary cards and a paginated responsive timeline. It reuses audit and session records, restricts access to administrators and does not backfill unrecorded login history. Audit writes do not block authentication.
+
+Local verification used separate real admin sessions: password login, persisted login and logout activity, authenticated history retrieval, refresh without a duplicate login and independent access from another session passed. The desktop and 390px mobile layouts were inspected in the running browser. Relevant regression tests, frontend and backend lint, typechecks and builds passed. Google sign-in was covered by isolated tests; a live Google sign-in was not verified. An earlier browser login 401 remains unattributed. The backend was switched from watch mode to the paired `npm run dev:local` mode after watch-triggered restarts interrupted port 5001; both services were healthy afterward. No migration or deployment was performed.

@@ -19,6 +19,7 @@ import { env } from '../config/env.js';
 import { adminReadRouter } from '../admin/routes.js';
 import { notifyAvailableFood, notifyAvailableTasks } from '../notifications/matching.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { accountActivity, recordLogin } from './account-activity.js';
 
 export const authRouter = Router();
 export const meRouter = Router();
@@ -135,6 +136,7 @@ authRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
   const input = signupCompletionSchema.parse(req.body);
   await validateEmailDomain(input.email);
   const result = await register(input, signupProof(req), { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
+  recordLogin(result.audit, 'PASSWORD');
   res.clearCookie(signupCookie, signupCookieOptions);
   setRefreshCookie(res, result.token);
   res.status(201).json({ data: result.data });
@@ -145,6 +147,7 @@ authRouter.post('/login', limiter, accountLimiter, wrap(async (req, res) => {
   await validateEmailDomain(input.email);
   await consumeLoginBudget(input.email);
   const result = await login(input.email, input.password, { userAgent: req.get('User-Agent'), previousToken: req.cookies?.[REFRESH_COOKIE] });
+  recordLogin(result.audit, 'PASSWORD');
   setRefreshCookie(res, result.token);
   res.json({ data: result.data });
 }));
@@ -251,7 +254,7 @@ meRouter.delete('/sessions/others', wrap(async (_req, res) => {
     if (!current || current.user_id !== principal.id) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
     const others = await tx.session.findMany({ where: { user_id: principal.id, family_id: { not: current.family_id }, consumed_at: null, revoked_at: null, expires_at: { gt: new Date() } }, select: { family_id: true }, orderBy: { family_id: 'asc' } });
     for (const family of new Set(others.map(session => session.family_id))) await lockSessionFamily(tx, family);
-    await tx.session.updateMany({ where: { user_id: principal.id, family_id: { not: current.family_id }, revoked_at: null }, data: { revoked_at: new Date() } });
+    await tx.session.updateMany({ where: { user_id: principal.id, family_id: { not: current.family_id }, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'USER_REVOCATION' } });
   });
   res.status(204).end();
 }));
@@ -261,15 +264,35 @@ meRouter.delete('/sessions/:id', wrap(async (req, res) => {
     const target = await tx.session.findFirst({ where: { id, user_id: res.locals.principal!.id, revoked_at: null } });
     if (!target) throw new AuthError(404, 'NOT_FOUND', 'Session not found.');
     await lockSessionFamily(tx, target.family_id);
-    await tx.session.updateMany({ where: { user_id: target.user_id, family_id: target.family_id, revoked_at: null }, data: { revoked_at: new Date() } });
+    await tx.session.updateMany({ where: { user_id: target.user_id, family_id: target.family_id, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'USER_REVOCATION' } });
   });
   res.status(204).end();
 }));
 adminRouter.use(authenticate, requireOperational, requireRole('ADMIN'));
 adminRouter.use(adminReadRouter);
+adminRouter.get('/users/summary', wrap(async (_req, res) => {
+  const rows = await db().$queryRaw<Array<{ total: number; active: number; suspended: number; newThisWeek: number }>>`
+    SELECT count(*)::int AS total, count(*) FILTER (WHERE approval = 'APPROVED')::int AS active,
+      count(*) FILTER (WHERE approval = 'SUSPENDED')::int AS suspended,
+      count(*) FILTER (WHERE created_at >= (date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'))::int AS "newThisWeek" FROM users`;
+  res.json({ data: rows[0] });
+}));
+adminRouter.get('/users/last-logins', wrap(async (req, res) => {
+  const { ids } = z.object({ ids: z.string().max(3699) }).parse(req.query);
+  const requested = z.array(z.uuid()).min(1).max(100).parse(ids.split(','));
+  const logins = await db().auditLog.groupBy({ by: ['entity_id'], where: { entity_type: 'AUTH_LOGIN', entity_id: { in: [...new Set(requested)] }, to_state: 'LOGIN', reason: { in: ['PASSWORD', 'GOOGLE'] } }, _max: { timestamp: true } });
+  res.json({ data: logins.map(item => ({ userId: item.entity_id, lastLogin: item._max.timestamp })) });
+}));
+adminRouter.get('/users/:id/account-activity', wrap(async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  const { page } = z.object({ page: z.coerce.number().int().min(1).max(100000).default(1) }).parse(req.query);
+  if (!await db().user.findUnique({ where: { id }, select: { id: true } })) throw new AuthError(404, 'NOT_FOUND', 'User not found.');
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ data: await accountActivity(id, page, 20) });
+}));
 adminRouter.get('/users/:id/profile-image', wrap(async (req, res) => { const image = await readProfileImageConditional(z.uuid().parse(req.params.id), imageWidth(req.query.width), req.get('If-None-Match')); res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'ETag': image.version, 'Access-Control-Expose-Headers': 'Retry-After, X-Request-Id, ETag' }); if (image.notModified) { res.status(304).end(); return; } res.send(image.buffer); }));
 adminRouter.get('/users', wrap(async (req, res) => {
-  const query = z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: z.string().optional(), search: z.string().trim().max(160).optional(), role: z.enum(['ADMIN','DONOR','ORPHANAGE','VOLUNTEER']).optional(), approval: z.enum(['PENDING','APPROVED','SUSPENDED']).optional() }).parse(req.query);
+  const query = z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: z.string().optional(), search: z.string().trim().max(160).optional(), role: z.enum(['ADMIN','DONOR','ORPHANAGE','VOLUNTEER']).optional(), approval: z.enum(['PENDING','APPROVED','SUSPENDED']).optional(), sort: z.enum(['newest','oldest']).default('newest'), includeStats: z.enum(['true','false']).default('true') }).parse(req.query);
   let cursor: { createdAt: Date; id: string } | undefined;
   if (query.cursor) {
     try {
@@ -277,17 +300,36 @@ adminRouter.get('/users', wrap(async (req, res) => {
       cursor = { createdAt: new Date(parsed.createdAt), id: parsed.id };
     } catch { throw new AuthError(400, 'VALIDATION_ERROR', 'Invalid cursor.'); }
   }
-  const users = await db().user.findMany({ orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: query.limit + 1,
-    where: { ...(query.search ? { OR: [{ email: { contains: query.search, mode: 'insensitive' } }, { profile: { is: { display_name: { contains: query.search, mode: 'insensitive' } } } }] } : {}), ...(query.role ? { role: query.role } : {}), ...(query.approval ? { approval: query.approval } : {}), ...(cursor ? { AND: [{ OR: [{ created_at: { lt: cursor.createdAt } }, { created_at: cursor.createdAt, id: { lt: cursor.id } }] }] } : {}) },
+  const direction = query.sort === 'oldest' ? 'asc' : 'desc';
+  const users = await db().user.findMany({ orderBy: [{ created_at: direction }, { id: direction }], take: query.limit + 1,
+    where: { ...(query.search ? { OR: [{ email: { contains: query.search, mode: 'insensitive' } }, { profile: { is: { display_name: { contains: query.search, mode: 'insensitive' } } } }] } : {}), ...(query.role ? { role: query.role } : {}), ...(query.approval ? { approval: query.approval } : {}), ...(cursor ? { AND: [{ OR: [{ created_at: direction === 'asc' ? { gt: cursor.createdAt } : { lt: cursor.createdAt } }, { created_at: cursor.createdAt, id: direction === 'asc' ? { gt: cursor.id } : { lt: cursor.id } }] }] } : {}) },
     select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true, profile: { select: { display_name: true, available: true, image_url: true } } } });
   const page = users.slice(0, query.limit);
   const last = page.at(-1);
   const nextCursor = users.length > query.limit && last ? Buffer.from(JSON.stringify({ createdAt: last.created_at.toISOString(), id: last.id })).toString('base64url') : null;
-  res.json({ data: page.map((u) => ({ id: u.id, email: u.email, role: u.role, approval: u.approval, verified: !!u.verified_at, createdAt: u.created_at.toISOString(), displayName: u.profile?.display_name ?? null, hasImage: !!u.profile?.image_url, available: u.profile?.available ?? false })), nextCursor });
+  if (query.includeStats === 'false') {
+    res.json({ data: page.map(u => ({ id: u.id, email: u.email, role: u.role, approval: u.approval, verified: !!u.verified_at, createdAt: u.created_at.toISOString(), displayName: u.profile?.display_name ?? null, hasImage: !!u.profile?.image_url, available: u.profile?.available ?? false })), nextCursor });
+    return;
+  }
+  // Counts cover all accounts, independent of the current list filters. The
+  // calendar week starts on Monday in India, matching the admin display zone.
+  const [summaryResult, loginResult] = await Promise.allSettled([
+    db().$queryRaw<Array<{ total: number; active: number; suspended: number; newThisWeek: number }>>`
+      SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE approval = 'APPROVED')::int AS active,
+        count(*) FILTER (WHERE approval = 'SUSPENDED')::int AS suspended,
+        count(*) FILTER (WHERE created_at >= (date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'))::int AS "newThisWeek"
+      FROM users`,
+    page.length ? db().auditLog.groupBy({ by: ['entity_id'], where: { entity_type: 'AUTH_LOGIN', entity_id: { in: page.map(user => user.id) }, to_state: 'LOGIN', reason: { in: ['PASSWORD', 'GOOGLE'] } }, _max: { timestamp: true } }) : Promise.resolve([]),
+  ]);
+  if (summaryResult.status === 'rejected') console.error('Administrator user summary unavailable.');
+  if (loginResult.status === 'rejected') console.error('Administrator last-login lookup unavailable.');
+  const lastLogins = new Map((loginResult.status === 'fulfilled' ? loginResult.value : []).map(entry => [entry.entity_id, entry._max.timestamp]));
+  res.json({ data: page.map((u) => ({ id: u.id, email: u.email, role: u.role, approval: u.approval, verified: !!u.verified_at, createdAt: u.created_at.toISOString(), displayName: u.profile?.display_name ?? null, hasImage: !!u.profile?.image_url, available: u.profile?.available ?? false, lastLogin: lastLogins.get(u.id)?.toISOString() ?? null })), nextCursor, summary: summaryResult.status === 'fulfilled' ? summaryResult.value[0] ?? null : null, lastLoginAvailable: loginResult.status === 'fulfilled' });
 }));
 adminRouter.get('/users/:id', wrap(async (req, res) => {
   const id = z.uuid().parse(req.params.id);
-  const user = await db().user.findUnique({ where: { id }, select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true, profile: { select: { display_name: true, adult_contact: true, address: true, available: true } }, audit_logs: { orderBy: { timestamp: 'desc' }, take: 15, select: { id: true, entity_type: true, from_state: true, to_state: true, reason: true, timestamp: true } }, _count: { select: { donations: true, requests: true, received: true, volunteered: true } } } });
+  const user = await db().user.findUnique({ where: { id }, select: { id: true, email: true, role: true, approval: true, verified_at: true, created_at: true, profile: { select: { display_name: true, adult_contact: true, address: true, available: true } }, audit_logs: { where: { entity_type: { not: 'AUTH_LOGIN' } }, orderBy: { timestamp: 'desc' }, take: 15, select: { id: true, entity_type: true, from_state: true, to_state: true, reason: true, timestamp: true } }, _count: { select: { donations: true, requests: true, received: true, volunteered: true } } } });
   if (!user) throw new AuthError(404, 'NOT_FOUND', 'User not found.');
   res.json({ data: { id: user.id, email: user.email, role: user.role, approval: user.approval, verified: !!user.verified_at, createdAt: user.created_at, profile: user.profile ? { displayName: user.profile.display_name, adultContact: user.profile.adult_contact, address: user.profile.address, available: user.profile.available } : null, activity: user.audit_logs, counts: user._count } });
 }));
@@ -302,7 +344,7 @@ adminRouter.patch('/users/:id', wrap(async (req, res) => {
     if (before.role === 'ADMIN' && input.approval === 'SUSPENDED' && before.approval !== 'SUSPENDED' && await tx.user.count({ where: { role: 'ADMIN', approval: 'APPROVED', verified_at: { not: null } } }) <= 1) throw new AuthError(409, 'STATE_CONFLICT', 'Cannot suspend the last active administrator.');
     const updated = await tx.user.update({ where: { id }, data: { approval: input.approval } });
     if (before.approval !== input.approval) {
-      await tx.session.updateMany({ where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date() } });
+      await tx.session.updateMany({ where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date(), revoked_reason: 'APPROVAL_CHANGE' } });
       await tx.auditLog.create({ data: { actor_id: res.locals.principal!.id, entity_type: 'USER_APPROVAL', entity_id: id,
         from_state: before.approval, to_state: input.approval, reason: input.reason, request_id: res.locals.requestId! } });
       if (input.approval === 'APPROVED') {

@@ -1,3 +1,5 @@
+import { URL } from 'node:url';
+
 // Leave room in a shared Supabase session pool for the realtime listener and
 // other clients. Explicit configuration always takes precedence.
 export function localPoolLimit(environment, withFrontend) {

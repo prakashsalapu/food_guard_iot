@@ -38,12 +38,12 @@ it('displays persisted availability and allows the volunteer to switch it in eit
   expect(deliveryApi.availability).toHaveBeenNthCalledWith(2, true, expect.anything());
 });
 
-it('shows the persisted availability in administrator user management', async () => {
+it('shows the persisted availability on the administrator volunteers page', async () => {
   vi.spyOn(accountClient, 'get').mockResolvedValue({ data: { data: [
     { id: '11111111-1111-4111-8111-111111111111', email: 'new@example.org', role: 'VOLUNTEER', approval: 'APPROVED', verified: true, createdAt: new Date().toISOString(), displayName: 'New Volunteer', available: true },
     { id: '22222222-2222-4222-8222-222222222222', email: 'existing@example.org', role: 'VOLUNTEER', approval: 'APPROVED', verified: true, createdAt: new Date().toISOString(), displayName: 'Existing Volunteer', available: false },
   ], nextCursor: null } });
-  render(<QueryClientProvider client={queryClient}><MemoryRouter><AdminUsers /></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={queryClient}><MemoryRouter><AdminUsers volunteers /></MemoryRouter></QueryClientProvider>);
   expect((await screen.findByText('New Volunteer')).closest('tr')?.textContent).toContain('Available');
   expect(screen.getByText('Existing Volunteer').closest('tr')?.textContent).toContain('Unavailable');
 });

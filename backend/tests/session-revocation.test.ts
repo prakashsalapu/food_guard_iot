@@ -19,10 +19,14 @@ test('new sign-ins create independent sessions without revoking earlier devices'
     user: { findUnique: async () => user },
     session: { create: async () => { const id = randomUUID(); created.push(id); return { id }; } },
   } as unknown as Tx;
+  const before = Date.now();
   const first = await issueSession(user, tx);
   const second = await issueSession(user, tx);
   assert.equal(created.length, 2);
   assert.notEqual(created[0], created[1]);
+  assert.notEqual(first.audit.familyId, second.audit.familyId);
+  assert.equal(first.audit.userId, user.id);
+  assert.ok(+first.audit.issuedAt >= before && +first.audit.issuedAt <= Date.now());
   assert.equal(verifyAccess(first.data.accessToken).sessionId, created[0]);
   assert.equal(verifyAccess(second.data.accessToken).sessionId, created[1]);
 });
