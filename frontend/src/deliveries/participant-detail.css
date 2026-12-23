@@ -6,19 +6,26 @@
 .participant-map-controls { position:absolute; z-index:1; right:12px; top:12px; display:flex; flex-wrap:wrap; justify-content:end; gap:8px; }
 .participant-map-controls .fg-button { min-height:44px; box-shadow:0 3px 14px #163b2422; }
 .participant-summary, .participant-card { box-sizing:border-box; min-width:0; margin:0; padding:16px; border:1px solid #dfe9df; border-radius:12px; background:#fff; }
-.participant-summary { display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
+.participant-summary { display:flex; flex-direction:column; align-items:stretch; gap:12px; }
+.participant-tracking-metrics { display:flex; flex-wrap:wrap; gap:8px 20px; padding-bottom:10px; border-bottom:1px solid #e8efe9; }
+.participant-tracking-metrics > div { display:grid; gap:3px; min-width:0; }
+.participant-tracking-metrics span { color:#607366; font-size:12px; }
+.participant-tracking-metrics strong { color:#173d26; font-size:14px; }
+.participant-summary .participant-status { color:#147b43; }
+.participant-summary .delivery-progress { margin:0; }
+.participant-summary .delivery-progress li { min-height:0; padding-bottom:12px; }
+.participant-summary .delivery-progress li:last-child { padding-bottom:0; }
+.participant-summary .delivery-progress time, .participant-summary .delivery-progress small { margin-top:2px; }
+.participant-summary > .fg-button { align-self:flex-start; min-height:44px; }
+.participant-summary .participant-route-source { color:#607366; font-size:12px; }
 .participant-summary h2, .participant-card h2, .participant-card h3 { margin:0; color:#173d26; font-size:16px; }
 .participant-summary p, .participant-card > p { margin:0; overflow-wrap:anywhere; }
-.participant-status { color:#147b43; font-size:20px; font-weight:700; }
 .participant-details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:stretch; }
 .participant-details-grid > * { min-width:0; }
 .participant-card { display:grid; align-content:start; gap:10px; }
 .participant-card .volunteer-facts { margin:0; overflow-wrap:anywhere; }
 .participant-card .delivery-contact-row { gap:8px; }
 .participant-card .delivery-contact-row > span { flex-basis:120px; }
-.participant-card .delivery-progress { margin:0; }
-.participant-card .delivery-progress li { min-height:48px; }
-.participant-card .delivery-progress-status { margin:0 0 10px; }
 .participant-card .delivery-state-events { margin:8px 0 0; }
 .participant-monitoring { display:flex; flex-wrap:wrap; align-content:start; align-items:center; gap:10px 12px; }
 .participant-monitoring h2 { flex:0 0 auto; }
@@ -40,22 +47,10 @@
   .participant-food .food-display--details .food-display-image { width:84px; height:84px; }
 }
 
-/* Keep short safety and contact sections compact alongside the activity timeline. */
-.participant-detail--orphanage .participant-details-grid { grid-template-areas:"food locations" "contacts activity" "alerts activity" "monitoring activity"; grid-template-rows:auto auto auto 1fr; }
-.participant-detail--orphanage .participant-food { grid-area:food; }
-.participant-detail--orphanage .participant-locations { grid-area:locations; }
-.participant-detail--orphanage .participant-contacts { grid-area:contacts; }
-.participant-detail--orphanage .participant-activity { grid-area:activity; }
-.participant-detail--orphanage .participant-alerts { grid-area:alerts; }
-.participant-detail--orphanage .participant-monitoring { grid-area:monitoring; align-self:start; }
 .participant-detail--orphanage .participant-rejection { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px; }
 .participant-detail--orphanage .participant-rejection h2 { margin:0 0 4px; font-size:16px; }
 .participant-detail--orphanage .participant-rejection p { margin:0; font-size:13px; color:#607366; }
 .participant-detail--orphanage .participant-rejection .fg-button { width:auto; min-height:44px; }
-.participant-detail--orphanage .participant-activity .delivery-progress li { min-height:0; padding-bottom:10px; }
-.participant-detail--orphanage .participant-activity .delivery-progress li:last-child { padding-bottom:0; }
-.participant-detail--orphanage .participant-activity .delivery-progress time, .participant-detail--orphanage .participant-activity .delivery-progress small { margin-top:2px; }
 @media(max-width:767px) {
-  .participant-detail--orphanage .participant-details-grid { grid-template-areas:"food" "locations" "contacts" "activity" "alerts" "monitoring"; grid-template-rows:none; }
   .participant-detail--orphanage .participant-rejection .fg-button { width:100%; }
 }

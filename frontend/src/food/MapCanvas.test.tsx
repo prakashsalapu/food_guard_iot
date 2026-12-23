@@ -49,13 +49,14 @@ it('keeps the delivery viewport stable across marker and route refreshes, and fi
   const route = (lat: number) => [[{ lat: 10, lng: 20 }, { lat, lng: 21 }]];
   const view = render(<Canvas markers={markers(11)} routeLines={route(11)} viewportKey="delivery:pickup" recenterRequest={0} />);
   await waitFor(() => expect(maps.fitBounds).toHaveBeenCalledTimes(1));
-  expect(maps.options).toHaveBeenCalledWith(expect.objectContaining({ cameraControl: false, zoomControl: false }));
+  expect(maps.options).toHaveBeenCalledWith(expect.objectContaining({ cameraControl: true, zoomControl: false }));
   fireEvent.pointerDown(screen.getByRole('region', { name: 'Delivery locations map' }));
   view.rerender(<Canvas markers={markers(11)} routeLines={route(11)} viewportKey="delivery:pickup" recenterRequest={0} />);
   view.rerender(<Canvas markers={markers(12)} routeLines={route(12)} viewportKey="delivery:pickup" recenterRequest={0} />);
   expect(maps.setPosition).toHaveBeenCalledWith({ lat: 12, lng: 21 });
   expect(maps.polyline).toHaveBeenCalledWith(expect.objectContaining({ path: route(12)[0] }));
   expect(maps.fitBounds).toHaveBeenCalledTimes(1);
+  expect(maps.fitBounds).toHaveBeenCalledWith(expect.anything(), { top: 64, right: 88, bottom: 72, left: 48 });
   expect(maps.setCenter).not.toHaveBeenCalled();
   expect(maps.setZoom).not.toHaveBeenCalled();
   view.rerender(<Canvas markers={markers(12)} routeLines={route(12)} viewportKey="delivery:pickup" recenterRequest={1} />);
@@ -112,13 +113,13 @@ it('updates an existing delivery marker and distinguishes stale GPS', async () =
 });
 
 
-it('uses the configured vector hybrid map and updates advanced GPS markers without recreating them', async () => {
+it('uses the configured vector roadmap and updates advanced GPS markers without recreating them', async () => {
   vi.stubGlobal('google', { maps: maps.google });
   vi.stubEnv('VITE_GOOGLE_MAPS_MAP_ID', 'test-map-id');
   const before = maps.advanced.mock.calls.length;
   const view = render(<Canvas markers={[{ point: { lat: 10, lng: 20 }, label: 'Live GPS', color: 'green', kind: 'volunteer' }]} viewportKey="delivery" />);
   await waitFor(() => expect(maps.advanced.mock.calls.length).toBe(before + 1));
-  expect(maps.options).toHaveBeenLastCalledWith(expect.objectContaining({ mapId: 'test-map-id', mapTypeId: 'hybrid', colorScheme: 'LIGHT', renderingType: 'VECTOR', tilt: 45 }));
+  expect(maps.options).toHaveBeenLastCalledWith(expect.objectContaining({ mapId: 'test-map-id', mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', tilt: 45, heading: 0, cameraControl: true, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
   view.rerender(<Canvas markers={[{ point: { lat: 11, lng: 21 }, label: 'Stale GPS', color: 'green', kind: 'volunteer', stale: true }]} viewportKey="delivery" />);
   expect(maps.advanced.mock.calls.length).toBe(before + 1);
   expect(maps.advanced).toHaveBeenCalledWith(expect.objectContaining({ anchorLeft: '-50%', anchorTop: '-77.78%' }));

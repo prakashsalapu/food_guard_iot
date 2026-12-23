@@ -1,7 +1,7 @@
 import { FoodCard, FoodDetails } from '../food/FoodDisplay';
 import './participant-detail.css';
 import { DeliveryProgress, DeliveryContact, DeliveryAlert, safetyExplanation } from './Enhancements';
-import { RouteEstimate, useRoadRoute, useTrackingClock, isFreshLocation } from './roadRoute';
+import { arrivalEstimate, GoogleMapsAttribution, useRoadRoute, useTrackingClock, isFreshLocation } from './roadRoute';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -153,6 +153,7 @@ function DeliveryContent({
   if (point)
     markers.push({ point, kind: 'volunteer', stale: !fresh, label: fresh ? 'Volunteer · Live GPS' : 'Volunteer · Stale GPS', color: fresh ? '#047857' : '#a9431f' });
   const incidents = alerts.data?.pages.flatMap((p) => p.data);
+  const eta = d.status === 'HOLD' ? null : arrivalEstimate(route.data, now);
   return <div className={`participant-detail participant-detail--${role}`}>
     <div className="participant-hero">
       <section className="participant-map" aria-label="Delivery map">
@@ -162,8 +163,13 @@ function DeliveryContent({
         </> : <p role="status">Delivery locations are unavailable.</p>}
       </section>
       <Card className="volunteer-panel participant-summary">
-        <h2>{role === 'orphanage' ? 'Incoming delivery' : 'Delivery overview'}</h2>
-        <p className="participant-status">{d.progress?.label ?? label(d.status)}</p>
+        <h2>Delivery activity</h2>
+        <div className="participant-tracking-metrics">
+          <div><span>Status</span><strong className="participant-status">{d.progress?.label ?? label(d.status)}</strong></div>
+          <div><span>ETA</span><strong>{eta ? <time dateTime={eta.toISOString()}>{eta.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time> : 'Unavailable'}</strong></div>
+          <div><span>Distance</span><strong>{route.data ? `${(route.data.distanceM / 1000).toFixed(1)} km` : 'Unavailable'}</strong></div>
+        </div>
+        <DeliveryProgress delivery={d} inlineEvents hideStatus />
         {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + safetyExplanation(d.holdReason) : '.'} Safety review and an authorized resolution are required before transport can resume.</p>}
         {d.status === 'AWAITING_CLAIM' && <p>Waiting for a volunteer to claim this delivery.</p>}
         {d.volunteer && <p>Volunteer: {d.volunteer.displayName || 'Name unavailable'}</p>}
@@ -171,7 +177,7 @@ function DeliveryContent({
         {custody && <p>{point ? (fresh ? 'Live GPS - ' : 'Stale GPS - ') + localTime(point.capturedAt) + ` - Accuracy approximately ${Math.round(point.accuracyM)} m` + (!fresh ? ' - Waiting for a fresh update' : '') : gps.isPending ? 'Loading volunteer location...' : 'No shared GPS location yet. The volunteer must enable location sharing for this delivery.'}</p>}
         {custody && <Button variant="secondary" disabled={gps.isFetching} onClick={() => void gps.refetch()}>Refresh volunteer location</Button>}
         {custody && gps.isError && <Failure error={gps.error} retry={gps.refetch} />}
-        {route.data && <RouteEstimate route={route.data} />}
+        {route.data && <p className="participant-route-source">{route.data.source === 'pickup' ? 'Pickup-to-destination route' : eta ? 'Live GPS route' : 'Last calculated GPS route'} - <GoogleMapsAttribution /></p>}
         {route.isError && <p role="status">Road route is temporarily unavailable.</p>}
       </Card>
     </div>
@@ -181,7 +187,7 @@ function DeliveryContent({
       <section className="participant-card participant-food"><h2>Food details</h2><FoodDetails food={{ ...d, pickupAddress: undefined }}>{d.donationId && role === 'donor' && <Link to={'/donor/donations/' + d.donationId}>View donation and audit history</Link>}</FoodDetails></section>
       <Card className="volunteer-panel participant-card participant-locations"><h2>Pickup and destination</h2><dl className="volunteer-facts"><dt>Pickup - {d.donorName || 'Donor'}</dt><dd>{d.pickupAddress ?? 'Address unavailable'}</dd><dt>Destination - {d.recipientName || 'Recipient'}</dt><dd>{d.dropoffAddress ?? 'Address unavailable'}</dd></dl></Card>
       <Card className="volunteer-panel participant-card participant-contacts"><DeliveryContact delivery={d} alwaysVisible /></Card>
-      <Card className="volunteer-panel participant-card participant-activity"><h2>Delivery activity</h2><DeliveryProgress delivery={d} inlineEvents hideStatus />{d.outcome && <dl className="volunteer-facts"><dt>Accepted</dt><dd>{amount(d.outcome.acceptedQuantity, d.outcome.unit)}</dd><dt>Rejected</dt><dd>{amount(d.outcome.rejectedQuantity, d.outcome.unit)}</dd>{d.outcome.reason && <><dt>Reason</dt><dd>{d.outcome.reason}</dd></>}{d.outcome.disposalOutcome && <><dt>Disposition</dt><dd>{d.outcome.disposalOutcome}</dd></>}</dl>}</Card>
+      {d.outcome && <Card className="volunteer-panel participant-card"><h2>Delivery outcome</h2><dl className="volunteer-facts"><dt>Accepted</dt><dd>{amount(d.outcome.acceptedQuantity, d.outcome.unit)}</dd><dt>Rejected</dt><dd>{amount(d.outcome.rejectedQuantity, d.outcome.unit)}</dd>{d.outcome.reason && <><dt>Reason</dt><dd>{d.outcome.reason}</dd></>}{d.outcome.disposalOutcome && <><dt>Disposition</dt><dd>{d.outcome.disposalOutcome}</dd></>}</dl></Card>}
       <Card className="volunteer-panel participant-card participant-alerts"><h2>Delivery alerts</h2>{alerts.isPending && <Skeleton label="Loading delivery alerts" />}{alerts.isError && <Failure error={alerts.error} retry={alerts.refetch} />}{incidents?.length === 0 && <p>No alerts recorded.</p>}{incidents?.map(a => <DeliveryAlert key={a.id} alert={a} />)}<More more={alerts.hasNextPage} busy={alerts.isFetchingNextPage} next={() => void alerts.fetchNextPage()} /></Card>
       <Card className="volunteer-panel participant-card participant-monitoring"><h2>IoT monitoring</h2><p>{d.assignment ? `${d.assignment.code || 'Assigned device'} - ${d.assignment.enabled ? 'Enabled' : 'Disabled'}${d.assignment.endAt ? ' - Assignment ended' : ''}` : 'No device paired - Manual verification'}</p>{d.monitoringAvailability && <p>{label(d.monitoringAvailability)}</p>}{d.latestCaptureAt && <p>Last reading: {localTime(d.latestCaptureAt)}</p>}{d.quality && <p>Quality: {label(d.quality)}</p>}{d.risk && <p>Risk: {label(d.risk)}</p>}</Card>
     </div>

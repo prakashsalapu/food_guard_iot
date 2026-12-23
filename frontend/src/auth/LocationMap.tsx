@@ -20,7 +20,8 @@ export default function LocationMap({ value, onChange, onLocate, onMoving, busy,
     const off = onMapsFailure(() => { if (active) { failed.current = true; setError('Google Maps could not authenticate. Check the key, restrictions and quota.'); } });
     void loadGoogleMaps().then(maps => {
       if (!active || !host.current) return;
-      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: false, zoomControl: false, disableDefaultUI: true, clickableIcons: false });
+      const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID?.trim();
+      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: true, zoomControl: false, disableDefaultUI: true, clickableIcons: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', tilt: 45, heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
       instance.addListener('idle', () => {
         clearTimeout(timer.current);

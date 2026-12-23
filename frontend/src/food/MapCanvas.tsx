@@ -27,7 +27,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
         catch { markerLibrary.current = null; }
       }
       if (!active || !host.current) return;
-      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', cameraControl: false, zoomControl: false, mapTypeControl: false, streetViewControl: false, ...(deliveryMap ? { mapTypeId: 'hybrid', colorScheme: 'LIGHT', ...(mapId ? { mapId, renderingType: 'VECTOR', tilt: 45, headingInteractionEnabled: true, tiltInteractionEnabled: true } : {}) } : {}) });
+      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', cameraControl: true, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', tilt: 45, heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
       const markInteraction = () => { viewport.current.interacted = true; };
       host.current.addEventListener('pointerdown', markInteraction);
@@ -122,7 +122,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     if (!bounds.isEmpty() && shouldFit) {
       state.fitted = true;
       if ((markers?.length ?? 0) + (point ? 1 : 0) === 1 && !radius && !rings && !routeLines?.length) { instance.setCenter(bounds.getCenter()); instance.setZoom(14); }
-      else { instance.fitBounds(bounds, 24); fitListener = google.maps.event.addListenerOnce(instance, 'idle', () => { if ((viewportKey === undefined || !state.interacted) && (instance.getZoom() ?? 0) > 15) instance.setZoom(15); if (markers && !state.interacted && import.meta.env.VITE_GOOGLE_MAPS_MAP_ID && instance.getRenderingType() === 'VECTOR') instance.setTilt(45); }); }
+      else { instance.fitBounds(bounds, markers ? { top: 64, right: 88, bottom: 72, left: 48 } : 24); fitListener = google.maps.event.addListenerOnce(instance, 'idle', () => { if ((viewportKey === undefined || !state.interacted) && (instance.getZoom() ?? 0) > 15) instance.setZoom(15); if (markers && !state.interacted && import.meta.env.VITE_GOOGLE_MAPS_MAP_ID && instance.getRenderingType() === 'VECTOR') instance.setTilt(45); }); }
     }
     if (hasRoute) state.hadRoute = true;
     return () => { fitListener?.remove(); overlays.forEach(overlay => overlay.setMap(null)); };
