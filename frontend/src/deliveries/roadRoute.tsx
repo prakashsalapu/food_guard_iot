@@ -50,9 +50,9 @@ function locationUnavailable(error: unknown) {
 }
 
 export function arrivalEstimate(route: { source: string; calculatedAt?: string; locationCapturedAt?: string; durationSeconds: number } | undefined, now: number) {
-  if (route?.source !== 'volunteer' || !route.calculatedAt) return null;
+  if (route?.source !== 'volunteer' || !route.calculatedAt || !route.locationCapturedAt) return null;
   const calculated = Date.parse(route.calculatedAt);
-  if (route.locationCapturedAt && !isFreshLocation(route.locationCapturedAt, now)) return null;
+  if (!isFreshLocation(route.locationCapturedAt, now)) return null;
   const arrival = calculated + route.durationSeconds * 1000;
   return Number.isFinite(calculated) && now - calculated >= -5000 && now - calculated < 60000 && arrival > now ? new Date(arrival) : null;
 }
@@ -69,10 +69,10 @@ export function GoogleMapsAttribution() {
   return <span translate="no" style={{ fontFamily: 'Roboto, sans-serif', fontStyle: 'normal', fontWeight: 400, fontSize: '12px', color: '#1f1f1f', whiteSpace: 'nowrap', letterSpacing: 'normal' }}>Google Maps</span>;
 }
 
-export function RouteEstimate({ route }: { route: NonNullable<ReturnType<typeof useRoadRoute>['data']> }) {
+export function RouteEstimate({ route, liveAllowed = true }: { route: NonNullable<ReturnType<typeof useRoadRoute>['data']>; liveAllowed?: boolean }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
-  const arrival = arrivalEstimate(route, now);
+  const arrival = liveAllowed ? arrivalEstimate(route, now) : null;
   return <p>{route.source === 'pickup' ? 'Static pickup-to-destination route · ' : arrival ? 'Live GPS route · ' : 'Last calculated GPS route · '}{(route.distanceM / 1000).toFixed(1)} km to {route.destination === 'pickup' ? 'pickup' : 'recipient'} · Estimated driving time {Math.ceil(route.durationSeconds / 60)} min.
     {arrival && <> Estimated arrival <time dateTime={arrival.toISOString()}>{arrival.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>.</>}
     {' '}<GoogleMapsAttribution />. Traffic and stops may change arrival time.</p>;

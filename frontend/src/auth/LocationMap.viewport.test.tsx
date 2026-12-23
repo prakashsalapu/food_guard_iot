@@ -11,20 +11,22 @@ const mock = vi.hoisted(() => {
     constructor(_host: unknown, config: unknown) { options(config); }
     addListener(name: string, callback: () => void) { listeners[name] = callback; }
     getZoom() { return 14; }
+    getRenderingType() { return 'RASTER'; }
+    setTilt = vi.fn();
     getCenter() { return { lat: () => 17.12345678, lng: () => 78.12345678 }; }
     panTo = panTo;
     setZoom = setZoom;
   }
   return { listeners, panTo, setZoom, options, maps: { Map, event: { clearInstanceListeners: vi.fn() } } };
 });
-vi.mock('../lib/google-maps', () => ({ loadGoogleMaps: () => Promise.resolve(mock.maps), onMapsFailure: () => () => {} }));
+vi.mock('../lib/google-maps', async importOriginal => ({ ...await importOriginal<object>(), loadGoogleMaps: () => Promise.resolve(mock.maps), onMapsFailure: () => () => {} }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 it('does not reselect or reset a high precision profile location on idle or equivalent updates', async () => {
   vi.stubGlobal('google', { maps: mock.maps });
   const onChange = vi.fn();
   const view = render(<LocationMap value={{ lat: 17.12345678, lng: 78.12345678 }} onChange={onChange} />);
   await waitFor(() => expect(mock.listeners.idle).toBeDefined());
-  expect(mock.options).toHaveBeenCalledWith(expect.objectContaining({ mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', tilt: 45, heading: 0, cameraControl: true, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
+  expect(mock.options).toHaveBeenCalledWith(expect.objectContaining({ mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, cameraControl: true, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
   vi.useFakeTimers();
   act(() => { mock.listeners.idle(); vi.advanceTimersByTime(400); });
   expect(onChange).not.toHaveBeenCalled();

@@ -28,3 +28,18 @@ export function loadGoogleMaps(): Promise<typeof google.maps> {
   loading.catch(() => { loading = undefined; });
   return loading;
 }
+
+// Vector tilt is limited at low zoom levels. Wait for a usable camera and zoom.
+export function applyVectorTiltWhenReady(map: google.maps.Map): void {
+  let applied = false;
+  let tilesLoaded = false;
+  const apply = () => {
+    if (tilesLoaded && !applied && map.getRenderingType() === 'VECTOR' && (map.getZoom() ?? 0) >= 16) {
+      applied = true;
+      map.moveCamera({ tilt: 45 });
+    }
+  };
+  map.addListener('renderingtype_changed', apply);
+  map.addListener('zoom_changed', apply);
+  map.addListener('tilesloaded', () => { tilesLoaded = true; apply(); });
+}

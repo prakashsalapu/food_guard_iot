@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
+import { applyVectorTiltWhenReady, loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
 import type { Point } from './api';
 import { deliveryMarkerIcon, type DeliveryMarkerKind } from './delivery-markers';
 export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number };
@@ -27,8 +27,9 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
         catch { markerLibrary.current = null; }
       }
       if (!active || !host.current) return;
-      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', cameraControl: true, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', tilt: 45, heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
+      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', cameraControl: true, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
+      applyVectorTiltWhenReady(instance);
       const markInteraction = () => { viewport.current.interacted = true; };
       host.current.addEventListener('pointerdown', markInteraction);
       host.current.addEventListener('wheel', markInteraction, { passive: true });
@@ -91,14 +92,20 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     });
     deliveryMarkers.current.forEach((marker, key) => { if (!used.has(key)) { const frame = movement.current.get(key); if (frame !== undefined) cancelAnimationFrame(frame); movement.current.delete(key); targets.current.delete(key); displayedPositions.current.delete(key); if ('setMap' in marker) marker.setMap(null); else marker.map = null; deliveryMarkers.current.delete(key); } });
   }, [ready, markers]);
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const lines = (routeLines ?? []).filter(line => line.length > 0).map(line => new google.maps.Polyline({ map: instance, path: line, strokeColor: '#2563eb', strokeWeight: 4 }));
+    return () => { lines.forEach(line => line.setMap(null)); };
+  }, [ready, routeLines]);
   const rings = [...new Set(distances)].filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b).join(',');
   useEffect(() => {
     const instance = map.current;
     if (!ready || !instance) return;
-    const overlays: (google.maps.Marker | google.maps.Circle | google.maps.Polyline)[] = [];
+    const overlays: (google.maps.Marker | google.maps.Circle)[] = [];
     const bounds = new google.maps.LatLngBounds();
     for (const line of routeLines ?? []) {
-      if (line.length) { overlays.push(new google.maps.Polyline({ map: instance, path: line, strokeColor: '#2563eb', strokeWeight: 4 })); line.forEach(p => bounds.extend(p)); }
+      line.forEach(p => bounds.extend(p));
     }
     for (const item of markers ?? []) {
       bounds.extend(item.point);
@@ -122,7 +129,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     if (!bounds.isEmpty() && shouldFit) {
       state.fitted = true;
       if ((markers?.length ?? 0) + (point ? 1 : 0) === 1 && !radius && !rings && !routeLines?.length) { instance.setCenter(bounds.getCenter()); instance.setZoom(14); }
-      else { instance.fitBounds(bounds, markers ? { top: 64, right: 88, bottom: 72, left: 48 } : 24); fitListener = google.maps.event.addListenerOnce(instance, 'idle', () => { if ((viewportKey === undefined || !state.interacted) && (instance.getZoom() ?? 0) > 15) instance.setZoom(15); if (markers && !state.interacted && import.meta.env.VITE_GOOGLE_MAPS_MAP_ID && instance.getRenderingType() === 'VECTOR') instance.setTilt(45); }); }
+      else { instance.fitBounds(bounds, markers ? { top: 64, right: 88, bottom: 72, left: 48 } : 24); fitListener = google.maps.event.addListenerOnce(instance, 'idle', () => { if ((viewportKey === undefined || !state.interacted) && (instance.getZoom() ?? 0) > 15) instance.setZoom(15); }); }
     }
     if (hasRoute) state.hadRoute = true;
     return () => { fitListener?.remove(); overlays.forEach(overlay => overlay.setMap(null)); };

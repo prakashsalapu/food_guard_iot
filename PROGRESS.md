@@ -1097,3 +1097,9 @@ Port 5184 was serving VITE_API_URL=localhost:5001/api and port 5084 was offline,
 ### Food request terminology
 
 Replaced user-facing lot terminology with food/donation wording across role dashboards, discovery, reservation dialog, donation/request details, volunteer instructions and landing previews. Main action is Request food with Confirm food request; full-donation reservation behavior, internal identifiers and API/database contracts remain unchanged. Updated matching existing browser selectors. Frontend typecheck and diff whitespace check passed.
+
+### Production Maps and mobile session status
+
+Production Google Maps authentication is resolved: the user updated the Vercel Production API key, redeployed, and confirmed Maps loads on their actual mobile device. This confirmation does not independently verify every role, address search, GPS or delivery tracking workflow.
+
+Unexpected mobile logouts remain open and have not been reproduced or attributed to a confirmed root cause. Continue investigating session refresh, cookie expiry, concurrency, background/resume and reconnection when a reproducible case is available; do not make speculative authentication changes.

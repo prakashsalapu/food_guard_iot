@@ -34,3 +34,27 @@ it('reuses an already loaded Google Maps SDK', async () => {
   await expect(loadGoogleMaps()).resolves.toBe(maps);
   expect(document.querySelectorAll('script[src^="https://maps.googleapis.com/maps/api/js"]')).toHaveLength(0);
 });
+
+
+it('requests the default tilt only once vector rendering is available', async () => {
+  const { applyVectorTiltWhenReady } = await import('./google-maps');
+  let renderingType = 'RASTER';
+  let zoom = 15;
+  const listeners: Record<string, () => void> = {};
+  const moveCamera = vi.fn();
+  const map = { getRenderingType: () => renderingType, getZoom: () => zoom, moveCamera, addListener: (name: string, listener: () => void) => { listeners[name] = listener; } } as unknown as google.maps.Map;
+  applyVectorTiltWhenReady(map);
+  expect(moveCamera).not.toHaveBeenCalled();
+  zoom = 16;
+  listeners.tilesloaded();
+  expect(moveCamera).not.toHaveBeenCalled();
+  zoom = 15;
+  renderingType = 'VECTOR';
+  listeners.renderingtype_changed();
+  expect(moveCamera).not.toHaveBeenCalled();
+  zoom = 16;
+  listeners.zoom_changed();
+  listeners.renderingtype_changed();
+  expect(moveCamera).toHaveBeenCalledOnce();
+  expect(moveCamera).toHaveBeenCalledWith({ tilt: 45 });
+});

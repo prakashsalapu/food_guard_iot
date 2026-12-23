@@ -29,7 +29,7 @@ export function Requirements({ role }: { role: 'donor' | 'orphanage' }) {
   const [search, setSearch] = useState('');
   const [draftSearch, setDraftSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [sort, setSort] = useState(role === 'donor' ? 'priority' : 'latest');
+  const [sort] = useState(role === 'donor' ? 'priority' : 'latest');
   const [cursors, setCursors] = useState<Array<string | undefined>>([undefined]);
   const cursor = cursors.at(-1);
   const filters = { ...(search ? { search } : {}), ...(status ? { status } : {}), sort, ...(cursor ? { cursor } : {}) };

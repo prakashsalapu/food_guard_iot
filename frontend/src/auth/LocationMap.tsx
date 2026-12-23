@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Crosshair, Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
-import { loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
+import { applyVectorTiltWhenReady, loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
 import type { ServiceLocation } from './LocationSelector';
 
 const rounded = (point: ServiceLocation): ServiceLocation => ({ lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) });
@@ -21,8 +21,9 @@ export default function LocationMap({ value, onChange, onLocate, onMoving, busy,
     void loadGoogleMaps().then(maps => {
       if (!active || !host.current) return;
       const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID?.trim();
-      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: true, zoomControl: false, disableDefaultUI: true, clickableIcons: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', tilt: 45, heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
+      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: true, zoomControl: false, disableDefaultUI: true, clickableIcons: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
+      applyVectorTiltWhenReady(instance);
       instance.addListener('idle', () => {
         clearTimeout(timer.current);
         if (failed.current || (instance.getZoom() ?? 0) < 10) return;

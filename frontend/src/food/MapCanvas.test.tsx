@@ -28,6 +28,8 @@ const maps = vi.hoisted(() => {
     setCenter = setCenter;
     setZoom = setZoom;
     getZoom = () => 12;
+    getRenderingType = () => 'RASTER';
+    setTilt = vi.fn();
     addListener = vi.fn();
   }
   class Bounds {
@@ -38,9 +40,9 @@ const maps = vi.hoisted(() => {
   }
   class Marker { setMap = vi.fn(); setPosition = setPosition; setTitle = vi.fn(); setIcon = setIcon; getPosition = () => null; constructor(options: unknown) { marker(options); } }
   class Polyline { setMap = vi.fn(); constructor(options: unknown) { polyline(options); } }
-  return { options, fitBounds, setCenter, setZoom, marker, polyline, setPosition, setIcon, advanced, advancedInstances, importLibrary, google: { importLibrary, Size: class { constructor(_width: number, _height: number) {} }, Point: class { constructor(_x: number, _y: number) {} }, Map, LatLngBounds: Bounds, Marker, Polyline, SymbolPath: { CIRCLE: 0 }, event: { clearInstanceListeners: vi.fn(), addListenerOnce: vi.fn(() => ({ remove: vi.fn() })) } } };
+  return { options, fitBounds, setCenter, setZoom, marker, polyline, setPosition, setIcon, advanced, advancedInstances, importLibrary, google: { importLibrary, Size: class { constructor(public width: number, public height: number) {} }, Point: class { constructor(public x: number, public y: number) {} }, Map, LatLngBounds: Bounds, Marker, Polyline, SymbolPath: { CIRCLE: 0 }, event: { clearInstanceListeners: vi.fn(), addListenerOnce: vi.fn(() => ({ remove: vi.fn() })) } } };
 });
-vi.mock('../lib/google-maps', () => ({ loadGoogleMaps: () => Promise.resolve(maps.google), onMapsFailure: () => () => {} }));
+vi.mock('../lib/google-maps', async importOriginal => ({ ...await importOriginal<object>(), loadGoogleMaps: () => Promise.resolve(maps.google), onMapsFailure: () => () => {} }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('keeps the delivery viewport stable across marker and route refreshes, and fits only on request or a new journey', async () => {
@@ -119,7 +121,7 @@ it('uses the configured vector roadmap and updates advanced GPS markers without 
   const before = maps.advanced.mock.calls.length;
   const view = render(<Canvas markers={[{ point: { lat: 10, lng: 20 }, label: 'Live GPS', color: 'green', kind: 'volunteer' }]} viewportKey="delivery" />);
   await waitFor(() => expect(maps.advanced.mock.calls.length).toBe(before + 1));
-  expect(maps.options).toHaveBeenLastCalledWith(expect.objectContaining({ mapId: 'test-map-id', mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', tilt: 45, heading: 0, cameraControl: true, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
+  expect(maps.options).toHaveBeenLastCalledWith(expect.objectContaining({ mapId: 'test-map-id', mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, cameraControl: true, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
   view.rerender(<Canvas markers={[{ point: { lat: 11, lng: 21 }, label: 'Stale GPS', color: 'green', kind: 'volunteer', stale: true }]} viewportKey="delivery" />);
   expect(maps.advanced.mock.calls.length).toBe(before + 1);
   expect(maps.advanced).toHaveBeenCalledWith(expect.objectContaining({ anchorLeft: '-50%', anchorTop: '-77.78%' }));
@@ -135,4 +137,17 @@ it('keeps delivery markers available when the advanced marker library cannot loa
   const before = maps.marker.mock.calls.length;
   render(<Canvas markers={[{ point: { lat: 10, lng: 20 }, label: 'Pickup', color: 'orange', kind: 'pickup' }]} viewportKey="delivery" />);
   await waitFor(() => expect(maps.marker.mock.calls.length).toBe(before + 1));
+});
+
+
+it('retains the existing route polyline when only a rider position changes', async () => {
+  vi.stubGlobal('google', { maps: maps.google });
+  vi.stubEnv('VITE_GOOGLE_MAPS_MAP_ID', '');
+  const line = [[{ lat: 10, lng: 20 }, { lat: 12, lng: 21 }]];
+  const before = maps.polyline.mock.calls.length;
+  const marker = (lat: number) => [{ point: { lat, lng: 21 }, label: 'Rider', color: 'green' }];
+  const view = render(<Canvas markers={marker(10)} routeLines={line} viewportKey="delivery" />);
+  await waitFor(() => expect(maps.polyline.mock.calls.length).toBe(before + 1));
+  view.rerender(<Canvas markers={marker(11)} routeLines={line} viewportKey="delivery" />);
+  expect(maps.polyline.mock.calls.length).toBe(before + 1);
 });

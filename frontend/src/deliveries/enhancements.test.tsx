@@ -70,7 +70,7 @@ it('ETA uses a calculated road route from live GPS and does not invent arrival f
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-17T10:00:00Z'));
   const { RouteEstimate } = await import('./roadRoute');
-  const route = { distanceM: 1200, durationSeconds: 300, lines: [], source: 'pickup' as const, destination: 'dropoff' as const, calculatedAt: '2026-12-17T10:00:00Z' };
+  const route = { distanceM: 1200, durationSeconds: 300, lines: [], source: 'pickup' as const, destination: 'dropoff' as const, calculatedAt: '2026-12-17T10:00:00Z', locationCapturedAt: '2026-12-17T10:00:00Z' };
   const { rerender } = render(<RouteEstimate route={route} />);
   expect(document.querySelector('time')).toBeNull();
   rerender(<RouteEstimate route={{ ...route, source: 'volunteer', destination: 'pickup' }} />);

@@ -66,6 +66,16 @@ function denied(config: InternalAxiosRequestConfig, status = 401) {
     ),
   );
 }
+function expectNoStoredSessionCredentials() {
+  const localKeys = Object.keys(localStorage);
+  const sessionKeys = Object.keys(sessionStorage);
+  expect(localKeys.filter(key => key !== 'foodguard-dev-lifecycle')).toEqual([]);
+  expect(sessionKeys.filter(key => key !== 'foodguard-dev-tab')).toEqual([]);
+  const stored = [...localKeys.map(key => localStorage.getItem(key)), ...sessionKeys.map(key => sessionStorage.getItem(key))].join(' ');
+  const { accessToken, csrfToken } = useAuth.getState();
+  if (accessToken) expect(stored).not.toContain(accessToken);
+  if (csrfToken) expect(stored).not.toContain(csrfToken);
+}
 const originalAuthAdapter = authTransport.defaults.adapter;
 const originalAccountAdapter = accountClient.defaults.adapter;
 beforeEach(() => {
@@ -239,8 +249,7 @@ describe('session transport', () => {
       user,
       accessToken: 'unit-access',
     });
-    expect(localStorage.length).toBe(0);
-    expect(sessionStorage.length).toBe(0);
+    expectNoStoredSessionCredentials();
   });
   it('treats a 204 CSRF bootstrap as an anonymous browser without a failed request', async () => {
     const calls: string[] = [];
@@ -300,8 +309,7 @@ describe('session transport', () => {
       await Promise.all([initializeSession(), initializeSession()]);
       expect(adapter.mock.calls.filter(([config]) => config.url === '/auth/refresh')).toHaveLength(rotations);
       expect(useAuth.getState().accessToken).toBe(rotations ? session.accessToken : peer.accessToken);
-      expect(localStorage.length).toBe(0);
-      expect(sessionStorage.length).toBe(0);
+      expectNoStoredSessionCredentials();
     } finally {
       localChannels[0]?.onmessage?.(new MessageEvent('message', { data: 'signed-out' }));
       post.mockRestore();

@@ -2,7 +2,7 @@ import { FoodCard, FoodDetails } from '../food/FoodDisplay';
 import './participant-detail.css';
 import { DeliveryProgress, DeliveryContact, DeliveryAlert, safetyExplanation } from './Enhancements';
 import { arrivalEstimate, GoogleMapsAttribution, useRoadRoute, useTrackingClock, isFreshLocation } from './roadRoute';
-import { lazy, Suspense, useEffect, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Clock3, ShieldCheck, LockKeyhole } from 'lucide-react';
@@ -13,7 +13,7 @@ import {
   PageHeader,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog, notifySuccess } from '../components/ui/feedback';
+import { Dialog } from '../components/ui/feedback';
 import { amount, label, localTime, refreshFood } from '../food/api';
 import { Failure, More, usePages, useConnection } from '../food/shared';
 import {
@@ -135,23 +135,12 @@ function DeliveryContent({
   const route = useRoadRoute(d.id, map && d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
   const point = custody && !gps.isError ? gps.data : undefined;
   const fresh = point && !point.stale && isFreshLocation(point.capturedAt, now);
-  const markers: NonNullable<MapProps['markers']> = [];
-  if (d.pickupLat !== undefined && d.pickupLng !== undefined)
-    markers.push({
-      point: { lat: d.pickupLat, lng: d.pickupLng },
-      label: 'Pickup',
-      kind: 'pickup',
-      color: '#047857',
-    });
-  if (d.dropoffLat !== undefined && d.dropoffLng !== undefined)
-    markers.push({
-      point: { lat: d.dropoffLat, lng: d.dropoffLng },
-      label: 'Destination',
-      kind: 'dropoff',
-      color: '#2563a1',
-    });
-  if (point)
-    markers.push({ point, kind: 'volunteer', stale: !fresh, label: fresh ? 'Volunteer · Live GPS' : 'Volunteer · Stale GPS', color: fresh ? '#047857' : '#a9431f' });
+  const pointLat = point?.lat, pointLng = point?.lng;
+  const markers = useMemo<NonNullable<MapProps['markers']>>(() => [
+    ...(d.pickupLat !== undefined && d.pickupLng !== undefined ? [{ point: { lat: d.pickupLat, lng: d.pickupLng }, label: 'Pickup', kind: 'pickup' as const, color: '#047857' }] : []),
+    ...(d.dropoffLat !== undefined && d.dropoffLng !== undefined ? [{ point: { lat: d.dropoffLat, lng: d.dropoffLng }, label: 'Destination', kind: 'dropoff' as const, color: '#2563a1' }] : []),
+    ...(pointLat !== undefined && pointLng !== undefined ? [{ point: { lat: pointLat, lng: pointLng }, kind: 'volunteer' as const, stale: !fresh, label: fresh ? 'Volunteer - Live GPS' : 'Volunteer - Stale GPS', color: fresh ? '#047857' : '#a9431f' }] : []),
+  ], [d.pickupLat, d.pickupLng, d.dropoffLat, d.dropoffLng, pointLat, pointLng, fresh]);
   const incidents = alerts.data?.pages.flatMap((p) => p.data);
   const eta = d.status === 'HOLD' ? null : arrivalEstimate(route.data, now);
   return <div className={`participant-detail participant-detail--${role}`}>
