@@ -141,3 +141,26 @@ test('responsive reflow and reduced motion at small, tablet and desktop widths',
   }
 });
 
+test('planned technology architecture remains readable in order', async ({ page }) => {
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const section = page.locator('#technology');
+    await section.scrollIntoViewIfNeeded();
+    await expect(section).toContainText('PLANNED IoT ARCHITECTURE');
+    await expect(section).toContainText('BME280Box temperature & humidity');
+    await expect(section).toContainText('DS18B20Probe temperature');
+    await expect(section).toContainText('MQ-2Experimental gas readings');
+    await expect(section).toContainText('Live telemetry & automated alerts Planned');
+    await expect(section.locator('.home-safety-note')).toHaveText(/Environmental monitoring supports risk awareness\. It does not establish that food is safe to consume\. Hardware integration, live telemetry and automated alerts are planned\./);
+    const diagram = section.locator('.home-tech-diagram');
+    await expect(diagram).toContainText(/BME280.*DS18B20.*MQ-2.*Buzzer.*ESP32.*Supabase Edge Function.*HTTPS telemetry.*Supabase database.*FoodGuard backend.*Dashboard and notifications/s);
+    const outside = await diagram.locator('*').evaluateAll((elements) => elements.some((element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && (rect.left < -1 || rect.right > window.innerWidth + 1);
+    }));
+    expect(outside, `diagram at ${width}px`).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+

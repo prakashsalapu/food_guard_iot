@@ -2269,29 +2269,38 @@
     font-size: 7px;
   }
   .home-tech-diagram {
-    flex-wrap: wrap;
+    flex-direction: column;
     justify-content: center;
     gap: 25px;
     padding: 30px;
   }
   .home-hardware {
-    width: 40%;
+    width: 100%;
   }
   .home-tech-connection {
-    flex: 0 0 30px;
+    flex: none;
+    width: 1px;
+    height: 28px;
+    min-width: 0;
+    margin: 0;
+  }
+  .home-tech-connection:after {
+    left: -1.5px;
+    top: 0;
+    animation: home-data-vertical 4s ease-in-out infinite;
   }
   .home-esp32 {
-    width: 30%;
+    width: 140px;
     max-width: 170px;
   }
   .home-tech-connection:nth-of-type(2) {
-    display: none;
+    display: block;
   }
   .home-tech-endpoints > div {
     width: 210px;
   }
   .home-tech-cloud {
-    width: 35%;
+    width: auto;
   }
   .home-tech-bottom {
     gap: 22px;

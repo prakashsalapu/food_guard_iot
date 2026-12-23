@@ -420,9 +420,9 @@ function Technology() {
               <CircuitBoard size={18} /> SENSING LAYER
             </div>
             {[
-              ['SHT40', 'Temperature & humidity'],
-              ['BME688', 'Environmental gas sensor'],
-              ['MQ-2', 'Gas sensor'],
+              ['BME280', 'Box temperature & humidity'],
+              ['DS18B20', 'Probe temperature'],
+              ['MQ-2', 'Experimental gas readings'],
               ['Buzzer', 'Local warning output'],
             ].map(([name, detail]) => (
               <div key={name}>
@@ -441,15 +441,22 @@ function Technology() {
           <span className="home-tech-connection" aria-hidden="true" />
           <div className="home-tech-cloud">
             <Cloud size={30} strokeWidth={1.3} />
-            <strong>HiveMQ Cloud</strong>
-            <small>MQTT over TLS</small>
+            <strong>Supabase Edge Function</strong>
+            <small>HTTPS telemetry</small>
           </div>
           <span className="home-tech-connection" aria-hidden="true" />
           <div className="home-tech-endpoints">
             <div>
               <Server size={22} />
               <span>
-                <strong>Backend</strong>
+                <strong>Supabase database</strong>
+              </span>
+            </div>
+            <ChevronDown size={19} aria-hidden="true" />
+            <div>
+              <Server size={22} />
+              <span>
+                <strong>FoodGuard backend</strong>
                 <small>Validation & planned evaluation</small>
               </span>
             </div>
@@ -457,8 +464,8 @@ function Technology() {
             <div>
               <Network size={22} />
               <span>
-                <strong>FoodGuard dashboard</strong>
-                <small>Planned real-time updates</small>
+                <strong>Dashboard and notifications</strong>
+                <small>Planned live updates and alerts</small>
               </span>
             </div>
           </div>
@@ -469,15 +476,15 @@ function Technology() {
             <span>Available</span>
           </p>
           <p>
-            <Thermometer size={18} /> Live telemetry & risk alerts{' '}
+            <Thermometer size={18} /> Live telemetry & automated alerts{' '}
             <span>Planned</span>
           </p>
         </div>
         <p className="home-safety-note">
           <ShieldCheck size={18} aria-hidden="true" /> Environmental monitoring
           supports risk awareness. It does not establish that food is safe to
-          consume. Hardware integration, live MQTT telemetry and automated risk
-          detection are not yet operational.
+          consume. Hardware integration, live telemetry and automated alerts are
+          planned.
         </p>
       </div>
     </section>
