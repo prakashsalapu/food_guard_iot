@@ -4,6 +4,7 @@ import { AuthError, replaced } from './service.js';
 import { verifyAccess } from './security.js';
 import { operationalEligibility } from './eligibility.js';
 import { isDisposableEmail } from './email-policy.js';
+import { env } from '../config/env.js';
 import { databasePoolStats } from '../database/client.js';
 
 export type Principal = { id: string; email?: string; sessionId?: string; familyId?: string; role: 'ADMIN' | 'DONOR' | 'ORPHANAGE' | 'VOLUNTEER'; approval: 'PENDING' | 'APPROVED' | 'SUSPENDED'; verified: boolean };
@@ -28,7 +29,7 @@ export const authenticate: RequestHandler = async (req, res, next) => {
       (req.method === 'GET' && req.path === '/') ||
       (req.method === 'POST' && ['/policy-acceptance', '/email-verification/send', '/email-verification/verify'].includes(req.path))
     );
-    if (!session.user.verified_at && !verificationRoute) throw new AuthError(403, 'EMAIL_VERIFICATION_REQUIRED', 'Please verify your email to continue.');
+    if (!env.TEMPORARY_RELAX_EMAIL_POLICY && !session.user.verified_at && !verificationRoute) throw new AuthError(403, 'EMAIL_VERIFICATION_REQUIRED', 'Please verify your email to continue.');
     res.locals.principal = { id: userId, email: session.user.email, sessionId, familyId: session.family_id, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
     // Throttle writes, retain unknown legacy activity until an authenticated use.
     phase = 'activity_update';

@@ -1,12 +1,11 @@
-import dotenv from 'dotenv';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-const settings = dotenv.parse(readFileSync('.env.e2e.local'));
+import { configureTestEnvironment } from './test-environment.mjs';
+const settings = configureTestEnvironment();
 for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
   const url = new URL(settings[key]!);
   if (decodeURIComponent(url.username).split('.').at(-1) !== 'vywwmvcnctkjmctrzdxl')
     throw new Error('Cleanup refused: wrong development database.');
 }
-Object.assign(process.env, settings, { DOTENV_CONFIG_PATH: '.env.e2e.local', DOTENV_CONFIG_OVERRIDE: 'true' });
 const { getPrisma, disconnectDatabase } = await import('../src/database/client.js');
 const { login } = await import('../src/auth/service.js');
 const { verifyAccess } = await import('../src/auth/security.js');

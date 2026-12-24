@@ -51,3 +51,33 @@ it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)('%s summary updates over a
     await new Promise<void>(resolve => socket.close(resolve));
   }
 }, 10000);
+
+it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'] as const)('%s receives a location refresh over an isolated Socket.IO connection', async role => {
+  const http = createServer();
+  const socket = new Server(http, { path: '/api/socket.io', cors: { origin: '*' } });
+  await new Promise<void>(resolve => http.listen(0, '127.0.0.1', resolve));
+  const address = http.address();
+  if (!address || typeof address === 'string') throw new Error('Test server unavailable');
+  const origin = `http://127.0.0.1:${address.port}`;
+  connection.defaults.baseURL = origin + '/api/v1';
+  vi.stubEnv('VITE_SOCKET_URL', origin);
+  const connected = new Promise<void>(resolve => socket.once('connection', resolve));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  let point = 'Original GPS';
+  function Tracking() {
+    const location = useQuery({ queryKey: keys.location('test-delivery'), queryFn: async () => point });
+    return <span>{location.data}</span>;
+  }
+  try {
+    useAuth.setState({ user: { id: 'test-participant', role, approval: 'APPROVED', verified: true }, accessToken: 'test-token' });
+    render(<QueryClientProvider client={client}><MemoryRouter><SessionMonitor><Notifications /><Tracking /></SessionMonitor></MemoryRouter></QueryClientProvider>);
+    await connected;
+    await screen.findByText('Original GPS');
+    point = 'Updated GPS';
+    act(() => { socket.emit('location-updated', { deliveryId: 'test-delivery' }); });
+    await screen.findByText('Updated GPS');
+  } finally {
+    cleanup(); client.clear();
+    await new Promise<void>(resolve => socket.close(resolve));
+  }
+}, 10000);

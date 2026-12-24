@@ -1,6 +1,8 @@
-import 'dotenv/config';
+import './isolated-test-preload.mjs';
+import { assertIsolatedBrowserServer } from './test-environment.mjs';
 import process from 'node:process';
 import console from 'node:console';
+import { URL } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
@@ -8,6 +10,7 @@ import { chromium, expect as assertions } from '../../frontend/node_modules/@pla
 
 // Explicit opt-in: creates synthetic accounts and retains workflow evidence.
 assert.equal(process.env.FG_DISTRIBUTION_TEST, 'yes', 'Authorize synthetic development database testing first.');
+await assertIsolatedBrowserServer();
 const api = 'http://localhost:5084/api/v1';
 const origin = 'http://localhost:5184';
 const expect = assertions.configure({ timeout: 25000 });
@@ -43,6 +46,10 @@ try {
   for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
     stage = 'register/session ' + role;
     const context = await browser.newContext({ baseURL: origin });
+    await context.route('**/api/**', route => {
+      const url = new URL(route.request().url());
+      return ['localhost', '127.0.0.1'].includes(url.hostname) && url.port === '5084' ? route.continue() : route.abort();
+    });
     context.setDefaultTimeout(25000);
     const page = await context.newPage();
     const r = await context.request.post(api + '/auth/register', {

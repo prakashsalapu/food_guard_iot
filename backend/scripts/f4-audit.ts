@@ -1,11 +1,9 @@
-import 'dotenv/config';
-import { config } from 'dotenv';
+import './isolated-test-preload.mjs';
+import { assertIsolatedBrowserEnvironment } from './test-environment.mjs';
 import pg from 'pg';
 
-config({ path: '.env.f4.local', quiet: true });
+assertIsolatedBrowserEnvironment();
 const accounts = JSON.parse(process.env.FG_TEST_ACCOUNTS ?? '{}') as Record<string,string>;
-const target = new URL(process.env.DATABASE_URL ?? '');
-if (process.env.NODE_ENV !== 'development' || target.hostname !== 'aws-0-ap-northeast-1.pooler.supabase.com' || !target.username.endsWith('.azpwhfvzhtzfntdenclp')) throw new Error('F4 development target mismatch.');
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 try {

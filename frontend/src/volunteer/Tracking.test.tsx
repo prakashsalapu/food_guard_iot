@@ -15,7 +15,7 @@ it('shows available markers, journey panel, route status and explicit recenterin
   await screen.findByRole('region', { name: 'Delivery locations map' });
   expect(screen.getByText('Heading to pickup')).toBeTruthy();
   expect(screen.getByText(/waiting for a fresh shared location/i)).toBeTruthy();
-  expect(screen.getByText(/Turn-by-turn instructions are not available/i)).toBeTruthy();
+  expect(screen.getByText(/Turn guidance is unavailable/i)).toBeTruthy();
   expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 0, markers: expect.arrayContaining([expect.objectContaining({ label: 'Pickup' }), expect.objectContaining({ label: 'Destination' })]) }));
   fireEvent.click(screen.getByRole('button', { name: 'Recenter map' }));
   await waitFor(() => expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 1 })));
@@ -107,4 +107,76 @@ it('keeps marker inputs stable across renders when GPS has not changed', async (
   const first = (mocks.canvas.mock.lastCall?.[0] as { markers: unknown }).markers;
   view.rerender(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
   expect((mocks.canvas.mock.lastCall?.[0] as { markers: unknown }).markers).toBe(first);
+});
+
+
+it('ignores stale GPS readings and moves the marker for fresh simulated fixes', async () => {
+  const previousUser = useAuth.getState().user;
+  useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER' } as never });
+  let receive!: PositionCallback;
+  vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: (callback: PositionCallback) => { receive = callback; return 1; }, clearWatch: vi.fn() } });
+  const upload = vi.spyOn(deliveryApi, 'location').mockImplementation(async (_id, position) => ({ id: 'fix', capturedAt: new Date(position.timestamp).toISOString() }));
+  try {
+    render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
+    await screen.findByRole('region', { name: 'Delivery locations map' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
+    const fix = (lat: number, timestamp: number) => ({ timestamp, coords: { latitude: lat, longitude: 20, accuracy: 8, speed: 2, heading: 90 } }) as GeolocationPosition;
+    await act(async () => { receive(fix(10, Date.now() - 20000)); });
+    expect(upload).not.toHaveBeenCalled();
+    await act(async () => { receive(fix(11, Date.now())); });
+    await act(async () => { receive(fix(12, Date.now())); });
+    const markers = (mocks.canvas.mock.lastCall?.[0] as { markers: { kind: string; point: { lat: number } }[] }).markers;
+    expect(markers.find(marker => marker.kind === 'volunteer')?.point.lat).toBe(12);
+    expect(upload).toHaveBeenCalledTimes(1);
+  } finally { useAuth.setState({ user: previousUser }); }
+});
+
+
+it('acquires and releases the screen wake lock with location sharing', async () => {
+  const release = vi.fn().mockResolvedValue(undefined);
+  const request = vi.fn().mockResolvedValue({ release });
+  vi.stubGlobal('navigator', { onLine: true, wakeLock: { request }, geolocation: { watchPosition: () => 1, clearWatch: vi.fn() } });
+  render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
+  await screen.findByRole('region', { name: 'Delivery locations map' });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
+  fireEvent.click(screen.getByRole('button', { name: 'Start navigation' }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith('screen'));
+  fireEvent.click(screen.getByRole('button', { name: 'Exit navigation' }));
+  await waitFor(() => expect(release).toHaveBeenCalledTimes(1));
+});
+
+it('restarts GPS after network recovery and clears the previous watcher', async () => {
+  const watchPosition = vi.fn(() => 1);
+  const clearWatch = vi.fn();
+  const browser = { onLine: true, geolocation: { watchPosition, clearWatch } };
+  vi.stubGlobal('navigator', browser);
+  render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
+  await screen.findByRole('region', { name: 'Delivery locations map' });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+  act(() => { browser.onLine = false; window.dispatchEvent(new Event('offline')); });
+  act(() => { browser.onLine = true; window.dispatchEvent(new Event('online')); });
+  expect(watchPosition).toHaveBeenCalledTimes(3);
+  expect(clearWatch).toHaveBeenCalledTimes(2);
+});
+
+it('releases the wake lock in background and reacquires it on return', async () => {
+  const original = Object.getOwnPropertyDescriptor(document, 'hidden');
+  const release = vi.fn().mockResolvedValue(undefined);
+  const request = vi.fn().mockResolvedValue({ release });
+  vi.stubGlobal('navigator', { onLine: true, wakeLock: { request }, geolocation: { watchPosition: () => 1, clearWatch: vi.fn() } });
+  try {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
+    await screen.findByRole('region', { name: 'Delivery locations map' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Start navigation' }));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    act(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(release).toHaveBeenCalledTimes(1));
+    act(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: false }); document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  } finally {
+    if (original) Object.defineProperty(document, 'hidden', original); else Reflect.deleteProperty(document, 'hidden');
+  }
 });

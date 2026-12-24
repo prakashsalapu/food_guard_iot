@@ -154,6 +154,7 @@ export const deliveryApi = {
   alerts: (id: string, cursor?: string) =>
     page(path(id) + '/alerts', alert, { cursor, limit: 12 }),
   latest: (id: string) => get(path(id) + '/location', locationSchema.nullable()),
+  arrival: (id: string) => get(path(id) + '/arrival', z.object({ phase: z.enum(['pickup', 'dropoff']), status: z.enum(['arrived', 'confirm', 'away', 'unavailable']), distanceM: z.number().optional(), accuracyM: z.number().optional() })),
   availability: (available: boolean) =>
     accountClient.patch('/volunteers/me/availability', { available }),
   pair: async (id: string, code: string) =>
@@ -174,7 +175,7 @@ export const deliveryApi = {
     id: string,
     action: 'volunteer-receipt' | 'reject',
     key: string,
-    body: { otp: string } | { inspection: string; quantity: string; unit: Delivery['unit']; reason: string; disposalOutcome: string },
+    body: { otp: string; arrivalConfirmed?: true } | { inspection: string; quantity: string; unit: Delivery['unit']; reason: string; disposalOutcome: string },
   ) =>
     accountClient.post(path(id) + '/' + action, body, {
       headers: { 'Idempotency-Key': key },
@@ -185,6 +186,7 @@ export const deliveryApi = {
     key: string,
     reason?: string,
     manualSafetyConfirmed?: boolean,
+    arrivalConfirmed?: boolean,
   ) =>
     accountClient.post(
       path(id) + '/' + action,
@@ -193,6 +195,7 @@ export const deliveryApi = {
             checklist: { identityChecked: true, packagingInspected: true },
             packagingCondition: 'INTACT',
             ...(manualSafetyConfirmed ? { manualSafetyConfirmed } : {}),
+            ...(arrivalConfirmed ? { arrivalConfirmed: true } : {}),
           }
         : reason === undefined
           ? {}

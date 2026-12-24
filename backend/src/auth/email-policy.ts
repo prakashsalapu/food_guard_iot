@@ -1,6 +1,7 @@
 import { promises as dns } from 'node:dns';
 import { disposableDomains } from './disposable-domains.js';
 import { AuthError } from './service.js';
+import { env } from '../config/env.js';
 
 const blocked = new Set([...disposableDomains, 'mailinator.com', 'celebgp.com']);
 const protectedDomains = new Set(['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'anits.edu.in']);
@@ -24,6 +25,7 @@ async function refreshBlocklist() {
 }
 
 export function isDisposableEmail(email: string) {
+  if (env.TEMPORARY_RELAX_EMAIL_POLICY) return false;
   void refreshBlocklist();
   const domain = email.toLowerCase().split('@').at(-1) ?? '';
   if (protectedDomains.has(domain)) return false;
@@ -32,6 +34,7 @@ export function isDisposableEmail(email: string) {
 }
 
 export async function validateEmailDomain(email: string) {
+  if (env.TEMPORARY_RELAX_EMAIL_POLICY) return;
   if (isDisposableEmail(email)) throw new AuthError(400, 'EMAIL_DISPOSABLE', 'Please use a genuine email address.', 'email');
   const domain = email.toLowerCase().split('@').at(-1)!;
   const cached = mailCache.get(domain);

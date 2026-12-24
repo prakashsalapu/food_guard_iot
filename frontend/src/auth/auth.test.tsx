@@ -787,6 +787,11 @@ describe('routing and validation', () => {
     expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeTruthy();
     expect(screen.queryByText('Protected dashboard')).toBeNull();
   });
+  it.each(['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER'] as const)('allows an unverified %s dashboard under the temporary policy', (role) => {
+    acceptSession({ ...session, user: { ...user, role, verified: false, verificationRequired: false, operational: true } });
+    guards('/protected', role);
+    expect(screen.getByText('Protected dashboard')).toBeTruthy();
+  });
   it('blocks a pending administrator', () => {
     acceptSession({ ...session, user: { ...user, role: 'ADMIN', approval: 'PENDING' } });
     guards('/protected', 'ADMIN');

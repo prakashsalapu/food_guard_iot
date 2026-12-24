@@ -1,8 +1,7 @@
-import dotenv from 'dotenv';
-import { readFileSync } from 'node:fs';
+import { configureTestEnvironment } from './test-environment.mjs';
 
 // Deliberately never load the application's default .env for this provisioner.
-const settings = dotenv.parse(readFileSync('.env.e2e.local'));
+const settings = configureTestEnvironment();
 for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
   const url = new URL(settings[key]!);
   const reference = url.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/)?.[1]
@@ -10,9 +9,6 @@ for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
   if (reference !== 'vywwmvcnctkjmctrzdxl' || url.pathname !== '/postgres')
     throw new Error('E2E provisioning refused: wrong database project.');
 }
-Object.assign(process.env, settings, {
-  DOTENV_CONFIG_PATH: '.env.e2e.local', DOTENV_CONFIG_OVERRIDE: 'true',
-});
 const { login, issueSession, updateProfile } = await import('../src/auth/service.js');
 const { createProfile } = await import('../src/auth/repository.js');
 const bcrypt = (await import('bcrypt')).default;

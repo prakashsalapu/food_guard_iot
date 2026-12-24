@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { env } from '../config/env.js';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import { db, createProfile, readProfile, profilePoint, lockSessionFamily, lockedUser, type Tx } from './repository.js';
@@ -17,7 +18,7 @@ export class AuthError extends Error {
 const invalid = () => new AuthError(401, 'UNAUTHENTICATED', 'Invalid credentials or session.');
 export const replaced = () => new AuthError(401, 'SESSION_REPLACED', 'Your account was signed in on another device. For your security, this session has been ended.');
 export const publicUser = (user: { id: string; role: string; approval: string; verified_at: Date | null; policy_accepted_at?: Date | null }) =>
-  ({ policyAccepted: user.role === 'ADMIN' || !!user.policy_accepted_at, id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null,
+  ({ verificationRequired: !env.TEMPORARY_RELAX_EMAIL_POLICY, policyAccepted: user.role === 'ADMIN' || !!user.policy_accepted_at, id: user.id, role: user.role, approval: user.approval, verified: user.verified_at !== null,
     operational: operationalEligibility({ role: user.role, approval: user.approval, verified: user.verified_at !== null }) });
 export type SessionContext = { userAgent?: string; previousToken?: string };
 export async function register(input: z.output<typeof signupCompletionSchema>, proof: string, context: SessionContext = {}) {

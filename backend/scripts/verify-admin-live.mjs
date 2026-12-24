@@ -1,9 +1,11 @@
 /* global process, fetch, console */
-import 'dotenv/config';
+import './isolated-test-preload.mjs';
+import { assertIsolatedBrowserServer } from './test-environment.mjs';
 import assert from 'node:assert/strict';
 import { getPrisma, disconnectDatabase } from '../dist/database/client.js';
 
-const base = 'http://localhost:5001/api/v1';
+await assertIsolatedBrowserServer();
+const base = 'http://localhost:5084/api/v1';
 const origin = process.env.FRONTEND_ORIGIN;
 assert(origin && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD, 'Local admin environment is incomplete.');
 const common = { Origin: origin };

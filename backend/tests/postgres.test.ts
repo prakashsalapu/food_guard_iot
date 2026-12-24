@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import pg from 'pg';
+import { assertTestDatabase } from '../scripts/test-environment.mjs';
 
 // Opt-in only, against an already migrated, explicitly named disposable database.
 // Fixtures are isolated in a rolled-back transaction; this test never migrates or resets.
@@ -10,6 +11,7 @@ test('PostgreSQL rejects invalid and duplicate operational records', {
   skip: !process.env.TEST_DATABASE_URL || !process.env.TEST_DATABASE_NAME,
 }, async () => {
   const url = new URL(process.env.TEST_DATABASE_URL!);
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) assertTestDatabase(url.toString());
   assert.equal(decodeURIComponent(url.pathname.slice(1)), process.env.TEST_DATABASE_NAME);
   const isolatedSchema = process.env.TEST_DATABASE_SCHEMA;
   if (isolatedSchema) {

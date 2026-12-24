@@ -1,3 +1,4 @@
-export const isolatedBrowserProbe: Readonly<{ path: string; header: string; value: string }>;
-export function assertIsolatedBrowserEnvironment(): void;
-export function assertIsolatedBrowserServer(): Promise<void>;
+export function assertTestDatabase(value: string | undefined): string;
+export function configureTestEnvironment(settings?: NodeJS.ProcessEnv): NodeJS.ProcessEnv;
+export function assertIsolatedBrowserEnvironment(settings?: NodeJS.ProcessEnv): void;
+export function assertIsolatedBrowserServer(settings?: NodeJS.ProcessEnv, request?: typeof fetch): Promise<void>;

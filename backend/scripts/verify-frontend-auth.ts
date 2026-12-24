@@ -1,4 +1,5 @@
 // Phase 4B test fixture only. Runs the unchanged API against its own disposable schema.
+import './isolated-test-preload.mjs';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -8,7 +9,6 @@ import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import bcrypt from 'bcrypt';
 import pg from 'pg';
-import { isolatedBrowserProbe } from './test-environment.mjs';
 
 if (process.env.PHASE4B_TEST_SCHEMA_APPROVED !== 'yes')
   throw new Error(
@@ -217,8 +217,10 @@ try {
   fixturesReady = true;
   const express = (await import('express')).default;
   const fixtureApp = express();
-  fixtureApp.get(isolatedBrowserProbe.path, (_req, res) => {
-    res.set(isolatedBrowserProbe.header, isolatedBrowserProbe.value).sendStatus(204);
+  const fixtureProof = randomBytes(32).toString('base64url');
+  fixtureApp.get('/__foodguard_test_guard', (req, res) => {
+    if (req.get('X-FoodGuard-Test-Guard') !== fixtureProof) { res.sendStatus(404); return; }
+    res.sendStatus(204);
   });
   if (process.env.FG_TEST_GREP?.includes('Autonomous monitored custody')) {
     const { authenticate, requireRole } = await import('../src/auth/middleware.js');
@@ -256,6 +258,7 @@ try {
     [
       resolve(frontend, 'node_modules/@playwright/test/cli.js'),
       'test',
+      ...(process.env.FG_LEGACY_BROWSER_TEST === 'yes' ? ['--config', 'tests/f3/playwright.config.ts'] : []),
       '--grep',
       process.env.FG_TEST_GREP,
     ],
@@ -266,8 +269,13 @@ try {
       env: {
         ...process.env,
         FG_BROWSER_TEST: 'yes',
+        FG_ISOLATED_BROWSER: 'yes',
+        FG_ISOLATED_SERVER_PROOF: fixtureProof,
+        FG_TEST_DATABASE_URL: scoped.toString(),
         FG_TEST_ACCOUNTS: JSON.stringify(accounts),
         FG_TEST_PASSWORD: password,
+        ADMIN_EMAIL: accounts.ADMIN,
+        ADMIN_PASSWORD: password,
       },
     },
   );

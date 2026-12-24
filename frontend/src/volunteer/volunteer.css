@@ -623,3 +623,14 @@
   .rider-stop + .rider-stop { padding-top:8px; }
   .rider-contact { margin-top:4px; }
 }
+@media (max-width:767px) {
+  .rider-map--navigation { position:fixed; inset:0; z-index:1000; display:block; background:#edf2ed; }
+  .rider-map--navigation .rider-map-canvas, .rider-map--navigation .rider-map-canvas .food-map { height:100dvh; min-height:100dvh; border-radius:0; }
+  .rider-map--navigation .rider-summary-card { display:none; }
+  .rider-map--navigation .rider-map-controls { top:calc(105px + env(safe-area-inset-top)); }
+  .rider-map--navigation .rider-sharing-indicator { top:auto; bottom:calc(122px + env(safe-area-inset-bottom)); }
+  .rider-navigation-banner { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:12px; right:12px; z-index:2; display:grid; padding:12px 16px; border-radius:12px; color:white; background:#14583c; }
+  .rider-navigation-banner strong { font-size:22px; }
+  .rider-navigation-info { position:absolute; bottom:0; left:0; right:0; z-index:2; display:grid; padding:16px 18px calc(16px + env(safe-area-inset-bottom)); border-radius:16px 16px 0 0; color:white; background:#262a28; }
+  .rider-navigation-info strong { color:#69e69a; font-size:22px; }
+}

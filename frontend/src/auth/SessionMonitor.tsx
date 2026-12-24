@@ -10,7 +10,7 @@ export const useSessionSocket = () => useContext(SocketContext);
 
 export function SessionMonitor({ children }: { children?: ReactNode }) {
   const userId = useAuth(state => state.user?.id);
-  const operational = useAuth(state => !!state.user && state.user.verified &&
+  const operational = useAuth(state => !!state.user && (state.user.verified || state.user.verificationRequired === false) &&
     (state.user.role === 'ADMIN' || state.user.policyAccepted !== false) && isOperational(state.user));
   const [activeSocket, setActiveSocket] = useState<{ socket: Socket; userId: string; operational: boolean } | null>(null);
   useEffect(() => {

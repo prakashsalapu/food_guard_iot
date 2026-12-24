@@ -1,17 +1,16 @@
-import 'dotenv/config';
-import { config } from 'dotenv';
+import './isolated-test-preload.mjs';
+import { assertIsolatedBrowserServer } from './test-environment.mjs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
-config({ path: '.env.f4.local', quiet: true });
+await assertIsolatedBrowserServer();
 const accounts = JSON.parse(process.env.FG_TEST_ACCOUNTS ?? '{}') as Record<string, string>;
 const password = process.env.FG_TEST_PASSWORD;
-const target = new URL(process.env.DATABASE_URL ?? '');
-if (process.env.NODE_ENV !== 'development' || !password || target.hostname !== 'aws-0-ap-northeast-1.pooler.supabase.com' || !target.username.endsWith('.azpwhfvzhtzfntdenclp')) throw new Error('F4 development target or fixture unavailable.');
+if (!password) throw new Error('F4 test credentials unavailable.');
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-const api = 'http://localhost:5001/api/v1';
+const api = 'http://localhost:5084/api/v1';
 async function login(label: string) {
-  const response = await fetch(api + '/auth/login', { method: 'POST', headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: accounts[label], password }) });
+  const response = await fetch(api + '/auth/login', { method: 'POST', headers: { Origin: 'http://localhost:5184', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: accounts[label], password }) });
   if (response.status !== 200) throw new Error(`${label} login: ${response.status}`);
   return (await response.json()).data.accessToken as string;
 }
@@ -110,7 +109,7 @@ try {
   let suspendedStatus: number;
   try {
     suspendedStatus = (await call(rivalOrphanage, '/notifications')).status;
-    const loginResponse = await fetch(api + '/auth/login', { method: 'POST', headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: accounts.ORPHANAGE_RIVAL, password }) });
+    const loginResponse = await fetch(api + '/auth/login', { method: 'POST', headers: { Origin: 'http://localhost:5184', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: accounts.ORPHANAGE_RIVAL, password }) });
     assert(loginResponse.status === 401, `suspended login: ${loginResponse.status}`);
     assert(suspendedStatus === 401, `suspended token: ${suspendedStatus}`);
   } finally {

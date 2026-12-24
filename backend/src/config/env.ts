@@ -5,6 +5,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(5001),
   FRONTEND_ORIGIN: z.url().default('http://localhost:5173'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  TEMPORARY_RELAX_EMAIL_POLICY: z.enum(['true', 'false']).optional(),
   JWT_SECRET: z.string().min(32).optional(),
   JWT_ISSUER: z.string().min(1).default('foodguard'),
   GMAIL_SENDER: z.email().optional(),
@@ -32,9 +33,11 @@ const schema = z.object({
   RECEIPT_SMTP_URL: z.url().refine(value => new URL(value).protocol === 'smtps:', 'Use TLS SMTP.').optional(),
   RECEIPT_EMAIL_FROM: z.email().optional(),
 }).superRefine((value, ctx) => {
+  if (value.NODE_ENV === 'production' && value.TEMPORARY_RELAX_EMAIL_POLICY === 'true') ctx.addIssue({ code: 'custom', path: ['TEMPORARY_RELAX_EMAIL_POLICY'], message: 'Temporary email policy is unavailable in production.' });
   if (!value.IOT_REQUIRED && (!value.SUPERVISED_DEMO || value.NODE_ENV === 'production')) ctx.addIssue({ code: 'custom', path: ['IOT_REQUIRED'], message: 'Hardware bypass requires SUPERVISED_DEMO=true in development or test.' });
   if (value.NODE_ENV === 'production' && !value.JWT_SECRET) ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET is required in production.' });
   if (value.NODE_ENV === 'production' && !value.FRONTEND_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['FRONTEND_ORIGIN'], message: 'Production frontend origin requires HTTPS.' });
   if (value.COOKIE_SAME_SITE === 'none' && !value.FRONTEND_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['COOKIE_SAME_SITE'], message: 'Cross-site cookies require HTTPS.' });
 });
-export const env = { ...schema.parse(process.env), ...parseDatabaseEnvironment(process.env) };
+const parsed = schema.parse(process.env);
+export const env = { ...parsed, TEMPORARY_RELAX_EMAIL_POLICY: parsed.TEMPORARY_RELAX_EMAIL_POLICY ? parsed.TEMPORARY_RELAX_EMAIL_POLICY === 'true' : parsed.NODE_ENV !== 'production', ...parseDatabaseEnvironment(process.env) };

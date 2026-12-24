@@ -22,39 +22,21 @@ Do not use the transaction pooler on port 6543 for these migrations.
 References: [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres)
 and [Prisma setup](https://supabase.com/docs/guides/database/prisma).
 
-## 2. Store separate local settings
+## 2. Supply separate process settings
 
-Create `backend/.env.e2e.local` privately; this filename is already gitignored.
-Use the **new project's** session-pooler URI for both URLs below. Never paste
-passwords or complete connection strings into chat or commit them.
+Supply `FG_TEST_DATABASE_URL` and `FG_TEST_DIRECT_URL` privately to the process
+from a secret manager or secure local input. Do not create another environment
+file or paste credentials into chat. The automated runners currently allow only
+the separately verified development project `vywwmvcnctkjmctrzdxl`; a different
+project requires an explicit review of that allowlist before use. Use session
+pooler URLs for migration operations. Set `NODE_ENV`, `PORT`, `FRONTEND_ORIGIN`,
+`JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `COOKIE_SAME_SITE`, `MATCH_RADIUS_M`,
+`DEVICE_ENVIRONMENT`, `FCM_ENABLED`, `DATABASE_POOL_MAX` and
+`DATABASE_CONNECT_TIMEOUT_MS` as process variables for the isolated stack.
 
-```dotenv
-NODE_ENV=development
-PORT=5001
-FRONTEND_ORIGIN=http://localhost:5174
-DATABASE_URL="postgresql://postgres.NEW_PROJECT_REF:URL_ENCODED_PASSWORD@NEW_PROJECT_SESSION_POOLER_HOST:5432/postgres"
-DIRECT_URL="postgresql://postgres.NEW_PROJECT_REF:URL_ENCODED_PASSWORD@NEW_PROJECT_SESSION_POOLER_HOST:5432/postgres"
-JWT_SECRET=REPLACE_WITH_A_NEW_RANDOM_SECRET_AT_LEAST_32_CHARACTERS
-JWT_ISSUER=foodguard-development
-JWT_AUDIENCE=foodguard-development-api
-COOKIE_SAME_SITE=lax
-MATCH_RADIUS_M=5000
-DEVICE_ENVIRONMENT=PHYSICAL
-FCM_ENABLED=false
-DATABASE_POOL_MAX=5
-DATABASE_CONNECT_TIMEOUT_MS=10000
-```
-
-For image and address testing, add dedicated development Cloudinary credentials
-and a development Geoapify key to this same file:
-
-```dotenv
-CLOUDINARY_CLOUD_NAME=YOUR_DEVELOPMENT_CLOUD
-CLOUDINARY_API_KEY=YOUR_DEVELOPMENT_KEY
-CLOUDINARY_API_SECRET=YOUR_DEVELOPMENT_SECRET
-GEOCODING_BASE_URL=https://api.geoapify.com/v1/
-GEOCODING_API_KEY=YOUR_DEVELOPMENT_GEOAPIFY_KEY
-```
+For image and address testing, supply separate development
+`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`,
+`GEOCODING_BASE_URL` and `GEOCODING_API_KEY` process variables.
 
 Omit optional provider lines until configured; empty values fail validation.
 Leave SMTP, Firebase credentials and Google authentication unset unless separate
@@ -68,12 +50,14 @@ In a **new PowerShell terminal**, run:
 
 ```powershell
 Set-Location C:\Users\praka\Documents\webDevelopment\FoodDon\backend
-$env:DOTENV_CONFIG_PATH = (Resolve-Path .env.e2e.local).Path
-$env:DOTENV_CONFIG_OVERRIDE = 'true'
-node -r dotenv/config -e "const a=new URL(process.env.DATABASE_URL);const b=new URL(process.env.DIRECT_URL);if([a,b].some(u=>u.toString().includes('azpwhfvzhtzfntdenclp')||u.toString().includes('NEW_PROJECT')||u.port!=='5432'))throw Error('Target verification failed');if(a.username!==b.username||a.hostname!==b.hostname||a.pathname!==b.pathname)throw Error('URLs must identify the same development target');console.log({host:a.hostname,database:a.pathname,projectReference:a.username.replace(/^postgres\./,'')});"
+node --input-type=module -e "import {assertTestDatabase} from './scripts/test-environment.mjs'; assertTestDatabase(process.env.FG_TEST_DATABASE_URL); assertTestDatabase(process.env.FG_TEST_DIRECT_URL); console.log('Verified development project.');"
+if ($LASTEXITCODE -ne 0) { throw 'Target verification failed.' }
+$env:DATABASE_URL = $env:FG_TEST_DATABASE_URL
+$env:DIRECT_URL = $env:FG_TEST_DIRECT_URL
+$env:DOTENV_CONFIG_PATH = Join-Path $env:TEMP 'foodguard-nonexistent-test-env'
 ```
 
-Compare the printed project reference with the **new project's** dashboard. Stop
+Compare the configured project reference privately with the development project's dashboard. Stop
 if it is not an exact match. Supabase projects can share pooler hostnames and the
 database name `postgres`; hostname/database name alone do not establish isolation.
 The placeholder checks are supplementary, not proof that a target is development.
@@ -94,19 +78,10 @@ and inspect its error rather than altering migration history.
 
 ## 4. Provision only the development administrator
 
-Add these lines privately to `backend/.env.e2e.local`, using the **new** URI's
-pooler hostname and database name:
-
-```dotenv
-PROVISION_DATABASE_HOST=NEW_PROJECT_SESSION_POOLER_HOST
-PROVISION_DATABASE_NAME=postgres
-ADMIN_EMAIL=admin.e2e@example.invalid
-ADMIN_PASSWORD=REPLACE_WITH_A_UNIQUE_DEVELOPMENT_PASSWORD
-ADMIN_DISPLAY_NAME=FoodGuard E2E Admin
-ADMIN_ADULT_CONTACT=9000000001
-ADMIN_LAT=17.783436
-ADMIN_LNG=82.780013
-```
+Set `PROVISION_DATABASE_HOST`, `PROVISION_DATABASE_NAME`, `ADMIN_EMAIL`,
+`ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ADMIN_ADULT_CONTACT`, `ADMIN_LAT`, and
+`ADMIN_LNG` as private process variables, using the development project's host
+and a unique development administrator password.
 
 In the terminal from step 3:
 
@@ -203,5 +178,5 @@ receipt evidence to force a completed delivery. Browser GPS is also limited to
 the states authorized by the existing backend lifecycle.
 
 No new development database, migration, account, capacity, or deployment has been
-created by writing this guide. Supply the new project reference and configure its
-private local connection file before execution continues.
+created by writing this guide. Supply the verified project reference and private
+process settings before execution continues.

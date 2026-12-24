@@ -15,12 +15,14 @@ import { notificationRouter } from '../src/notifications/routes.js';
 import { io, type Socket } from '../../frontend/node_modules/socket.io-client/build/esm/index.js';
 import playwright, { type Browser, type Page } from '../../frontend/node_modules/playwright-core/index.js';
 import type { Prisma } from '../src/generated/prisma/client.js';
+import { assertTestDatabase } from '../scripts/test-environment.mjs';
 
 // Uses the configured development database, unchanged, and always rolls back.
 // No migrations, schema changes, retained accounts, mail or telemetry are created.
 test('PostgreSQL and Socket.IO: supervised four-role delivery, privacy and verified handover', {
   skip: process.env.FG_MANUAL_DELIVERY_DB_TEST !== 'yes', timeout: 900000,
 }, async () => {
+  assertTestDatabase(env.DATABASE_URL);
   assert.equal(env.NODE_ENV, 'development');
   assert.equal(env.IOT_REQUIRED, false);
   assert.equal(env.SUPERVISED_DEMO, true);

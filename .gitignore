@@ -9,3 +9,12 @@ backend/src/generated/
 coverage/
 frontend/test-results/
 frontend/playwright-report/
+
+# Local preflight output and accidental shell redirection artifacts
+**/preflight-*.out
+**/preflight-*.err
+/cd
+/npm
+/vite
+/foodguard-frontend@0.1.0
+/.otp-deploy/

@@ -58,13 +58,14 @@ export const pickup = z.strictObject({
   }),
   packagingCondition: z.literal('INTACT'),
   manualSafetyConfirmed,
+  arrivalConfirmed: z.literal(true).optional(),
 });
 export const review = z.strictObject({ inspection: note, disposition: note });
 export const manualResume = z.strictObject({ manualSafetyConfirmed: z.literal(true), inspection: note });
 const outcome = donationFields
   .pick({ quantity: true, unit: true })
   .extend({ inspection: note });
-export const receipt = z.strictObject({ otp: z.string().regex(/^\d{6}$/), quantity: donationFields.shape.quantity.optional(), unit: donationFields.shape.unit.optional(), inspection: note.optional(), manualSafetyConfirmed });
+export const receipt = z.strictObject({ otp: z.string().regex(/^\d{6}$/), quantity: donationFields.shape.quantity.optional(), unit: donationFields.shape.unit.optional(), inspection: note.optional(), manualSafetyConfirmed, arrivalConfirmed: z.literal(true).optional() });
 export const demoChallenge = z.strictObject({ manualSafetyConfirmed: z.literal(true), inspection: note });
 export const rejection = outcome.extend({
   reason: note,

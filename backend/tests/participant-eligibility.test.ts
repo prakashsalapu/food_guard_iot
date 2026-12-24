@@ -6,7 +6,7 @@ test('public participants can operate before email verification, unless suspende
   for (const role of ['DONOR', 'VOLUNTEER', 'ORPHANAGE']) {
     assert.equal(operationalEligibility({ role, approval: 'PENDING', verified: true }), true);
     assert.equal(operationalEligibility({ role, approval: 'APPROVED', verified: true }), true);
-    assert.equal(operationalEligibility({ role, approval: 'PENDING', verified: false }), false);
+    assert.equal(operationalEligibility({ role, approval: 'PENDING', verified: false }), true);
     assert.equal(operationalEligibility({ role, approval: 'APPROVED', verified: false }), true);
     assert.equal(operationalEligibility({ role, approval: 'SUSPENDED', verified: true }), false);
   }

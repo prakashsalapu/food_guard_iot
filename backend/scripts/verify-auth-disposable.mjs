@@ -1,4 +1,5 @@
 /* global process, URL, console */
+import './isolated-test-preload.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
@@ -25,7 +26,7 @@ try {
   } finally { await probe.end().catch(() => undefined); }
   const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/verify-auth-isolated.ts', ...process.argv.slice(2)], {
     stdio: 'inherit', windowsHide: true,
-    env: { ...process.env, DATABASE_URL: target.toString(), PHASE4_DISPOSABLE_DATABASE: 'yes' },
+    env: { ...process.env, FG_TEST_DATABASE_URL: target.toString(), PHASE4_DISPOSABLE_DATABASE: 'yes' },
   });
   const [code] = await once(child, 'exit');
   if (code !== 0) process.exitCode = 1;

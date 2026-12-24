@@ -1,11 +1,13 @@
 /* global process, fetch, console */
-import 'dotenv/config';
+import './isolated-test-preload.mjs';
+import { assertIsolatedBrowserServer } from './test-environment.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { getPrisma, disconnectDatabase } from '../dist/database/client.js';
 
+await assertIsolatedBrowserServer();
 const db = getPrisma();
-const base = 'http://localhost:5001/api/v1';
+const base = 'http://localhost:5084/api/v1';
 const origin = process.env.FRONTEND_ORIGIN;
 const password = randomBytes(24).toString('base64url');
 const run = randomBytes(8).toString('hex');

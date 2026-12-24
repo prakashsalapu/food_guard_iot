@@ -4,21 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import dotenv from 'dotenv';
 import { localPoolLimit } from './dev-pool.mjs';
+import { configureTestEnvironment } from './test-environment.mjs';
 
 // Normal local startup uses .env. Isolated testing must explicitly opt in.
-const local = dotenv.parse(readFileSync('.env'));
 const isolated = process.argv.includes('--e2e');
-let isolatedEnvironment = {};
-if (isolated) {
-  const database = dotenv.parse(readFileSync('.env.e2e.local'));
-  for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
-    const url = new URL(database[key]);
-    const ref = url.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/)?.[1]
-      ?? decodeURIComponent(url.username).split('.').at(-1);
-    if (ref !== 'vywwmvcnctkjmctrzdxl') throw new Error('Local development database target is not verified.');
-  }
-  isolatedEnvironment = database;
-}
+const local = isolated ? {} : dotenv.parse(readFileSync('.env'));
+if (isolated) configureTestEnvironment();
 async function hasLocalFrontend() {
   try {
     const response = await fetch('http://localhost:5173', { redirect: 'error', signal: AbortSignal.timeout(2000) });
@@ -33,7 +24,7 @@ const reuseFrontend = withFrontend && await hasLocalFrontend();
 if (reuseFrontend) process.stdout.write('Using the running FoodGuard frontend on localhost:5173.\n');
 // Keep in-flight sign-ins alive in the paired local stack, including during builds.
 const watchArgs = withFrontend ? [] : ['--watch'];
-const serviceEnvironment = { ...local, ...process.env, ...isolatedEnvironment };
+const serviceEnvironment = { ...local, ...process.env };
 const poolLimit = localPoolLimit(serviceEnvironment, withFrontend);
 if (poolLimit !== undefined) serviceEnvironment.DATABASE_POOL_MAX = poolLimit;
 const child = spawn(process.execPath, ['--import', 'tsx', ...watchArgs, 'src/server.ts'], {

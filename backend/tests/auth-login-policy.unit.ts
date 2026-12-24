@@ -1,7 +1,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
-const user = { id: '11111111-1111-4111-8111-111111111111', email: 'person@example.com', role: 'DONOR', approval: 'APPROVED', verified_at: new Date(), policy_accepted_at: new Date(), password_hash: 'hash', password_policy_version: 0 };
+const user = { id: '11111111-1111-4111-8111-111111111111', email: 'person@example.com', role: 'DONOR', approval: 'APPROVED', verified_at: null as Date | null, policy_accepted_at: new Date(), password_hash: 'hash', password_policy_version: 0 };
 let issued = 0;
 const tx = {
   user: { update: async () => { user.password_policy_version = 1; return user; } },
@@ -26,4 +26,14 @@ test('weak or compromised passwords require reset only after credential verifica
   await login(user.email, 'strong');
   assert.equal(user.password_policy_version, 1);
   assert.equal(issued, 1);
+});
+
+test('unverified accounts can sign in without changing their verification status; suspension still blocks login', async () => {
+  const result = await login(user.email, 'strong');
+  assert.equal(result.data.user.verified, false);
+  assert.equal(result.data.user.verificationRequired, false);
+  assert.equal(user.verified_at, null);
+  user.approval = 'SUSPENDED';
+  await assert.rejects(login(user.email, 'strong'), /invalid credentials/i);
+  user.approval = 'APPROVED';
 });

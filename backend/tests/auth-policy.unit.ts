@@ -16,6 +16,8 @@ const dns = {
   resolve4: async () => ['192.0.2.1'],
   resolve6: async () => [],
 };
+const policy = { TEMPORARY_RELAX_EMAIL_POLICY: false };
+mock.module('../src/config/env.js', { namedExports: { env: policy } });
 mock.module('node:dns', { namedExports: { promises: dns } });
 mock.module('../src/auth/service.js', { namedExports: { AuthError: TestAuthError } });
 mock.module('../src/auth/repository.js', { namedExports: { db: () => ({}), lockedUser: async () => null } });
@@ -44,4 +46,13 @@ test('enforces password composition and rejects known breached passwords', async
   await passwords.validatePassword('Longer-Password2!');
   globalThis.fetch = async () => new Response('', { status: 503 });
   await assert.rejects(passwords.validatePassword('Longer-Password2!'), /temporarily unavailable/i);
+});
+
+test('temporary policy accepts disposable and unroutable domains and can be restored', async () => {
+  policy.TEMPORARY_RELAX_EMAIL_POLICY = true;
+  assert.equal(emails.isDisposableEmail('a@mailinator.com'), false);
+  await emails.validateEmailDomain('a@missing.example');
+  policy.TEMPORARY_RELAX_EMAIL_POLICY = false;
+  assert.equal(emails.isDisposableEmail('a@mailinator.com'), true);
+  await assert.rejects(emails.validateEmailDomain('a@missing.example'), /valid mail domain/i);
 });

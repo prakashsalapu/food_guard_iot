@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { LocateFixed, MapPinned } from 'lucide-react';
@@ -8,10 +8,10 @@ import type { MapProps } from '../food/MapCanvas';
 import { Failure } from '../food/shared';
 import { useAuth } from '../auth/store';
 import { deliveryApi, keys, refreshDeliveries } from './api';
+import { advanceOffRoute, routeProgress } from './navigation';
 import { RouteEstimate, useRoadRoute, useTrackingClock, isFreshLocation } from '../deliveries/roadRoute';
 
 const MapCanvas = lazy(() => import('../food/MapCanvas'));
-const uploadInterval = 10000;
 type TrackingState = { message: string; point?: Point; sent?: string; accuracyM?: number; capturedAt?: string; heading?: number; sharing?: boolean; uploadFailed?: boolean };
 export function Tracking({
   id,
@@ -21,6 +21,7 @@ export function Tracking({
   pickupAt,
   routePhase,
   journeyPanel,
+  navigationNotice,
 }: {
   id: string;
   pickup?: Point;
@@ -29,8 +30,13 @@ export function Tracking({
   pickupAt?: string | null;
   routePhase: 'pickup' | 'dropoff';
   journeyPanel?: ReactNode | ((diagnostics: ReactNode, trackingLive: boolean) => ReactNode);
+  navigationNotice?: ReactNode;
 }) {
   const [consent, setConsent] = useState(false);
+  const [navigation, setNavigation] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const offRoute = useRef({ count: 0, lastFix: '', lastRequest: 0 });
+  const lastSpoken = useRef('');
   const now = useTrackingClock();
   const [refreshKey, setRefreshKey] = useState(0);
   const [recenterRequest, setRecenterRequest] = useState(0);
@@ -48,6 +54,24 @@ export function Tracking({
   const denied =
     axios.isAxiosError(error) &&
     [401, 403, 404, 409].includes(error.response?.status ?? 0);
+  useEffect(() => {
+    if (!allowed || sessionStorage.getItem(`foodguard-location-consent:${id}`) !== 'yes' || !navigator.permissions?.query) return;
+    let active = true;
+    void navigator.permissions.query({ name: 'geolocation' }).then(permission => {
+      if (active && permission.state === 'granted') setConsent(true);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [allowed, id]);
+  useEffect(() => {
+    if (!navigation || !consent || !allowed || !visible || !('wakeLock' in navigator)) return;
+    let active = true;
+    let lock: WakeLockSentinel | undefined;
+    void navigator.wakeLock.request('screen').then(value => {
+      if (!active) void value.release();
+      else lock = value;
+    }).catch(() => {});
+    return () => { active = false; if (lock) void lock.release(); };
+  }, [navigation, consent, allowed, visible]);
   useEffect(() => {
     const update = () => setVisible(!document.hidden);
     document.addEventListener('visibilitychange', update);
@@ -69,10 +93,19 @@ export function Tracking({
     let subscribed = true;
     let pending = false;
     let lastAttempt = 0;
+    let lastSentTimestamp = 0;
+    let lastFixTimestamp = 0;
     const controller = new AbortController();
     const watch = navigator.geolocation.watchPosition(
       (position) => {
         if (!subscribed || document.hidden || !useAuth.getState().user) return;
+        const age = Date.now() - position.timestamp;
+        if (!Number.isFinite(position.timestamp) || age > 15000 || age < -5000 ||
+            !Number.isFinite(position.coords.latitude) || !Number.isFinite(position.coords.longitude) ||
+            Math.abs(position.coords.latitude) > 90 || Math.abs(position.coords.longitude) > 180 ||
+            !Number.isFinite(position.coords.accuracy) || position.coords.accuracy < 0) return;
+        if (position.timestamp < lastFixTimestamp) return;
+        lastFixTimestamp = position.timestamp;
         const point = {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
@@ -98,11 +131,13 @@ export function Tracking({
           beforePickup ||
           !navigator.onLine ||
           pending ||
-          Date.now() - lastAttempt < uploadInterval ||
+          position.timestamp <= lastSentTimestamp ||
+          Date.now() - lastAttempt < (position.coords.speed != null && position.coords.speed >= 3 ? 2000 : position.coords.speed != null && position.coords.speed < 0.5 ? 5000 : 4000) ||
           Date.now() - position.timestamp > 15000
         )
           return;
         pending = true;
+        lastSentTimestamp = position.timestamp;
         lastAttempt = Date.now();
         void deliveryApi
           .location(id, position, controller.signal)
@@ -128,13 +163,15 @@ export function Tracking({
                   'Tracking stopped. Check your current delivery and location permissions before starting again.',
               });
               void refreshDeliveries();
-            } else
+            } else {
+              lastSentTimestamp = 0;
               setState((old) => ({
                 ...old,
                 sharing: false,
                 uploadFailed: true,
                 message: 'GPS available. Location upload failed.',
               }));
+            }
           })
           .finally(() => {
             pending = false;
@@ -157,11 +194,34 @@ export function Tracking({
       controller.abort();
       navigator.geolocation.clearWatch(watch);
     };
-  }, [id, consent, allowed, visible, denied, pickupAt, refreshKey]);
+  }, [id, consent, allowed, visible, online, denied, pickupAt, refreshKey]);
   const current = allowed && !denied ? (consent ? (state?.point ?? latest.data ?? undefined) : (latest.data ?? undefined)) : undefined;
   const localFix = !!(consent && state?.point);
-  const trackingLive = !!(consent && allowed && !denied && visible && online && state?.sharing && state.sent && isFreshLocation(state.sent, now) && state.capturedAt && isFreshLocation(state.capturedAt, now));
+  const trackingLive = !!(consent && allowed && !denied && visible && online && state?.sharing && state.sent && now - Date.parse(state.sent) <= 15000 && isFreshLocation(state.sent, now) && state.capturedAt && now - Date.parse(state.capturedAt) <= 15000 && isFreshLocation(state.capturedAt, now));
   const currentFresh = localFix && trackingLive;
+  const progress = useMemo(() => currentFresh && state?.point && state.accuracyM !== undefined && state.accuracyM <= 50 && route.data
+    ? routeProgress(state.point, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds) : undefined,
+  [currentFresh, state?.point, state?.accuracyM, route.data]);
+  useEffect(() => {
+    if (!navigation || !progress || !state?.capturedAt || offRoute.current.lastFix === state.capturedAt) return;
+    offRoute.current.lastFix = state.capturedAt;
+    const decision = advanceOffRoute(offRoute.current.count, progress.offRouteM, state.accuracyM ?? 50, offRoute.current.lastRequest, route.dataUpdatedAt ?? 0, Date.now());
+    offRoute.current.count = decision.count;
+    if (decision.reroute && !route.isFetching) {
+      offRoute.current.lastRequest = Date.now();
+      void route.refetch();
+    }
+  }, [navigation, progress, state?.capturedAt, state?.accuracyM, route.isFetching, route.refetch, route.dataUpdatedAt]);
+  useEffect(() => {
+    if (!navigation || muted || !progress?.step?.instruction || !('speechSynthesis' in window)) return;
+    const key = `${routePhase}:${progress.stepIndex}:${progress.step.instruction}`;
+    if (lastSpoken.current === key) return;
+    lastSpoken.current = key;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(progress.step.instruction));
+  }, [navigation, muted, progress?.step?.instruction, progress?.stepIndex, routePhase]);
+  useEffect(() => { if (!allowed) setNavigation(false); }, [allowed]);
+  useEffect(() => { if (!navigation && 'speechSynthesis' in window) window.speechSynthesis.cancel(); }, [navigation]);
   const pickupLat = pickup?.lat, pickupLng = pickup?.lng;
   const destinationLat = destination?.lat, destinationLng = destination?.lng;
   const currentLat = current?.lat, currentLng = current?.lng;
@@ -171,7 +231,7 @@ export function Tracking({
     ...(destinationLat !== undefined && destinationLng !== undefined ? [{ point: { lat: destinationLat, lng: destinationLng }, kind: 'dropoff' as const, label: 'Destination', color: '#2563a1' }] : []),
     ...(currentLat !== undefined && currentLng !== undefined ? [{ point: { lat: currentLat, lng: currentLng }, kind: 'volunteer' as const, stale: !currentFresh, heading: markerHeading, label: `${localFix ? 'Your location' : 'Volunteer location'} - ${currentFresh ? 'Live GPS' : 'Stale GPS'}`, color: '#a9431f' }] : []),
   ], [pickupLat, pickupLng, destinationLat, destinationLng, currentLat, currentLng, currentFresh, localFix, markerHeading]);
-  const toggleSharing = () => { setState(consent ? { message: 'Location sharing stopped.', sent: state?.sent } : undefined); setConsent(!consent); };
+  const toggleSharing = () => { if (consent) sessionStorage.removeItem(`foodguard-location-consent:${id}`); else sessionStorage.setItem(`foodguard-location-consent:${id}`, 'yes'); setState(consent ? { message: 'Location sharing stopped.', sent: state?.sent } : undefined); setConsent(!consent); };
   const sent =
     allowed && !denied ? (state?.sent ?? latest.data?.capturedAt) : undefined;
   const stale =
@@ -179,23 +239,25 @@ export function Tracking({
     ((sent === latest.data?.capturedAt && latest.data.stale) ||
       !isFreshLocation(sent, now));
   return (
-    <section className="rider-map" id="rider-map" aria-label="Delivery map and location sharing">
+    <section className={`rider-map${navigation ? ' rider-map--navigation' : ''}`} id="rider-map" aria-label="Delivery map and location sharing">
       <div className="rider-map-canvas">
       {!!markers.length && (
         <Suspense fallback={<Skeleton label="Loading delivery map" />}>
-          <MapCanvas markers={markers} routeLines={route.data?.lines} viewportKey={[id, routePhase, pickup?.lat, pickup?.lng, destination?.lat, destination?.lng].join(':')} recenterRequest={recenterRequest} />
+          <MapCanvas markers={markers} routeLines={route.data?.lines} viewportKey={[id, routePhase, pickup?.lat, pickup?.lng, destination?.lat, destination?.lng].join(':')} recenterRequest={recenterRequest} follow={navigation} />
         </Suspense>
       )}
+      {navigation && <div className="rider-navigation-banner" role="status"><strong>{progress?.stepDistance !== undefined ? `${Math.round(progress.stepDistance)} m` : 'Waiting for route'}</strong><span>{progress?.step?.instruction || 'Turn guidance unavailable'}</span></div>}
+      {navigation && <div className="rider-navigation-info">{navigationNotice}{progress ? <><strong>{Math.ceil(progress.seconds / 60)} min</strong><span>{progress.remainingM < 1000 ? `${Math.round(progress.remainingM)} m` : `${(progress.remainingM / 1000).toFixed(1)} km`} remaining</span><span>Estimated arrival {new Date(now + progress.seconds * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span></> : 'Waiting for a fresh location and route'}</div>}
       <div className="rider-sharing-indicator" role="status">{!consent || !allowed || denied ? 'Location sharing off' : !visible || !online ? 'Location sharing paused' : trackingLive ? 'Location sharing on' : state?.uploadFailed ? 'Location sharing unavailable' : 'Location sharing waiting for GPS'}</div>
 
       {!markers.length && <p role="status">Delivery locations are unavailable.</p>}
-      <div className="rider-map-controls">{!!markers.length && <Button variant="secondary" className="rider-recenter" aria-label="Recenter map" title="Recenter map" onClick={() => setRecenterRequest(value => value + 1)}><LocateFixed size={20} /></Button>}{allowed && !denied && navigator.geolocation && <Button variant="secondary" aria-label={consent ? 'Stop sharing location' : 'Start sharing location'} title={consent ? 'Stop sharing location' : 'Start sharing location'} onClick={toggleSharing}><MapPinned size={19} /></Button>}</div>
+      <div className="rider-map-controls">{allowed && <Button variant="secondary" aria-label={navigation ? 'Exit navigation' : 'Start navigation'} onClick={() => setNavigation(value => !value)}>{navigation ? 'Exit' : 'Navigate'}</Button>}{navigation && 'speechSynthesis' in window && <Button variant="secondary" aria-label={muted ? 'Enable voice guidance' : 'Mute voice guidance'} onClick={() => { setMuted(value => !value); lastSpoken.current = ''; if (!muted) window.speechSynthesis.cancel(); }}>{muted ? 'Voice off' : 'Voice on'}</Button>}{!!markers.length && <Button variant="secondary" className="rider-recenter" aria-label="Recenter map" title="Recenter map" onClick={() => setRecenterRequest(value => value + 1)}><LocateFixed size={20} /></Button>}{allowed && !denied && navigator.geolocation && <Button variant="secondary" aria-label={consent ? 'Stop sharing location' : 'Start sharing location'} title={consent ? 'Stop sharing location' : 'Start sharing location'} onClick={toggleSharing}><MapPinned size={19} /></Button>}</div>
       </div>
       {(() => { const diagnostics = <div className="rider-tracking-details">
       {route.data && <RouteEstimate route={route.data} liveAllowed={trackingLive} />}
       {route.isError && <p role="status">Road route unavailable. Pickup and destination markers remain available.</p>}
       {!route.data && !route.isError && <p role="status">{route.isFetching ? 'Loading road route...' : 'Road route unavailable or waiting for a fresh shared location.'}</p>}
-      <p>Turn-by-turn instructions are not available in FoodGuard.</p>
+      {!route.data?.steps?.length && <p>Turn guidance is unavailable for this route.</p>}
       <p role="status">
         {!navigator.geolocation
           ? 'GPS unavailable in this browser.'

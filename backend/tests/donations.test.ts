@@ -127,12 +127,13 @@ test('Google routes returns decoded road geometry, distance and duration', async
     env.GOOGLE_MAPS_SERVER_API_KEY = 'test-only-key';
     globalThis.fetch = async (input, options) => {
       assert.equal(String(input), 'https://routes.googleapis.com/directions/v2:computeRoutes');
-      assert.equal((options?.headers as Record<string, string>)['X-Goog-FieldMask'], 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline');
+      assert.equal((options?.headers as Record<string, string>)['X-Goog-FieldMask'], 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.steps.distanceMeters,routes.legs.steps.navigationInstruction,routes.legs.steps.startLocation,routes.legs.steps.endLocation');
       assert.equal(JSON.parse(String(options?.body)).travelMode, 'DRIVE');
-      return new Response(JSON.stringify({ routes: [{ distanceMeters: 1000, duration: '120s', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' } }] }));
+      return new Response(JSON.stringify({ routes: [{ distanceMeters: 1000, duration: '120s', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' }, legs: [{ steps: [{ distanceMeters: 100, navigationInstruction: { instructions: 'Turn right', maneuver: 'TURN_RIGHT' }, endLocation: { latLng: { latitude: 12, longitude: 77 } } }] }] }] }));
     };
     const route = await roadRoute({ lat: 12, lng: 77 }, { lat: 13, lng: 78 });
     assert.equal(route.distanceM, 1000); assert.equal(route.durationSeconds, 120);
+    assert.equal(route.steps[0]?.instruction, 'Turn right');
     assert.deepEqual(route.lines[0]?.[0], { lat: 38.5, lng: -120.2 });
     globalThis.fetch = async () => new Response(JSON.stringify({ routes: [] }));
     await assert.rejects(roadRoute({ lat: 12, lng: 77 }, { lat: 13, lng: 78 }), { status: 503 });

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { applyVectorTiltWhenReady, loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
 import type { Point } from './api';
 import { deliveryMarkerIcon, type DeliveryMarkerKind } from './delivery-markers';
-export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number };
-export default function Canvas({ point, onPick, radius, distances, markers, routeLines, viewportKey, recenterRequest }: MapProps) {
+export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number; follow?: boolean };
+export default function Canvas({ point, onPick, radius, distances, markers, routeLines, viewportKey, recenterRequest, follow = false }: MapProps) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
   const deliveryMarkers = useRef(new Map<string, google.maps.Marker | google.maps.marker.AdvancedMarkerElement>());
@@ -124,7 +124,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
       state.key = viewportKey; state.request = recenterRequest; state.fitted = false; state.hadRoute = false; state.interacted = false;
     }
     const hasRoute = !!routeLines?.some(line => line.length > 0);
-    const shouldFit = viewportKey === undefined || !state.fitted || (hasRoute && !state.hadRoute && !state.interacted);
+    const shouldFit = !follow && (viewportKey === undefined || !state.fitted || (hasRoute && !state.hadRoute && !state.interacted));
     let fitListener: google.maps.MapsEventListener | undefined;
     if (!bounds.isEmpty() && shouldFit) {
       state.fitted = true;
@@ -133,6 +133,15 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     }
     if (hasRoute) state.hadRoute = true;
     return () => { fitListener?.remove(); overlays.forEach(overlay => overlay.setMap(null)); };
-  }, [ready, point?.lat, point?.lng, radius, rings, markers, routeLines, viewportKey, recenterRequest]);
+  }, [ready, point?.lat, point?.lng, radius, rings, markers, routeLines, viewportKey, recenterRequest, follow]);
+  const rider = markers?.find(item => item.kind === 'volunteer' && !item.stale);
+  useEffect(() => {
+    if (!ready || !follow || !map.current || !rider) return;
+    if (viewport.current.request !== recenterRequest) { viewport.current.interacted = false; viewport.current.request = recenterRequest; }
+    if (viewport.current.interacted) return;
+    map.current.panTo(rider.point);
+    map.current.setZoom(18);
+    if (rider.heading !== undefined) map.current.setHeading(rider.heading);
+  }, [ready, follow, rider?.point.lat, rider?.point.lng, rider?.heading, recenterRequest]);
   return <><div className="food-map" ref={host} role="region" aria-label={markers ? 'Delivery locations map' : onPick ? 'Pickup location map' : 'Search area map'} />{!ready && !error && <p role="status">Loading Google Maps…</p>}{error && <p role="status">{error}</p>}</>;
 }

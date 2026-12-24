@@ -109,6 +109,7 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
       if (sql.includes('AS cause')) return [{ cause: null, critical: false, warning: false, quality: null, capturedAt: null }];
       if (sql.includes('SELECT id FROM users WHERE id IN')) return [{ id: 'donor' }, { id: 'recipient' }];
       if (sql.includes('UPDATE deliveries j SET')) { job.status = 'ASSIGNED'; job.volunteer_id = actor.id; return [{ id: job.id }]; }
+      if (sql.includes('ST_Distance(l.point')) return [{ distanceM: 1, accuracyM: 3, ageSeconds: 1 }];
       if (sql.includes('SELECT dev.mode')) return [];
       if (sql.includes('INSERT INTO location_history')) return [{ id: 'gps', capturedAt: at }];
       return [{ id: 'food' }];

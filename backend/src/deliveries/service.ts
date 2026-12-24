@@ -1,3 +1,5 @@
+import { arrivalForJob } from './arrival.js';
+import { headingRecorded } from './progress.js';
 import { env } from '../config/env.js';
 import type { z } from 'zod';
 import { Prisma } from '../generated/prisma/client.js';
@@ -357,5 +359,15 @@ export function resolve(
     if (!changed.count) throw conflict();
     await event(tx, j, p.id, trace, 'alert-resolved', 'Reviewed alert ' + id);
     return { id, status: 'RESOLVED' };
+  });
+}
+
+export function arrivalStatus(p: Principal, id: string) {
+  return operation(p, ['VOLUNTEER'], async tx => {
+    const job = await lockedJob(tx, id);
+    if (job.volunteer_id !== p.id) throw denied();
+    if (job.status === 'ASSIGNED' && headingRecorded(job)) return arrivalForJob(tx, job, 'pickup');
+    if (['PICKED_UP', 'IN_TRANSIT'].includes(job.status)) return arrivalForJob(tx, job, 'dropoff');
+    throw conflict('Arrival is unavailable in the current delivery state.');
   });
 }

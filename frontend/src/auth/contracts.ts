@@ -56,6 +56,7 @@ export const userSchema = z.object({
   role: roleSchema,
   approval: z.enum(['PENDING', 'APPROVED', 'SUSPENDED']),
   verified: z.boolean(),
+  verificationRequired: z.boolean().optional(),
   operational: z.boolean().optional(),
   policyAccepted: z.boolean().optional(),
 });

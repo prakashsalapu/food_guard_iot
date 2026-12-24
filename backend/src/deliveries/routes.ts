@@ -3,7 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { authenticate, requireOperational } from '../auth/middleware.js';
 import * as c from './controller.js';
 import { z } from 'zod';
-import { detail, locations } from './service.js';
+import { detail, locations, arrivalStatus } from './service.js';
 import { paging } from '../allocation/schemas.js';
 import { roadRoute } from '../donations/geocoding.js';
 import { AuthError } from '../auth/service.js';
@@ -27,6 +27,7 @@ deliveryRouter.get('/deliveries/summary', ...guards, c.summary);
 deliveryRouter.get('/deliveries/:id', ...guards, c.detail);
 // Route refreshes must not consume the recipient's receipt-attempt budget.
 const routeLimit = rateLimit({ windowMs: 60000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });
+deliveryRouter.get('/deliveries/:id/arrival', ...guards, async (req, res) => { res.json({ data: await arrivalStatus(res.locals.principal!, z.uuid().parse(req.params.id)) }); });
 deliveryRouter.get('/deliveries/:id/route', ...guards, routeLimit, async (req, res) => {
   const delivery = await detail(res.locals.principal!, z.uuid().parse(req.params.id), res.locals.requestId!);
   const points = z.object({ pickupLat: z.number(), pickupLng: z.number(), dropoffLat: z.number(), dropoffLng: z.number() }).safeParse(delivery);
@@ -45,7 +46,7 @@ deliveryRouter.get('/deliveries/:id/route', ...guards, routeLimit, async (req, r
     }
   }
   const destination = heading ? { lat: p.pickupLat, lng: p.pickupLng } : { lat: p.dropoffLat, lng: p.dropoffLng };
-  if (heading && source !== 'volunteer') throw new AuthError(409, 'LOCATION_UNAVAILABLE', 'Share a current GPS location to calculate the pickup route.');
+  if (source !== 'volunteer') throw new AuthError(409, 'LOCATION_UNAVAILABLE', 'Share a current GPS location to calculate the route.');
   res.json({ data: { ...await roadRoute(origin, destination), source, locationCapturedAt, destination: heading ? 'pickup' : 'dropoff', calculatedAt: new Date().toISOString() } });
 });
 for (const action of [

@@ -189,7 +189,9 @@ export async function event(
       reason,
     },
   });
-  const participants = [j.donation.donor_id, j.orphanage_id, j.volunteer_id].filter(id => kind !== 'delivery-updated' || id !== actor);
+  const participants = kind === 'delivery-updated' && to === 'DELIVERED'
+    ? [j.donation.donor_id, j.volunteer_id]
+    : [j.donation.donor_id, j.orphanage_id, j.volunteer_id].filter(id => kind !== 'delivery-updated' || id !== actor);
   const owners = [
     ...new Set(
       participants.filter((x): x is string => !!x),

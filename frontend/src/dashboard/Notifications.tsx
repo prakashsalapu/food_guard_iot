@@ -291,8 +291,7 @@ export function Notifications() {
       // each fix needlessly competes with delivery commands for database slots.
       void cache.invalidateQueries({ queryKey: ['private', 'volunteer', 'location', event.deliveryId] });
       const routeKey = ['private', 'delivery-road-route', event.deliveryId];
-      if (Date.now() - (cache.getQueryState(routeKey)?.dataUpdatedAt ?? 0) >= 15000)
-        void cache.invalidateQueries({ queryKey: routeKey });
+      void cache.invalidateQueries({ queryKey: routeKey, predicate: query => Date.now() - query.state.dataUpdatedAt >= 60000 });
     };
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);

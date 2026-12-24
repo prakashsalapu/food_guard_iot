@@ -81,7 +81,7 @@ export function RequireAuth() {
   }, [initialized]);
   if (!initialized) return <StartupScreen diagnosticReason="protected-route-session" message="Restoring your session..." error={error} reconnecting={reconnecting} retry={() => void initializeSession(true)} />;
   if (user && user.role !== 'ADMIN' && user.policyAccepted === false) return <main className="session-screen"><section className="account-card"><h1>Privacy Policy and Terms of Service</h1><PolicyConsent checked={accepted} onChange={event => setAccepted(event.target.checked)} /><p><button className="primary-button" disabled={!accepted || saving} onClick={async () => { setSaving(true); setPolicyError(''); try { await authApi.acceptPolicy(); } catch (error) { setPolicyError(apiError(error).message); } finally { setSaving(false); } }}>Continue</button></p>{policyError && <p role="alert">{policyError}</p>}<button type="button" onClick={() => void authApi.logout()}>Sign out</button></section></main>;
-  if (user && !user.verified) return <EmailVerificationBanner />;
+  if (user && !user.verified && user.verificationRequired !== false) return <EmailVerificationBanner />;
   return user ? <Outlet /> : <Navigate to={pathname.startsWith('/admin/') ? '/admin/login' : '/login'} replace />;
 }
 export function RequireRole({ role }: { role: Role }) {

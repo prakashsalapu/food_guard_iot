@@ -63,13 +63,13 @@ function decodePolyline(encoded: string): Point[] {
   return points;
 }
 export async function roadRoute(from: Point, to: Point) {
-  const data = await google('https://routes.googleapis.com/directions/v2:computeRoutes', 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline', {
+  const data = await google('https://routes.googleapis.com/directions/v2:computeRoutes', 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.steps.distanceMeters,routes.legs.steps.navigationInstruction,routes.legs.steps.startLocation,routes.legs.steps.endLocation', {
     origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } }, destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } }, travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE',
   });
   try {
-    const parsed = z.object({ routes: z.array(z.object({ distanceMeters: z.number().nonnegative(), duration: z.string().regex(/^\d+(?:\.\d+)?s$/), polyline: z.object({ encodedPolyline: z.string().min(1) }) })).optional() }).parse(data);
+    const parsed = z.object({ routes: z.array(z.object({ distanceMeters: z.number().nonnegative(), duration: z.string().regex(/^\d+(?:\.\d+)?s$/), polyline: z.object({ encodedPolyline: z.string().min(1) }), legs: z.array(z.object({ steps: z.array(z.object({ distanceMeters: z.number().nonnegative().optional(), navigationInstruction: z.object({ instructions: z.string().optional(), maneuver: z.string().optional() }).optional(), startLocation: z.object({ latLng: z.object({ latitude: z.number(), longitude: z.number() }) }).optional(), endLocation: z.object({ latLng: z.object({ latitude: z.number(), longitude: z.number() }) }).optional() })).optional() })).optional() })).optional() }).parse(data);
     const route = parsed.routes?.[0];
     if (!route) throw new Error('No route');
-    return { distanceM: route.distanceMeters, durationSeconds: Number(route.duration.slice(0, -1)), lines: [decodePolyline(route.polyline.encodedPolyline)] };
+    return { distanceM: route.distanceMeters, durationSeconds: Number(route.duration.slice(0, -1)), lines: [decodePolyline(route.polyline.encodedPolyline)], steps: (route.legs ?? []).flatMap(leg => (leg.steps ?? []).map(step => ({ instruction: step.navigationInstruction?.instructions ?? '', maneuver: step.navigationInstruction?.maneuver ?? '', distanceM: step.distanceMeters ?? 0, end: step.endLocation ? { lat: step.endLocation.latLng.latitude, lng: step.endLocation.latLng.longitude } : undefined }))) };
   } catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'No road route is available for these locations.'); }
 }

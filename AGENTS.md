@@ -21,6 +21,12 @@
 
 IoT integration (F5) is deferred until explicitly requested.
 
+## Environment files
+
+- Keep `backend/.env` and `frontend/.env` as the only active environment files in the repository, with one sanitized `.env.example` per application. Do not create mode-specific, test, backup, or simulator `.env` files.
+- Use explicitly supplied process environment variables for isolated development and tests. Never fall back to runtime credentials or run write-capable tests against production; validate the non-production target before connecting.
+- Preserve distinct credentials in an access-restricted location outside the repository before removing any environment file. Never print or commit secrets.
+
 Do not execute tests or perform a project audit for this instruction update.
 
 ## Mandatory stability and regression protection

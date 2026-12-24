@@ -58,13 +58,14 @@ it('pauses after a location race and resumes only when a new fix arrives', async
   await waitFor(() => expect(result.current.data?.distanceM).toBe(100));
 });
 
-it('preserves genuine routing errors and allows static routes without GPS', async () => {
-  api.detail.mockResolvedValue({ ...job, progressStatus: 'ASSIGNED' });
+it('requires fresh GPS for an in-transit route and preserves routing errors', async () => {
+  api.detail.mockResolvedValue({ ...job, status: 'IN_TRANSIT', progressStatus: 'IN_TRANSIT' });
+  api.latest.mockResolvedValue(location(new Date().toISOString()));
   api.route.mockRejectedValue(failure(503, 'UNAVAILABLE'));
   const { result } = setup();
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(api.route).toHaveBeenCalledOnce();
-  expect(api.latest).not.toHaveBeenCalled();
+  expect(api.latest).toHaveBeenCalledOnce();
 });
 
 it('does not request a route when precise coordinates are unavailable', async () => {
