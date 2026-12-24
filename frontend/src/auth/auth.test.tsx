@@ -22,6 +22,13 @@ import { AccountSelectionPage, LoginPage } from './public-pages';
 import { queryClient } from '../lib/query-client';
 import { AppErrorBoundary, StartupScreen } from './StartupScreen';
 import { apiRoot } from '../lib/api';
+import { AuthLayout } from './AuthLayout';
+
+it('places the second community marker on its connecting curve', () => {
+  const { container } = render(<MemoryRouter><AuthLayout title="Test" description="Test">Content</AuthLayout></MemoryRouter>);
+  const marker = container.querySelector('.auth-community circle[cx="434"]');
+  expect(Number(marker?.getAttribute('cy'))).toBeCloseTo(89.56, 1);
+});
 
 vi.mock('socket.io-client', () => ({ io: () => ({ on: vi.fn(), off: vi.fn(), onAny: vi.fn(), offAny: vi.fn(), disconnect: vi.fn(), connect: vi.fn(), connected: false }) }));
 

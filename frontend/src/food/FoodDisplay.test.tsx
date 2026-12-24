@@ -323,6 +323,11 @@ it('grays out cards as their use-by time passes and honors expired status', () =
   view.rerender(<MemoryRouter><FoodDetails food={{ ...published, status: 'EXPIRED', useBy: '2099-01-01T00:00:00Z' }} /></MemoryRouter>);
   expect(view.container.querySelector('.food-display--expired')).toBeTruthy();
 });
+it.each(['DELIVERED', 'DISTRIBUTED'])('keeps expired %s food photos in color', status => {
+  const food = { ...published, status, useBy: '2000-01-01T00:00:00Z' };
+  const view = render(<MemoryRouter><FoodCard food={food} /><FoodDetails food={food} /></MemoryRouter>);
+  expect(view.container.querySelectorAll('.food-display--expired.food-display--completed')).toHaveLength(2);
+});
 it('keeps historical allergen and storage declarations out of the details UI', () => {
   render(<MemoryRouter><FoodDetails food={legacy} /></MemoryRouter>);
   expect(screen.queryByText('Donor-declared allergens')).toBeNull();

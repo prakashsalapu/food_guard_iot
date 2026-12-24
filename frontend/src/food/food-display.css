@@ -71,8 +71,8 @@
 .food-display.food-donation-card.fg-card h2 { display:block; overflow-wrap:anywhere; overflow:visible; }
 .food-display--unavailable { background: #f3f4f6; border-color: #d1d5db; color: #374151; transition: background-color .25s, border-color .25s; }
 .food-display--unavailable .food-display-facts, .food-display--unavailable .food-display-safety { color: #6b7280; }
-.food-display--expired .food-display-image .food-photo,
-.food-display-full-image.food-display--expired .food-photo { filter: grayscale(100%); }
+.food-display--expired:not(.food-display--completed) .food-display-image .food-photo,
+.food-display-full-image.food-display--expired:not(.food-display--completed) .food-photo { filter: grayscale(100%); }
 
 /* Donation cards share the same compact presentation across workspaces. */
 .food-display.food-donation-card.fg-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; width: 100%; max-width: 100%; box-sizing: border-box; height: auto; min-height: 0; align-self: stretch; background: #fff; border: 1px solid #e1e7e2; border-radius: 16px; box-shadow: 0 5px 18px #1739290d; }

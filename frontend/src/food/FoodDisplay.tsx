@@ -38,7 +38,7 @@ function FoodContent({ food, expired, details = false, href, children }: { food:
   const title = food.description || 'Food donation';
   return <>
     {details && food.photoId ? <button type="button" className="food-display-image food-display-preview-trigger" aria-label="Preview full food image" onClick={() => setPreview(true)}><PrivatePhoto id={food.photoId} width={960} allowRetry={false} /><span className="food-display-preview-hint">View full image</span></button> : <div className="food-display-image">{food.photoId ? <PrivatePhoto id={food.photoId} width={960} /> : <NoFoodPhoto />}</div>}
-    {details && preview && food.photoId && <Dialog open title="Food image" onClose={() => setPreview(false)}><div className={`food-display-full-image ${expired ? 'food-display--expired' : ''}`}><PrivatePhoto id={food.photoId} /></div></Dialog>}
+    {details && preview && food.photoId && <Dialog open title="Food image" onClose={() => setPreview(false)}><div className={`food-display-full-image ${expired ? 'food-display--expired' : ''} ${['DELIVERED', 'DISTRIBUTED'].includes(food.status) ? 'food-display--completed' : ''}`}><PrivatePhoto id={food.photoId} /></div></Dialog>}
     <div className="food-display-body">
       <div className="food-display-category"><span>{food.category ? label(food.category) : 'Food donation'}</span>{food.availability ? <Badge>{label(food.availability)}</Badge> : <StatusBadge status={food.status} />}</div>
       <h2>{href ? <Link to={href}>{title}</Link> : title}</h2>
@@ -84,7 +84,7 @@ export function FoodCard({ food, href, children }: { food: FoodDisplayData; href
   const useByPassed = Date.parse(food.useBy) <= Date.now();
   const CategoryIcon = ({ PRODUCE: Apple, FRUITS: Apple, VEGETABLES: Apple, COOKED: Soup, PREPARED_MEALS: Soup, BAKERY: Cookie, BAKED_GOODS: Cookie, SNACKS: Cookie, GRAINS: Wheat, DAIRY: Milk, BEVERAGES: Coffee } as Record<string, typeof Apple>)[food.category ?? ''] ?? Package;
   const title = food.description || 'Food donation';
-  return <Card className={`food-display food-donation-card ${expired ? 'food-display--expired' : ''}`}>
+  return <Card className={`food-display food-donation-card ${expired ? 'food-display--expired' : ''} ${['DELIVERED', 'DISTRIBUTED'].includes(food.status) ? 'food-display--completed' : ''}`}>
     <div className="food-display-image" ref={imageContainer}>{food.photoId ? <PrivatePhoto id={food.photoId} width={imageWidth} enabled={imageVisible} /> : <NoFoodPhoto />}</div>
     <div className="food-display-body">
       <div className="food-card-header">
@@ -106,5 +106,5 @@ export function FoodCard({ food, href, children }: { food: FoodDisplayData; href
 }
 export function FoodDetails({ food, children, unavailable = false }: { food: FoodDisplayData; children?: ReactNode; unavailable?: boolean }) {
   const expired = useExpired(food);
-  return <Card className={`food-display food-display--details ${unavailable ? 'food-display--unavailable' : ''} ${expired ? 'food-display--expired' : ''}`}><FoodContent food={food} expired={expired} details>{children}</FoodContent></Card>;
+  return <Card className={`food-display food-display--details ${unavailable ? 'food-display--unavailable' : ''} ${expired ? 'food-display--expired' : ''} ${['DELIVERED', 'DISTRIBUTED'].includes(food.status) ? 'food-display--completed' : ''}`}><FoodContent food={food} expired={expired} details>{children}</FoodContent></Card>;
 }
