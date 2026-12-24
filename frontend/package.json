@@ -10,6 +10,7 @@
     "dev:isolated": "vite --host localhost --mode isolated --port 5184 --strictPort",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
+    "typecheck:browser": "tsc --project tsconfig.playwright.json",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
