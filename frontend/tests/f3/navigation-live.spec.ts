@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { config } from 'dotenv';
-import { fileURLToPath } from 'node:url';
+import { assertIsolatedBrowserEnvironment } from '../../../backend/scripts/test-environment.mjs';
 
-config({ path: process.env.FG_TEST_CREDENTIAL_PATH || fileURLToPath(new URL('../../../backend/.env.final.local', import.meta.url)), quiet: true });
+assertIsolatedBrowserEnvironment();
 const accounts = JSON.parse(process.env.FG_TEST_ACCOUNTS || '{}') as Record<string, string>;
 const password = process.env.FG_TEST_PASSWORD || '';
 

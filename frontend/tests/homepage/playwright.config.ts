@@ -13,6 +13,7 @@ export default defineConfig({
     reducedMotion: 'reduce',
   },
   webServer: {
+    env: { VITE_API_URL: 'http://127.0.0.1:1/api' },
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
     command:
       'node node_modules/vite/bin/vite.js --host localhost --port 5185 --strictPort',

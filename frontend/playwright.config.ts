@@ -1,6 +1,9 @@
 import { defineConfig } from '@playwright/test';
+import { assertIsolatedBrowserEnvironment } from '../backend/scripts/test-environment.mjs';
+if (process.env.FG_BROWSER_TEST === 'yes') assertIsolatedBrowserEnvironment();
 // Started by backend/scripts/verify-frontend-auth.ts; never use application accounts.
 export default defineConfig({
+  globalSetup: './tests/verify-isolated-server.ts',
   testDir: './tests/browser',
   workers: 1,
   fullyParallel: false,

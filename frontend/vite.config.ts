@@ -4,6 +4,12 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath, URL } from 'node:url';
 export default defineConfig(({ mode }) => {
+  // The isolated browser runner uses its own API and must not inherit the local runtime target.
+  if (mode === 'isolated') {
+    process.env.VITE_API_URL ??= 'http://localhost:5084/api';
+    process.env.VITE_SOCKET_URL ??= 'http://localhost:5084';
+  }
+  if (mode !== 'development' && mode !== 'production') process.env.VITE_REALTIME_ENABLED ??= 'true';
   const environment = loadEnv(mode, process.cwd(), 'VITE_');
   const deployment = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
     rewrites: Array<{ source: string; destination: string }>;

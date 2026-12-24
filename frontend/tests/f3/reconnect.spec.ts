@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { config } from 'dotenv';
+import { assertIsolatedBrowserEnvironment } from '../../../backend/scripts/test-environment.mjs';
 
-config({ path: process.env.FG_TEST_CREDENTIAL_PATH || new URL('../../../backend/.env.f4.local', import.meta.url).pathname.replace(/^\/(?:[A-Z]:)/, m => m.slice(1)), quiet: true });
+assertIsolatedBrowserEnvironment();
 const accounts = JSON.parse(process.env.FG_TEST_ACCOUNTS || '{}') as Record<string,string>;
 const password = process.env.FG_TEST_PASSWORD || '';
 
 test('F4 reconnect restores missed nearby notification without page refresh', async ({ browser }) => {
-  const donorContext = await browser.newContext({ baseURL: 'http://localhost:5173' });
-  const orphanageContext = await browser.newContext({ baseURL: 'http://localhost:5173' });
+  const donorContext = await browser.newContext({ baseURL: 'http://localhost:5184' });
+  const orphanageContext = await browser.newContext({ baseURL: 'http://localhost:5184' });
   const donor = await donorContext.newPage();
   const orphanage = await orphanageContext.newPage();
   try {

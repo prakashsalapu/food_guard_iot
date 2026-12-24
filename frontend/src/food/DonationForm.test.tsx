@@ -7,7 +7,8 @@ import { DonationEditor } from './DonationForm';
 import { foodApi } from './api';
 import { accountClient, authApi, authTransport } from '../auth/api';
 import { toLocalInput } from './schema';
-vi.mock('../auth/LocationMap', () => ({ default: ({ onChange }: { onChange: (p: { lat: number; lng: number }) => void }) => <button type="button" onClick={() => onChange({ lat: 12, lng: 77 })}>Move pin</button> }));
+vi.mock('../auth/LocationMap', () => ({ default: ({ onChange, onLocate }: { onChange: (p: { lat: number; lng: number }) => void; onLocate: () => void }) => <><button type="button" onClick={() => onChange({ lat: 12, lng: 77 })}>Move pin</button><button type="button" onClick={onLocate}>Use my current location</button></> }));
+vi.mock('../auth/PlacesSearch', () => ({ PlacesSearch: () => null }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it('accepts JPEG, PNG and WebP donation photos', () => {
   vi.spyOn(authApi, 'profile').mockRejectedValue(new Error('No saved profile'));
@@ -48,9 +49,10 @@ it('submits the confirmed pin and complete pickup address', async () => {
   const save = vi.spyOn(foodApi, 'save').mockRejectedValue(new Error('Response lost'));
   const upload = vi.spyOn(foodApi, 'upload').mockResolvedValue('33333333-3333-4333-8333-333333333333');
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><DonationEditor /></MemoryRouter></QueryClientProvider>);
-  fireEvent.click(screen.getByRole('button', { name: 'Use my current location' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Use my current location' }));
   await waitFor(() => expect((screen.getByLabelText('Pickup address') as HTMLInputElement).value).toBe('Main Road, City'));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm pickup' }));
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Confirm location' }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm location' }));
   fireEvent.change(screen.getByLabelText('Food description'), { target: { value: 'Food' } });
   fireEvent.change(screen.getByLabelText('Quantity (servings)'), { target: { value: '2' } });
   fireEvent.change(screen.getByLabelText('Preparation time'), { target: { value: toLocalInput(new Date(Date.now() - 3600000).toISOString()) } });

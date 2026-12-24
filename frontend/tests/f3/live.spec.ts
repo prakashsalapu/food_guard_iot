@@ -1,8 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { config } from 'dotenv';
+import { assertIsolatedBrowserEnvironment } from '../../../backend/scripts/test-environment.mjs';
 import { fileURLToPath } from 'node:url';
-config({ path: process.env.FG_TEST_CREDENTIAL_PATH || new URL('../../../backend/.env.f3b.local', import.meta.url).pathname.replace(/^\/(?:[A-Z]:)/, m => m.slice(1)), quiet: true });
-config({ path: new URL('../../../backend/.env', import.meta.url).pathname.replace(/^\/(?:[A-Z]:)/, m => m.slice(1)), quiet: true });
+assertIsolatedBrowserEnvironment();
 const accounts = JSON.parse(process.env.FG_TEST_ACCOUNTS || '{}') as Record<string,string>;
 const password = process.env.FG_TEST_PASSWORD || '';
 async function login(page: Page, role: string) {
@@ -13,7 +12,7 @@ async function login(page: Page, role: string) {
   await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
 }
 test('F3 live four-role workflow through device prerequisite', async ({ browser }) => {
-  const contexts = await Promise.all([0,1,2,3].map(() => browser.newContext({ baseURL: 'http://localhost:5173' })));
+  const contexts = await Promise.all([0,1,2,3].map(() => browser.newContext({ baseURL: 'http://localhost:5184' })));
   const [donor, volunteer, orphanage, admin] = await Promise.all(contexts.map(c => c.newPage()));
   try {
     await login(donor,'DONOR'); await login(volunteer,'VOLUNTEER'); await login(orphanage,'ORPHANAGE');

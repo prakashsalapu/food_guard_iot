@@ -299,6 +299,8 @@ export function DashboardShell({ user, recovery }: { user: User; recovery?: { me
               >
                 <Search size={16} aria-hidden="true" />
                 <input
+                  id="fg-workspace-search"
+                  name="workspace-search"
                   aria-label="Find a workspace page"
                   placeholder="Find a page"
                   value={search}

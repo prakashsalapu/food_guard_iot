@@ -4,20 +4,13 @@ import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import dotenv from 'dotenv';
+import { assertIsolatedBrowserServer } from '../../backend/scripts/test-environment.mjs';
 import { chromium, expect } from '@playwright/test';
 
-const settings = dotenv.parse(readFileSync('../backend/.env.e2e.local'));
+await assertIsolatedBrowserServer();
+const settings = process.env;
 const redact = value => Object.entries(settings).filter(([key]) => /PASSWORD|SECRET|API_KEY|DATABASE_URL|DIRECT_URL/.test(key))
   .reduce((text, [, secret]) => secret ? text.replaceAll(secret, '[redacted]') : text, String(value));
-for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
-  const url = new URL(settings[key]);
-  const ref = url.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/)?.[1]
-    ?? decodeURIComponent(url.username).split('.').at(-1);
-  assert.equal(ref, 'vywwmvcnctkjmctrzdxl', 'Development project required');
-}
-assert.equal(settings.PORT, '5001');
-assert.equal(settings.FRONTEND_ORIGIN, 'http://localhost:5174');
 const output = 'test-results/development-e2e';
 await mkdir(output, { recursive: true });
 const resumed = process.env.E2E_RESUME_REPORT ? JSON.parse(readFileSync(process.env.E2E_RESUME_REPORT)) : null;
@@ -49,7 +42,7 @@ async function good(role, path, method = 'GET', data, status = 200, key) {
 async function navigate(role, path) {
   const p = pages[role];
   await p.evaluate(path => { window.history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate')); }, path);
-  await expect(p).toHaveURL('http://localhost:5174' + path);
+  await expect(p).toHaveURL('http://localhost:5184' + path);
   await p.locator('main').waitFor();
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -69,27 +62,31 @@ try {
   await check('Four isolated contexts and normal UI login', async () => {
     for (const role of ['ADMIN', 'DONOR', 'ORPHANAGE', 'VOLUNTEER']) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }); contexts.push(context);
+      await context.route('**/api/**', route => {
+        const url = new URL(route.request().url());
+        return ['localhost', '127.0.0.1'].includes(url.hostname) && url.port === '5084' ? route.continue() : route.abort();
+      });
       const page = await context.newPage(); pages[role] = page;
       page.on('pageerror', error => traffic.push({ role, type: 'pageerror', message: error.message }));
       page.on('response', r => { if (r.url().includes('/api/v1/')) traffic.push({ role, method: r.request().method(), path: new URL(r.url()).pathname, status: r.status() }); });
-      await page.goto('http://localhost:5174' + (role === 'ADMIN' ? '/admin/login' : '/login'));
+      await page.goto('http://localhost:5184' + (role === 'ADMIN' ? '/admin/login' : '/login'));
       await page.getByLabel(role === 'ADMIN' ? 'Admin email' : 'Email address', { exact: true }).fill(role === 'ADMIN' ? settings.ADMIN_EMAIL : `${role.toLowerCase()}.e2e@example.invalid`);
       await page.getByLabel('Password', { exact: true }).fill(role === 'ADMIN' ? settings.ADMIN_PASSWORD : settings[`E2E_${role}_PASSWORD`]);
       await page.getByRole('button', { name: role === 'ADMIN' ? 'Sign in to administration' : 'Sign in', exact: true }).click();
       await page.waitForURL(`**/${role.toLowerCase()}/dashboard`, { timeout: 30000 });
       const identity = await page.evaluate(async () => { const { useAuth } = await import('/src/auth/store.ts'); return { role: useAuth.getState().user?.role, api: (await import('/src/auth/api.ts')).accountClient.defaults.baseURL }; });
-      assert.equal(identity.role, role); assert.equal(new URL(identity.api).port, '5001');
+      assert.equal(identity.role, role); assert.equal(new URL(identity.api).port, '5084');
       await page.evaluate(async () => {
         const { io } = await import('/node_modules/.vite/deps/socket__io-client.js');
         const { useAuth } = await import('/src/auth/store.ts');
         window.e2eSocketEvents = [];
-        window.e2eSocket = io('http://localhost:5001', { path: '/api/socket.io', auth: { accessToken: useAuth.getState().accessToken } });
+        window.e2eSocket = io('http://localhost:5084', { path: '/api/socket.io', auth: { accessToken: useAuth.getState().accessToken } });
         for (const event of ['notification-created', 'delivery-updated', 'location-updated'])
           window.e2eSocket.on(event, payload => window.e2eSocketEvents.push({ event, eventId: payload.eventId, id: payload.id, deliveryId: payload.deliveryId }));
         await new Promise((resolve, reject) => { if (window.e2eSocket.connected) resolve(); else { window.e2eSocket.once('connect', resolve); window.e2eSocket.once('connect_error', reject); } });
       });
     }
-    return { roles: Object.keys(pages), backendPort: 5001 };
+    return { roles: Object.keys(pages), backendPort: 5084 };
   });
 
   await check('Capacity configured and role authorization enforced', async () => {
@@ -109,7 +106,7 @@ try {
       return foodApi.upload(new File([bytes], 'scoped-e2e-produce.png', { type: 'image/png' }), () => {});
     }, png.toString('base64'));
     const { Client } = createRequire(new URL('../../backend/package.json', import.meta.url))('pg');
-    const db = new Client({ connectionString: settings.DIRECT_URL, connectionTimeoutMillis: 10000 });
+    const db = new Client({ connectionString: settings.FG_TEST_DATABASE_URL, connectionTimeoutMillis: 10000 });
     let asset;
     try { await db.connect(); asset = (await db.query('SELECT private_asset_key FROM photos WHERE id=$1', [photoId])).rows[0]?.private_asset_key; }
     finally { await db.end(); }
@@ -340,7 +337,7 @@ try {
       assert.equal((await good(role, '/me')).role, role);
       await page.getByRole('button', { name: 'Sign out', exact: true }).click();
       await page.waitForURL('**/login');
-      await page.goto('http://localhost:5174' + (role === 'ADMIN' ? '/admin/login' : '/login'));
+      await page.goto('http://localhost:5184' + (role === 'ADMIN' ? '/admin/login' : '/login'));
       await page.getByLabel(role === 'ADMIN' ? 'Admin email' : 'Email address', { exact: true }).fill(role === 'ADMIN' ? settings.ADMIN_EMAIL : `${role.toLowerCase()}.e2e@example.invalid`);
       await page.getByLabel('Password', { exact: true }).fill(role === 'ADMIN' ? settings.ADMIN_PASSWORD : settings[`E2E_${role}_PASSWORD`]);
       await page.getByRole('button', { name: role === 'ADMIN' ? 'Sign in to administration' : 'Sign in', exact: true }).click();
@@ -356,7 +353,7 @@ try {
     await good('ADMIN', '/admin/users/' + volunteer.id, 'PATCH', { approval: 'SUSPENDED', reason: 'E2E suspended participant authorization' });
     const blocked = await send('VOLUNTEER', '/deliveries?view=nearby'); assert.ok([401, 403].includes(blocked.status));
     await good('ADMIN', '/admin/users/' + volunteer.id, 'PATCH', { approval: 'APPROVED', reason: 'E2E participant restored after authorization test' });
-    await pages.VOLUNTEER.goto('http://localhost:5174/login');
+    await pages.VOLUNTEER.goto('http://localhost:5184/login');
     await pages.VOLUNTEER.getByLabel('Email address', { exact: true }).fill('volunteer.e2e@example.invalid');
     await pages.VOLUNTEER.getByLabel('Password', { exact: true }).fill(settings.E2E_VOLUNTEER_PASSWORD);
     await pages.VOLUNTEER.getByRole('button', { name: 'Sign in', exact: true }).click();
