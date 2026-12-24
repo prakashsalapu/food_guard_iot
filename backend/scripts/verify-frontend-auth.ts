@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import bcrypt from 'bcrypt';
 import pg from 'pg';
+import { isolatedBrowserProbe } from './test-environment.mjs';
 
 if (process.env.PHASE4B_TEST_SCHEMA_APPROVED !== 'yes')
   throw new Error(
@@ -216,6 +217,9 @@ try {
   fixturesReady = true;
   const express = (await import('express')).default;
   const fixtureApp = express();
+  fixtureApp.get(isolatedBrowserProbe.path, (_req, res) => {
+    res.set(isolatedBrowserProbe.header, isolatedBrowserProbe.value).sendStatus(204);
+  });
   if (process.env.FG_TEST_GREP?.includes('Autonomous monitored custody')) {
     const { authenticate, requireRole } = await import('../src/auth/middleware.js');
     const { getPrisma } = await import('../src/database/client.js');
