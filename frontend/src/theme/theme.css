@@ -1,0 +1,64 @@
+:root {
+  --theme-background: #fbf8ef;
+  --theme-surface: #fffef9;
+  --theme-text: #18251b;
+  --theme-muted: #5f7066;
+  --theme-border: #e5e4d6;
+  --theme-primary: #15803d;
+  --theme-focus: #15803d;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --theme-background: #101713;
+  --theme-surface: #1b2520;
+  --theme-raised: #25332b;
+  --theme-sidebar: #0d3022;
+  --theme-text: #f1f5f2;
+  --theme-muted: #9cafa3;
+  --theme-border: #304039;
+  --theme-primary: #22a565;
+  --theme-focus: #82dba9;
+  --theme-success: #a0e5b7;
+  --theme-warning: #ffd18a;
+  --theme-danger: #ffaaa4;
+  --theme-info: #a9d2ff;
+}
+.fg-appearance fieldset { display:grid; gap:10px; border:0; padding:0; margin:0; min-width:0; }
+.fg-appearance-option { display:flex; align-items:center; gap:14px; min-height:64px; padding:12px 14px; border:1px solid var(--theme-border); border-radius:10px; cursor:pointer; }
+.fg-appearance-option:has(input:checked) { border-color:var(--theme-primary); box-shadow:0 0 0 1px var(--theme-primary); }
+.fg-appearance-option span { display:grid; gap:2px; flex:1; min-width:0; }
+.fg-appearance-option small { color:var(--theme-muted); }
+.fg-appearance-option input { width:20px; height:20px; accent-color:var(--theme-primary); flex:none; }
+.fg-appearance-option:focus-within { outline:3px solid var(--theme-focus); outline-offset:3px; }
+
+:root[data-theme='dark'] body { background:var(--theme-background); color:var(--theme-text); }
+:root[data-theme='dark'] .fg-shell {
+  --fg-primary:var(--theme-primary); --fg-primary-hover:#37b97a;
+  --fg-forest-top:var(--theme-sidebar); --fg-forest-mid:var(--theme-sidebar); --fg-forest-deep:var(--theme-sidebar);
+  --fg-surface:var(--theme-surface); --fg-background:var(--theme-background);
+  --fg-cream-warm:var(--theme-raised); --fg-text:var(--theme-text); --fg-muted:var(--theme-muted);
+  --fg-border:var(--theme-border); --fg-shadow:0 5px 18px #0003;
+}
+:root[data-theme='dark'] :is(.fg-shell, .auth-background, .account-background, .session-screen) { background:var(--theme-background); color:var(--theme-text); }
+:root[data-theme='dark'] :is(.fg-shell .fg-topbar, .fg-shell .fg-bottom-nav, .fg-shell .fg-notification-menu, .fg-page-search, .fg-settings-layout, .fg-content .fg-settings-content .account-card, .fg-content .fg-profile-page .account-card, .auth-panel, .account-card, .auth-split, .auth-form-panel, .fg-card, .fg-section-link) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-content .fg-settings-content .fg-profile-hero { background:var(--theme-surface) !important; }
+:root[data-theme='dark'] :is(.fg-settings-row, .fg-settings-tabs button[aria-current], .fg-shell .fg-page-search, .fg-shell .fg-user-chip:hover) { background:var(--theme-raised); color:var(--theme-text); }
+:root[data-theme='dark'] :is(.fg-settings-tabs button, .fg-settings-card-heading p, .fg-profile-details dt, .fg-profile-identity p, .fg-profile-name span) { color:var(--theme-muted); }
+:root[data-theme='dark'] :is(.fg-profile-heading h1, .fg-settings-title, .fg-profile-name h2, .fg-profile-card-heading, .fg-profile-card-heading h2, .fg-profile-details dd) { color:var(--theme-text); }
+:root[data-theme='dark'] :is(.fg-content .fg-profile-page .fg-profile-edit, .fg-content .fg-profile-page .fg-profile-section-edit, .secondary-button) { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(.form-field input, .form-field textarea, .form-field select, .auth-experience .form-field.fg-floating-field .fg-floating-control > input, .fg-phone-field .fg-phone-control, .form-field.fg-phone-field .fg-phone-control > label, .auth-experience .form-field.fg-floating-field .fg-floating-control > label) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(.fg-phone-prefix, .form-field.fg-phone-field .fg-phone-control > input, .auth-policy-consent-label) { color:var(--theme-text); }
+:root[data-theme='dark'] :is(.foodguard-home) { --home-muted:var(--theme-muted); --home-border:var(--theme-border); color:var(--theme-text); background:var(--theme-background); }
+:root[data-theme='dark'] :is(.home-header, .home-header.is-scrolled, .home-mobile-menu, .home-hero-window, .home-floating-donation, .home-floating-device) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(.home-desktop-nav a, .home-brand, .home-sign-in, .home-hero-copy h1, .home-text-link, .home-mobile-menu nav a) { color:var(--theme-text); }
+:root[data-theme='dark'] :is(.home-hero-description, .home-section-heading > p, .home-impact-copy > p, .home-hero-micro) { color:var(--theme-muted); }
+:root[data-theme='dark'] :is(.home-hero, .home-workflow, .home-product, .home-tracking, .policy-page) { background:var(--theme-background); color:var(--theme-text); }
+:root[data-theme='dark'] :is(.home-solution, .home-features, .home-roles, .home-faq, .home-final) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(.home-feature, .home-role, .home-step-visual, .home-dashboard, .home-tracking-preview) { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(.home-hero-copy h1 span:last-child, .home-kicker, .home-hero-micro svg) { color:#82dba9; }
+:root[data-theme='dark'] :is(.auth-form-panel h1, .auth-form-panel label, .auth-form-panel .auth-switch, .auth-form-panel .auth-signup-note) { color:var(--theme-text); }
+:root[data-theme='dark'] :is(.auth-introduction, .auth-back-home, .auth-form-footnote, .auth-form-panel input::placeholder, .auth-form-panel .password-toggle) { color:var(--theme-muted); }
+:root[data-theme='dark'] :is(.auth-form-panel a, .auth-form-panel .auth-signup-actions button) { color:#a0e5b7; }
+:root[data-theme='dark'] .auth-form-panel :is(.primary-button, button[type='submit']) { color:#fff; }
+:root[data-theme='dark'] .auth-form-panel :is(.auth-divider, .auth-switch, .auth-form-footnote) { border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(a, button, input, select, textarea, summary):focus-visible { outline:3px solid var(--theme-focus); outline-offset:3px; }

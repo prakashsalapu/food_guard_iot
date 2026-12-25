@@ -22,7 +22,7 @@ export default function LocationMap({ value, onChange, onLocate, onMoving, busy,
     void loadGoogleMaps().then(maps => {
       if (!active || !host.current) return;
       const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID?.trim();
-      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: false, zoomControl: false, disableDefaultUI: true, clickableIcons: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
+      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: false, zoomControl: false, disableDefaultUI: true, clickableIcons: false, mapTypeId: 'roadmap', colorScheme: document.documentElement.dataset.theme === 'dark' ? 'DARK' : 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
       applyVectorTiltWhenReady(instance);
       instance.addListener('idle', () => {

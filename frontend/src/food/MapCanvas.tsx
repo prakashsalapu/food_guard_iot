@@ -27,7 +27,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
         catch { markerLibrary.current = null; }
       }
       if (!active || !host.current) return;
-      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', ...(deliveryMap ? { scrollwheel: false, disableDefaultUI: true, fullscreenControl: false } : {}), cameraControl: false, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
+      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', ...(deliveryMap ? { scrollwheel: false, disableDefaultUI: true, fullscreenControl: false } : {}), cameraControl: false, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: document.documentElement.dataset.theme === 'dark' ? 'DARK' : 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
       applyVectorTiltWhenReady(instance);
       const markInteraction = () => { viewport.current.interacted = true; };

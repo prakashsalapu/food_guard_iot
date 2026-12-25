@@ -24,11 +24,12 @@ import { isOperational } from './contracts';
 import { allDeliveries, dashboardSummaryKey } from '../dashboard/data';
 import { deliveryApi } from '../volunteer/api';
 import { amount, label, localTime, foodApi, foodKeys } from '../food/api';
-import { ShieldCheck, Activity, Pencil, LogOut, ArrowLeft, Bell, ChevronRight, LockKeyhole, Shield, UserRound } from 'lucide-react';
+import { ShieldCheck, Activity, Pencil, LogOut, ArrowLeft, Bell, ChevronRight, LockKeyhole, Shield, UserRound, Monitor } from 'lucide-react';
 import './profile.css';
 import { ProfileAvatar } from './ProfileAvatar';
 import { ProfilePictureEditor } from './ProfilePictureEditor';
 import { AppSettings } from '../pwa/Settings';
+import { Appearance } from '../theme/Appearance';
 
 const profileKey = ['private', 'profile'] as const;
 const settingsSections = [
@@ -36,6 +37,7 @@ const settingsSections = [
   { name: 'Security', label: 'Security', icon: LockKeyhole },
   { name: 'Notifications', label: 'Notifications', icon: Bell },
   { name: 'Privacy', label: 'Privacy', icon: Shield },
+  { name: 'Appearance', label: 'Appearance', icon: Monitor },
 ] as const;
 function QueryFailure({ error, retry }: { error: unknown; retry: () => void }) {
   return (
@@ -117,6 +119,7 @@ export function ProfilePage() {
     </>)}
     {tab === 'Notifications' && <AppSettings section="notifications" />}
     {tab === 'Privacy' && <AppSettings section="privacy" />}
+    {tab === 'Appearance' && <Appearance />}
     {tab === 'Security' && <><h2 className="fg-settings-title">Security</h2><div className="fg-profile-grid fg-profile-security"><section className="account-card fg-profile-card"><div className="fg-profile-card-heading"><ShieldCheck size={19} aria-hidden="true" /><h2>Account & security</h2></div><dl className="fg-profile-details"><div><dt>Account status</dt><dd>{label(user.approval)}</dd></div>{user.role !== 'ADMIN' && <div><dt>Email verification</dt><dd>{user.verified ? 'Verified' : 'Pending'}</dd></div>}<div><dt>Password</dt><dd><Link to="/account/password">Change password</Link></dd></div>{user.role === 'ADMIN' && <div><dt>Access</dt><dd>Administrator</dd></div>}</dl></section><SessionList /><section className="account-card fg-profile-card fg-session-card"><div className="fg-profile-card-heading"><LogOut size={19} aria-hidden="true" /><h2>Account session</h2></div><p>Sign out of your current FoodGuard session on this browser.</p><button type="button" className="danger-button fg-session-signout" disabled={loading} onClick={signOut}><LogOut size={17} aria-hidden="true" />{loading ? 'Logging out…' : 'Log out'}</button>{signOutError && <p role="alert" className="error-notice">Log out failed: {signOutError}</p>}</section></div></>}
     </div></div>
   </div>;

@@ -15,6 +15,8 @@ import { installNotificationAudio } from './pwa/notification-sound';
 import { startLifecycleDiagnostics } from './lib/lifecycle-diagnostics';
 import { useAuth } from './auth/store';
 import { lifecycle } from './lib/lifecycle-diagnostics';
+import { ThemeProvider } from './theme/ThemeProvider';
+import './theme/theme.css';
 startLifecycleDiagnostics();
 if (import.meta.env.DEV) {
   useAuth.subscribe((state, previous) => {
@@ -29,12 +31,12 @@ void registerWorker()?.catch(() => {});
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      <QueryClientProvider client={queryClient}>
+      <ThemeProvider><QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <App />
           <OfflineNotice />
         </BrowserRouter>
-      </QueryClientProvider>
+      </QueryClientProvider></ThemeProvider>
     </AppErrorBoundary>
   </React.StrictMode>,
 );
