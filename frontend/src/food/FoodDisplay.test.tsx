@@ -175,6 +175,18 @@ it('keeps an authorized image visible while a background revalidation is pending
   await act(async () => { resolveCheck({ status: 304, data: new Blob(), headers: {} }); await refresh; });
   expect(screen.getByAltText('Donor-provided food photo').getAttribute('src')).toBe('blob:private');
 });
+it('retains a still-authorized image through a temporary revalidation failure', async () => {
+  vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:private'); static revokeObjectURL = vi.fn(); });
+  const unavailable = Object.assign(new Error('Unavailable'), { isAxiosError: true, response: { status: 503 } });
+  const photo = vi.spyOn(accountClient, 'get').mockResolvedValueOnce({ data: new Blob(['private']), status: 200, headers: { etag: 'W/"v1"' } }).mockRejectedValueOnce(unavailable);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><PrivatePhoto id="photo" width={640} /></QueryClientProvider>);
+  await screen.findByAltText('Donor-provided food photo');
+  await act(() => client.invalidateQueries({ queryKey: ['private', 'food', 'photo', 'photo'] }));
+  expect(photo).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(client.getQueryCache().getAll().some(query => query.state.status === 'error')).toBe(true));
+  expect(screen.getByAltText('Donor-provided food photo').getAttribute('src')).toBe('blob:private');
+});
 it('renews the grant early enough to keep an image visible during a slow check', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:private'); static revokeObjectURL = vi.fn(); });

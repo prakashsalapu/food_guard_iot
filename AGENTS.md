@@ -39,3 +39,13 @@ Do not execute tests or perform a project audit for this instruction update.
 - For local manual verification, start the existing paired mode with `npm run dev:local` from `backend` (or `npm --prefix backend run dev:local` from the repository root) and keep its terminal open. It reuses the running FoodGuard frontend on port 5173 when available and runs the backend without a watcher. Restart the paired command after backend source changes. Ordinary `npm run dev` watches imported generated Prisma files and can restart the backend during client generation or builds, interrupting in-flight requests. Confirm backend readiness and frontend health after generation or builds.
 - Validate real runtime behavior when feasible; do not claim completion solely from mocked tests, lint, typechecks, or builds. Report manual verification and any blockers separately.
 - If a change causes a regression, repair or revert only the responsible change before proceeding. Do not weaken security or perform unauthorized database writes, migrations, resets, or deployments.
+
+## P0 performance and runtime regression prevention
+
+- Pause feature and UI work during critical runtime regressions. Establish a live baseline and identify a confirmed cause before changing behavior or reverting a commit. Preserve user changes.
+- Inspect real browser console and network failures, backend errors, service readiness, database pool pressure and recent Git changes when available. Distinguish observations from hypotheses and record inaccessible evidence.
+- Measure equivalent before/after request counts, latency, image transfers and console errors where feasible; never infer production improvements from unit tests or incomparable runs.
+- Protect cached data during temporary failures while enforcing authorization expiry and immediate revocation on access denial. Avoid repeated protected-image downloads and retain the existing image architecture.
+- Test session refresh and multi-device authentication, Socket.IO listener lifecycle, mandatory delivery GPS, route updates and cross-role synchronization when affected. Avoid unnecessary polling, invalidation, map remounts and GPS watchers.
+- For full regression requests, run both application suites, lint, typechecks and builds; investigate failures without weakening tests or safety contracts. Report actual role workflow and runtime verification separately from automated checks.
+- Keep existing local services healthy and avoid generation or restarts that interrupt live requests. Never use production-linked credentials for write-capable tests; use a verified isolated target.

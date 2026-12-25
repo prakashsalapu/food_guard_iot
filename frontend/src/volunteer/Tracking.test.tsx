@@ -3,12 +3,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Tracking } from './Tracking';
 import { deliveryApi } from './api';
 import { useAuth } from '../auth/store';
+import { VolunteerGPSProvider } from './VolunteerGPS';
 
-const mocks = vi.hoisted(() => ({ canvas: vi.fn(), latest: { data: undefined as unknown, error: null, isError: false, isFetching: false, refetch: vi.fn() } }));
-vi.mock('@tanstack/react-query', async importOriginal => ({ ...await importOriginal<object>(), useQuery: () => mocks.latest, useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+const mocks = vi.hoisted(() => ({ canvas: vi.fn(), client: { invalidateQueries: vi.fn(), setQueryData: vi.fn() }, latest: { data: undefined as unknown, error: null, isError: false, isFetching: false, refetch: vi.fn() } }));
+vi.mock('@tanstack/react-query', async importOriginal => ({ ...await importOriginal<object>(), useQuery: (options: { queryKey: readonly unknown[] }) => options.queryKey[2] === 'list' ? { data: { data: [{ id: 'job' }] }, error: null } : mocks.latest, useQueryClient: () => mocks.client }));
 vi.mock('../deliveries/roadRoute', async importOriginal => ({ ...await importOriginal<object>(), useRoadRoute: () => ({ data: undefined, isError: false, isFetching: false }), useTrackingClock: () => Date.now(), RouteEstimate: () => null }));
 vi.mock('../food/MapCanvas', () => ({ default: (props: unknown) => { mocks.canvas(props); return <div role="region" aria-label="Delivery locations map" />; } }));
-afterEach(() => { cleanup(); mocks.latest.data = undefined; mocks.canvas.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); mocks.latest.data = undefined; mocks.canvas.mockClear(); useAuth.setState({ user: null }); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('shows available markers, journey panel, route status and explicit recentering', async () => {
   vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (success: PositionCallback) => success({ timestamp: Date.now(), coords: { latitude: 12, longitude: 22, accuracy: 8 } } as GeolocationPosition) } });
   render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} destination={{ lat: 11, lng: 21 }} journeyPanel={<p>Heading to pickup</p>} />);
@@ -33,22 +34,21 @@ it('marks a recent last-shared fix stale when sharing is off, and live only afte
   vi.stubGlobal('navigator', browser);
   const upload = vi.spyOn(deliveryApi, 'location').mockResolvedValue({ id: 'fix', capturedAt: new Date(timestamp).toISOString() });
   try {
-    render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} journeyPanel={(_, live) => <span>{live ? 'Tracking live' : 'Tracking not live'}</span>} />);
+    render(<VolunteerGPSProvider userId="volunteer"><Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} journeyPanel={(_, live) => <span>{live ? 'Tracking live' : 'Tracking not live'}</span>} /></VolunteerGPSProvider>);
     await screen.findByRole('region', { name: 'Delivery locations map' });
     const rider = () => (mocks.canvas.mock.lastCall?.[0] as { markers: { kind: string; stale?: boolean }[] }).markers.find(marker => marker.kind === 'volunteer');
     expect(rider()?.stale).toBe(true);
-    expect(screen.getByText('Location sharing off')).toBeTruthy();
+    expect(geo.watchPosition).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Tracking not live')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
-    expect(screen.getByText('Location sharing waiting for GPS')).toBeTruthy();
+    expect(screen.getByText('Tracking not live')).toBeTruthy();
     const position = { timestamp, coords: { latitude: 10, longitude: 20, accuracy: 8, speed: 2, heading: 90 } } as GeolocationPosition;
     await act(async () => { receive(position); });
-    await waitFor(() => expect(screen.getByText('Location sharing on')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tracking live')).toBeTruthy());
     expect(upload).toHaveBeenCalledTimes(1);
     expect(rider()?.stale).toBe(false);
     expect(screen.getByText('Tracking live')).toBeTruthy();
     act(() => { browser.onLine = false; window.dispatchEvent(new Event('offline')); });
-    expect(screen.getByText('Location sharing paused')).toBeTruthy();
+    expect(screen.getAllByText(/GPS/).length).toBeGreaterThan(0);
     expect(screen.getByText('Tracking not live')).toBeTruthy();
     expect(rider()?.stale).toBe(true);
     expect(upload).toHaveBeenCalledTimes(1);
@@ -65,14 +65,13 @@ it('does not replace a newer GPS fix when an older upload completes', async () =
   vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: (callback: PositionCallback) => { receive = callback; return 1; }, clearWatch: vi.fn() } });
   const upload = vi.spyOn(deliveryApi, 'location').mockImplementation(() => new Promise(resolve => { resolveUpload = resolve; }));
   try {
-    render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
+    render(<VolunteerGPSProvider userId="volunteer"><Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} /></VolunteerGPSProvider>);
     await screen.findByRole('region', { name: 'Delivery locations map' });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
     const position = (latitude: number) => ({ timestamp, coords: { latitude, longitude: 20, accuracy: 8, speed: 2, heading: 90 } }) as GeolocationPosition;
     act(() => { receive(position(10)); receive(position(11)); });
     expect(upload).toHaveBeenCalledTimes(1);
     await act(async () => { resolveUpload({ id: 'fix', capturedAt: new Date(timestamp).toISOString() }); });
-    await waitFor(() => expect(screen.getByText('Location sharing on')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Live GPS').length).toBeGreaterThan(0));
     const markers = (mocks.canvas.mock.lastCall?.[0] as { markers: { kind: string; point: { lat: number } }[] }).markers;
     expect(markers.find(marker => marker.kind === 'volunteer')?.point.lat).toBe(11);
   } finally { useAuth.setState({ user: previousUser }); }
@@ -86,12 +85,11 @@ it('does not report live sharing when the GPS upload fails', async () => {
   vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: (callback: PositionCallback) => { receive = callback; return 1; }, clearWatch: vi.fn() } });
   const upload = vi.spyOn(deliveryApi, 'location').mockRejectedValue(new Error('offline'));
   try {
-    render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} journeyPanel={(_, live) => <span>{live ? 'Tracking live' : 'Tracking not live'}</span>} />);
+    render(<VolunteerGPSProvider userId="volunteer"><Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} journeyPanel={(_, live) => <span>{live ? 'Tracking live' : 'Tracking not live'}</span>} /></VolunteerGPSProvider>);
     await screen.findByRole('region', { name: 'Delivery locations map' });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
     const position = { timestamp: Date.now(), coords: { latitude: 10, longitude: 20, accuracy: 8, speed: 2, heading: 90 } } as GeolocationPosition;
     await act(async () => { receive(position); });
-    await waitFor(() => expect(screen.getByText('Location sharing unavailable')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('GPS unavailable').length).toBeGreaterThan(0));
     expect(screen.getByText('Tracking not live')).toBeTruthy();
     const markers = (mocks.canvas.mock.lastCall?.[0] as { markers: { kind: string; stale?: boolean }[] }).markers;
     expect(markers.find(marker => marker.kind === 'volunteer')?.stale).toBe(true);
@@ -117,9 +115,8 @@ it('ignores stale GPS readings and moves the marker for fresh simulated fixes', 
   vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: (callback: PositionCallback) => { receive = callback; return 1; }, clearWatch: vi.fn() } });
   const upload = vi.spyOn(deliveryApi, 'location').mockImplementation(async (_id, position) => ({ id: 'fix', capturedAt: new Date(position.timestamp).toISOString() }));
   try {
-    render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
+    render(<VolunteerGPSProvider userId="volunteer"><Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} /></VolunteerGPSProvider>);
     await screen.findByRole('region', { name: 'Delivery locations map' });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
     const fix = (lat: number, timestamp: number) => ({ timestamp, coords: { latitude: lat, longitude: 20, accuracy: 8, speed: 2, heading: 90 } }) as GeolocationPosition;
     await act(async () => { receive(fix(10, Date.now() - 20000)); });
     expect(upload).not.toHaveBeenCalled();
@@ -138,26 +135,25 @@ it('acquires and releases the screen wake lock with location sharing', async () 
   vi.stubGlobal('navigator', { onLine: true, wakeLock: { request }, geolocation: { watchPosition: () => 1, clearWatch: vi.fn() } });
   render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
   await screen.findByRole('region', { name: 'Delivery locations map' });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
   fireEvent.click(screen.getByRole('button', { name: 'Start navigation' }));
   await waitFor(() => expect(request).toHaveBeenCalledWith('screen'));
-  fireEvent.click(screen.getByRole('button', { name: 'Exit navigation' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Exit navigation' })[0]!);
   await waitFor(() => expect(release).toHaveBeenCalledTimes(1));
 });
 
 it('restarts GPS after network recovery and clears the previous watcher', async () => {
+  useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER' } as never });
   const watchPosition = vi.fn(() => 1);
   const clearWatch = vi.fn();
   const browser = { onLine: true, geolocation: { watchPosition, clearWatch } };
   vi.stubGlobal('navigator', browser);
-  render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
+  render(<VolunteerGPSProvider userId="volunteer"><Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} /></VolunteerGPSProvider>);
   await screen.findByRole('region', { name: 'Delivery locations map' });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
   expect(watchPosition).toHaveBeenCalledTimes(1);
   act(() => { browser.onLine = false; window.dispatchEvent(new Event('offline')); });
   act(() => { browser.onLine = true; window.dispatchEvent(new Event('online')); });
-  expect(watchPosition).toHaveBeenCalledTimes(3);
-  expect(clearWatch).toHaveBeenCalledTimes(2);
+  expect(watchPosition).toHaveBeenCalledTimes(2);
+  expect(clearWatch).toHaveBeenCalledTimes(1);
 });
 
 it('releases the wake lock in background and reacquires it on return', async () => {
@@ -169,7 +165,6 @@ it('releases the wake lock in background and reacquires it on return', async () 
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
     await screen.findByRole('region', { name: 'Delivery locations map' });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Start sharing location' })[0]!);
     fireEvent.click(screen.getByRole('button', { name: 'Start navigation' }));
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     act(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });

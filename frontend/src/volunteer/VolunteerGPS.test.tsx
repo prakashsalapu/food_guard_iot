@@ -1,8 +1,8 @@
 ﻿import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { VolunteerGPSProvider } from './VolunteerGPS';
-import { deliveryApi } from './api';
+import { deliveryApi, keys } from './api';
 import { useAuth } from '../auth/store';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); useAuth.setState({ user: null }); });
@@ -56,3 +56,39 @@ it('retains the last fix as stale after a GPS timeout', async () => {
   client.clear();
 });
 
+
+it('does not fetch the same location on both upload completion and its socket event', async () => {
+  let receive!: PositionCallback;
+  vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: (ok: PositionCallback) => { receive = ok; return 1; }, clearWatch: vi.fn() } });
+  useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER' } as never });
+  vi.spyOn(deliveryApi, 'list').mockResolvedValue({ data: [{ id: 'delivery' }] as never, nextCursor: null });
+  vi.spyOn(deliveryApi, 'location').mockImplementation(async (_id, position) => ({ id: 'fix', capturedAt: new Date(position.timestamp).toISOString() }));
+  const latest = vi.fn(async () => null);
+  function LocationObserver() { useQuery({ queryKey: keys.location('delivery'), queryFn: latest }); return null; }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 15000 } } });
+  render(<QueryClientProvider client={client}><VolunteerGPSProvider userId="volunteer"><LocationObserver /></VolunteerGPSProvider></QueryClientProvider>);
+  await waitFor(() => { expect(receive).toBeDefined(); expect(latest).toHaveBeenCalledTimes(1); });
+  await act(async () => { receive({ timestamp: Date.now(), coords: { latitude: 10, longitude: 20, accuracy: 5, speed: 0, heading: null } } as GeolocationPosition); });
+  await act(async () => { await client.invalidateQueries({ queryKey: keys.location('delivery') }); });
+  expect(latest).toHaveBeenCalledTimes(2);
+  client.clear();
+});
+
+it('keeps a newer cached GPS fix when an older upload completes', async () => {
+  let receive!: PositionCallback;
+  let resolveUpload!: (value: { id: string; capturedAt: string }) => void;
+  vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: (ok: PositionCallback) => { receive = ok; return 1; }, clearWatch: vi.fn() } });
+  useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER' } as never });
+  vi.spyOn(deliveryApi, 'list').mockResolvedValue({ data: [{ id: 'delivery' }] as never, nextCursor: null });
+  vi.spyOn(deliveryApi, 'location').mockImplementation(() => new Promise(resolve => { resolveUpload = resolve; }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><VolunteerGPSProvider userId="volunteer"><div>Delivery</div></VolunteerGPSProvider></QueryClientProvider>);
+  await waitFor(() => expect(receive).toBeDefined());
+  const time = Date.now();
+  act(() => receive({ timestamp: time, coords: { latitude: 10, longitude: 20, accuracy: 5, speed: 0, heading: null } } as GeolocationPosition));
+  const newer = { id: 'newer', capturedAt: new Date(time + 1000).toISOString(), lat: 11, lng: 20, accuracyM: 5, stale: false };
+  act(() => client.setQueryData(keys.location('delivery'), newer));
+  await act(async () => resolveUpload({ id: 'older', capturedAt: new Date(time).toISOString() }));
+  expect(client.getQueryData(keys.location('delivery'))).toEqual(newer);
+  client.clear();
+});

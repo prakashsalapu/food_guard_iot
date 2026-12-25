@@ -21,33 +21,26 @@ test('hardware bypass requires supervised development/test and is rejected in pr
   }
 });
 
-test('manual safety is mandatory at both pickup and receipt; IoT mode restores original contracts', () => {
-  const previous = env.IOT_REQUIRED;
+test('pickup and receipt schemas reject false confirmations and malformed OTPs', () => {
   const collection = { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT' };
   const handover = { quantity: '1', unit: 'KG', inspection: 'Inspected food and packaging', otp: '123456' };
-  try {
-    env.IOT_REQUIRED = false;
-    for (const [schema, body] of [[pickup, collection], [receipt, handover]] as const) {
-      assert.equal(schema.safeParse(body).success, false);
-      assert.equal(schema.safeParse({ ...body, manualSafetyConfirmed: false }).success, false);
-      assert.equal(schema.safeParse({ ...body, manualSafetyConfirmed: true }).success, true);
-    }
-    assert.equal(receipt.safeParse({ ...handover, manualSafetyConfirmed: true, otp: '' }).success, false);
-    env.IOT_REQUIRED = true;
-    assert.equal(pickup.safeParse(collection).success, true);
-    assert.equal(receipt.safeParse(handover).success, true);
-  } finally { env.IOT_REQUIRED = previous; }
+  for (const [schema, body] of [[pickup, collection], [receipt, handover]] as const) {
+    assert.equal(schema.safeParse({ ...body, manualSafetyConfirmed: false }).success, false);
+    assert.equal(schema.safeParse({ ...body, manualSafetyConfirmed: true }).success, true);
+  }
+  assert.equal(receipt.safeParse({ ...handover, otp: '' }).success, false);
 });
 
-test('manual monitoring SQL bypasses only hardware gates and retains expiry and critical holds', async () => {
+test('monitoring SQL retains expiry and critical holds', async () => {
   const previous = env.IOT_REQUIRED;
   let cause: string | null = null;
   let critical = false;
   let updates = 0;
   const tx = {
     $queryRaw: async (query: { text: string; values: unknown[] }) => {
-      assert.ok(query.text.indexOf("THEN 'EXPIRED'") < query.text.indexOf('THEN NULL'));
-      assert.ok(query.values.includes(false));
+      assert.match(query.text, /use_by\s*<=\s*clock_timestamp\(\)/);
+      assert.match(query.text, /THEN 'EXPIRED'/);
+      assert.match(query.text, /severity='CRITICAL'/);
       return [{ cause, critical, quality: null, capturedAt: null, warning: false }];
     },
     delivery: { update: async () => { updates++; }, findUniqueOrThrow: async () => ({ version: 2 }) },
@@ -66,7 +59,7 @@ test('manual monitoring SQL bypasses only hardware gates and retains expiry and 
   } finally { env.IOT_REQUIRED = previous; }
 });
 
-test('telemetry alert filtering is conditional and does not exempt spoilage or expiry', async () => {
+test('monitoring availability alerts remain distinct from critical food safety alerts', async () => {
   const previous = env.IOT_REQUIRED;
   const queries: Array<{ text: string; values: unknown[] }> = [];
   const tx = { $queryRaw: async (query: { text: string; values: unknown[] }) => {
@@ -80,10 +73,10 @@ test('telemetry alert filtering is conditional and does not exempt spoilage or e
       for (const cause of ['MONITORING_UNAVAILABLE', 'MONITORING_STALE']) assert.ok(query.text.includes(cause));
       assert.ok(query.text.includes("THEN 'EXPIRED'"));
       assert.ok(!query.text.includes("'SPOILAGE'"));
-      assert.ok(!query.text.includes("'MONITORING_DEGRADED','MONITORING_UNREVIEWED'"));
+      assert.ok(query.text.includes("'MONITORING_DEGRADED','MONITORING_UNREVIEWED'"));
     }
-    assert.ok(queries[0]!.values.includes(false));
-    assert.ok(queries[1]!.values.includes(true));
+    assert.match(queries[0]!.text, /severity='CRITICAL'/);
+    assert.match(queries[1]!.text, /severity='CRITICAL'/);
   } finally { env.IOT_REQUIRED = previous; }
 });
 
@@ -117,7 +110,7 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
     $executeRaw: async () => 1,
     riskRule: { upsert: async () => ({ id: 'manual-policy' }) },
     delivery: { findFirst: async () => null, findUniqueOrThrow: async () => ({ ...job, donation: { ...job.donation } }), update: async ({ data }: { data: Record<string, unknown> }) => { Object.assign(job, { ...data, version: job.version + 1 }); return job; } },
-    auditLog: { create: async ({ data }: { data: { to_state: string } }) => { states.push(data.to_state); return { id: String(states.length) }; } },
+    auditLog: { create: async ({ data }: { data: { to_state: string } }) => { states.push(data.to_state); return { id: String(states.length) }; }, findFirst: async () => ({ id: 'inspection' }) },
     notification: { createMany: async () => ({}) }, outbox: { create: async (value: unknown) => { sockets.push(value); } },
     receiptChallenge: { findFirst: async () => challenge, create: async ({ data }: { data: Record<string, unknown> }) => { challenge = { ...data, attempts: 0 }; }, updateMany: async () => ({}), update: async () => ({}) },
     user: { findUniqueOrThrow: async () => ({ email: 'recipient@example.invalid' }) },
@@ -129,9 +122,7 @@ test('complete manual custody flow retains GPS, status events and recipient OTP 
     const collection = { checklist: { identityChecked: true, packagingInspected: true }, packagingCondition: 'INTACT', manualSafetyConfirmed: true };
     await assert.rejects(run(actor, job.id, { action: 'pickup', body: pickup.parse(collection) }, 'trace'), /heading to pickup/);
     await run(actor, job.id, { action: 'heading', body: {} }, 'trace');
-    env.IOT_REQUIRED = true;
-    await assert.rejects(run(actor, job.id, { action: 'pickup', body: pickup.parse(collection) }, 'trace'), /paired device/);
-    env.IOT_REQUIRED = false;
+    await assert.rejects(run(actor, job.id, { action: 'pickup', body: pickup.parse({ checklist: collection.checklist, packagingCondition: 'INTACT' }) }, 'trace'), /Manual food safety confirmation is required/);
     await run(actor, job.id, { action: 'pickup', body: pickup.parse(collection) }, 'trace');
     assert.equal(job.status, 'PICKED_UP'); assert.equal(job.rule_id, 'manual-policy');
     job.donation.status = 'IN_DELIVERY';

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { accountClient } from '../auth/api';
 import { useAuth } from '../auth/store';
@@ -97,6 +97,7 @@ async function requestImage(account: string, kind: Kind, id: string, width?: Wid
   const generation = generations.get(scope) ?? 0;
   const work = (async () => {
     const cached = entries.get(latest.get(base) ?? '');
+    lifecycle('image-cache', { source: cached ? 'revalidate' : 'miss' });
     const path = kind === 'food' ? `/photos/${id}` : id === 'self' ? '/me/profile/image' : `/admin/users/${id}/profile-image`;
     try {
       let response = await accountClient.get<Blob>(path, { responseType: 'blob', params: width ? { width } : undefined,
@@ -110,7 +111,7 @@ async function requestImage(account: string, kind: Kind, id: string, width?: Wid
       if (response.status === 304) {
         if (!cached || entries.get(cached.cacheKey) !== cached || cached.revoked) throw new Error('Cached image is unavailable.');
         entries.delete(cached.cacheKey); entries.set(cached.cacheKey, cached);
-        renewGrant(cached); publish();
+        renewGrant(cached); publish(); lifecycle('image-cache', { source: 'not-modified' });
         return cached;
       }
       const version = String(response.headers.etag ?? '');
@@ -147,17 +148,20 @@ export function useProtectedImage(kind: Kind, id: string, width?: Width, enabled
   useSyncExternalStore(subscribe, () => revision, () => 0);
   const key = kind === 'food' ? ['private', 'food', 'photo', id, width ?? 'original', account] : ['private', 'profile-image', id, width ?? 'original', account];
   const candidate = account && hasToken ? reusableImage(account, kind, id, width) : undefined;
+  const initialCacheHit = useRef(!!candidate && enabled);
+  useEffect(() => { if (initialCacheHit.current) lifecycle('image-cache', { source: 'memory' }); }, []);
   const query = useQuery({ queryKey: key, enabled: enabled && !!account && hasToken, queryFn: () => {
     const state = client.getQueryState(key);
     const cached = account && !state?.data && !state?.error && !state?.isInvalidated ? reusableImage(account, kind, id, width) : undefined;
-    return cached && cached.width === width ? Promise.resolve(cached) : requestImage(account!, kind, id, width);
+    if (cached && cached.width === width) { lifecycle('image-cache', { source: 'memory' }); return Promise.resolve(cached); }
+    return requestImage(account!, kind, id, width);
   }, gcTime: 0, staleTime: grantDuration,
     initialData: () => candidate, initialDataUpdatedAt: () => candidate && candidate.width === width ? candidate.grantedAt : 0,
     placeholderData: () => candidate,
     refetchOnMount: true, refetchOnWindowFocus: true, refetchOnReconnect: true,
     // Allow slow authorization checks to finish before the grant expires.
     refetchInterval: q => q.state.status === 'error' || !q.state.data ? false : Math.max(1000, q.state.data.grantUntil - Date.now() - 7000) });
-  const entry = enabled && hasToken && !query.isError && !query.failureReason && account && query.data?.account === account && validGrant(query.data) ? query.data : undefined;
+  const entry = enabled && hasToken && account && query.data?.account === account && validGrant(query.data) ? query.data : undefined;
   useEffect(() => {
     if (!entry) return;
     entry.refs++;

@@ -37,6 +37,34 @@ export const accountClient = axios.create({
   timeout: 35000,
   withCredentials: true,
 });
+// Development-only timings contain fixed categories only; request URLs and bodies stay in memory.
+if (import.meta.env.DEV) {
+  const pending = new Map<string, number>();
+  const requests = new WeakMap<object, { key: string; start: number; duplicate: boolean; category: string }>();
+  for (const transport of [authTransport, accountClient]) {
+    transport.interceptors.request.use(config => {
+      const path = config.url ?? '';
+      let params = '';
+      try { params = JSON.stringify(config.params ?? ''); } catch { params = ''; }
+      const key = `${config.method ?? 'get'}:${path}:${params}`;
+      const count = pending.get(key) ?? 0;
+      pending.set(key, count + 1);
+      const category = /\/deliveries\/[^/]+\/location$/.test(path) ? 'gps' : /\/deliveries\/[^/]+\/route$/.test(path) ? 'route' : /\/(?:photos|profile-image)(?:\/|$)|\/profile\/image$/.test(path) ? 'image' : 'other';
+      requests.set(config, { key, start: performance.now(), duplicate: count > 0, category });
+      return config;
+    });
+    const finish = (config: object | undefined, status: number) => {
+      if (!config) return;
+      const item = requests.get(config);
+      if (!item) return;
+      requests.delete(config);
+      const count = (pending.get(item.key) ?? 1) - 1;
+      if (count) pending.set(item.key, count); else pending.delete(item.key);
+      lifecycle('api-request', { category: item.category, duplicate: item.duplicate, status, durationMs: Math.round(performance.now() - item.start) });
+    };
+    transport.interceptors.response.use(response => { finish(response.config, response.status); return response; }, error => { if (axios.isAxiosError(error)) finish(error.config, error.response?.status ?? 0); return Promise.reject(error); });
+  }
+}
 const errorSchema = z.object({
   code: z.string(),
   message: z.string(),
