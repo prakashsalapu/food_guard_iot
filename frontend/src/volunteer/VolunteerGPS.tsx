@@ -1,0 +1,43 @@
+﻿import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
+import { useAuth } from '../auth/store';
+import { deliveryApi, keys } from './api';
+import type { Point } from '../food/api';
+
+type GPS = { id?: string; point?: Point; accuracyM?: number; capturedAt?: string; sent?: string; heading?: number; sharing?: boolean; message: string; uploadFailed?: boolean };
+const Context = createContext<GPS>({ message: 'GPS unavailable' });
+export const useVolunteerGPS = () => useContext(Context);
+export function VolunteerGPSProvider({ children, userId }: { children: ReactNode; userId?: string }) {
+  const queryClient = useQueryClient();
+  const active = useQuery({ queryKey: [...keys.list({ view: 'active' }), userId], queryFn: () => deliveryApi.list({ view: 'active' }), enabled: !!userId, refetchInterval: 15000, refetchOnWindowFocus: true });
+  const forbidden = axios.isAxiosError(active.error) && [401, 403, 404].includes(active.error.response?.status ?? 0);
+  const id = userId && !forbidden ? active.data?.data[0]?.id : undefined;
+  const [state, setState] = useState<GPS>({ message: 'GPS unavailable' });
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => {
+    const restart = () => setGeneration(value => value + 1);
+    const resume = () => { if (!document.hidden) restart(); };
+    window.addEventListener('online', restart); window.addEventListener('offline', restart); document.addEventListener('visibilitychange', resume);
+    return () => { window.removeEventListener('online', restart); window.removeEventListener('offline', restart); document.removeEventListener('visibilitychange', resume); };
+  }, []);
+  useEffect(() => {
+    setState(old => old.id === id ? { ...old, sharing: false, message: 'Reconnecting GPS' } : { id, message: 'Acquiring GPS' });
+    if (!id || !userId || !navigator.geolocation || !navigator.onLine) return;
+    let live = true, pending = false, lastAttempt = 0, lastSent = 0, lastFix = 0;
+    const controller = new AbortController();
+    const watcher = navigator.geolocation.watchPosition(position => {
+      if (!live || useAuth.getState().user?.id !== userId) return;
+      const age = Date.now() - position.timestamp, c = position.coords;
+      if (import.meta.env.DEV) console.debug('[GPS] fix', { ageMs: age, accuracyM: c.accuracy });
+      if (!Number.isFinite(position.timestamp) || age > 15000 || age < -5000 || position.timestamp < lastFix || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) || Math.abs(c.latitude) > 90 || Math.abs(c.longitude) > 180 || !Number.isFinite(c.accuracy) || c.accuracy < 0) return;
+      lastFix = position.timestamp;
+      setState(old => ({ ...old, id, point: { lat: c.latitude, lng: c.longitude }, accuracyM: c.accuracy, capturedAt: new Date(position.timestamp).toISOString(), heading: c.speed != null && c.speed >= 1 && c.heading != null && Number.isFinite(c.heading) && c.accuracy <= 50 ? c.heading : undefined }));
+      if (!navigator.onLine || pending || position.timestamp <= lastSent || Date.now() - lastAttempt < (c.speed != null && c.speed >= 3 ? 2000 : c.speed != null && c.speed < 0.5 ? 5000 : 4000)) return;
+      pending = true; lastSent = position.timestamp; lastAttempt = Date.now();
+      void deliveryApi.location(id, position, controller.signal).then(saved => { if (live) { if (import.meta.env.DEV) console.debug('[GPS] upload accepted'); void queryClient.invalidateQueries({ queryKey: keys.location(id) }); setState(old => ({ ...old, sent: saved.capturedAt, sharing: true, uploadFailed: false, message: 'Live GPS' })); } }).catch(error => { if (import.meta.env.DEV) console.debug('[GPS] upload failed', { status: axios.isAxiosError(error) ? error.response?.status : undefined, code: axios.isAxiosError(error) ? error.response?.data?.code : undefined }); if (live) { lastSent = 0; setState(old => ({ ...old, sharing: false, uploadFailed: true, message: 'GPS unavailable' })); } }).finally(() => { pending = false; });
+    }, error => { if (live) setState(old => ({ ...old, id, sharing: false, message: error.code === 1 ? 'Location permission denied. Enable location access in browser settings.' : 'GPS unavailable. Move outdoors and check device location settings.' })); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 });
+    return () => { live = false; controller.abort(); navigator.geolocation.clearWatch(watcher); };
+  }, [id, userId, generation, queryClient]);
+  return <Context.Provider value={state.id === id && id ? state : { message: 'GPS unavailable' }}>{children}</Context.Provider>;
+}

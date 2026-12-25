@@ -26,7 +26,7 @@ export function LocationSelector({ value, onChange, onInvalidate, error, address
   const [busy, setBusy] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [open, setOpen] = useState(!value || !address.trim());
-  const [fullscreen, setFullscreen] = useState(false);
+  const [locateRequest, setLocateRequest] = useState(0);
   const version = useRef(0);
   const interacted = useRef(false);
   useEffect(() => () => { version.current++; }, []);
@@ -75,14 +75,15 @@ export function LocationSelector({ value, onChange, onInvalidate, error, address
     if (!navigator.geolocation) { setMessage('This browser does not support location access.'); return; }
     interacted.current = true;
     const request = ++version.current;
-    onInvalidate?.(); setSelection(previous => ({ ...previous, point: undefined, resolved: false }));
     setResolving(false); setBusy(true); setOpen(true); setMessage('Finding your current location…');
     navigator.geolocation.getCurrentPosition(position => {
       if (request !== version.current) return;
       setBusy(false);
       const { latitude, longitude, accuracy: metres } = position.coords;
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) { setMessage('The device returned an invalid location.'); return; }
+      if (!Number.isFinite(metres) || metres < 0 || metres > 50) { setMessage('GPS accuracy is too low. Move to an open area and try again.'); return; }
       adjusted({ lat: latitude, lng: longitude });
+      setLocateRequest(value => value + 1);
       setAccuracy(Number.isFinite(metres) && metres >= 0 ? metres : undefined);
     }, failure => { if (request !== version.current) return; setBusy(false); setMessage(failure.code === 1 ? 'Location permission was denied. Allow location access in your browser settings and try again.' : failure.code === 3 ? 'Location request timed out.' : 'Location is unavailable.'); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   }
@@ -90,15 +91,15 @@ export function LocationSelector({ value, onChange, onInvalidate, error, address
     if (!selection.point || !selection.resolved || resolving || busy || !selection.address.trim()) return;
     ++version.current;
     onChange({ address: selection.address, point: selection.point });
-    setOpen(false); setFullscreen(false); setMessage('');
+    setOpen(false); setMessage('');
   };
   return <div className="fg-location-picker">
     {onAddressChange && <label>{addressLabel}<input value={selection.address} readOnly aria-readonly="true" placeholder="Select a location on the map" /></label>}
     {!open && <p className="fg-location-confirmed"><MapPin size={16} /> {selection.resolved ? 'Location confirmed' : 'Choose a location'} <button type="button" onClick={() => { interacted.current = true; setOpen(true); }}>Change</button></p>}
-    {open && <div className={`fg-location-card${fullscreen ? ' fg-location-expanded' : ''}`}>
+    {open && <div className="fg-location-card">
       <div className="fg-location-map-wrap">
-        <div className="fg-location-search-row"><button type="button" className="fg-location-back" aria-label="Back" onClick={() => { setOpen(false); setFullscreen(false); }}><ArrowLeft size={20} /></button><PlacesSearch onSelect={selectPlace} /></div>
-        <Suspense fallback={<p role="status">Loading map?</p>}><LocationMap value={selection.point} onChange={adjusted} onLocate={locate} onMoving={() => { ++version.current; onInvalidate?.(); setSelection(previous => ({ ...previous, resolved: false })); setResolving(true); setMessage('Move the map to select a location.'); }} busy={busy} fullscreen={fullscreen} onFullscreen={() => setFullscreen(previous => !previous)} /></Suspense>
+        <div className="fg-location-search-row"><button type="button" className="fg-location-back" aria-label="Back" onClick={() => { setOpen(false); }}><ArrowLeft size={20} /></button><PlacesSearch onSelect={selectPlace} /></div>
+        <Suspense fallback={<p role="status">Loading map?</p>}><LocationMap value={selection.point} onChange={adjusted} onLocate={locate} onMoving={() => { ++version.current; setBusy(false); onInvalidate?.(); setSelection(previous => ({ ...previous, resolved: false })); setResolving(true); setMessage('Move the map to select a location.'); }} busy={busy} locateRequest={locateRequest} /></Suspense>
       </div>
       <div className="fg-address-panel">
         <div className="fg-address-heading"><MapPin size={20} /><div><span>SELECTED LOCATION</span><strong>{selection.resolved ? selection.address.split(',')[0] : 'Choose your location'}</strong></div></div>

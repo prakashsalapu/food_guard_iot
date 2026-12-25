@@ -165,7 +165,7 @@ export const deliveryApi = {
           .data.data,
       ),
   unpair: (id: string) => accountClient.delete(path(id) + '/device-assignment'),
-  receiptCode: (id: string, confirmation: { manualSafetyConfirmed: true; inspection: string }) =>
+  receiptCode: (id: string, confirmation: { manualSafetyConfirmed: true; inspection?: string }) =>
     accountClient.post(path(id) + '/receipt-code', confirmation),
   manualResume: (id: string, key: string, inspection: string) =>
     accountClient.post(path(id) + '/manual-resume', { manualSafetyConfirmed: true, inspection }, { headers: { 'Idempotency-Key': key } }),

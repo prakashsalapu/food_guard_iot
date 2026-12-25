@@ -1,3 +1,4 @@
+import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useState } from 'react';
 import { AlertTriangle, Check, Clock, Phone } from 'lucide-react';
@@ -16,7 +17,7 @@ export function DeliveryContact({ delivery: d, alwaysVisible = false }: { delive
   ].flatMap(contact => { const links = contactLinks(contact.phone); return links ? [{ ...contact, ...links }] : []; });
   if (!contacts.length) return <section><h3>Delivery contacts</h3><p>Contact numbers are unavailable or sharing has not been enabled.</p></section>;
   return <section className="delivery-contacts"><div className="delivery-contacts-heading"><h3>Delivery contacts</h3>{!alwaysVisible && <button type="button" className="secondary-button" aria-expanded={show} onClick={() => setShow(!show)}>{show ? 'Hide contacts' : 'Show contacts'}</button>}</div>
-    {(alwaysVisible || show) && contacts.map(contact => <div className="delivery-contact-row" key={contact.name}><span><strong>{contact.name}</strong><small>{contact.phone}</small></span><div><a className="delivery-contact-action" href={contact.call}><Phone size={14} aria-hidden="true" />Call</a>{contact.whatsapp && <a className="delivery-contact-action" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></div>)}
+    {(alwaysVisible || show) && contacts.map(contact => <div className="delivery-contact-row" key={contact.name}><span><strong>{contact.name}</strong><small>{contact.phone}</small></span><div><a className="delivery-contact-action" href={contact.call}><Phone size={14} aria-hidden="true" />Call</a>{contact.whatsapp && <a className="delivery-contact-action" href={contact.whatsapp} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={14} />WhatsApp</a>}</div></div>)}
     <p className="field-hint">For this delivery only. WhatsApp opens an external service.</p>
   </section>;
 }

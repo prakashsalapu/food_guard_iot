@@ -129,9 +129,11 @@ test('Google routes returns decoded road geometry, distance and duration', async
       assert.equal(String(input), 'https://routes.googleapis.com/directions/v2:computeRoutes');
       assert.equal((options?.headers as Record<string, string>)['X-Goog-FieldMask'], 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.steps.distanceMeters,routes.legs.steps.navigationInstruction,routes.legs.steps.startLocation,routes.legs.steps.endLocation');
       assert.equal(JSON.parse(String(options?.body)).travelMode, 'DRIVE');
+      assert.ok(['en-IN', 'te-IN'].includes(JSON.parse(String(options?.body)).languageCode));
       return new Response(JSON.stringify({ routes: [{ distanceMeters: 1000, duration: '120s', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' }, legs: [{ steps: [{ distanceMeters: 100, navigationInstruction: { instructions: 'Turn right', maneuver: 'TURN_RIGHT' }, endLocation: { latLng: { latitude: 12, longitude: 77 } } }] }] }] }));
     };
     const route = await roadRoute({ lat: 12, lng: 77 }, { lat: 13, lng: 78 });
+    await roadRoute({ lat: 12, lng: 77 }, { lat: 13, lng: 78 }, 'te-IN');
     assert.equal(route.distanceM, 1000); assert.equal(route.durationSeconds, 120);
     assert.equal(route.steps[0]?.instruction, 'Turn right');
     assert.deepEqual(route.lines[0]?.[0], { lat: 38.5, lng: -120.2 });

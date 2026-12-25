@@ -23,8 +23,15 @@ test('arrival checks use the assigned stop and the latest delivery fix', async (
   let queryText = '';
   const tx = { $queryRaw: async (query: { strings: readonly string[] }) => { queryText = query.strings.join('?'); return [{ distanceM: 12, accuracyM: 15, ageSeconds: 4 }]; } };
   const result = await arrivalForJob(tx as never, { id: 'delivery' } as never, 'dropoff');
-  assert.equal(result.status, 'confirm');
+  assert.equal(result.status, 'arrived');
   assert.match(queryText, /location_history/);
   assert.match(queryText, /volunteer_id=j.volunteer_id/);
   assert.match(queryText, /pickup_at/);
+});
+
+test('dropoff permits OTP within 50 metres only with a fresh accurate fix', () => {
+  for (const metres of [0, 25, 49, 50]) assert.equal(evaluateArrival(metres, 20, 15, 'dropoff'), 'arrived');
+  assert.equal(evaluateArrival(51, 20, 1, 'dropoff'), 'away');
+  assert.equal(evaluateArrival(25, 20, 15.1, 'dropoff'), 'unavailable');
+  assert.equal(evaluateArrival(25, 20.1, 1, 'dropoff'), 'unavailable');
 });

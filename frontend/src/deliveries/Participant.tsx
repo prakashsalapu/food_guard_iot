@@ -1,11 +1,12 @@
+import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { FoodCard, FoodDetails } from '../food/FoodDisplay';
 import './participant-detail.css';
-import { DeliveryProgress, DeliveryContact, DeliveryAlert, safetyExplanation } from './Enhancements';
+import { DeliveryProgress, DeliveryAlert, safetyExplanation } from './Enhancements';
 import { arrivalEstimate, GoogleMapsAttribution, useRoadRoute, useTrackingClock, isFreshLocation } from './roadRoute';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Clock3, ShieldCheck, LockKeyhole } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock3, ShieldCheck, LocateFixed, MapPin, Phone } from 'lucide-react';
 import {
   Button,
   Card,
@@ -23,6 +24,7 @@ import {
   type Delivery,
 } from '../volunteer/api';
 import type { MapProps } from '../food/MapCanvas';
+import { contactLinks } from './links';
 
 type Role = 'donor' | 'orphanage' | 'admin';
 const MapCanvas = lazy(() => import('../food/MapCanvas'));
@@ -97,10 +99,7 @@ export function ParticipantDetail({ role }: { role: Role }) {
   });
   return (
     <>
-      <PageHeader
-        title={role === 'donor' ? 'Track delivery' : 'Delivery details'}
-      />
-      <Link className="delivery-back-link" to={back(role)}><ArrowLeft size={16} aria-hidden="true" />Back to deliveries</Link>
+      <div className="participant-page-header"><Link className="delivery-back-link" to={back(role)}><ArrowLeft size={16} aria-hidden="true" />Back</Link><h1>{role === 'donor' ? 'Track delivery' : 'Delivery details'}</h1>{q.data && <span className="participant-header-status">{q.data.progress?.label ?? label(q.data.status)}</span>}</div>
       {q.isPending ? (
         <Skeleton label="Loading delivery" />
       ) : q.isError ? (
@@ -130,11 +129,10 @@ function DeliveryContent({
   const alerts = usePages(keys.alerts(d.id), (cursor) =>
     deliveryApi.alerts(d.id, cursor),
   );
-  const [map, setMap] = useState(true);
   const [recenterRequest, setRecenterRequest] = useState(0);
-  const route = useRoadRoute(d.id, map && d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
+  const route = useRoadRoute(d.id, d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
   const point = custody && !gps.isError ? gps.data : undefined;
-  const fresh = point && !point.stale && isFreshLocation(point.capturedAt, now);
+  const fresh = point && !point.stale && point.accuracyM <= 50 && isFreshLocation(point.capturedAt, now);
   const pointLat = point?.lat, pointLng = point?.lng;
   const markers = useMemo<NonNullable<MapProps['markers']>>(() => [
     ...(d.pickupLat !== undefined && d.pickupLng !== undefined ? [{ point: { lat: d.pickupLat, lng: d.pickupLng }, label: 'Pickup', kind: 'pickup' as const, color: '#047857' }] : []),
@@ -147,37 +145,33 @@ function DeliveryContent({
     <div className="participant-hero">
       <section className="participant-map" aria-label="Delivery map">
         {markers.length > 0 ? <>
-          {map ? <Suspense fallback={<Skeleton label="Loading map" />}><MapCanvas markers={markers} routeLines={route.data?.lines} viewportKey={[d.id, d.progressStatus === 'HEADING_TO_PICKUP' ? 'pickup' : 'dropoff', d.pickupLat, d.pickupLng, d.dropoffLat, d.dropoffLng].join(':')} recenterRequest={recenterRequest} /></Suspense> : <p>Map hidden.</p>}
-          <div className="participant-map-controls"><Button variant="secondary" aria-expanded={map} onClick={() => setMap(!map)}>{map ? 'Hide map' : 'Show map'}</Button>{map && <Button variant="secondary" onClick={() => setRecenterRequest(value => value + 1)}>Recenter</Button>}</div>
+          {<Suspense fallback={<Skeleton label="Loading map" />}><MapCanvas markers={markers} routeLines={route.data?.lines} viewportKey={[d.id, d.progressStatus === 'HEADING_TO_PICKUP' ? 'pickup' : 'dropoff', d.pickupLat, d.pickupLng, d.dropoffLat, d.dropoffLng].join(':')} recenterRequest={recenterRequest} /></Suspense>}
+          <div className="participant-gps-status" role="status">{fresh ? 'Live GPS' : point ? 'GPS unavailable' : 'Waiting for GPS'}</div><div className="participant-map-controls"><Button variant="secondary" aria-label="Recenter map" onClick={() => setRecenterRequest(value => value + 1)}><LocateFixed size={20} /></Button></div>
         </> : <p role="status">Delivery locations are unavailable.</p>}
       </section>
       <Card className="volunteer-panel participant-summary">
         <h2>Delivery activity</h2>
         <div className="participant-tracking-metrics">
           <div><span>Status</span><strong className="participant-status">{d.progress?.label ?? label(d.status)}</strong></div>
-          <div><span>ETA</span><strong>{eta ? <time dateTime={eta.toISOString()}>{eta.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time> : 'Unavailable'}</strong></div>
+          <div><span>{eta ? 'Arriving in' : 'ETA'}</span><strong>{eta ? `${Math.ceil((eta.getTime() - now) / 60000)} min` : 'Unavailable'}</strong></div>
           <div><span>Distance</span><strong>{route.data ? `${(route.data.distanceM / 1000).toFixed(1)} km` : 'Unavailable'}</strong></div>
         </div>
         <DeliveryProgress delivery={d} inlineEvents hideStatus />
         {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + safetyExplanation(d.holdReason) : '.'} Safety review and an authorized resolution are required before transport can resume.</p>}
         {d.status === 'AWAITING_CLAIM' && <p>Waiting for a volunteer to claim this delivery.</p>}
-        {d.volunteer && <p>Volunteer: {d.volunteer.displayName || 'Name unavailable'}</p>}
+        {d.volunteer && <p className="participant-volunteer">Volunteer: {d.volunteer.displayName || 'Name unavailable'}</p>}
         {d.mode === 'SIMULATED' && <p role="status">Simulated delivery</p>}
-        {custody && <p>{point ? (fresh ? 'Live GPS - ' : 'Stale GPS - ') + localTime(point.capturedAt) + ` - Accuracy approximately ${Math.round(point.accuracyM)} m` + (!fresh ? ' - Waiting for a fresh update' : '') : gps.isPending ? 'Loading volunteer location...' : 'No shared GPS location yet. The volunteer must enable location sharing for this delivery.'}</p>}
-        {custody && <Button variant="secondary" disabled={gps.isFetching} onClick={() => void gps.refetch()}>Refresh volunteer location</Button>}
-        {custody && gps.isError && <Failure error={gps.error} retry={gps.refetch} />}
         {route.data && <p className="participant-route-source">{route.data.source === 'pickup' ? 'Pickup-to-destination route' : eta ? 'Live GPS route' : 'Last calculated GPS route'} - <GoogleMapsAttribution /></p>}
         {route.isError && <p role="status">Road route is temporarily unavailable.</p>}
       </Card>
     </div>
-    {role === 'orphanage' && <><DemoRecipientCode delivery={d} /><ReceiptActions delivery={d} /></>}
+    {role === 'orphanage' && <div className="participant-verification"><DemoRecipientCode delivery={d} /><ReceiptActions delivery={d} /></div>}
     {role === 'admin' && d.status === 'HOLD' && <><AdminReview delivery={d} /><ReceiptActions delivery={d} /></>}
     <div className="participant-details-grid">
-      <section className="participant-card participant-food"><h2>Food details</h2><FoodDetails food={{ ...d, pickupAddress: undefined }}>{d.donationId && role === 'donor' && <Link to={'/donor/donations/' + d.donationId}>View donation and audit history</Link>}</FoodDetails></section>
-      <Card className="volunteer-panel participant-card participant-locations"><h2>Pickup and destination</h2><dl className="volunteer-facts"><dt>Pickup - {d.donorName || 'Donor'}</dt><dd>{d.pickupAddress ?? 'Address unavailable'}</dd><dt>Destination - {d.recipientName || 'Recipient'}</dt><dd>{d.dropoffAddress ?? 'Address unavailable'}</dd></dl></Card>
-      <Card className="volunteer-panel participant-card participant-contacts"><DeliveryContact delivery={d} alwaysVisible /></Card>
+      <section className="participant-card participant-food rider-food-card"><h2>Food details</h2><div className="rider-secondary-content"><FoodDetails food={{ ...d, pickupAddress: undefined }}>{d.donationId && role === 'donor' && <Link to={'/donor/donations/' + d.donationId}>View donation and audit history</Link>}</FoodDetails></div></section>
+      <Card className="volunteer-panel participant-card participant-locations"><h2>Pickup and destination</h2>{[{ label: 'Pickup', name: d.donorName || 'Donor', address: d.pickupAddress, phone: role === 'donor' ? undefined : d.donorContact }, { label: 'Destination', name: d.recipientName || 'Recipient', address: d.dropoffAddress, phone: role === 'orphanage' ? undefined : d.recipientContact }].map(stop => { const links = contactLinks(stop.phone); return <div className="participant-stop" key={stop.label}><MapPin size={19} aria-hidden="true" /><div><small>{stop.label}</small><strong>{stop.name}</strong><span>{stop.address ?? 'Address unavailable'}</span>{links && <div className="participant-stop-actions"><a href={links.call} aria-label={`Call ${stop.name}`}><Phone size={17} /></a>{links.whatsapp && <a href={links.whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`Message ${stop.name} on WhatsApp`}><WhatsAppIcon size={17} /></a>}</div>}</div></div>; })}</Card>
       {d.outcome && <Card className="volunteer-panel participant-card"><h2>Delivery outcome</h2><dl className="volunteer-facts"><dt>Accepted</dt><dd>{amount(d.outcome.acceptedQuantity, d.outcome.unit)}</dd><dt>Rejected</dt><dd>{amount(d.outcome.rejectedQuantity, d.outcome.unit)}</dd>{d.outcome.reason && <><dt>Reason</dt><dd>{d.outcome.reason}</dd></>}{d.outcome.disposalOutcome && <><dt>Disposition</dt><dd>{d.outcome.disposalOutcome}</dd></>}</dl></Card>}
-      <Card className="volunteer-panel participant-card participant-alerts"><h2>Delivery alerts</h2>{alerts.isPending && <Skeleton label="Loading delivery alerts" />}{alerts.isError && <Failure error={alerts.error} retry={alerts.refetch} />}{incidents?.length === 0 && <p>No alerts recorded.</p>}{incidents?.map(a => <DeliveryAlert key={a.id} alert={a} />)}<More more={alerts.hasNextPage} busy={alerts.isFetchingNextPage} next={() => void alerts.fetchNextPage()} /></Card>
+      <Card className="volunteer-panel participant-card participant-alerts"><h2>Delivery alerts</h2>{alerts.isPending && <Skeleton label="Loading delivery alerts" />}{alerts.isError && <Failure error={alerts.error} retry={alerts.refetch} />}{incidents?.length === 0 && <p>No active alerts.</p>}{incidents?.map(a => <DeliveryAlert key={a.id} alert={a} />)}<More more={alerts.hasNextPage} busy={alerts.isFetchingNextPage} next={() => void alerts.fetchNextPage()} /></Card>
       <Card className="volunteer-panel participant-card participant-monitoring"><h2>IoT monitoring</h2><p>{d.assignment ? `${d.assignment.code || 'Assigned device'} - ${d.assignment.enabled ? 'Enabled' : 'Disabled'}${d.assignment.endAt ? ' - Assignment ended' : ''}` : 'No device paired - Manual verification'}</p>{d.monitoringAvailability && <p>{label(d.monitoringAvailability)}</p>}{d.latestCaptureAt && <p>Last reading: {localTime(d.latestCaptureAt)}</p>}{d.quality && <p>Quality: {label(d.quality)}</p>}{d.risk && <p>Risk: {label(d.risk)}</p>}</Card>
     </div>
   </div>;
@@ -211,7 +205,6 @@ export function DemoRecipientDashboard({ id }: { id: string }) {
 }
 
 export function DemoRecipientCode({ delivery: d }: { delivery: Delivery }) {
-  const [inspection, setInspection] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [code, setCode] = useState<{ value: string; expiresAt: string }>();
   const [now, setNow] = useState(Date.now());
@@ -219,7 +212,7 @@ export function DemoRecipientCode({ delivery: d }: { delivery: Delivery }) {
   const connected = useConnection();
   useEffect(() => { if (!code && !retryAt) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [code, retryAt]);
   const generate = useMutation({
-    mutationFn: () => deliveryApi.receiptCode(d.id, { manualSafetyConfirmed: true, inspection: inspection.trim() }),
+    mutationFn: () => deliveryApi.receiptCode(d.id, { manualSafetyConfirmed: true }),
     onSuccess: response => {
       const result = response.data.data;
       setNow(Date.now());
@@ -239,16 +232,13 @@ export function DemoRecipientCode({ delivery: d }: { delivery: Delivery }) {
     </div>
     <div className="recipient-otp__body">
       <div className="recipient-otp__inspection">
-        <div className="recipient-otp__step"><span>1</span><div><h3>Inspect your delivery</h3><p>Check the food, storage conditions and packaging after receiving it.</p></div></div>
-        <label className="recipient-otp__label" htmlFor="recipient-inspection">Food safety inspection <span>Required</span></label>
-        <textarea id="recipient-inspection" aria-label="Recipient food safety inspection" value={inspection} maxLength={1000} onChange={event => setInspection(event.target.value)} placeholder="Describe the condition of the food and packaging" rows={3} />
-        <label className="recipient-otp__check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>I received and manually inspected the food and packaging</span></label>
+        <label className="recipient-otp__check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>I have received and inspected the food.</span></label>
       </div>
       <div className="recipient-otp__handover">
-        <div className="recipient-otp__step"><span>2</span><div><h3>Share the delivery OTP</h3><p>Share it only with your assigned volunteer after inspection.</p></div></div>
-        {code && !expired ? <div className="recipient-otp__code-panel" role="status"><span className="recipient-otp__code-label">YOUR DELIVERY OTP</span><strong aria-label="Recipient delivery OTP" className="recipient-otp__digits">{code.value.split('').map((digit, index) => <span key={index} aria-hidden="true">{digit}</span>)}</strong><span className="recipient-otp__expiry"><Clock3 size={15} aria-hidden="true" /> Expires in {remaining}</span></div> : <div className="recipient-otp__placeholder"><LockKeyhole size={19} aria-hidden="true" /><span>Your six-digit OTP will appear here after your safety check.</span></div>}
+        
+        {code && !expired ? <div className="recipient-otp__code-panel" role="status"><span className="recipient-otp__code-label">YOUR DELIVERY OTP</span><strong aria-label="Recipient delivery OTP" className="recipient-otp__digits">{code.value.split('').map((digit, index) => <span key={index} aria-hidden="true">{digit}</span>)}</strong><span className="recipient-otp__expiry"><Clock3 size={15} aria-hidden="true" /> Expires in {remaining}</span></div> : null}
         {expired && <p className="recipient-otp__expired" role="status">Delivery OTP expired. Generate a new code after checking the food.</p>}
-        <Button className="recipient-otp__button" disabled={!confirmed || !inspection.trim() || !connected || generate.isPending || now < retryAt} onClick={() => generate.mutate()}>{generate.isPending ? 'Generating OTP...' : code ? 'Generate a new OTP' : 'Generate delivery OTP'}<ArrowRight size={17} aria-hidden="true" /></Button>
+        <Button className="recipient-otp__button" disabled={!confirmed || !connected || generate.isPending || now < retryAt} onClick={() => generate.mutate()}>{generate.isPending ? 'Generating OTP...' : code ? 'Generate a new OTP' : 'Generate delivery OTP'}<ArrowRight size={17} aria-hidden="true" /></Button>
         {retrySeconds > 0 && <p className="recipient-otp__hint">You can request a new code in {retrySeconds}s.</p>}
         {!connected && <p className="recipient-otp__hint" role="status">Reconnect to generate a delivery OTP.</p>}
         {generate.isError && <Failure error={generate.error} />}
@@ -274,7 +264,7 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
     onSettled: () => Promise.all([refreshDeliveries(), refreshFood()]),
   });
   if (!reject) return null;
-  return <Card className="volunteer-panel participant-rejection"><div><h2>Food safety</h2><p>Report food that cannot be accepted.</p></div>
+  return <Card className="volunteer-panel participant-rejection">
     <Button variant="danger" disabled={command.isPending || !connected} onClick={() => { command.reset(); setOpen(true); }}>Reject food</Button>
     <Dialog open={open} title="Reject full lot" onClose={() => { if (!command.isPending) setOpen(false); }}>
       <form className="volunteer-stack receipt-dialog-form" onSubmit={event => { event.preventDefault(); command.mutate(); }}>

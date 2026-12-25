@@ -109,3 +109,15 @@ it('adds rural address details and rejects invalid PIN codes', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Use address details' }));
   expect(onApply).toHaveBeenCalledWith('Village / town: Village, Landmark: School, PIN code: 500001');
 });
+
+it('keeps the selected location when GPS accuracy is low', async () => {
+  vi.stubGlobal('isSecureContext', true);
+  vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 11, longitude: 76, accuracy: 100 } } as GeolocationPosition) } });
+  render(<Picker />);
+  fireEvent.click(screen.getByRole('button', { name: 'Choose Google address' }));
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Confirm location' }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Use my current location' }));
+  expect(screen.getByText(/accuracy is too low/)).toBeTruthy();
+  expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('Main Road, Hyderabad');
+  expect((screen.getByRole('button', { name: 'Confirm location' }) as HTMLButtonElement).disabled).toBe(false);
+});

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair, Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
+import { Crosshair } from 'lucide-react';
 import { applyVectorTiltWhenReady, loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
 import type { ServiceLocation } from './LocationSelector';
 
 const rounded = (point: ServiceLocation): ServiceLocation => ({ lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) });
 
-export default function LocationMap({ value, onChange, onLocate, onMoving, busy, fullscreen, onFullscreen }: { value?: ServiceLocation; onChange: (value: ServiceLocation) => void; onLocate?: () => void; onMoving?: () => void; busy?: boolean; fullscreen?: boolean; onFullscreen?: () => void }) {
+export default function LocationMap({ value, onChange, onLocate, onMoving, busy, locateRequest }: { value?: ServiceLocation; onChange: (value: ServiceLocation) => void; onLocate?: () => void; onMoving?: () => void; busy?: boolean; locateRequest?: number }) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
   const change = useRef(onChange); change.current = onChange;
@@ -13,6 +13,7 @@ export default function LocationMap({ value, onChange, onLocate, onMoving, busy,
   const lastPoint = useRef(value ? rounded(value) : undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const failed = useRef(false);
+  const lastLocate = useRef(locateRequest);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -21,7 +22,7 @@ export default function LocationMap({ value, onChange, onLocate, onMoving, busy,
     void loadGoogleMaps().then(maps => {
       if (!active || !host.current) return;
       const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID?.trim();
-      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: true, zoomControl: false, disableDefaultUI: true, clickableIcons: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
+      const instance = new maps.Map(host.current, { center: initial.current ?? { lat: 15, lng: 30 }, zoom: initial.current ? 14 : 2, gestureHandling: 'greedy', cameraControl: false, zoomControl: false, disableDefaultUI: true, clickableIcons: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
       applyVectorTiltWhenReady(instance);
       instance.addListener('idle', () => {
@@ -42,17 +43,17 @@ export default function LocationMap({ value, onChange, onLocate, onMoving, busy,
     const instance = map.current;
     if (!ready || !instance || !value) return;
     const normalized = rounded(value);
-    if (lastPoint.current?.lat === normalized.lat && lastPoint.current?.lng === normalized.lng) return;
+    const locating = lastLocate.current !== locateRequest;
+    lastLocate.current = locateRequest;
+    if (!locating && lastPoint.current?.lat === normalized.lat && lastPoint.current?.lng === normalized.lng) return;
     clearTimeout(timer.current);
     lastPoint.current = normalized;
-    instance.panTo(value); instance.setZoom(Math.max(instance.getZoom() ?? 0, 14));
-  }, [ready, value?.lat, value?.lng]);
+    instance.panTo(value); instance.setZoom(locating ? 18 : Math.max(instance.getZoom() ?? 0, 14));
+  }, [ready, value?.lat, value?.lng, locateRequest]);
   return <div className="fg-map-area">
     <div ref={host} className="auth-leaflet-map" role="region" aria-label="Service location map" />
     {ready && !error && <><div className="fg-map-pin" aria-hidden="true"><span>Move map to select location</span><i /></div><div className="fg-map-controls">
       <button type="button" aria-label="Use current location" onClick={onLocate} disabled={busy}><Crosshair size={19} /></button>
-      <div className="fg-map-zoom"><button type="button" aria-label="Zoom in" onClick={() => map.current?.setZoom((map.current.getZoom() ?? 2) + 1)}><Plus size={19} /></button><button type="button" aria-label="Zoom out" onClick={() => map.current?.setZoom((map.current.getZoom() ?? 2) - 1)}><Minus size={19} /></button></div>
-      <button type="button" aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen map'} onClick={onFullscreen}>{fullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button>
     </div></>}
     {!ready && !error && <p className="fg-map-status" role="status">Loading Google Mapsâ€¦</p>}
     {error && <p className="fg-map-status field-error" role="alert">{error}</p>}

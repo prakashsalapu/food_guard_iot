@@ -5,12 +5,12 @@ import { deliveryApi } from './api';
 import { useAuth } from '../auth/store';
 
 const mocks = vi.hoisted(() => ({ canvas: vi.fn(), latest: { data: undefined as unknown, error: null, isError: false, isFetching: false, refetch: vi.fn() } }));
-vi.mock('@tanstack/react-query', async importOriginal => ({ ...await importOriginal<object>(), useQuery: () => mocks.latest }));
+vi.mock('@tanstack/react-query', async importOriginal => ({ ...await importOriginal<object>(), useQuery: () => mocks.latest, useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock('../deliveries/roadRoute', async importOriginal => ({ ...await importOriginal<object>(), useRoadRoute: () => ({ data: undefined, isError: false, isFetching: false }), useTrackingClock: () => Date.now(), RouteEstimate: () => null }));
 vi.mock('../food/MapCanvas', () => ({ default: (props: unknown) => { mocks.canvas(props); return <div role="region" aria-label="Delivery locations map" />; } }));
 afterEach(() => { cleanup(); mocks.latest.data = undefined; mocks.canvas.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('shows available markers, journey panel, route status and explicit recentering', async () => {
-  vi.stubGlobal('navigator', { ...navigator, geolocation: {} });
+  vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (success: PositionCallback) => success({ timestamp: Date.now(), coords: { latitude: 12, longitude: 22, accuracy: 8 } } as GeolocationPosition) } });
   render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} destination={{ lat: 11, lng: 21 }} journeyPanel={<p>Heading to pickup</p>} />);
   await screen.findByRole('region', { name: 'Delivery locations map' });
   expect(screen.getByText('Heading to pickup')).toBeTruthy();
@@ -18,7 +18,7 @@ it('shows available markers, journey panel, route status and explicit recenterin
   expect(screen.getByText(/Turn guidance is unavailable/i)).toBeTruthy();
   expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 0, markers: expect.arrayContaining([expect.objectContaining({ label: 'Pickup' }), expect.objectContaining({ label: 'Destination' })]) }));
   fireEvent.click(screen.getByRole('button', { name: 'Recenter map' }));
-  await waitFor(() => expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 1 })));
+  await waitFor(() => expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 1, recenterPoint: { lat: 12, lng: 22 } })));
 });
 
 
@@ -179,4 +179,38 @@ it('releases the wake lock in background and reacquires it on return', async () 
   } finally {
     if (original) Object.defineProperty(document, 'hidden', original); else Reflect.deleteProperty(document, 'hidden');
   }
+});
+
+it('waits for a more accurate fresh GPS fix before recentering', async () => {
+  let next!: PositionCallback;
+  const clearWatch = vi.fn();
+  const getCurrentPosition = vi.fn((success: PositionCallback) => success({ timestamp: Date.now(), coords: { latitude: 10, longitude: 20, accuracy: 120 } } as GeolocationPosition));
+  const watchPosition = vi.fn((success: PositionCallback) => { next = success; return 7; });
+  vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition, watchPosition, clearWatch } });
+  render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} destination={{ lat: 11, lng: 21 }} />);
+  await screen.findByRole('region', { name: 'Delivery locations map' });
+  fireEvent.click(screen.getByRole('button', { name: 'Recenter map' }));
+  expect(screen.getByText(/Waiting for a more precise location/)).toBeTruthy();
+  expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 0 }));
+  act(() => next({ timestamp: Date.now(), coords: { latitude: 12, longitude: 22, accuracy: 15 } } as GeolocationPosition));
+  expect(clearWatch).toHaveBeenCalledWith(7);
+  expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 1, recenterPoint: { lat: 12, lng: 22 } }));
+  expect(screen.queryByText(/Waiting for a more precise location/)).toBeNull();
+});
+
+it('leaves the viewport unchanged if accuracy never improves', async () => {
+  const clearWatch = vi.fn();
+  vi.stubGlobal('navigator', { ...navigator, geolocation: {
+    getCurrentPosition: (success: PositionCallback) => success({ timestamp: Date.now(), coords: { latitude: 10, longitude: 20, accuracy: 120 } } as GeolocationPosition),
+    watchPosition: () => 7, clearWatch,
+  } });
+  const view = render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} destination={{ lat: 11, lng: 21 }} />);
+  await screen.findByRole('region', { name: 'Delivery locations map' });
+  vi.useFakeTimers();
+  fireEvent.click(screen.getByRole('button', { name: 'Recenter map' }));
+  act(() => vi.advanceTimersByTime(20000));
+  expect(clearWatch).toHaveBeenCalledWith(7);
+  expect(screen.getByText(/GPS accuracy is about 120 metres/)).toBeTruthy();
+  expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 0 }));
+  view.unmount(); vi.useRealTimers();
 });

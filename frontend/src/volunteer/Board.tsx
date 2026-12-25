@@ -253,7 +253,11 @@ export function Tasks() {
   const key = useRef('');
   const nearbySection = useRef<HTMLElement>(null);
   const claim = useMutation({
-    mutationFn: (id: string) => deliveryApi.command(id, 'claim', key.current),
+    mutationFn: async (id: string) => {
+      if (!navigator.geolocation) throw new Error('Location is unavailable. Enable GPS before accepting a delivery.');
+      await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error('Allow location access before accepting a delivery.')), { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }));
+      return deliveryApi.command(id, 'claim', key.current);
+    },
     onSuccess: async (_result, id) => {
       notifySuccess(`claim:${id}`, 'Delivery accepted successfully');
       await refreshDeliveries();
@@ -261,7 +265,7 @@ export function Tasks() {
     },
     onError: async error => {
       const assigned = axios.isAxiosError(error) && error.response?.data?.code === 'TASK_ALREADY_ASSIGNED';
-      setMessage(assigned ? '' : apiError(error).message);
+      setMessage(assigned ? '' : error instanceof Error && !axios.isAxiosError(error) ? error.message : apiError(error).message);
       if (assigned && focused) navigate('/volunteer/tasks?taskId=' + encodeURIComponent(focused.id));
       if (axios.isAxiosError(error) && [403, 404, 409].includes(error.response?.status ?? 0)) {
         setFocused(undefined);
@@ -327,6 +331,7 @@ export function Tasks() {
     <Dialog open={!!focused} title="Claim delivery" onClose={() => setFocused(undefined)}>
       {focused && <>
         <p>Collect <strong>{focused.description || (focused.category ? label(focused.category) : 'Food donation')}</strong> ({amount(focused.quantity, focused.unit)}) before {localTime(focused.useBy)}?</p>
+        <p>Location access is required during this delivery so your progress can be shared with authorized participants.</p>
         {detail.isPending && <Skeleton label="Checking task eligibility" />}
         {detail.isError && <Failure error={detail.error} />}
         {claim.isError && <Failure error={claim.error} />}

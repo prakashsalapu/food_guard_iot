@@ -10,7 +10,7 @@ export function distance(a: Point, b: Point) {
 export function routeProgress(point: Point, line: Point[], steps: NavigationStep[], duration: number) {
   if (line.length < 2) return undefined;
   const segments = line.slice(1).map((p, i) => distance(line[i]!, p));
-  let best = Infinity, along = 0, nearestAlong = 0;
+  let best = Infinity, along = 0, nearestAlong = 0, nearestIndex = 0, nearestPoint = line[0]!;
   for (let i = 0; i < segments.length; i++) {
     const a = line[i]!, b = line[i + 1]!;
     const scale = Math.cos(point.lat * Math.PI / 180);
@@ -19,7 +19,7 @@ export function routeProgress(point: Point, line: Point[], steps: NavigationStep
     const t = length ? Math.max(0, Math.min(1, (((point.lng - a.lng) * scale * dx) + (point.lat - a.lat) * dy) / length)) : 0;
     const projection = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t };
     const gap = distance(point, projection);
-    if (gap < best) { best = gap; nearestAlong = along + segments[i]! * t; }
+    if (gap < best) { best = gap; nearestAlong = along + segments[i]! * t; nearestIndex = i; nearestPoint = projection; }
     along += segments[i]!;
   }
   const remaining = Math.max(0, along - nearestAlong);
@@ -30,7 +30,7 @@ export function routeProgress(point: Point, line: Point[], steps: NavigationStep
   }
   const step = steps[stepIndex + 1] ?? steps[stepIndex];
   const stepDistance = step ? Math.max(0, cumulative - nearestAlong) : undefined;
-  return { offRouteM: best, remainingM: remaining, seconds: along > 0 ? duration * remaining / along : 0, step, stepDistance, stepIndex };
+  return { remainingLine: [nearestPoint, ...line.slice(nearestIndex + 1)], offRouteM: best, remainingM: remaining, seconds: along > 0 ? duration * remaining / along : 0, step, stepDistance, stepIndex };
 }
 
 export function advanceOffRoute(count: number, distanceM: number, accuracyM: number, lastRequest: number, routeUpdatedAt: number, now: number) {

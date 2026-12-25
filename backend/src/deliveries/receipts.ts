@@ -31,7 +31,7 @@ export async function issueCode(
   p: Principal,
   id: string,
   trace: string,
-  confirmation: { manualSafetyConfirmed: true; inspection: string },
+  confirmation: { manualSafetyConfirmed: true; inspection?: string },
 ) {
   demoChallenge.parse(confirmation);
   const result = await operation(p, ['ORPHANAGE'], async (tx) => {
@@ -65,7 +65,7 @@ export async function issueCode(
         expires_at: new Date(+at + 600000),
       },
     });
-    if (confirmation) await event(tx, j, p.id, trace, 'delivery-updated', 'Recipient manual safety confirmation [' + challenge + ']: ' + confirmation.inspection);
+    if (confirmation) await event(tx, j, p.id, trace, 'delivery-updated', 'Recipient manual safety confirmation [' + challenge + ']: ' + (confirmation.inspection ?? 'Food received and inspected.'));
     return { deliveryCode: otp, expiresAt: new Date(+at + 600000).toISOString() };
   });
   if (!result) throw conflict();

@@ -1162,3 +1162,20 @@ Reproduced Chrome's missing form-field identifier warning in a fresh mocked mobi
 In development and test, existing accounts can sign in without email re-verification, and domain and disposable email checks are disabled. New password registrations still require a delivered email OTP; verification status remains accurate. Password, suspension, session and authorization controls remain in force. Google authentication retains its existing identity verification. This policy cannot be enabled in production.
 
 To restore the restrictions, set `TEMPORARY_RELAX_EMAIL_POLICY=false` in the existing backend environment or process environment and restart the backend. This restores domain checks and mandatory verification for access; no account records need to be changed. Remove the temporary override and code after testing is complete.
+
+
+### Mobile navigation changes, 25 December 2026
+
+Implemented route projection and remaining-line rendering for fresh shared GPS, reduced automatic route refresh during volunteer navigation, added persisted English/Telugu route and speech language selection, and moved navigation controls below the map. Drop-off arrival and OTP eligibility use the existing PostGIS distance with a 50 m limit and the existing 15-second/20-metre GPS quality checks; pickup and OTP safety checks are unchanged. Delivery completion remains manual.
+
+Focused backend arrival and Google Routes tests passed, including 0, 25, 49, 50 and 51 m and stale/inaccurate fixes; focused frontend navigation, tracking, map and route-query tests passed. Backend and frontend lint, typechecks and builds passed. Live health/readiness and anonymous authorization were checked; authenticated road testing, real voice availability, GPS movement and an actual OTP handover remain unverified. The paired server restart encountered a port conflict: another backend watcher occupied port 5001 and restarted after the source change; frontend was started separately. No database test writes or deployment were performed.
+
+
+### Volunteer tracking follow-up, 25 December 2026
+
+Disabled the default Google Maps camera control on delivery maps; zoom controls remain disabled and existing gesture, recenter and fullscreen settings are retained. The focused map tests passed. Mandatory automatic location tracking, pre-claim disclosure and permission, and tracking across pages remain unimplemented; the existing watcher is scoped to the delivery tracking component. No delivery-tracking consent or safety behavior was changed.
+
+
+### Volunteer GPS follow-up
+
+The claim dialog now discloses the location requirement and requests a high-accuracy location before sending the claim. The persistent tracking provider, automatic recovery and removal of manual controls remain unfinished; existing delivery-page tracking remains in place. Cross-page and cross-role live tracking have not been verified.

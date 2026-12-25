@@ -1,3 +1,4 @@
+import { VolunteerGPSProvider } from '../volunteer/VolunteerGPS';
 import { PolicyConsent } from './PolicyConsent';
 import { lazy, useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
@@ -114,7 +115,7 @@ export function AccountLayout() {
       <StartupScreen diagnosticReason="account-access-error" error={apiError(current.error).message} retry={() => void current.refetch()} />
     );
   if (!user) return <Navigate to="/login" replace />;
-  return <DashboardShell user={user} recovery={recoveryError ? {
+  return <VolunteerGPSProvider userId={user.role === 'VOLUNTEER' && isOperational(user) ? user.id : undefined}><DashboardShell user={user} recovery={recoveryError ? {
     message: recoveryError,
     loading,
     retry: () => {
@@ -125,7 +126,7 @@ export function AccountLayout() {
     message: `Account access could not be refreshed: ${apiError(current.error).message}`,
     loading: current.isFetching,
     retry: () => { void current.refetch(); },
-  } : undefined} />;
+  } : undefined} /></VolunteerGPSProvider>;
 }
 export function AccountStatusPage() {
   const user = useAuth((state) => state.user);

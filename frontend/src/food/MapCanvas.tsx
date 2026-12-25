@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { applyVectorTiltWhenReady, loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
 import type { Point } from './api';
 import { deliveryMarkerIcon, type DeliveryMarkerKind } from './delivery-markers';
-export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number; follow?: boolean };
-export default function Canvas({ point, onPick, radius, distances, markers, routeLines, viewportKey, recenterRequest, follow = false }: MapProps) {
+export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number; recenterPoint?: Point; follow?: boolean };
+export default function Canvas({ point, onPick, radius, distances, markers, routeLines, viewportKey, recenterRequest, recenterPoint, follow = false }: MapProps) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
   const deliveryMarkers = useRef(new Map<string, google.maps.Marker | google.maps.marker.AdvancedMarkerElement>());
@@ -13,7 +13,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
   const movement = useRef(new Map<string, number>());
   const pick = useRef(onPick); pick.current = onPick;
   const failed = useRef(false);
-  const viewport = useRef({ key: viewportKey, request: recenterRequest, fitted: false, hadRoute: false, interacted: false });
+  const viewport = useRef({ key: viewportKey, request: recenterRequest, fitted: false, hadRoute: false, interacted: false, focused: false });
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
         catch { markerLibrary.current = null; }
       }
       if (!active || !host.current) return;
-      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', cameraControl: true, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
+      const instance = new maps.Map(host.current, { center: { lat: 15, lng: 30 }, zoom: 2, gestureHandling: 'cooperative', ...(deliveryMap ? { scrollwheel: false, disableDefaultUI: true, fullscreenControl: false } : {}), cameraControl: false, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
       applyVectorTiltWhenReady(instance);
       const markInteraction = () => { viewport.current.interacted = true; };
@@ -120,11 +120,11 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
       }
     }
     const state = viewport.current;
-    if (viewportKey !== undefined && (state.key !== viewportKey || state.request !== recenterRequest)) {
-      state.key = viewportKey; state.request = recenterRequest; state.fitted = false; state.hadRoute = false; state.interacted = false;
+    if (viewportKey !== undefined && state.key !== viewportKey) {
+      state.key = viewportKey; state.fitted = false; state.hadRoute = false;
     }
     const hasRoute = !!routeLines?.some(line => line.length > 0);
-    const shouldFit = !follow && (viewportKey === undefined || !state.fitted || (hasRoute && !state.hadRoute && !state.interacted));
+    const shouldFit = !follow && !state.focused && state.request === recenterRequest && (viewportKey === undefined || !state.fitted || (hasRoute && !state.hadRoute && !state.interacted));
     let fitListener: google.maps.MapsEventListener | undefined;
     if (!bounds.isEmpty() && shouldFit) {
       state.fitted = true;
@@ -134,14 +134,24 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     if (hasRoute) state.hadRoute = true;
     return () => { fitListener?.remove(); overlays.forEach(overlay => overlay.setMap(null)); };
   }, [ready, point?.lat, point?.lng, radius, rings, markers, routeLines, viewportKey, recenterRequest, follow]);
-  const rider = markers?.find(item => item.kind === 'volunteer' && !item.stale);
+  const rider = markers?.find(item => item.kind === 'volunteer');
   useEffect(() => {
-    if (!ready || !follow || !map.current || !rider) return;
-    if (viewport.current.request !== recenterRequest) { viewport.current.interacted = false; viewport.current.request = recenterRequest; }
-    if (viewport.current.interacted) return;
-    map.current.panTo(rider.point);
-    map.current.setZoom(18);
-    if (rider.heading !== undefined) map.current.setHeading(rider.heading);
-  }, [ready, follow, rider?.point.lat, rider?.point.lng, rider?.heading, recenterRequest]);
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const state = viewport.current;
+    const requested = state.request !== recenterRequest;
+    if (requested) {
+      state.request = recenterRequest;
+      const target = recenterPoint ?? rider?.point;
+      if (!target) return;
+      state.focused = true; state.interacted = false;
+      instance.panTo(target); instance.setZoom(18);
+      return;
+    }
+    if (!follow || !rider || rider.stale || state.interacted) return;
+    instance.panTo(rider.point);
+    if (!state.focused) { instance.setZoom(17); state.focused = true; }
+    if (rider.heading !== undefined) instance.setHeading(rider.heading);
+  }, [ready, follow, rider?.point.lat, rider?.point.lng, rider?.stale, rider?.heading, recenterRequest, recenterPoint?.lat, recenterPoint?.lng]);
   return <><div className="food-map" ref={host} role="region" aria-label={markers ? 'Delivery locations map' : onPick ? 'Pickup location map' : 'Search area map'} />{!ready && !error && <p role="status">Loading Google Maps…</p>}{error && <p role="status">{error}</p>}</>;
 }

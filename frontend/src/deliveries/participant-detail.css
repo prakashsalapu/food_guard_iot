@@ -1,56 +1,72 @@
-.participant-detail { display:grid; gap:12px; min-width:0; }
-.participant-hero { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; align-items:stretch; min-width:0; }
-.participant-map { position:relative; min-width:0; min-height:400px; border-radius:12px; overflow:hidden; background:#eaf1e9; }
+/* Shared delivery detail layout for donor, orphanage and admin. */
+.participant-page-header { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; }
+.participant-page-header h1 { margin:0; font-size:24px; line-height:1.25; font-weight:600; }
+.participant-page-header .delivery-back-link { margin:0; min-height:44px; }
+.participant-header-status { color:#146d3d; font-size:12px; font-weight:600; }
+.participant-detail { display:grid; gap:20px; min-width:0; font-size:14px; line-height:1.5; }
+.participant-hero { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); align-items:stretch; gap:16px; min-width:0; }
+.participant-map { position:relative; min-width:0; min-height:360px; overflow:hidden; border-radius:12px; background:#eaf1e9; }
 .participant-map .food-map { position:absolute; inset:0; width:100%; height:100%; }
 .participant-map > p { margin:16px; }
-.participant-map-controls { position:absolute; z-index:1; right:12px; top:12px; display:flex; flex-wrap:wrap; justify-content:end; gap:8px; }
-.participant-map-controls .fg-button { min-height:44px; box-shadow:0 3px 14px #163b2422; }
-.participant-summary, .participant-card { box-sizing:border-box; min-width:0; margin:0; padding:16px; border:1px solid #dfe9df; border-radius:12px; background:#fff; }
-.participant-summary { display:flex; flex-direction:column; align-items:stretch; gap:12px; }
-.participant-tracking-metrics { display:flex; flex-wrap:wrap; gap:8px 20px; padding-bottom:10px; border-bottom:1px solid #e8efe9; }
-.participant-tracking-metrics > div { display:grid; gap:3px; min-width:0; }
-.participant-tracking-metrics span { color:#607366; font-size:12px; }
-.participant-tracking-metrics strong { color:#173d26; font-size:14px; }
+.participant-gps-status { position:absolute; top:12px; left:12px; z-index:1; padding:6px 10px; border-radius:8px; background:#fff; color:#28523a; font-size:12px; }
+.participant-map-controls { position:absolute; top:12px; right:12px; z-index:1; }
+.participant-map-controls .fg-button { display:grid; place-items:center; width:44px; min-height:44px; padding:0; }
+.participant-summary, .participant-card, .participant-verification { box-sizing:border-box; min-width:0; margin:0; padding:16px; border:1px solid #dfe9df; border-radius:12px; background:#fff; }
+.participant-summary, .participant-card { display:grid; align-content:start; gap:12px; }
+.participant-summary h2, .participant-card h2, .participant-verification h2 { margin:0; color:#173d26; font-size:16px; line-height:1.4; font-weight:600; }
+.participant-summary p, .participant-card p { margin:0; overflow-wrap:anywhere; }
+.participant-tracking-metrics { display:flex; flex-wrap:wrap; gap:8px 20px; padding-bottom:12px; border-bottom:1px solid #e8efe9; }
+.participant-tracking-metrics > div { display:grid; gap:4px; min-width:0; }
+.participant-tracking-metrics span, .participant-summary time, .participant-stop small { color:#607366; font-size:12px; }
 .participant-summary .participant-status { color:#147b43; }
 .participant-summary .delivery-progress { margin:0; }
 .participant-summary .delivery-progress li { min-height:0; padding-bottom:12px; }
+.participant-summary .delivery-progress li small { display:none; }
 .participant-summary .delivery-progress li:last-child { padding-bottom:0; }
-.participant-summary .delivery-progress time, .participant-summary .delivery-progress small { margin-top:2px; }
-.participant-summary > .fg-button { align-self:flex-start; min-height:44px; }
-.participant-summary .participant-route-source { color:#607366; font-size:12px; }
-.participant-summary h2, .participant-card h2, .participant-card h3 { margin:0; color:#173d26; font-size:16px; }
-.participant-summary p, .participant-card > p { margin:0; overflow-wrap:anywhere; }
-.participant-details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:stretch; }
+.participant-summary .delivery-audit, .participant-volunteer { margin:0; padding-top:12px; border-top:1px solid #e8efe9; }
+.participant-summary .participant-route-source { font-size:12px; color:#607366; }
+.participant-verification { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px; align-items:center; }
+.participant-verification .recipient-otp, .participant-verification .recipient-otp__body, .participant-verification .recipient-otp__handover { display:contents; }
+.participant-verification .recipient-otp__header { grid-column:1 / -1; display:flex; align-items:center; gap:12px; padding:0; background:transparent; border:0; }
+.participant-verification .recipient-otp__header p, .participant-verification .recipient-otp__eyebrow { display:none; }
+.participant-verification .recipient-otp__inspection { grid-column:1; padding:0; }
+.participant-verification .recipient-otp__check { margin:0; }
+.participant-verification .participant-rejection { grid-column:2; grid-row:2; display:block; margin:0; padding:0; border:0; box-shadow:none; background:transparent; }
+.participant-verification .recipient-otp__button.fg-button { grid-column:3; grid-row:2; width:auto; min-height:44px; }
+.participant-verification .recipient-otp__code-panel, .participant-verification .recipient-otp__hint, .participant-verification .recipient-otp__expired { grid-column:1 / -1; }
+.participant-verification .participant-rejection .fg-button { min-height:44px; }
+.participant-details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:16px; }
 .participant-details-grid > * { min-width:0; }
-.participant-card { display:grid; align-content:start; gap:10px; }
-.participant-card .volunteer-facts { margin:0; overflow-wrap:anywhere; }
-.participant-card .delivery-contact-row { gap:8px; }
-.participant-card .delivery-contact-row > span { flex-basis:120px; }
-.participant-card .delivery-state-events { margin:8px 0 0; }
-.participant-monitoring { display:flex; flex-wrap:wrap; align-content:start; align-items:center; gap:10px 12px; }
-.participant-monitoring h2 { flex:0 0 auto; }
-.participant-food .food-display--details.fg-card { display:grid; grid-template-columns:108px minmax(0,1fr); grid-template-areas:none; align-content:start; gap:6px 12px; width:100%; padding:0; border:0; box-shadow:none; background:transparent; }
-.participant-food .food-display--details .food-display-image { grid-area:auto; grid-column:1; grid-row:1 / span 4; width:108px; height:108px; min-height:0; border-radius:10px; }
-.participant-food .food-display--details .food-display-image .food-photo { width:100%; height:100%; object-fit:cover; }
-.participant-food .food-display--details.fg-card .food-display-body { display:contents; }
-.participant-food .food-display--details :is(.food-display-category,h2,.food-display-summary,.food-tags) { grid-column:2; min-width:0; }
-.participant-food .food-display--details.fg-card h2 { font-size:16px; }
-.participant-food .food-display--details :is(.food-display-facts,.food-display-expiry,.food-display-safety,.food-display-actions) { grid-column:1 / -1; min-width:0; }
-.participant-food .food-display--details .food-display-facts { grid-template-columns:minmax(90px,auto) minmax(0,1fr); gap:4px 12px; }
-.participant-food .food-display--details .food-display-preview-hint { display:none; }
-.participant-detail .recipient-otp__header, .participant-detail .recipient-otp__inspection, .participant-detail .recipient-otp__handover { padding:16px; }
-@media(max-width:767px) {
-  .participant-detail { margin-inline:-4px; }
-  .participant-hero, .participant-details-grid { grid-template-columns:minmax(0,1fr); }
-  .participant-map { min-height:280px; height:280px; }
-  .participant-food .food-display--details.fg-card { grid-template-columns:84px minmax(0,1fr); }
-  .participant-food .food-display--details .food-display-image { width:84px; height:84px; }
+/* Match the volunteer food card while retaining participant-only actions. */
+.participant-detail .participant-food { display:block; padding:20px; position:relative; overflow:hidden; border-color:#dfe5eb; color:#172336; }
+.participant-detail .participant-food > h2 { margin:0; padding-right:100px; color:#617083; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.participant-detail .participant-food .rider-secondary-content { padding-top:20px; }
+.participant-detail .participant-food .food-display--details.fg-card { grid-template-areas:none; width:100%; height:auto; padding:0; border:0; box-shadow:none; background:transparent; }
+.participant-detail .participant-food .food-display--details.fg-card .food-display-body { display:contents; }
+.participant-detail .participant-food .food-display--details .food-display-image { grid-area:1 / 1 / 5 / 2; min-height:0; max-height:none; }
+.participant-detail .participant-food .food-display-image .food-photo { width:100%; height:100%; object-fit:cover; }
+.participant-detail .participant-food .food-display-preview-hint { display:none; }
+.participant-detail .participant-food .food-display--details .food-display-actions { grid-column:1 / -1; grid-row:8; margin:0; padding:12px 0 0; }
+.participant-detail .participant-food .food-display--details:has(.food-display-actions) .food-display-safety { margin-bottom:0; }
+@media(max-width:480px) { .participant-detail .participant-food { padding:16px; } }
+.participant-stop { display:grid; grid-template-columns:22px minmax(0,1fr); gap:12px; padding:8px 0; }
+.participant-stop + .participant-stop { border-top:1px solid #e8efe9; padding-top:12px; }
+.participant-stop > svg { color:#168049; }
+.participant-stop > div { display:grid; gap:4px; min-width:0; overflow-wrap:anywhere; }
+.participant-stop-actions { display:flex; gap:8px; }
+.participant-stop-actions a { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:#e8f5e8; color:#146d3d; }
+.participant-monitoring { display:grid; grid-template-columns:minmax(0,1fr); }
+@media(min-width:768px) {
+  .participant-locations { grid-template-rows:auto 1fr 1fr; align-content:stretch; }
 }
-
-.participant-detail--orphanage .participant-rejection { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px; }
-.participant-detail--orphanage .participant-rejection h2 { margin:0 0 4px; font-size:16px; }
-.participant-detail--orphanage .participant-rejection p { margin:0; font-size:13px; color:#607366; }
-.participant-detail--orphanage .participant-rejection .fg-button { width:auto; min-height:44px; }
 @media(max-width:767px) {
-  .participant-detail--orphanage .participant-rejection .fg-button { width:100%; }
+  .participant-page-header { margin-bottom:16px; }
+  .participant-detail { gap:16px; }
+  .participant-hero, .participant-details-grid { grid-template-columns:minmax(0,1fr); }
+  .participant-details-grid { align-items:start; }
+  .participant-map { min-height:280px; }
+  .participant-verification { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .participant-verification .recipient-otp__inspection { grid-column:1 / -1; grid-row:2; }
+  .participant-verification .participant-rejection { grid-column:1; grid-row:3; }
+  .participant-verification .recipient-otp__button.fg-button { grid-column:2; grid-row:3; min-width:0; }
 }

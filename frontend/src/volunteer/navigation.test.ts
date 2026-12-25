@@ -10,6 +10,9 @@ describe('navigation progress', () => {
     expect(first.step?.instruction).toBe('Turn left');
     expect(next.step?.instruction).toBe('Turn left');
     expect(first.stepDistance).toBeGreaterThan(50);
+    expect(first.remainingLine[0]!.lng).toBeCloseTo(0.0002);
+    expect(next.remainingLine[0]!.lat).toBeCloseTo(0.0004);
+    expect(next.remainingLine).toHaveLength(2);
     expect(next.remainingM).toBeLessThan(first.remainingM);
     expect(next.seconds).toBeLessThan(first.seconds);
   });

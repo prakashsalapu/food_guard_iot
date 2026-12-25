@@ -17,8 +17,8 @@ afterEach(cleanup);
 
 it('renders readable pickup, destination and manual monitoring labels', () => {
   render(<MemoryRouter initialEntries={['/orphanage/deliveries/delivery']}><Routes><Route path="/orphanage/deliveries/:id" element={<ParticipantDetail role="orphanage" />} /></Routes></MemoryRouter>);
-  expect(screen.getByText('Pickup - Donor name')).toBeTruthy();
-  expect(screen.getByText('Destination - Recipient name')).toBeTruthy();
+  expect(screen.getByText('Donor name')).toBeTruthy();
+  expect(screen.getByText('Recipient name')).toBeTruthy();
   expect(screen.getByText('No device paired - Manual verification')).toBeTruthy();
 });
 
@@ -31,4 +31,9 @@ it.each(['donor', 'orphanage', 'admin'] as const)('places one activity timeline 
   expect(screen.getAllByRole('region', { name: 'Delivery progress' })).toHaveLength(1);
   expect(screen.getByText('In transit').closest('li')?.getAttribute('aria-current')).toBe('step');
   expect(document.querySelector('time')?.dateTime).toBe('2026-12-22T10:00:00Z');
+});
+
+it.each(['donor', 'orphanage', 'admin'] as const)('uses the shared delivery food card for %s', role => {
+  render(<MemoryRouter initialEntries={[`/${role}/deliveries/delivery`]}><Routes><Route path="/:role/deliveries/:id" element={<ParticipantDetail role={role} />} /></Routes></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: 'Food details' }).closest('section')?.classList.contains('rider-food-card')).toBe(true);
 });

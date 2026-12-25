@@ -6,7 +6,7 @@ import { accountClient } from '../auth/api';
 import { pointSchema } from '../auth/contracts';
 import { deliveryApi, keys } from '../volunteer/api';
 
-export function useRoadRoute(id: string, enabled: boolean) {
+export function useRoadRoute(id: string, enabled: boolean, language: 'en-IN' | 'te-IN' = 'en-IN', navigation = false) {
   const client = useQueryClient();
   const delivery = useQuery({ queryKey: keys.detail(id), queryFn: () => deliveryApi.detail(id), enabled, staleTime: 10000, refetchInterval: enabled ? 15000 : false });
   const heading = delivery.data?.progressStatus === 'HEADING_TO_PICKUP';
@@ -21,19 +21,22 @@ export function useRoadRoute(id: string, enabled: boolean) {
   const blocked = useQuery<string | null>({ queryKey: blockedKey, queryFn: async () => null, enabled: false });
   const ready = enabled && custody && !delivery.isError && pickup.success && dropoff.success && (fresh && location.data?.capturedAt !== blocked.data);
   const route = useQuery({
-    queryKey: ['private', 'delivery-road-route', id, heading ? 'pickup' : 'dropoff'],
+    queryKey: ['private', 'delivery-road-route', id, heading ? 'pickup' : 'dropoff', language],
     queryFn: async () => {
       const attemptedLocation = location.data?.capturedAt;
       try {
-        return z.object({ distanceM: z.number().nonnegative(), durationSeconds: z.number().nonnegative(), lines: z.array(z.array(pointSchema)), steps: z.array(z.object({ instruction: z.string(), maneuver: z.string(), distanceM: z.number(), end: pointSchema.optional() })).optional(), source: z.enum(['pickup', 'volunteer']).default('pickup'), destination: z.enum(['pickup', 'dropoff']).default('dropoff'), calculatedAt: z.string().optional(), locationCapturedAt: z.string().optional() }).parse((await accountClient.get(`/deliveries/${id}/route`)).data.data);
+        return z.object({ distanceM: z.number().nonnegative(), durationSeconds: z.number().nonnegative(), lines: z.array(z.array(pointSchema)), steps: z.array(z.object({ instruction: z.string(), maneuver: z.string(), distanceM: z.number(), end: pointSchema.optional() })).optional(), source: z.enum(['pickup', 'volunteer']).default('pickup'), destination: z.enum(['pickup', 'dropoff']).default('dropoff'), calculatedAt: z.string().optional(), locationCapturedAt: z.string().optional() }).parse((await accountClient.get(`/deliveries/${id}/route`, { params: { language } })).data.data);
       } catch (error) {
+        if (import.meta.env.DEV) console.debug('[GPS] route request failed', { status: axios.isAxiosError(error) ? error.response?.status : undefined, code: axios.isAxiosError(error) ? error.response?.data?.code : undefined });
         if (attemptedLocation && locationUnavailable(error)) client.setQueryData(blockedKey, attemptedLocation);
         throw error;
       }
     },
     enabled: ready,
     staleTime: 300000,
-    refetchInterval: query => ready && !locationUnavailable(query.state.error) ? 60000 : false,
+    refetchInterval: query => ready && !locationUnavailable(query.state.error) && (!navigation || !!query.state.error) ? 60000 : false,
+    refetchOnWindowFocus: !navigation,
+    refetchOnReconnect: !navigation,
     retry: false,
   });
   const unavailable = locationUnavailable(route.error);

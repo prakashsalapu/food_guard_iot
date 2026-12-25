@@ -26,7 +26,7 @@ it('does not reselect or reset a high precision profile location on idle or equi
   const onChange = vi.fn();
   const view = render(<LocationMap value={{ lat: 17.12345678, lng: 78.12345678 }} onChange={onChange} />);
   await waitFor(() => expect(mock.listeners.idle).toBeDefined());
-  expect(mock.options).toHaveBeenCalledWith(expect.objectContaining({ mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, cameraControl: true, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
+  expect(mock.options).toHaveBeenCalledWith(expect.objectContaining({ mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, cameraControl: false, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
   vi.useFakeTimers();
   act(() => { mock.listeners.idle(); vi.advanceTimersByTime(400); });
   expect(onChange).not.toHaveBeenCalled();
@@ -35,4 +35,14 @@ it('does not reselect or reset a high precision profile location on idle or equi
   expect(mock.setZoom).not.toHaveBeenCalled();
   view.rerender(<LocationMap value={{ lat: 18, lng: 79 }} onChange={onChange} />);
   expect(mock.panTo).toHaveBeenCalledWith({ lat: 18, lng: 79 });
+});
+
+it('recenters even when a fresh GPS fix has the same coordinates', async () => {
+  vi.stubGlobal('google', { maps: mock.maps });
+  const point = { lat: 17, lng: 78 };
+  const view = render(<LocationMap value={point} onChange={vi.fn()} locateRequest={0} />);
+  await waitFor(() => expect(mock.options).toHaveBeenCalled());
+  view.rerender(<LocationMap value={point} onChange={vi.fn()} locateRequest={1} />);
+  expect(mock.panTo).toHaveBeenLastCalledWith(point);
+  expect(mock.setZoom).toHaveBeenLastCalledWith(18);
 });

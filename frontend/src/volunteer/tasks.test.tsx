@@ -20,6 +20,7 @@ function setup() {
 }
 beforeEach(() => {
   busy = [];
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: PositionCallback) => success({} as GeolocationPosition) } });
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
@@ -144,4 +145,12 @@ it('prompts offline volunteers to go online before discovering tasks', async () 
   fireEvent.click(await screen.findByRole('button', { name: 'Discover Nearby Tasks' }));
   expect(screen.getByRole('heading', { name: 'Searching nearby' })).toBeTruthy();
   await waitFor(() => expect(vi.mocked(deliveryApi.list).mock.calls.some(([filters]) => filters.view === 'nearby')).toBe(true));
+});
+
+it('does not claim when location permission is denied', async () => {
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (_success: PositionCallback, failure: PositionErrorCallback) => failure({ code: 1 } as GeolocationPositionError) } });
+  setup(); fireEvent.click(await screen.findByRole('button', { name: 'Review and claim' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm claim' }));
+  await screen.findByText('Allow location access before accepting a delivery.');
+  expect(deliveryApi.command).not.toHaveBeenCalled();
 });

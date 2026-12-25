@@ -7,6 +7,7 @@ const maps = vi.hoisted(() => {
   const fitBounds = vi.fn();
   const setCenter = vi.fn();
   const setZoom = vi.fn();
+  const panTo = vi.fn();
   const marker = vi.fn();
   const polyline = vi.fn();
   const setPosition = vi.fn();
@@ -27,6 +28,8 @@ const maps = vi.hoisted(() => {
     fitBounds = fitBounds;
     setCenter = setCenter;
     setZoom = setZoom;
+    panTo = panTo;
+    setHeading = vi.fn();
     getZoom = () => 12;
     getRenderingType = () => 'RASTER';
     setTilt = vi.fn();
@@ -40,18 +43,19 @@ const maps = vi.hoisted(() => {
   }
   class Marker { setMap = vi.fn(); setPosition = setPosition; setTitle = vi.fn(); setIcon = setIcon; getPosition = () => null; constructor(options: unknown) { marker(options); } }
   class Polyline { setMap = vi.fn(); constructor(options: unknown) { polyline(options); } }
-  return { options, fitBounds, setCenter, setZoom, marker, polyline, setPosition, setIcon, advanced, advancedInstances, importLibrary, google: { importLibrary, Size: class { constructor(public width: number, public height: number) {} }, Point: class { constructor(public x: number, public y: number) {} }, Map, LatLngBounds: Bounds, Marker, Polyline, SymbolPath: { CIRCLE: 0 }, event: { clearInstanceListeners: vi.fn(), addListenerOnce: vi.fn(() => ({ remove: vi.fn() })) } } };
+  return { options, fitBounds, setCenter, setZoom, panTo, marker, polyline, setPosition, setIcon, advanced, advancedInstances, importLibrary, google: { importLibrary, Size: class { constructor(public width: number, public height: number) {} }, Point: class { constructor(public x: number, public y: number) {} }, Map, LatLngBounds: Bounds, Marker, Polyline, SymbolPath: { CIRCLE: 0 }, event: { clearInstanceListeners: vi.fn(), addListenerOnce: vi.fn(() => ({ remove: vi.fn() })) } } };
 });
 vi.mock('../lib/google-maps', async importOriginal => ({ ...await importOriginal<object>(), loadGoogleMaps: () => Promise.resolve(maps.google), onMapsFailure: () => () => {} }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it('keeps the delivery viewport stable across marker and route refreshes, and fits only on request or a new journey', async () => {
+it('keeps the delivery viewport stable across marker and route refreshes, and recenters on the volunteer', async () => {
+  vi.stubEnv('VITE_GOOGLE_MAPS_MAP_ID', '');
   vi.stubGlobal('google', { maps: maps.google });
-  const markers = (lat: number) => [{ point: { lat: 10, lng: 20 }, label: 'Pickup', color: 'green' }, { point: { lat, lng: 21 }, label: 'Volunteer', color: 'red' }];
+  const markers = (lat: number) => [{ point: { lat: 10, lng: 20 }, label: 'Pickup', color: 'green', kind: 'pickup' as const }, { point: { lat, lng: 21 }, label: 'Volunteer', color: 'red', kind: 'volunteer' as const, stale: true }];
   const route = (lat: number) => [[{ lat: 10, lng: 20 }, { lat, lng: 21 }]];
   const view = render(<Canvas markers={markers(11)} routeLines={route(11)} viewportKey="delivery:pickup" recenterRequest={0} />);
   await waitFor(() => expect(maps.fitBounds).toHaveBeenCalledTimes(1));
-  expect(maps.options).toHaveBeenCalledWith(expect.objectContaining({ cameraControl: true, zoomControl: false }));
+  expect(maps.options).toHaveBeenCalledWith(expect.objectContaining({ disableDefaultUI: true, fullscreenControl: false, cameraControl: false, zoomControl: false }));
   fireEvent.pointerDown(screen.getByRole('region', { name: 'Delivery locations map' }));
   view.rerender(<Canvas markers={markers(11)} routeLines={route(11)} viewportKey="delivery:pickup" recenterRequest={0} />);
   view.rerender(<Canvas markers={markers(12)} routeLines={route(12)} viewportKey="delivery:pickup" recenterRequest={0} />);
@@ -62,9 +66,11 @@ it('keeps the delivery viewport stable across marker and route refreshes, and fi
   expect(maps.setCenter).not.toHaveBeenCalled();
   expect(maps.setZoom).not.toHaveBeenCalled();
   view.rerender(<Canvas markers={markers(12)} routeLines={route(12)} viewportKey="delivery:pickup" recenterRequest={1} />);
-  expect(maps.fitBounds).toHaveBeenCalledTimes(2);
+  expect(maps.fitBounds).toHaveBeenCalledTimes(1);
+  expect(maps.panTo).toHaveBeenLastCalledWith({ lat: 12, lng: 21 });
+  expect(maps.setZoom).toHaveBeenLastCalledWith(18);
   view.rerender(<Canvas markers={markers(12)} routeLines={route(12)} viewportKey="delivery:dropoff" recenterRequest={1} />);
-  expect(maps.fitBounds).toHaveBeenCalledTimes(3);
+  expect(maps.fitBounds).toHaveBeenCalledTimes(1);
 });
 
 it('does not recenter when a route arrives after the user moves the map', async () => {
@@ -121,7 +127,7 @@ it('uses the configured vector roadmap and updates advanced GPS markers without 
   const before = maps.advanced.mock.calls.length;
   const view = render(<Canvas markers={[{ point: { lat: 10, lng: 20 }, label: 'Live GPS', color: 'green', kind: 'volunteer' }]} viewportKey="delivery" />);
   await waitFor(() => expect(maps.advanced.mock.calls.length).toBe(before + 1));
-  expect(maps.options).toHaveBeenLastCalledWith(expect.objectContaining({ mapId: 'test-map-id', mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, cameraControl: true, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
+  expect(maps.options).toHaveBeenLastCalledWith(expect.objectContaining({ mapId: 'test-map-id', mapTypeId: 'roadmap', colorScheme: 'LIGHT', renderingType: 'VECTOR', heading: 0, cameraControl: false, headingInteractionEnabled: true, tiltInteractionEnabled: true }));
   view.rerender(<Canvas markers={[{ point: { lat: 11, lng: 21 }, label: 'Stale GPS', color: 'green', kind: 'volunteer', stale: true }]} viewportKey="delivery" />);
   expect(maps.advanced.mock.calls.length).toBe(before + 1);
   expect(maps.advanced).toHaveBeenCalledWith(expect.objectContaining({ anchorLeft: '-50%', anchorTop: '-77.78%' }));
@@ -151,3 +157,17 @@ it('retains the existing route polyline when only a rider position changes', asy
   view.rerender(<Canvas markers={marker(11)} routeLines={line} viewportKey="delivery" />);
   expect(maps.polyline.mock.calls.length).toBe(before + 1);
 });
+
+ it('resumes following after an explicit fresh rider recenter without fitting a late route', async () => {
+  vi.stubGlobal('google', { maps: maps.google });
+  const marker = (lat: number) => [{ point: { lat, lng: 21 }, label: 'Rider', color: 'green', kind: 'volunteer' as const }];
+  const view = render(<Canvas markers={marker(10)} viewportKey="delivery" follow recenterRequest={0} />);
+  await waitFor(() => expect(maps.panTo).toHaveBeenCalledWith({ lat: 10, lng: 21 }));
+  fireEvent.pointerDown(screen.getByRole('region', { name: 'Delivery locations map' }));
+  view.rerender(<Canvas markers={marker(11)} viewportKey="delivery" follow recenterRequest={1} recenterPoint={{ lat: 12, lng: 22 }} />);
+  expect(maps.panTo).toHaveBeenLastCalledWith({ lat: 12, lng: 22 });
+  expect(maps.setZoom).toHaveBeenLastCalledWith(18);
+  view.rerender(<Canvas markers={marker(13)} routeLines={[[{ lat: 10, lng: 20 }, { lat: 13, lng: 21 }]]} viewportKey="delivery" follow recenterRequest={1} recenterPoint={{ lat: 12, lng: 22 }} />);
+  expect(maps.panTo).toHaveBeenLastCalledWith({ lat: 13, lng: 21 });
+  expect(maps.fitBounds).not.toHaveBeenCalled();
+ });

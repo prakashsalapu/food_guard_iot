@@ -29,6 +29,7 @@ deliveryRouter.get('/deliveries/:id', ...guards, c.detail);
 const routeLimit = rateLimit({ windowMs: 60000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });
 deliveryRouter.get('/deliveries/:id/arrival', ...guards, async (req, res) => { res.json({ data: await arrivalStatus(res.locals.principal!, z.uuid().parse(req.params.id)) }); });
 deliveryRouter.get('/deliveries/:id/route', ...guards, routeLimit, async (req, res) => {
+  const language = z.enum(['en-IN', 'te-IN']).default('en-IN').parse(req.query.language);
   const delivery = await detail(res.locals.principal!, z.uuid().parse(req.params.id), res.locals.requestId!);
   const points = z.object({ pickupLat: z.number(), pickupLng: z.number(), dropoffLat: z.number(), dropoffLng: z.number() }).safeParse(delivery);
   if (!points.success) throw new AuthError(403, 'FORBIDDEN', 'Precise route is unavailable for this delivery.');
@@ -47,7 +48,7 @@ deliveryRouter.get('/deliveries/:id/route', ...guards, routeLimit, async (req, r
   }
   const destination = heading ? { lat: p.pickupLat, lng: p.pickupLng } : { lat: p.dropoffLat, lng: p.dropoffLng };
   if (source !== 'volunteer') throw new AuthError(409, 'LOCATION_UNAVAILABLE', 'Share a current GPS location to calculate the route.');
-  res.json({ data: { ...await roadRoute(origin, destination), source, locationCapturedAt, destination: heading ? 'pickup' : 'dropoff', calculatedAt: new Date().toISOString() } });
+  res.json({ data: { ...await roadRoute(origin, destination, language), source, locationCapturedAt, destination: heading ? 'pickup' : 'dropoff', calculatedAt: new Date().toISOString() } });
 });
 for (const action of [
   'claim',

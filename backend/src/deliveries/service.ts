@@ -255,7 +255,11 @@ export function postLocation(
       (delivery_id,volunteer_id,captured_at,point,accuracy_m) SELECT j.id,${p.id}::uuid,${b.capturedAt}::timestamptz,${geographyPoint({ lat: b.lat, lng: b.lng })},${b.accuracyM}
       FROM deliveries j JOIN food_requests r ON r.id=j.request_id
       WHERE j.id=${id}::uuid AND j.volunteer_id=${p.id}::uuid
-      AND ${b.capturedAt}::timestamptz BETWEEN GREATEST(r.created_at,COALESCE((j.checklist->>'headingToPickupAt')::timestamptz,j.pickup_at,clock_timestamp())) AND clock_timestamp()
+      AND ${b.capturedAt}::timestamptz BETWEEN GREATEST(r.created_at, clock_timestamp()-interval '60 seconds',
+        (SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.entity_type='DELIVERY' AND a.entity_id=j.id
+          AND a.actor_id=j.volunteer_id AND a.from_state='AWAITING_CLAIM' AND a.to_state='ASSIGNED')) AND clock_timestamp()
+      AND EXISTS (SELECT 1 FROM audit_logs a WHERE a.entity_type='DELIVERY' AND a.entity_id=j.id
+        AND a.actor_id=j.volunteer_id AND a.from_state='AWAITING_CLAIM' AND a.to_state='ASSIGNED')
       ON CONFLICT DO NOTHING RETURNING id,captured_at AS "capturedAt"`);
     if (!row)
       throw conflict(
@@ -282,8 +286,6 @@ export function locations(
   return operation(p, roles, async (tx) => {
     const job = await lockedJob(tx, id);
     gpsAccess(p, job);
-    const heading = job.checklist && typeof job.checklist === 'object' && !Array.isArray(job.checklist) ? job.checklist.headingToPickupAt : null;
-    const started = typeof heading === 'string' ? heading : job.pickup_at;
     const c = unpack(q.cursor, cursorSchema);
     const rows = await tx.$queryRaw<
       {
@@ -300,7 +302,8 @@ export function locations(
       captured_at < clock_timestamp()-interval '60 seconds' AS stale,
       to_char(captured_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
       FROM location_history WHERE delivery_id=${id}::uuid AND volunteer_id=${job.volunteer_id}::uuid
-      AND captured_at>=COALESCE(${started}::timestamptz,clock_timestamp())
+      AND captured_at >= (SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.entity_type='DELIVERY' AND a.entity_id=${id}::uuid
+        AND a.actor_id=${job.volunteer_id}::uuid AND a.from_state='AWAITING_CLAIM' AND a.to_state='ASSIGNED')
       ${c ? Prisma.sql`AND (captured_at,id)<(${c.createdAt}::timestamptz,${c.id}::uuid)` : Prisma.empty}
       ORDER BY captured_at DESC,id DESC LIMIT ${latest ? 1 : q.limit + 1}`);
     // Cursor metadata belongs to history pagination, not the strict public GPS

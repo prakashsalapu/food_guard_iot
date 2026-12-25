@@ -1,3 +1,4 @@
+import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { OtpInput } from '../auth/OtpInput';
 import { FoodDetails } from '../food/FoodDisplay';
 import { DeliveryProgress, DeliveryContact, NavigationButtons, DeliveryAlert, safetyExplanation } from '../deliveries/Enhancements';
@@ -12,7 +13,6 @@ import {
   ArrowRight,
   Check,
   Phone,
-  MessageCircle,
   Navigation,
   PackageCheck,
   MapPin,
@@ -194,7 +194,7 @@ function DeliveryContent({
   );
 }
 function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?: string; donorName?: string | null }) {
-  const route = useRoadRoute(d.id, d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
+  const route = useRoadRoute(d.id, d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined, 'en-IN', true);
   const [now, setNow] = useState(Date.now());
   const [routeDetailsOpen, setRouteDetailsOpen] = useState(false);
   const [arrivalConfirmed, setArrivalConfirmed] = useState(false);
@@ -217,12 +217,12 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
   const timeline = [{ label: 'Head to pickup', data: step('HEADING_TO_PICKUP'), icon: Navigation }, { label: 'Collect food', data: step('PICKED_UP'), icon: PackageCheck }, { label: 'Deliver food', data: step('IN_TRANSIT'), icon: MapPin }];
   const primary = d.permittedActions.includes('pickup') ? { href: '#rider-actions', label: 'Confirm pickup' } : d.permittedActions.includes('heading') ? { href: '#rider-actions', label: 'Head to pickup' } : d.permittedActions.includes('transit') ? { href: '#rider-actions', label: 'Start transit' } : d.permittedActions.includes('volunteer-receipt') ? { href: '#rider-handover', label: 'Verify delivery OTP' } : undefined;
   return <div className="rider-screen">
-    <Tracking navigationNotice={arrivalNotice} id={d.id} routePhase={d.progressStatus === 'HEADING_TO_PICKUP' ? 'pickup' : 'dropoff'} pickupAt={d.pickupAt} allowed={d.progressStatus === 'HEADING_TO_PICKUP' || ['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status)} pickup={d.pickupLat === undefined || d.pickupLng === undefined ? undefined : { lat: d.pickupLat, lng: d.pickupLng }} destination={d.dropoffLat === undefined || d.dropoffLng === undefined ? undefined : { lat: d.dropoffLat, lng: d.dropoffLng }} journeyPanel={(diagnostics, trackingLive) => { const eta = d.status === 'HOLD' || !trackingLive ? null : arrivalEstimate(route.data, now); return <section className="rider-summary-card">
+    <Tracking arrived={phase === 'dropoff' && arrivalAllowed} navigationNotice={arrivalNotice} id={d.id} routePhase={d.progressStatus === 'HEADING_TO_PICKUP' ? 'pickup' : 'dropoff'} pickupAt={d.pickupAt} allowed={d.progressStatus === 'HEADING_TO_PICKUP' || ['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status)} pickup={d.pickupLat === undefined || d.pickupLng === undefined ? undefined : { lat: d.pickupLat, lng: d.pickupLng }} destination={d.dropoffLat === undefined || d.dropoffLng === undefined ? undefined : { lat: d.dropoffLat, lng: d.dropoffLng }} journeyPanel={(diagnostics, trackingLive) => { const eta = d.status === 'HOLD' || !trackingLive ? null : arrivalEstimate(route.data, now); return <section className="rider-summary-card">
       {arrivalNotice}<div className="rider-summary-heading"><span>Current delivery</span><h2>{progress?.label ?? label(d.status)}</h2></div>
       <div className="rider-summary-metrics"><span><Clock3 size={17} aria-hidden="true" /><span><small>{eta ? 'Live ETA' : 'ETA'}</small><strong>{eta ? <time dateTime={eta.toISOString()}>{eta.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time> : 'Unavailable'}</strong></span></span><span><MapPin size={17} aria-hidden="true" /><span><small>Distance</small><strong>{route.data ? route.data.distanceM < 1000 ? `${Math.round(route.data.distanceM)} m` : `${(route.data.distanceM / 1000).toFixed(1)} km` : 'Unavailable'}</strong></span></span></div>
       {progress ? <ol className="rider-timeline" aria-label="Delivery progress">{timeline.map(item => { const state = item.data?.state ?? 'pending'; const Icon = state === 'completed' ? Check : item.icon; return <li key={item.label} className={`is-${state}`} aria-current={state === 'active' || state === 'blocked' ? 'step' : undefined}><span aria-hidden="true"><Icon size={16} /></span><strong>{item.label}</strong><small>{state === 'completed' ? 'Completed' : state === 'active' ? 'In progress' : state === 'blocked' ? 'On hold' : 'Coming up'}</small></li>; })}</ol> : <p>Delivery progress unavailable.</p>}
 
-      <div className="rider-contact-row"><span className="rider-contact-avatar"><UserRound size={20} aria-hidden="true" /></span><div><strong>{person || (pickupPhase ? 'Donor unavailable' : 'Recipient unavailable')}</strong><small>{pickupPhase ? 'Donor' : 'Recipient'}</small></div>{contact && <a href={contact.call} aria-label="Call contact"><Phone size={19} /></a>}{contact?.whatsapp && <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Message contact on WhatsApp"><MessageCircle size={19} /></a>}</div>
+      <div className="rider-contact-row"><span className="rider-contact-avatar"><UserRound size={20} aria-hidden="true" /></span><div><strong>{person || (pickupPhase ? 'Donor unavailable' : 'Recipient unavailable')}</strong><small>{pickupPhase ? 'Donor' : 'Recipient'}</small></div>{contact && <a href={contact.call} aria-label="Call contact"><Phone size={19} /></a>}{contact?.whatsapp && <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Message contact on WhatsApp"><WhatsAppIcon size={19} /></a>}</div>
       {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.permittedActions.includes('manual-resume') ? 'Inspect the food and packaging before resuming.' : d.holdReason ? safetyExplanation(d.holdReason) : 'Safety review and an authorized resolution are required.'}</span></div>}
       <div className="rider-primary">{primary?.href === '#rider-handover' ? <DemoVolunteerHandover delivery={d} arrivalAllowed={arrivalAllowed} arrivalConfirmed={arrivalConfirmed} /> : primary && <a className="rider-primary-link" href={primary.href}>{primary.label}</a>}</div>
       <button type="button" className="rider-route-link" onClick={() => setRouteDetailsOpen(true)}>Route and location details</button><Dialog open={routeDetailsOpen} title="Route and location details" onClose={() => setRouteDetailsOpen(false)}>{diagnostics}</Dialog>
@@ -233,20 +233,24 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
       <div id="rider-actions"><DeliveryActions delivery={d} compact arrivalAllowed={arrivalAllowed} arrivalConfirmed={arrivalConfirmed} /></div>
     </div>
     <div className="rider-details-grid">
-    <RiderSection title="Food details"><FoodDetails food={{ ...d, pickupAddress: undefined }} /></RiderSection>
-    <RiderSection title="Pickup and drop-off"><div className="rider-stops"><RiderStop title="PICKUP" name={d.donorName || donorName || 'Donor'} address={d.pickupAddress} phone={d.donorContact} /><RiderStop title="DROP-OFF" name={d.recipientName || 'Orphanage'} address={d.dropoffAddress} phone={d.recipientContact} /></div></RiderSection>
+    <div className="rider-details-column">
+    <RiderSection title="Food details" className="rider-food-card"><FoodDetails food={{ ...d, pickupAddress: undefined }} /></RiderSection>
     <RiderSection title="Delivery activity"><ol className="rider-activity-timeline">{['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT'].map(id => { const recorded = progress?.steps.find(item => item.id === id); return <li key={id}><span aria-hidden="true" /><div><strong>{id === 'ASSIGNED' ? 'Accepted' : id === 'PICKED_UP' ? 'Picked up' : 'In transit'}</strong><small>{recorded?.timestamp ? <time dateTime={recorded.timestamp}>{localTime(recorded.timestamp)}</time> : 'Not recorded'}</small></div></li>; })}</ol></RiderSection>
+    </div>
+    <div className="rider-details-column">
+    <RiderSection title="Pickup and drop-off"><div className="rider-stops"><RiderStop title="PICKUP" name={d.donorName || donorName || 'Donor'} address={d.pickupAddress} phone={d.donorContact} /><RiderStop title="DROP-OFF" name={d.recipientName || 'Orphanage'} address={d.dropoffAddress} phone={d.recipientContact} /></div></RiderSection>
     <DevicePanel delivery={d} compact />
+    </div>
     </div>
   </div>;
 }
-function RiderSection({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="rider-secondary"><h2>{title}</h2><div className="rider-secondary-content">{children}</div></section>;
+function RiderSection({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
+  return <section className={`rider-secondary ${className}`}><h2>{title}</h2><div className="rider-secondary-content">{children}</div></section>;
 }
 
 function RiderStop({ title, name, address, phone }: { title: string; name: string; address?: string | null; phone?: string | null }) {
   const links = contactLinks(phone);
-  return <div className="rider-stop"><MapPin className="rider-stop-icon" size={19} aria-hidden="true" /><div><span className="rider-eyebrow">{title}</span><h3>{name}</h3><p>{address || 'Address unavailable'}</p>{links && <div className="rider-contact"><span><Phone size={14} aria-hidden="true" /> {phone}</span><a href={links.call} aria-label={`Call ${name}`}><Phone size={16} /></a>{links.whatsapp && <a href={links.whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`Message ${name} on WhatsApp`}><MessageCircle size={16} /></a>}</div>}</div></div>;
+  return <div className="rider-stop"><MapPin className="rider-stop-icon" size={19} aria-hidden="true" /><div><span className="rider-eyebrow">{title}</span><h3>{name}</h3><p>{address || 'Address unavailable'}</p>{links && <div className="rider-contact"><span><Phone size={14} aria-hidden="true" /> {phone}</span><a href={links.call} aria-label={`Call ${name}`}><Phone size={16} /></a>{links.whatsapp && <a href={links.whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`Message ${name} on WhatsApp`}><WhatsAppIcon size={16} /></a>}</div>}</div></div>;
 }
 export function DevicePanel({ delivery: d, compact = false }: { delivery: Delivery; compact?: boolean }) {
   const pairing = useQuery<{ deviceId?: string; code?: string } | null>({
@@ -274,7 +278,7 @@ export function DevicePanel({ delivery: d, compact = false }: { delivery: Delive
   const canPair =
     d.status === 'ASSIGNED' && d.permittedActions.includes('pickup');
   return (
-    <Card className={compact ? "volunteer-panel rider-device" : "volunteer-panel"}>
+    <Card className={compact ? `volunteer-panel rider-device${!d.assignment && !canPair ? ' rider-device--empty' : ''}` : "volunteer-panel"}>
       <h2>IoT device (Optional)</h2>
       {d.assignment ? (
         <>
