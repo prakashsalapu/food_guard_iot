@@ -252,3 +252,21 @@ it('retains the embedded map and never redirects on page mount or delivery updat
   expect(screen.getByRole('region', { name: 'Delivery locations map' })).toBeTruthy();
   expect(screen.getAllByRole('link', { name: 'Navigate in Google Maps' })).toHaveLength(1);
 });
+it.each(['Android', 'Desktop'].flatMap(platform => [
+  { platform, status: 'ASSIGNED', tracking: false, phase: 'pickup' as const },
+  { platform, status: 'ASSIGNED', tracking: true, phase: 'pickup' as const },
+  { platform, status: 'PICKED_UP', tracking: true, phase: 'dropoff' as const },
+  { platform, status: 'IN_TRANSIT', tracking: true, phase: 'dropoff' as const },
+]))('keeps Navigate available for $status ($phase), tracking=$tracking on $platform without GPS or a route', async ({ platform, status, tracking, phase }) => {
+  vi.stubGlobal('navigator', { ...navigator, userAgent: platform, onLine: true });
+  const initialUrl = window.location.href;
+  render(<Tracking id="job" deliveryStatus={status} allowed={tracking} routePhase={phase} pickup={{ lat: 12.345678, lng: 77.123456 }} destination={{ lat: 13, lng: 78 }} />);
+  await screen.findByRole('region', { name: 'Delivery locations map' });
+  const link = screen.getByRole('link', { name: 'Navigate in Google Maps' });
+  expect(link.getAttribute('aria-disabled')).toBeNull();
+  const url = new URL(link.getAttribute('href')!);
+  expect(url.searchParams.get('destination')).toBe(phase === 'pickup' ? '12.345678,77.123456' : '13,78');
+  expect(url.searchParams.get('dir_action')).toBe('navigate');
+  expect(url.searchParams.has('origin')).toBe(false);
+  expect(window.location.href).toBe(initialUrl);
+});

@@ -710,3 +710,14 @@
 
 /* Navigation continuity and readable driving overlays. */
 .rider-navigation-controls { justify-content:flex-end; }
+/* Keep the active-delivery handoff immediately below the map. */
+.rider-map-main { gap:6px; }
+.rider-map-main .rider-navigation-actions { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px; padding-top:0; }
+.rider-map-main .rider-navigation-controls { grid-column:2; width:auto; margin:0; }
+.rider-map-main .rider-tracking-caption { margin:0; font-size:12px; line-height:1.35; color:var(--text-muted,#647067); }
+[data-theme="dark"] .rider-map-main .rider-tracking-caption { color:#a8b8ae; }
+.rider-location-status { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; font-size:12px; line-height:1.4; color:var(--text-muted,#647067); }
+.rider-location-status strong { font-weight:600; color:var(--text-primary,#244a34); }
+.rider-location-status small { font-size:11px; }
+[data-theme="dark"] .rider-location-status { color:#afbeb5; }
+[data-theme="dark"] .rider-location-status strong { color:#d9f2e2; }

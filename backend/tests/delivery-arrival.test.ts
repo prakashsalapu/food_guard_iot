@@ -35,3 +35,14 @@ test('dropoff permits OTP within 50 metres only with a fresh accurate fix', () =
   assert.equal(evaluateArrival(25, 20, 15.1, 'dropoff'), 'unavailable');
   assert.equal(evaluateArrival(25, 20.1, 1, 'dropoff'), 'unavailable');
 });
+
+test('49/50/51 metre boundaries preserve the stricter pickup policy and exact OTP radius', () => {
+  for (const metres of [49, 50, 51]) {
+    assert.equal(evaluateArrival(metres, 5, 1, 'pickup'), 'away');
+    assert.equal(evaluateArrival(metres, 5, 1, 'dropoff'), metres <= 50 ? 'arrived' : 'away');
+    for (const phase of ['pickup', 'dropoff'] as const) {
+      assert.equal(evaluateArrival(metres, 5, 15.001, phase), 'unavailable');
+      assert.equal(evaluateArrival(metres, 20.001, 1, phase), 'unavailable');
+    }
+  }
+});

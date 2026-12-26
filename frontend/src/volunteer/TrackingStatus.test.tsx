@@ -38,3 +38,32 @@ it('keeps a fresh device fix live while its upload acknowledgement is old', () =
   expect(screen.getByText('Location sharing delayed')).toBeTruthy();
   gps.sharing = true;
 });
+it('shows mandatory location status for Accepted before heading without sharing controls', () => {
+  gps.capturedAt = gps.sent = new Date().toISOString(); gps.accuracyM = 10;
+  render(<Tracking id="job" deliveryStatus="ASSIGNED" allowed={false} routePhase="pickup" pickup={{ lat: 10, lng: 20 }} />);
+  const status = screen.getByRole('status', { name: 'Location sharing' });
+  expect(status.textContent).toContain('Live');
+  expect(status.querySelector('button,input')).toBeNull();
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByText('Location sharing may pause while Google Maps is open.')).toBeNull();
+});
+it('prioritizes denied permission over a recently cached position', () => {
+  gps.capturedAt = gps.sent = new Date().toISOString(); gps.message = 'Location permission denied. Enable location access in browser settings.';
+  render(<Tracking id="job" allowed routePhase="pickup" pickup={{ lat: 10, lng: 20 }} />);
+  expect(screen.getByRole('status', { name: 'Location sharing' }).textContent).toContain('Permission denied');
+  expect(screen.queryByText('Live GPS')).toBeNull();
+  gps.message = 'Live GPS';
+});
+it.each([
+  { message: 'Reconnecting GPS', age: 1000, accuracy: 5, expected: 'Acquiring GPS' },
+  { message: 'Live GPS', age: 1000, accuracy: 75, expected: 'Low accuracy' },
+  { message: 'GPS unavailable', age: 30000, accuracy: 5, expected: 'GPS unavailable' },
+])('reports $expected without interactive sharing controls', ({ message, age, accuracy, expected }) => {
+  gps.message = message; gps.capturedAt = new Date(Date.now() - age).toISOString(); gps.accuracyM = accuracy;
+  render(<Tracking id="job" deliveryStatus="ASSIGNED" allowed={false} routePhase="pickup" pickup={{ lat: 10, lng: 20 }} />);
+  const indicator = screen.getByRole('status', { name: 'Location sharing' });
+  expect(indicator.textContent).toContain(expected);
+  expect(indicator.querySelector('button,input,[role="switch"]')).toBeNull();
+  if (expected !== 'Live') expect(screen.queryByText('Live GPS')).toBeNull();
+  gps.message = 'Live GPS';
+});

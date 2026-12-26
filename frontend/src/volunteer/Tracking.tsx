@@ -18,6 +18,7 @@ export function Tracking({
   pickup,
   destination,
   allowed,
+  deliveryStatus,
   routePhase,
   journeyPanel,
   navigationNotice,
@@ -26,6 +27,7 @@ export function Tracking({
   pickup?: Point;
   destination?: Point;
   allowed: boolean;
+  deliveryStatus?: string;
   pickupAt?: string | null;
   routePhase: 'pickup' | 'dropoff';
   journeyPanel?: ReactNode | ((diagnostics: ReactNode, trackingLive: boolean) => ReactNode);
@@ -36,6 +38,10 @@ export function Tracking({
   const gps = useVolunteerGPS();
   const state = gps.id === id ? gps : undefined;
   const consent = true;
+  const activeTracking = deliveryStatus ? ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(deliveryStatus) : allowed;
+  const [mapsNotice, setMapsNotice] = useState(false);
+  useEffect(() => { if (!mapsNotice) return; const timer = setTimeout(() => setMapsNotice(false), 8000); return () => clearTimeout(timer); }, [mapsNotice]);
+  const awaitingRecenter = useRef(false);
   const offRoute = useRef({ count: 0, lastFix: '', lastRequest: 0 });
   const routeRecovery = useRef({ fix: '', lastAttempt: 0 });
   const now = useTrackingClock();
@@ -52,6 +58,11 @@ export function Tracking({
   }
   useEffect(() => () => { locateVersion.current++; stopLocating(); }, []);
   function recenter() {
+    if (state?.id === id) {
+      if (currentFresh && state.point && (state.accuracyM ?? Infinity) <= 50) { setRecenterPoint(state.point); setRecenterRequest(value => value + 1); }
+      else { awaitingRecenter.current = true; setLocateMessage('Waiting for an accurate GPS fix.'); }
+      return;
+    }
     if (!navigator.geolocation?.getCurrentPosition) { setLocateMessage('Location is unavailable.'); return; }
     stopLocating();
     const request = ++locateVersion.current;
@@ -96,7 +107,7 @@ export function Tracking({
   const latest = useQuery({
     queryKey: keys.location(id),
     queryFn: () => deliveryApi.latest(id),
-    enabled: allowed,
+    enabled: activeTracking,
     refetchInterval: 15000,
   });
   const error = latest.error ?? (axios.isAxiosError(route.error) && [401, 403, 404].includes(route.error.response?.status ?? 0) ? route.error : undefined);
@@ -104,7 +115,7 @@ export function Tracking({
     axios.isAxiosError(error) &&
     [401, 403, 404, 409].includes(error.response?.status ?? 0);
   useEffect(() => {
-    if (!consent || !allowed || !visible || !('wakeLock' in navigator)) return;
+    if (!consent || !activeTracking || !visible || !('wakeLock' in navigator)) return;
     let active = true;
     let lock: WakeLockSentinel | undefined;
     void navigator.wakeLock.request('screen').then(value => {
@@ -112,21 +123,23 @@ export function Tracking({
       else lock = value;
     }).catch(() => {});
     return () => { active = false; if (lock) void lock.release(); };
-  }, [consent, allowed, visible]);
+  }, [consent, activeTracking, visible]);
   useEffect(() => {
     const update = () => setVisible(!document.hidden);
     document.addEventListener('visibilitychange', update);
     return () => document.removeEventListener('visibilitychange', update);
   }, []);
   useEffect(() => { const update = () => setOnline(navigator.onLine); window.addEventListener('online', update); window.addEventListener('offline', update); return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); }; }, []);
-  const current = allowed && !denied ? (consent ? (state?.point ?? latest.data ?? undefined) : (latest.data ?? undefined)) : undefined;
+  const current = activeTracking && !denied ? (consent ? (state?.point ?? latest.data ?? undefined) : (latest.data ?? undefined)) : undefined;
   const localFix = !!(consent && state?.point);
-  const trackingLive = !!(consent && allowed && !denied && visible && online && state?.sharing && state.sent && now - Date.parse(state.sent) <= 15000 && isFreshLocation(state.sent, now) && state.capturedAt && now - Date.parse(state.capturedAt) <= 15000 && isFreshLocation(state.capturedAt, now));
-  const currentFresh = !!(localFix && allowed && !denied && state?.capturedAt && now - Date.parse(state.capturedAt) <= 15000 && isFreshLocation(state.capturedAt, now) && !state.message.startsWith('Location permission denied'));
+  const trackingLive = !!(consent && activeTracking && !denied && visible && online && state?.sharing && state.sent && now - Date.parse(state.sent) <= 15000 && isFreshLocation(state.sent, now) && state.capturedAt && now - Date.parse(state.capturedAt) <= 15000 && isFreshLocation(state.capturedAt, now));
+  const currentFresh = !!(localFix && activeTracking && !denied && state?.capturedAt && now - Date.parse(state.capturedAt) <= 15000 && isFreshLocation(state.capturedAt, now) && !state.permissionDenied && !/Acquiring|Reconnecting/.test(state.message) && !state.message.startsWith('Location permission denied'));
   useEffect(() => {
     if (trackingLive && state?.accuracyM !== undefined && state.accuracyM <= 50) setLocateMessage(message => message.startsWith('GPS accuracy is about ') ? '' : message);
   }, [trackingLive, state?.accuracyM, state?.capturedAt]);
-  const gpsStatus = !currentFresh ? (state?.point ? 'GPS stale ? last known position' : state?.message ?? 'GPS unavailable') : (state?.accuracyM ?? Infinity) > 50 ? 'GPS accuracy low' : 'Live GPS';
+  useEffect(() => { if (awaitingRecenter.current && currentFresh && state?.point && (state.accuracyM ?? Infinity) <= 50) { awaitingRecenter.current = false; setRecenterPoint(state.point); setRecenterRequest(value => value + 1); setLocateMessage(''); } }, [currentFresh, state?.point, state?.accuracyM]);
+  const sharingStatus = state?.permissionDenied || state?.message.startsWith('Location permission denied') ? 'Permission denied' : state?.id && /Acquiring|Reconnecting/.test(state.message) ? 'Acquiring GPS' : currentFresh ? (state?.accuracyM ?? Infinity) > 50 ? 'Low accuracy' : 'Live' : 'GPS unavailable';
+  const gpsStatus = !currentFresh ? (state?.point ? 'GPS stale \u00b7 Last known position' : state?.message ?? 'GPS unavailable') : (state?.accuracyM ?? Infinity) > 50 ? 'GPS accuracy low' : 'Live GPS';
   const progress = useMemo(() => currentFresh && state?.point && state.accuracyM !== undefined && state.accuracyM <= 50 && route.data
     ? routeProgress(state.point, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds) : undefined,
   [currentFresh, state?.point, state?.accuracyM, route.data]);
@@ -163,9 +176,11 @@ export function Tracking({
   const target = routePhase === 'pickup' ? pickup : destination;
   const origin = currentFresh && (state?.accuracyM ?? Infinity) <= 50 ? current : undefined;
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform));
-  const mapsUrl = allowed && !denied ? navigationLink(target?.lat, target?.lng, origin, mobile ? 'two-wheeler' : 'driving') : null;
+  const navigationAllowed = deliveryStatus ? ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(deliveryStatus) : allowed;
+  const accessDenied = axios.isAxiosError(error) && [401, 403, 404].includes(error.response?.status ?? 0);
+  const mapsUrl = navigationAllowed && !accessDenied ? navigationLink(target?.lat, target?.lng, origin, mobile ? 'two-wheeler' : 'driving') : null;
   const returning = useRef(sessionStorage.getItem('foodguard-navigation-return') === id);
-  const leaving = () => { returning.current = true; sessionStorage.setItem('foodguard-navigation-return', id); };
+  const leaving = () => { setMapsNotice(true); returning.current = true; sessionStorage.setItem('foodguard-navigation-return', id); };
   useEffect(() => {
     const restore = () => {
       if (document.hidden || !returning.current) return;
@@ -179,7 +194,7 @@ export function Tracking({
     return () => { window.removeEventListener('focus', restore); window.removeEventListener('pageshow', restore); document.removeEventListener('visibilitychange', restore); };
   }, [id, queryClient]);
   const sent =
-    allowed && !denied ? (state?.sent ?? latest.data?.capturedAt) : undefined;
+    activeTracking && !denied ? (state?.sent ?? latest.data?.capturedAt) : undefined;
   const stale =
     sent &&
     ((sent === latest.data?.capturedAt && latest.data.stale) ||
@@ -197,8 +212,8 @@ export function Tracking({
       {!markers.length && <p role="status">Delivery locations are unavailable.</p>}
       <div className="rider-map-controls">{!!markers.length && <Button variant="secondary" className="rider-recenter" aria-label="Recenter map" title="Recenter map" onClick={recenter}><LocateFixed size={20} /></Button>}</div>
       </div>
-      <div className="rider-navigation-actions"><div>{progress && <><strong>{Math.round(progress.remainingM)} m remaining</strong><span> ? {Math.ceil(progress.seconds / 60)} min</span></>}{navigationNotice}</div><div className="rider-navigation-controls">{mapsUrl && <a className="fg-button fg-button--primary rider-navigate-button" aria-label="Navigate in Google Maps" href={mapsUrl} target="_blank" rel="noopener noreferrer" onClick={leaving}><Navigation size={19} aria-hidden="true" />Navigate</a>}</div></div>
-      <p>Location sharing may pause while Google Maps is open.</p></div>
+      <div className="rider-navigation-actions"><div><span className="rider-location-status" role="status" aria-label="Location sharing"><span>Location sharing</span><strong>{sharingStatus}</strong>{currentFresh && !trackingLive && <small>Sync delayed</small>}</span>{progress && <><strong>{Math.round(progress.remainingM)} m remaining</strong><span> ? {Math.ceil(progress.seconds / 60)} min</span></>}{navigationNotice}</div><div className="rider-navigation-controls">{mapsUrl && <a className="fg-button fg-button--primary rider-navigate-button" aria-label="Navigate in Google Maps" href={mapsUrl} target="_blank" rel="noopener noreferrer" onClick={leaving}><Navigation size={19} aria-hidden="true" />Navigate</a>}</div></div>
+      {mapsNotice && <p className="rider-tracking-caption" role="status">Background tracking may pause in Google Maps; it resumes when you return.</p>}</div>
       {(() => { const diagnostics = <div className="rider-tracking-details">
       {route.data && <RouteEstimate route={route.data} liveAllowed={trackingLive} />}
       {route.isError && <p role="status">Road route unavailable. Pickup and destination markers remain available.</p>}
