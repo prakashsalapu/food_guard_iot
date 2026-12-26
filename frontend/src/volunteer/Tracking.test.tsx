@@ -228,13 +228,27 @@ it('opens assigned pickup/dropoff coordinates in Google Maps and refreshes once 
   expect(document.querySelector('.rider-map--navigation')).toBeNull();
   expect(screen.queryByRole('button', { name: /voice/i })).toBeNull();
 });
-it.each(['Android', 'iPhone', 'iPad'])('offers two-wheeler navigation with driving fallback on %s', async userAgent => {
+it.each(['Android', 'iPhone', 'iPad'])('keeps one explicit Navigate link on %s', async userAgent => {
   vi.stubGlobal('navigator', { ...navigator, userAgent, onLine: true });
   render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 12.345678, lng: 77.123456 }} destination={{ lat: 13, lng: 78 }} />);
   const preferred = new URL(screen.getByRole('link', { name: 'Navigate in Google Maps' }).getAttribute('href')!);
-  const fallback = new URL(screen.getByRole('link', { name: 'Use driving directions' }).getAttribute('href')!);
+  expect(screen.queryByRole('link', { name: 'Use driving directions' })).toBeNull();
+  expect(screen.getAllByRole('link', { name: 'Navigate in Google Maps' })).toHaveLength(1);
   expect(preferred.searchParams.get('travelmode')).toBe('two-wheeler');
-  expect(fallback.searchParams.get('travelmode')).toBe('driving');
-  expect(fallback.searchParams.get('destination')).toBe(preferred.searchParams.get('destination'));
   expect(preferred.searchParams.get('destination')).toBe('12.345678,77.123456');
+});
+it('retains the embedded map and never redirects on page mount or delivery updates', async () => {
+  const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+  const initialUrl = window.location.href;
+  const view = render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} destination={{ lat: 11, lng: 21 }} />);
+  await screen.findByRole('region', { name: 'Delivery locations map' });
+  const count = mocks.client.invalidateQueries.mock.calls.length;
+  act(() => { window.dispatchEvent(new Event('pageshow')); window.dispatchEvent(new Event('focus')); });
+  view.rerender(<Tracking id="job" routePhase="dropoff" allowed pickup={{ lat: 10, lng: 20 }} destination={{ lat: 11, lng: 21 }} />);
+  expect(open).not.toHaveBeenCalled();
+  expect(window.location.href).toBe(initialUrl);
+  expect(sessionStorage.getItem('foodguard-navigation-return')).toBeNull();
+  expect(mocks.client.invalidateQueries.mock.calls.length).toBe(count);
+  expect(screen.getByRole('region', { name: 'Delivery locations map' })).toBeTruthy();
+  expect(screen.getAllByRole('link', { name: 'Navigate in Google Maps' })).toHaveLength(1);
 });

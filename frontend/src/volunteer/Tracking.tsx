@@ -164,7 +164,6 @@ export function Tracking({
   const origin = currentFresh && (state?.accuracyM ?? Infinity) <= 50 ? current : undefined;
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform));
   const mapsUrl = allowed && !denied ? navigationLink(target?.lat, target?.lng, origin, mobile ? 'two-wheeler' : 'driving') : null;
-  const drivingUrl = allowed && !denied ? navigationLink(target?.lat, target?.lng, origin) : null;
   const returning = useRef(sessionStorage.getItem('foodguard-navigation-return') === id);
   const leaving = () => { returning.current = true; sessionStorage.setItem('foodguard-navigation-return', id); };
   useEffect(() => {
@@ -198,8 +197,8 @@ export function Tracking({
       {!markers.length && <p role="status">Delivery locations are unavailable.</p>}
       <div className="rider-map-controls">{!!markers.length && <Button variant="secondary" className="rider-recenter" aria-label="Recenter map" title="Recenter map" onClick={recenter}><LocateFixed size={20} /></Button>}</div>
       </div>
-      <div className="rider-navigation-actions"><div>{progress && <><strong>{Math.round(progress.remainingM)} m remaining</strong><span> ? {Math.ceil(progress.seconds / 60)} min</span></>}{navigationNotice}</div><div className="rider-navigation-controls">{mapsUrl && <a className="fg-button fg-button--primary rider-navigate-button" aria-label="Navigate in Google Maps" href={mapsUrl} target="_blank" rel="noopener noreferrer" onClick={leaving}><Navigation size={19} aria-hidden="true" />Navigate</a>}{mobile && drivingUrl && <a href={drivingUrl} target="_blank" rel="noopener noreferrer" onClick={leaving}>Use driving directions</a>}</div></div>
-      <p>Google Maps handles navigation. FoodGuard location sharing may pause while this browser is in the background; return here for pickup and delivery confirmation.</p></div>
+      <div className="rider-navigation-actions"><div>{progress && <><strong>{Math.round(progress.remainingM)} m remaining</strong><span> ? {Math.ceil(progress.seconds / 60)} min</span></>}{navigationNotice}</div><div className="rider-navigation-controls">{mapsUrl && <a className="fg-button fg-button--primary rider-navigate-button" aria-label="Navigate in Google Maps" href={mapsUrl} target="_blank" rel="noopener noreferrer" onClick={leaving}><Navigation size={19} aria-hidden="true" />Navigate</a>}</div></div>
+      <p>Location sharing may pause while Google Maps is open.</p></div>
       {(() => { const diagnostics = <div className="rider-tracking-details">
       {route.data && <RouteEstimate route={route.data} liveAllowed={trackingLive} />}
       {route.isError && <p role="status">Road route unavailable. Pickup and destination markers remain available.</p>}

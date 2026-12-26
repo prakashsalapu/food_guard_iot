@@ -709,3 +709,4 @@
 @media(max-width:480px) { .rider-food-card { padding:16px; } :is(.rider-screen, .participant-detail) .rider-food-card .food-display--details.fg-card { grid-template-columns:minmax(80px, 38%) minmax(0,1fr); gap:6px 12px; } :is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-safety { margin:10px -16px -16px; padding:12px 16px; } .rider-food-card .food-display-facts dd { text-align:right; } }
 
 /* Navigation continuity and readable driving overlays. */
+.rider-navigation-controls { justify-content:flex-end; }
