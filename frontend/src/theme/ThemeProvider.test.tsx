@@ -13,17 +13,18 @@ beforeEach(() => {
 afterEach(() => { cleanup(); localStorage.clear(); delete document.documentElement.dataset.theme; vi.unstubAllGlobals(); });
 const mount = () => render(<ThemeProvider><Appearance /></ThemeProvider>);
 
-it('defaults to light even when the device uses dark mode', () => {
+it('defaults to system and follows the device theme', () => {
   dark = true;
   mount();
-  expect((screen.getByLabelText(/light mode/i) as HTMLInputElement).checked).toBe(true);
-  expect(document.documentElement.dataset.theme).toBe('light');
-  act(() => { dark = false; listener?.(); dark = true; listener?.(); });
+  expect((screen.getByLabelText(/system mode/i) as HTMLInputElement).checked).toBe(true);
+  expect(document.documentElement.dataset.theme).toBe('dark');
+  act(() => { dark = false; listener?.(); });
   expect(document.documentElement.dataset.theme).toBe('light');
 });
 
 it('persists system mode and follows live system changes', () => {
   const view = mount();
+  fireEvent.click(screen.getByLabelText(/light mode/i));
   fireEvent.click(screen.getByLabelText(/system mode/i));
   expect(localStorage.getItem('foodguard-theme')).toBe('system');
   act(() => { dark = true; listener?.(); });

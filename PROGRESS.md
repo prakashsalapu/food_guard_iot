@@ -1302,3 +1302,70 @@ After that wider run, the administrator KPI filter case and four login cases pas
 ### Light default
 
 Light is now the default when no valid appearance preference is stored, including on dark-configured devices. Explicit Light, Dark and System choices are stored; System still follows device changes. The previous implementation represented System by an absent storage key, so an earlier System selection cannot be distinguished from no selection and now defaults to Light until System is chosen again. A browser check with the React module blocked confirmed the first-paint theme and browser color for no preference, Dark and System on a dark-configured device. Focused theme/session/map tests passed (28), the existing two-theme browser fixture passed, and frontend lint, typecheck and build passed. Final frontend/liveness/readiness/anonymous/CSRF probes returned 200/200/200/401/204; the existing services remained running.
+
+### Dark mode redesign baseline — 2026-12-26
+
+Implementation and visual verification are blocked by an unexpected local backend restart during baseline checks. Port 5001 initially belonged to PID 18680; requests briefly failed, and it later belonged to PID 22084. After recovery, frontend, backend liveness and readiness returned 200, anonymous `/api/v1/me` returned 401, and localhost-origin CSRF returned 204. The restart cause, process command line, backend logs and database pool pressure were not available. No populated-page visual comparison or regression tests were performed, and no application code was changed. The existing theme defaults to Light and contains conflicting dark overrides; the service worker does not persistently cache application responses. Browser forced-dark behavior, deployed assets and the intermittent Google button remain unverified.
+
+### Dark mode frontend continuation — 2026-12-26
+
+The independent frontend work is in progress; integration verification and production readiness remain open. Updated shared charcoal surface, input, active navigation and notification colors, restored System as the default, added dark banner treatment and used the GIS `filled_black` theme with theme-change rendering. The page background was subsequently changed to `#1E211E`, including startup and browser theme color. Existing settings and remaining component-specific styles still require a complete role-by-role audit; this is not an application-wide completion claim. The Google lifecycle now handles theme changes and a resize fallback, but the cause of intermittent real GIS absence is not confirmed.
+
+An intercepted frontend-only browser fixture passed login checks in both themes at 390 and 1440 pixels. The dark mobile capture was compared with the supplied login reference: charcoal surfaces and green header were visible; Google was deliberately blocked and displayed an error, so personalized GIS was not visually verified. Populated role pages, all settings, PWA/offline and iQOO forced-dark/deployed cache behavior remain unverified. The full integration browser suite skipped 38 cases because no verified isolated backend was supplied. The full unit run reported 380 passes and four failures under resource contention; after correcting the System-default test, focused theme, Google and signup verification reruns passed 22 tests. Frontend lint, application typecheck and browser typecheck passed. Build and final checks are recorded separately below. No backend, database, or deployment changes were made. The unexpected backend restart remains unexplained; post-change read-only frontend/readiness/session/CSRF probes returned 200/200/401/204.
+
+The final frontend build passed with existing bundler warnings. The four isolated login browser checks passed again after the page background adjustment.
+
+### Revised dark reference and navigation — 2026-12-26
+
+The newer reference supersedes the earlier palette: shared dark surfaces now use `#20231F` and `#121412`; navigation uses the subsequently requested `#101C16` to `#14271D` gradient for sidebar, header and mobile bottom bar, with `#203B29` active backgrounds and `#8FD4A5` active text. The offline response follows the stored theme or system preference. Light theme styles and application workflows were not intentionally changed. Shared food cards, discovery, delivery and notification surfaces received additional dark styling. A populated synthetic donor desktop screenshot was compared with the supplied reference; it showed the intended dark surfaces and food-card hierarchy, with a placeholder in place of a real food photo.
+
+Verification matrix below records synthetic fixtures only; PASS means the stated rendering and overflow checks passed, not that all content, interactions or contrast were exhaustively reviewed. Existing route-by-route entries above remain blocked except where the new evidence below explicitly applies.
+
+| Route | Evidence | Remaining work |
+| --- | --- | --- |
+| `/`, `/register`, `/forgot-password`, `/admin/login`, `/privacy`, `/terms` | Light and dark, 390/768/1440: heading and overflow checks passed in the 34-case run. | Recheck the final landing preview refinements and interactive states. |
+| `/login` | Light and dark, 390/1440: input colors, theme and overflow passed. | Tablet, real GIS rendering and first-paint/system variants need browser review. |
+| `/donor/dashboard` | Both themes, 390/768/1440: synthetic profile, metrics and one food card passed; 390/1440 dark navigation and settings passed after the shared navigation update. | Latest sidebar gradient alignment and final admin styling need a fresh run; real photos and all card states need review. |
+| `/orphanage/dashboard` | Both themes, 390/768/1440: synthetic profile and metrics passed; 390/1440 dark navigation and settings passed. | Populated request, donation and delivery states remain unverified. |
+| `/volunteer/dashboard` | Both themes, 390/768/1440: synthetic profile and metrics passed; 390/1440 dark navigation and settings passed. | Populated task, tracking and safety states remain unverified. |
+| `/admin/dashboard` | Both themes, 390/768/1440: synthetic profile, metrics and chart passed; 390/1440 dark navigation and settings passed. | Populated tables and final admin color adjustments remain unverified. |
+| `/account/profile` | Synthetic profile rendered for all four roles in dark mode at 390/1440. | Light, tablet and each settings section/dialog require review. |
+| All other routes in the preceding route-by-route matrix | No new complete visual evidence. | Populated, loading, empty, error, interactive and responsive states remain unverified. |
+
+The 34-case public/dashboard run passed before the last navigation adjustments. A subsequent focused run exposed a bottom-bar override; removing the conflicting rule led to eight passing dark mobile/desktop dashboard and settings cases. The final exact sidebar-gradient assertion was added after that run and remains unexecuted. The full frontend unit run finished with 381 passes and three failures during concurrent load; all three affected files passed in a focused rerun (nine tests). Frontend lint, application and browser typechecks passed; the most recent build was started but its completion result was lost when the session ended, so a final build is not established. The earlier build passed before the latest reference changes. The full integration browser suite remains skipped without a verified isolated backend. Live frontend, backend liveness/readiness, anonymous session and CSRF probes returned 200/200/200/401/204; the earlier unexpected backend restart remains unexplained.
+
+Automatic approval review could not execute the final browser check because the usage limit was reached. No deployment, backend modification or database write was performed. Implementation coverage, populated route review, live integration and production readiness remain incomplete.
+
+### Targeted dark color corrections
+
+Removed the background stripe from an active donation countdown, restored dark input surfaces for the pickup address and donation search, and retained one visible focus ring around workspace search. An isolated populated donor browser check passed for those controls and the shared panel icon; frontend lint and browser typecheck passed. Read-only backend liveness, anonymous session and CSRF checks returned 200/401/204. The standalone white-icon screenshot did not identify its source component, so coverage beyond the shared panel icon remains unverified.
+
+The subsequent screenshots identified the white square as the notification trigger and close-button hover treatment. Dark-only styling now keeps those controls legible, improves request-detail and profile-history contrast, and removes the pale fill from discovery rings. Two isolated donor browser regressions passed for notification hover, populated request and profile content, radar and search focus. Frontend lint and browser typecheck passed; backend liveness, anonymous session and CSRF returned 200/401/204. Live authenticated role workflows were not exercised.
+
+Workspace search now uses a theme-aware suggestion list with arrow-key selection, Escape dismissal and pointer navigation. In dark mode the focus outline is replaced by a visible border change. Two focused shell tests and the isolated donor browser check passed, including reopening and selecting a suggestion; frontend lint and typechecks passed. Backend liveness, anonymous session and CSRF checks returned 200/401/204. Live authenticated navigation was not exercised.
+
+The pictured volunteer discovery and recent activity, chart legend, admin account activity, placeholder illustration and workspace search focus received dark-only color corrections. The application-owned Google host and wrapper are transparent and the supported `filled_black` theme remains selected; a mocked SDK browser check passed, but it cannot verify or change Google's cross-origin personalized frame. Three isolated browser cases and 12 focused Google/search unit tests passed; frontend lint and browser typecheck passed. Read-only liveness/readiness/session/CSRF checks returned 200/200/401/204. Real Google personalized rendering and live role workflows remain unverified.
+
+The dark header icon hover treatment now also covers the sidebar collapse control. Four isolated desktop browser cases passed for all roles, including hover contrast and collapse/expand; browser typecheck passed and liveness/session/CSRF returned 200/401/204.
+
+The notification list's visible scrollbar is hidden while scrolling remains enabled. An isolated browser check with 20 notifications verified that the last item can still be reached; browser typecheck and read-only liveness/session/CSRF checks passed.
+
+Dark text inputs, textareas and selects now use a focus border instead of a separate outline; checkbox and radio focus indicators remain intact. An isolated browser check passed for the pictured Admin search and login email fields, browser typecheck passed, and liveness/session/CSRF checks returned 200/401/204.
+
+The dark startup and session-restoration screen now uses the sidebar gradient, including before application CSS loads. Two isolated browser checks and browser typecheck passed; liveness/session/CSRF returned 200/401/204.
+
+The dark empty-notification icon and footer now use dark surfaces and readable accent text. An isolated Admin browser check verified the colors and view-all navigation; browser typecheck passed and liveness/session/CSRF returned 200/401/204.
+
+The Account Settings vertical divider now uses the dark border token. Four isolated desktop browser checks passed for Donor, Orphanage, Volunteer and Admin; browser typecheck passed and liveness/session/CSRF returned 200/401/204.
+
+Admin pagination buttons now use readable dark enabled and disabled colors. An isolated browser check verified both states and navigation between pages; browser typecheck passed and liveness/session/CSRF returned 200/401/204.
+
+Dark notification filters now use a neutral selected background and distinct muted unselected text. An isolated browser check verified both tab states and switching; browser typecheck passed and liveness/session/CSRF returned 200/401/204.
+
+After a report that the Google button's white surround persisted, the Google host was given an isolated light color scheme while retaining the SDK's `filled_black` button theme. A mocked-SDK browser check verified the scoped color scheme and configuration; 10 focused Google tests and browser typecheck passed, and liveness/session/CSRF returned 200/401/204. The actual personalized cross-origin Google frame was not available for verification, so the reported visual result remains unconfirmed.
+
+The dark landing navigation bar now uses the sidebar gradient in both its initial and scrolled states. An isolated browser check and browser typecheck passed; liveness/session/CSRF returned 200/401/204.
+
+The dark sign-in divider lines now use the shared border color. An isolated login browser check and browser typecheck passed; liveness/session/CSRF returned 200/401/204.
+
+Landing feature previews now use dark tonal backgrounds, borders and icon colors; the schematic map uses theme tokens with its original Light Mode colors as fallbacks. Two isolated browser checks passed for both themes, frontend lint and typechecks passed, and liveness/session/CSRF returned 200/401/204.

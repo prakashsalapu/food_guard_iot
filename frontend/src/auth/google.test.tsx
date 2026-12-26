@@ -58,16 +58,16 @@ beforeEach(() => {
           expect(options.button_auto_select).toBe(false);
           credential = options.callback;
         }),
-        renderButton: (element: HTMLElement, options: unknown) => {
+        renderButton: vi.fn((element: HTMLElement, options: unknown) => {
           const button = document.createElement('button');
-          expect(options).toMatchObject({ shape: 'pill', theme: 'outline', size: 'large', text: 'continue_with', width: 360 });
+          expect(options).toMatchObject({ shape: 'pill', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', width: 360 });
           button.textContent = 'Continue with Google';
           button.onclick = () => {
             credential({ credential: 'test-credential' });
             credential({ credential: 'test-credential' });
           };
           element.append(button);
-        },
+        }),
       },
     },
   } as unknown as typeof window.google;
@@ -83,8 +83,20 @@ afterEach(() => {
   cleanup();
   sessionStorage.clear();
   Reflect.deleteProperty(window, 'google');
+  delete document.documentElement.dataset.theme;
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+it('rerenders the Google button for the resolved theme without restarting sign-in', async () => {
+  render(<MemoryRouter><GoogleButton /></MemoryRouter>);
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  const initialize = window.google?.accounts?.id?.initialize;
+  const renderButton = window.google?.accounts?.id?.renderButton;
+  act(() => { document.documentElement.dataset.theme = 'dark'; });
+  await waitFor(() => expect(renderButton).toHaveBeenCalledTimes(2));
+  expect(screen.getAllByRole('button', { name: 'Continue with Google' })).toHaveLength(1);
+  expect(initialize).toHaveBeenCalledTimes(1);
+  expect(googleApi.start).toHaveBeenCalledTimes(1);
 });
 async function chooseGoogle() {
   const button = await screen.findByRole('button', { name: 'Continue with Google' });

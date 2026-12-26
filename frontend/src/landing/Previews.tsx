@@ -46,27 +46,27 @@
           aria-hidden="true"
           preserveAspectRatio="xMidYMid slice"
         >
-          <rect width="600" height="400" fill="#edf1e9" />
+          <rect width="600" height="400" fill="var(--home-map-ground, #edf1e9)" />
           <path
             d="M465 -30C350 95 510 179 397 265S335 370 369 430"
-            stroke="#d0e4df"
+            stroke="var(--home-map-water, #d0e4df)"
             strokeWidth="64"
           />
-          <g fill="#dce6d4">
+          <g fill="var(--home-map-parks, #dce6d4)">
             <rect x="34" y="25" width="95" height="64" rx="15" />
             <rect x="225" y="181" width="91" height="84" rx="20" />
             <rect x="479" y="280" width="94" height="85" rx="18" />
             <rect x="45" y="291" width="88" height="59" rx="17" />
           </g>
-          <g stroke="#fff" strokeWidth="15">
+          <g stroke="var(--home-map-roads, #fff)" strokeWidth="15">
             <path d="M-20 125L620 105M-20 280L620 255M166 -20L189 420M-10 373L600 20M295 -30L332 430M540 -20L545 420" />
           </g>
-          <g stroke="#dce0d8" strokeWidth="1">
+          <g stroke="var(--home-map-road-detail, #dce0d8)" strokeWidth="1">
             <path d="M-20 125L620 105M-20 280L620 255M166 -20L189 420M-10 373L600 20M295 -30L332 430M540 -20L545 420" />
           </g>
           <path
             d="M151 293L182 276L176 185Q175 172 192 172L315 168L449 89"
-            stroke="#fff"
+            stroke="var(--home-map-route-edge, #fff)"
             strokeWidth="11"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -74,7 +74,7 @@
           <path
             className="home-route-line"
             d="M151 293L182 276L176 185Q175 172 192 172L315 168L449 89"
-            stroke="#059669"
+            stroke="var(--home-map-route, #059669)"
             strokeWidth="5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -85,7 +85,7 @@
             cy="293"
             r="13"
             fill="#064e3b"
-            stroke="white"
+            stroke="var(--home-map-marker-border, white)"
             strokeWidth="5"
           />
           <circle
@@ -93,7 +93,7 @@
             cy="89"
             r="13"
             fill="#059669"
-            stroke="white"
+            stroke="var(--home-map-marker-border, white)"
             strokeWidth="5"
           />
         </svg>

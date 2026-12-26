@@ -17,7 +17,7 @@ type IdentityClient = {
     options: {
       shape: 'pill';
       type: 'standard';
-      theme: 'outline';
+      theme: 'outline' | 'filled_black';
       size: 'large';
       text: 'continue_with';
       width: number;
@@ -111,6 +111,8 @@ export function GoogleButton({
     let active = true;
     let exchanged = false;
     let observer: ResizeObserver | undefined;
+    let themeObserver: MutationObserver | undefined;
+    let resizeListener: (() => void) | undefined;
     let expiry: number | undefined;
     let listener: typeof receiveCredential;
     setError('');
@@ -150,20 +152,28 @@ export function GoogleButton({
       }
 
       let renderedWidth = 0;
+      let renderedTheme = '';
       function render(width: number) {
-        if (!host || !active || exchanged || width === renderedWidth || width <= 0) return;
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline';
+        if (!host || !active || exchanged || (width === renderedWidth && theme === renderedTheme) || width <= 0) return;
         renderedWidth = width;
+        renderedTheme = theme;
         host.replaceChildren();
         sdk.renderButton(host, {
-          type: 'standard', shape: 'pill', theme: 'outline', size: 'large',
+          type: 'standard', shape: 'pill', theme, size: 'large',
           text: 'continue_with', logo_alignment: 'center', width,
         });
       }
       const fitButton = () => render(Math.min(400, host.clientWidth));
       fitButton();
+      themeObserver = new MutationObserver(fitButton);
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
       if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(fitButton);
         observer.observe(host);
+      } else {
+        resizeListener = fitButton;
+        window.addEventListener('resize', fitButton);
       }
     }
     void prepare().catch((failure: unknown) => {
@@ -175,6 +185,8 @@ export function GoogleButton({
       window.clearTimeout(expiry);
       if (receiveCredential === listener) receiveCredential = undefined;
       observer?.disconnect();
+      themeObserver?.disconnect();
+      if (resizeListener) window.removeEventListener('resize', resizeListener);
       host.replaceChildren();
     };
   }, [clientId, attempt]);

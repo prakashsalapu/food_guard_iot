@@ -31,7 +31,9 @@ Do not execute tests or perform a project audit for this instruction update.
 
 ## Mandatory stability and regression protection
 
-- Suspend new feature work while critical authentication, connectivity, or loading failures remain unresolved; establish and report a working baseline first.
+- Backend instability blocks dependent integration verification and production release, not independent frontend styling and isolated testing. Establish and report the applicable baseline.
+- Stop development only when a confirmed issue directly affects the requested changes or creates a security, data integrity, or safety risk. Continue safely executable work while documenting unrelated blockers.
+- Clearly distinguish implementation completion from integration verification and production readiness.
 - Before each implementation, inspect the affected modules and their dependencies, and establish the applicable baseline, including service health and critical authentication and connectivity checks when available.
 - Make minimal, isolated changes; preserve existing API contracts, authentication, authorization, multi-device login, and previous reliability fixes. Add a regression test for each confirmed defect.
 - After every implementation, including unrelated changes, run critical authentication and connectivity checks and tests appropriate to the change; record failures and checks that could not be performed. Run broader checks when requested.
@@ -42,7 +44,7 @@ Do not execute tests or perform a project audit for this instruction update.
 
 ## P0 performance and runtime regression prevention
 
-- Pause feature and UI work during critical runtime regressions. Establish a live baseline and identify a confirmed cause before changing behavior or reverting a commit. Preserve user changes.
+- Establish a live baseline during critical runtime regressions and identify a confirmed cause before changing affected behavior or reverting a commit. Preserve user changes; independent frontend work may continue as described above.
 - Inspect real browser console and network failures, backend errors, service readiness, database pool pressure and recent Git changes when available. Distinguish observations from hypotheses and record inaccessible evidence.
 - Measure equivalent before/after request counts, latency, image transfers and console errors where feasible; never infer production improvements from unit tests or incomparable runs.
 - Protect cached data during temporary failures while enforcing authorization expiry and immediate revocation on access denial. Avoid repeated protected-image downloads and retain the existing image architecture.

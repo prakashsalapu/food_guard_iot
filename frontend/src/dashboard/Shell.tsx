@@ -42,12 +42,23 @@ export function DashboardShell({ user, recovery }: { user: User; recovery?: { me
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [searchError, setSearchError] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchIndex, setSearchIndex] = useState(-1);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const operational = isOperational(user);
   const isDonor = user.role === 'DONOR';
   const isRoleDashboard = operational;
   const items = operational ? navigation[user.role] : [];
+  const searchOptions = [...items.map(item => ({ label: item.label, to: itemPath(user.role, item.slug) })), { label: 'Profile', to: '/account/profile' }]
+    .filter(option => option.label.toLowerCase().includes(search.trim().toLowerCase()));
+  const chooseSearchOption = (to: string) => {
+    navigate(to);
+    setSearch('');
+    setSearchError('');
+    setSearchOpen(false);
+    setSearchIndex(-1);
+  };
   const roleBottomLinks = user.role === 'VOLUNTEER'
     ? [{ to: '/volunteer/tasks', label: 'Tasks', icon: ClipboardList }, { to: '/volunteer/delivery', label: 'Delivery', icon: Truck }, { to: '/volunteer/monitoring', label: 'Devices', icon: Radio }]
     : [{ to: '/orphanage/requests', label: 'Request food', icon: ClipboardList }, { to: '/orphanage/nearby', label: 'Discover Food', icon: Search }, { to: '/orphanage/deliveries', label: 'Deliveries', icon: Truck }];
@@ -272,26 +283,27 @@ export function DashboardShell({ user, recovery }: { user: User; recovery?: { me
               <form
                 className="fg-page-search"
                 role="search"
+                onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) { setSearchOpen(false); setSearchIndex(-1); } }}
                 onSubmit={(event) => {
                   event.preventDefault();
+                  if (searchOpen && searchIndex >= 0 && searchOptions[searchIndex]) {
+                    chooseSearchOption(searchOptions[searchIndex].to);
+                    return;
+                  }
                   const term = search.trim().toLowerCase();
                   if (!term) {
                     setSearchError('No matching workspace page.');
                     return;
                   }
                   if ('settings'.includes(term) || 'profile'.includes(term)) {
-                    navigate('/account/profile');
-                    setSearch('');
-                    setSearchError('');
+                    chooseSearchOption('/account/profile');
                     return;
                   }
                   const match = items.find((item) =>
                     item.label.toLowerCase().includes(term),
                   );
                   if (match) {
-                    navigate(itemPath(user.role, match.slug));
-                    setSearch('');
-                    setSearchError('');
+                    chooseSearchOption(itemPath(user.role, match.slug));
                   } else {
                     setSearchError('No matching workspace page.');
                   }
@@ -302,20 +314,33 @@ export function DashboardShell({ user, recovery }: { user: User; recovery?: { me
                   id="fg-workspace-search"
                   name="workspace-search"
                   aria-label="Find a workspace page"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={searchOpen && searchOptions.length > 0}
+                  aria-controls={searchOpen && searchOptions.length > 0 ? 'fg-page-options' : undefined}
+                  aria-activedescendant={searchOpen && searchIndex >= 0 ? `fg-page-option-${searchIndex}` : undefined}
                   placeholder="Find a page"
                   value={search}
+                  onFocus={() => setSearchOpen(true)}
+                  onClick={() => setSearchOpen(true)}
                   onChange={(event) => {
                     setSearch(event.target.value);
                     setSearchError('');
+                    setSearchIndex(-1);
+                    setSearchOpen(true);
                   }}
-                  list="fg-page-options"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') { setSearchOpen(false); setSearchIndex(-1); }
+                    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && searchOptions.length) {
+                      event.preventDefault();
+                      setSearchOpen(true);
+                      setSearchIndex(index => event.key === 'ArrowDown' ? (index + 1) % searchOptions.length : (index <= 0 ? searchOptions.length - 1 : index - 1));
+                    }
+                  }}
                 />
-                <datalist id="fg-page-options">
-                  {items.map((item) => (
-                    <option value={item.label} key={item.slug} />
-                  ))}
-                  <option value="Profile" />
-                </datalist>
+                {searchOpen && searchOptions.length > 0 && <ul id="fg-page-options" className="fg-page-options" role="listbox" aria-label="Workspace pages">
+                  {searchOptions.map((option, index) => <li id={`fg-page-option-${index}`} key={option.to} role="option" aria-selected={index === searchIndex} onMouseDown={event => event.preventDefault()} onClick={() => chooseSearchOption(option.to)}>{option.label}</li>)}
+                </ul>}
                 <span className="sr-only" role="status">
                   {searchError}
                 </span>
