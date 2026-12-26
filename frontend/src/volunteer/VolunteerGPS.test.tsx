@@ -111,3 +111,33 @@ it.each([[5, 30], [0, 12]])('bounds 60 seconds of 1 Hz GPS at speed %s to %s upl
   expect(upload).toHaveBeenCalledTimes(expected);
   client.clear();
 });
+it('derives a movement heading when mobile GPS omits speed and heading', async () => {
+  let receive!: PositionCallback;
+  vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: (ok: PositionCallback) => { receive = ok; return 1; }, clearWatch: vi.fn() } });
+  useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER' } as never });
+  vi.spyOn(deliveryApi, 'list').mockResolvedValue({ data: [{ id: 'delivery' }] as never, nextCursor: null });
+  vi.spyOn(deliveryApi, 'location').mockImplementation(async (_id, position) => ({ id: 'fix', capturedAt: new Date(position.timestamp).toISOString() }));
+  const { useVolunteerGPS } = await import('./VolunteerGPS');
+  function Heading() { const gps = useVolunteerGPS(); return <div data-testid="heading">{gps.heading ?? 'none'}</div>; }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><VolunteerGPSProvider userId="volunteer"><Heading /></VolunteerGPSProvider></QueryClientProvider>);
+  await waitFor(() => expect(receive).toBeDefined());
+  const initial = Date.now();
+  await act(async () => receive({ timestamp: initial, coords: { latitude: 10, longitude: 20, accuracy: 5, speed: null, heading: null } } as GeolocationPosition));
+  await act(async () => receive({ timestamp: initial + 3000, coords: { latitude: 10, longitude: 20.0002, accuracy: 5, speed: null, heading: null } } as GeolocationPosition));
+  expect(Number(document.querySelector('[data-testid="heading"]')?.textContent)).toBeCloseTo(90, 1);
+  client.clear();
+});
+it('refreshes GPS once when focus and pageshow resume the active delivery', async () => {
+  const watch = vi.fn(() => 1), clear = vi.fn();
+  vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: watch, clearWatch: clear } });
+  useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER' } as never });
+  vi.spyOn(deliveryApi, 'list').mockResolvedValue({ data: [{ id: 'delivery' }] as never, nextCursor: null });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><VolunteerGPSProvider userId="volunteer"><div /></VolunteerGPSProvider></QueryClientProvider>);
+  await waitFor(() => expect(watch).toHaveBeenCalledTimes(1));
+  act(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('pageshow')); });
+  await waitFor(() => expect(watch).toHaveBeenCalledTimes(2));
+  expect(clear).toHaveBeenCalledTimes(1);
+  client.clear();
+});

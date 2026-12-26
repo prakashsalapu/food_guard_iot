@@ -2,6 +2,10 @@
 
 export type NavigationStep = { instruction: string; maneuver: string; distanceM: number; end?: Point };
 const radius = 6371000;
+export function bearing(from: Point, to: Point) {
+  const rad = Math.PI / 180, delta = (to.lng - from.lng) * rad;
+  return (Math.atan2(Math.sin(delta) * Math.cos(to.lat * rad), Math.cos(from.lat * rad) * Math.sin(to.lat * rad) - Math.sin(from.lat * rad) * Math.cos(to.lat * rad) * Math.cos(delta)) / rad + 360) % 360;
+}
 export function distance(a: Point, b: Point) {
   const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
   const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;

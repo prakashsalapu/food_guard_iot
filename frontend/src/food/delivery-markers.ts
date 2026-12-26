@@ -1,11 +1,7 @@
 export type DeliveryMarkerKind = 'pickup' | 'dropoff' | 'volunteer';
 
 // SVGs are bundled locally as data URLs; marker artwork never makes a network request.
-export function deliveryMarkerIcon(kind: DeliveryMarkerKind, stale = false, heading?: number, navigation = false): google.maps.Icon {
-  if (kind === 'volunteer' && navigation && !stale) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2563eb" stroke="white" stroke-width="3"/><path d="M24 7 36 37 24 31 12 37z" fill="white"/></svg>`;
-    return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new google.maps.Size(48, 48), anchor: new google.maps.Point(24, 24) };
-  }
+export function deliveryMarkerIcon(kind: DeliveryMarkerKind, stale = false, heading?: number): google.maps.Icon {
   const color = kind === 'pickup' ? '#e87524' : kind === 'dropoff' ? '#128047' : stale ? '#8a6b55' : '#126f45';
   const artwork = kind === 'pickup'
     ? `<path d="M13 23h22v14H13zM11 22l3-8h20l3 8M13 23c2 3 5 3 7 0 2 3 5 3 7 0 2 3 5 3 8 0M21 37v-8h6v8" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"/>`

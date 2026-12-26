@@ -1,6 +1,13 @@
-export function navigationLink(lat?: number, lng?: number) {
+import type { Point } from '../food/api';
+export function navigationLink(lat?: number, lng?: number, origin?: Point, mode: 'driving' | 'two-wheeler' = 'driving') {
   if (lat === undefined || lng === undefined || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lng}`)}&travelmode=driving`;
+  const url = new URL('https://www.google.com/maps/dir/');
+  url.searchParams.set('api', '1');
+  url.searchParams.set('destination', `${lat},${lng}`);
+  url.searchParams.set('travelmode', mode);
+  url.searchParams.set('dir_action', 'navigate');
+  if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng) && Math.abs(origin.lat) <= 90 && Math.abs(origin.lng) <= 180) url.searchParams.set('origin', `${origin.lat},${origin.lng}`);
+  return url.toString();
 }
 export function contactLinks(phone?: string | null) {
   if (!phone || !/^\+?[0-9 ()-]+$/.test(phone)) return null;

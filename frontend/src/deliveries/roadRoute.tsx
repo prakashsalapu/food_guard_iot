@@ -47,7 +47,8 @@ export function useRoadRoute(id: string, enabled: boolean, language: 'en-IN' | '
   useEffect(() => {
     if (ready && unavailable && location.data?.capturedAt && location.data.capturedAt !== blocked.data) void route.refetch();
   }, [ready, unavailable, location.data?.capturedAt, blocked.data, route.refetch]);
-  return { ...route, data: ready && !unavailable ? route.data : undefined,
+  const denied = [delivery.error, location.error, route.error].some(error => axios.isAxiosError(error) && [401, 403, 404].includes(error.response?.status ?? 0));
+  return { ...route, data: enabled && custody && !denied && pickup.success && dropoff.success ? route.data : undefined,
     isError: delivery.isError || (needLocation && location.isError) || (route.isError && !unavailable),
     error: delivery.error || (needLocation && location.error) || (unavailable ? null : route.error) };
 }
@@ -69,7 +70,12 @@ export function isFreshLocation(capturedAt: string, now = Date.now()) {
 }
 export function useTrackingClock() {
   const [now, setNow] = useState(Date.now);
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = window.setInterval(update, 1000);
+    window.addEventListener('focus', update); window.addEventListener('pageshow', update); document.addEventListener('visibilitychange', update);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', update); window.removeEventListener('pageshow', update); document.removeEventListener('visibilitychange', update); };
+  }, []);
   return now;
 }
 export function GoogleMapsAttribution() {

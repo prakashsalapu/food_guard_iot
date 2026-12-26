@@ -9,21 +9,20 @@ const mocks = vi.hoisted(() => ({ canvas: vi.fn(), client: { invalidateQueries: 
 vi.mock('@tanstack/react-query', async importOriginal => ({ ...await importOriginal<object>(), useQuery: (options: { queryKey: readonly unknown[] }) => options.queryKey[2] === 'list' ? { data: { data: [{ id: 'job' }] }, error: null } : mocks.latest, useQueryClient: () => mocks.client }));
 vi.mock('../deliveries/roadRoute', async importOriginal => ({ ...await importOriginal<object>(), useRoadRoute: () => ({ data: undefined, isError: false, isFetching: false }), useTrackingClock: () => Date.now(), RouteEstimate: () => null }));
 vi.mock('../food/MapCanvas', () => ({ default: (props: unknown) => { mocks.canvas(props); return <div role="region" aria-label="Delivery locations map" />; } }));
-afterEach(() => { cleanup(); mocks.latest.data = undefined; mocks.canvas.mockClear(); useAuth.setState({ user: null }); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { sessionStorage.clear(); cleanup(); mocks.latest.data = undefined; mocks.canvas.mockClear(); useAuth.setState({ user: null }); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('shows available markers, journey panel, route status and explicit recentering', async () => {
   vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (success: PositionCallback) => success({ timestamp: Date.now(), coords: { latitude: 12, longitude: 22, accuracy: 8 } } as GeolocationPosition) } });
   render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} destination={{ lat: 11, lng: 21 }} journeyPanel={<p>Heading to pickup</p>} />);
   await screen.findByRole('region', { name: 'Delivery locations map' });
   expect(screen.getByText('Heading to pickup')).toBeTruthy();
   expect(screen.getByText(/waiting for a fresh shared location/i)).toBeTruthy();
-  expect(screen.getByText(/Turn guidance is unavailable/i)).toBeTruthy();
   expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 0, markers: expect.arrayContaining([expect.objectContaining({ label: 'Pickup' }), expect.objectContaining({ label: 'Destination' })]) }));
   fireEvent.click(screen.getByRole('button', { name: 'Recenter map' }));
   await waitFor(() => expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 1, recenterPoint: { lat: 12, lng: 22 } })));
 });
 
 
-it('marks a recent last-shared fix stale when sharing is off, and live only after a successful current upload', async () => {
+it('keeps fresh local navigation live offline while server sharing is delayed', async () => {
   const previousUser = useAuth.getState().user;
   useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER' } as never });
   const timestamp = Date.now();
@@ -50,7 +49,8 @@ it('marks a recent last-shared fix stale when sharing is off, and live only afte
     act(() => { browser.onLine = false; window.dispatchEvent(new Event('offline')); });
     expect(screen.getAllByText(/GPS/).length).toBeGreaterThan(0);
     expect(screen.getByText('Tracking not live')).toBeTruthy();
-    expect(rider()?.stale).toBe(true);
+    expect(rider()?.stale).toBe(false);
+    expect(geo.watchPosition).toHaveBeenCalledTimes(1);
     expect(upload).toHaveBeenCalledTimes(1);
   } finally { useAuth.setState({ user: previousUser }); }
 });
@@ -89,10 +89,10 @@ it('does not report live sharing when the GPS upload fails', async () => {
     await screen.findByRole('region', { name: 'Delivery locations map' });
     const position = { timestamp: Date.now(), coords: { latitude: 10, longitude: 20, accuracy: 8, speed: 2, heading: 90 } } as GeolocationPosition;
     await act(async () => { receive(position); });
-    await waitFor(() => expect(screen.getAllByText('GPS unavailable').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText('Live GPS').length).toBeGreaterThan(0));
     expect(screen.getByText('Tracking not live')).toBeTruthy();
     const markers = (mocks.canvas.mock.lastCall?.[0] as { markers: { kind: string; stale?: boolean }[] }).markers;
-    expect(markers.find(marker => marker.kind === 'volunteer')?.stale).toBe(true);
+    expect(markers.find(marker => marker.kind === 'volunteer')?.stale).toBe(false);
     expect(upload).toHaveBeenCalledTimes(1);
   } finally { useAuth.setState({ user: previousUser }); }
 });
@@ -133,11 +133,10 @@ it('acquires and releases the screen wake lock with location sharing', async () 
   const release = vi.fn().mockResolvedValue(undefined);
   const request = vi.fn().mockResolvedValue({ release });
   vi.stubGlobal('navigator', { onLine: true, wakeLock: { request }, geolocation: { watchPosition: () => 1, clearWatch: vi.fn() } });
-  render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
+  const view = render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
   await screen.findByRole('region', { name: 'Delivery locations map' });
-  fireEvent.click(screen.getByRole('button', { name: 'Start navigation' }));
   await waitFor(() => expect(request).toHaveBeenCalledWith('screen'));
-  fireEvent.click(screen.getAllByRole('button', { name: 'Exit navigation' })[0]!);
+  view.rerender(<Tracking id="job" routePhase="pickup" allowed={false} pickup={{ lat: 10, lng: 20 }} />);
   await waitFor(() => expect(release).toHaveBeenCalledTimes(1));
 });
 
@@ -165,7 +164,6 @@ it('releases the wake lock in background and reacquires it on return', async () 
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10, lng: 20 }} />);
     await screen.findByRole('region', { name: 'Delivery locations map' });
-    fireEvent.click(screen.getByRole('button', { name: 'Start navigation' }));
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     act(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
     await waitFor(() => expect(release).toHaveBeenCalledTimes(1));
@@ -208,4 +206,35 @@ it('leaves the viewport unchanged if accuracy never improves', async () => {
   expect(screen.getByText(/GPS accuracy is about 120 metres/)).toBeTruthy();
   expect(mocks.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ recenterRequest: 0 }));
   view.unmount(); vi.useRealTimers();
+});
+it('opens assigned pickup/dropoff coordinates in Google Maps and refreshes once on return', async () => {
+  const view = render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 10.123456, lng: 20.654321 }} destination={{ lat: 11, lng: 21 }} />);
+  const link = screen.getByRole('link', { name: 'Navigate in Google Maps' });
+  let url = new URL(link.getAttribute('href')!);
+  expect(url.origin).toBe('https://www.google.com');
+  expect(url.searchParams.get('api')).toBe('1');
+  expect(url.searchParams.get('destination')).toBe('10.123456,20.654321');
+  expect(url.searchParams.get('dir_action')).toBe('navigate');
+  expect(url.searchParams.has('origin')).toBe(false);
+  expect(link.getAttribute('target')).toBe('_blank');
+  fireEvent.click(link);
+  const count = mocks.client.invalidateQueries.mock.calls.length;
+  act(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('pageshow')); });
+  expect(mocks.client.invalidateQueries.mock.calls.length - count).toBe(3);
+  expect(sessionStorage.getItem('foodguard-navigation-return')).toBeNull();
+  view.rerender(<Tracking id="job" routePhase="dropoff" allowed pickup={{ lat: 10, lng: 20 }} destination={{ lat: 11, lng: 21 }} />);
+  url = new URL(screen.getByRole('link', { name: 'Navigate in Google Maps' }).getAttribute('href')!);
+  expect(url.searchParams.get('destination')).toBe('11,21');
+  expect(document.querySelector('.rider-map--navigation')).toBeNull();
+  expect(screen.queryByRole('button', { name: /voice/i })).toBeNull();
+});
+it.each(['Android', 'iPhone', 'iPad'])('offers two-wheeler navigation with driving fallback on %s', async userAgent => {
+  vi.stubGlobal('navigator', { ...navigator, userAgent, onLine: true });
+  render(<Tracking id="job" routePhase="pickup" allowed pickup={{ lat: 12.345678, lng: 77.123456 }} destination={{ lat: 13, lng: 78 }} />);
+  const preferred = new URL(screen.getByRole('link', { name: 'Navigate in Google Maps' }).getAttribute('href')!);
+  const fallback = new URL(screen.getByRole('link', { name: 'Use driving directions' }).getAttribute('href')!);
+  expect(preferred.searchParams.get('travelmode')).toBe('two-wheeler');
+  expect(fallback.searchParams.get('travelmode')).toBe('driving');
+  expect(fallback.searchParams.get('destination')).toBe(preferred.searchParams.get('destination'));
+  expect(preferred.searchParams.get('destination')).toBe('12.345678,77.123456');
 });

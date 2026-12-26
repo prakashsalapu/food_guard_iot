@@ -4,8 +4,9 @@ import axios from 'axios';
 import { useAuth } from '../auth/store';
 import { deliveryApi, keys } from './api';
 import type { Point } from '../food/api';
+import { bearing, distance } from './navigation';
 
-type GPS = { id?: string; point?: Point; accuracyM?: number; capturedAt?: string; sent?: string; sharedPoint?: Point; sharedAccuracyM?: number; heading?: number; speed?: number; sharing?: boolean; message: string; uploadFailed?: boolean };
+type GPS = { id?: string; point?: Point; accuracyM?: number; capturedAt?: string; sent?: string; sharedPoint?: Point; sharedAccuracyM?: number; heading?: number; sharing?: boolean; message: string; uploadFailed?: boolean };
 const Context = createContext<GPS>({ message: 'GPS unavailable' });
 export const useVolunteerGPS = () => useContext(Context);
 export function VolunteerGPSProvider({ children, userId }: { children: ReactNode; userId?: string }) {
@@ -17,14 +18,16 @@ export function VolunteerGPSProvider({ children, userId }: { children: ReactNode
   const [generation, setGeneration] = useState(0);
   useEffect(() => {
     const restart = () => setGeneration(value => value + 1);
-    const resume = () => { if (!document.hidden) restart(); };
-    window.addEventListener('online', restart); window.addEventListener('offline', restart); document.addEventListener('visibilitychange', resume);
-    return () => { window.removeEventListener('online', restart); window.removeEventListener('offline', restart); document.removeEventListener('visibilitychange', resume); };
+    let lastResume = 0;
+    const resume = () => { if (!document.hidden && Date.now() - lastResume > 1000) { lastResume = Date.now(); restart(); } };
+    window.addEventListener('online', restart);  document.addEventListener('visibilitychange', resume); window.addEventListener('focus', resume); window.addEventListener('pageshow', resume);
+    return () => { window.removeEventListener('online', restart);  document.removeEventListener('visibilitychange', resume); window.removeEventListener('focus', resume); window.removeEventListener('pageshow', resume); };
   }, []);
   useEffect(() => {
     setState(old => old.id === id ? { ...old, sharing: false, message: 'Reconnecting GPS' } : { id, message: 'Acquiring GPS' });
-    if (!id || !userId || !navigator.geolocation || !navigator.onLine) return;
+    if (!id || !userId || !navigator.geolocation) return;
     let live = true, pending = false, lastAttempt = 0, lastSent = 0, lastFix = 0;
+    let headingAnchor: { point: Point; time: number; accuracy: number } | undefined;
     const controller = new AbortController();
     const watcher = navigator.geolocation.watchPosition(position => {
       if (!live || useAuth.getState().user?.id !== userId) return;
@@ -32,7 +35,15 @@ export function VolunteerGPSProvider({ children, userId }: { children: ReactNode
       if (import.meta.env.DEV) console.debug('[GPS] fix', { ageMs: age, accuracyM: c.accuracy });
       if (!Number.isFinite(position.timestamp) || age > 15000 || age < -5000 || position.timestamp < lastFix || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) || Math.abs(c.latitude) > 90 || Math.abs(c.longitude) > 180 || !Number.isFinite(c.accuracy) || c.accuracy < 0) return;
       lastFix = position.timestamp;
-      setState(old => ({ ...old, id, point: { lat: c.latitude, lng: c.longitude }, accuracyM: c.accuracy, capturedAt: new Date(position.timestamp).toISOString(), speed: c.speed != null && Number.isFinite(c.speed) ? Math.max(0, c.speed) : undefined, heading: c.speed != null && c.speed >= 1 && c.heading != null && Number.isFinite(c.heading) && c.accuracy <= 50 ? c.heading : undefined }));
+      const point = { lat: c.latitude, lng: c.longitude };
+      let movementHeading: number | undefined;
+      if (c.accuracy <= 25) {
+        const moved = headingAnchor ? distance(headingAnchor.point, point) : 0;
+        const seconds = headingAnchor ? (position.timestamp - headingAnchor.time) / 1000 : 0;
+        if (headingAnchor && seconds > 0 && seconds <= 20 && moved >= Math.max(8, c.accuracy, headingAnchor.accuracy) && moved / seconds >= 1) movementHeading = bearing(headingAnchor.point, point);
+        if (!headingAnchor || moved >= Math.max(8, c.accuracy, headingAnchor.accuracy) || seconds > 20) headingAnchor = { point, time: position.timestamp, accuracy: c.accuracy };
+      }
+      setState(old => ({ ...old, id, point: { lat: c.latitude, lng: c.longitude }, accuracyM: c.accuracy, capturedAt: new Date(position.timestamp).toISOString(), message: 'Live GPS', heading: c.speed != null && c.speed >= 1 && c.heading != null && Number.isFinite(c.heading) && c.accuracy <= 50 ? c.heading : movementHeading ?? old.heading }));
       if (!navigator.onLine || pending || position.timestamp <= lastSent || Date.now() - lastAttempt < (c.speed != null && c.speed >= 3 ? 2000 : c.speed != null && c.speed < 0.5 ? 5000 : 4000)) return;
       pending = true; lastSent = position.timestamp; lastAttempt = Date.now();
       void deliveryApi.location(id, position, controller.signal).then(saved => { if (live) { if (import.meta.env.DEV) console.debug('[GPS] upload accepted'); queryClient.setQueryData<Awaited<ReturnType<typeof deliveryApi.latest>>>(keys.location(id), previous => previous && Date.parse(previous.capturedAt) > Date.parse(saved.capturedAt) ? previous : { id: saved.id, capturedAt: saved.capturedAt, lat: c.latitude, lng: c.longitude, accuracyM: c.accuracy, stale: false }); setState(old => ({ ...old, sent: saved.capturedAt, sharedPoint: { lat: c.latitude, lng: c.longitude }, sharedAccuracyM: c.accuracy, sharing: true, uploadFailed: false, message: 'Live GPS' })); } }).catch(error => { if (import.meta.env.DEV) console.debug('[GPS] upload failed', { status: axios.isAxiosError(error) ? error.response?.status : undefined, code: axios.isAxiosError(error) ? error.response?.data?.code : undefined }); if (live) { lastSent = 0; setState(old => ({ ...old, sharing: false, uploadFailed: true, message: 'GPS unavailable' })); } }).finally(() => { pending = false; });
