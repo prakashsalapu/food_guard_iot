@@ -90,8 +90,7 @@ export function FoodCard({ food, href, children }: { food: FoodDisplayData; href
       <div className="food-card-header">
         <span className="food-card-category"><Tag size={12} aria-hidden="true" />{food.category ? label(food.category) : 'Food donation'}</span>
         <span className="food-card-status">{food.availability ? <Badge>{label(food.availability)}</Badge> : <StatusBadge status={food.status} />}</span>
-        <div className="food-card-heading"><span className="food-card-category-icon"><CategoryIcon size={23} aria-hidden="true" /></span><div><h2>{href ? <Link to={href}>{title}</Link> : title}</h2>{food.distanceM != null && <span className="food-card-distance">{food.distanceM >= 1000 ? `${(food.distanceM / 1000).toFixed(1)} km` : `${Math.round(food.distanceM)} m`} away</span>}</div></div>
-        <div className="food-display-summary"><strong>{amount(food.quantity, food.unit)}</strong></div>
+        <div className="food-card-heading"><span className="food-card-category-icon"><CategoryIcon size={23} aria-hidden="true" /></span><div><h2>{href ? <Link to={href}>{title}</Link> : title}</h2><div className="food-display-summary"><strong>{amount(food.quantity, food.unit)}</strong>{food.distanceM != null && <span className="food-card-distance">{food.distanceM >= 1000 ? `${(food.distanceM / 1000).toFixed(1)} km` : `${Math.round(food.distanceM)} m`} away</span>}</div></div></div>
       </div>
       {!!food.foodTags?.length && <div className="food-tags">{food.foodTags.map(tag => <Badge key={tag}>{tag}</Badge>)}</div>}
       <dl className="food-card-facts">

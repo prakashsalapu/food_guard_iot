@@ -1,5 +1,5 @@
 import { StatusBadge } from '../components/ui/StatusBadge';
-import { ArrowLeft, Utensils } from 'lucide-react';
+import { ArrowLeft, Utensils, Clock3, Info } from 'lucide-react';
 import { deliveryApi, keys as deliveryKeys } from '../volunteer/api';
 import { FoodDetails } from './FoodDisplay';
 import { useEffect, useState } from 'react';
@@ -27,7 +27,6 @@ import {
   Failure,
   More,
   PrivatePhoto,
-  NoFoodPhoto,
   useConnection,
   usePages,
 } from './shared';
@@ -81,14 +80,14 @@ export function Action({
       >
         {title}
       </Button>
-      <Dialog icon={food ? <Utensils size={24} aria-hidden="true" /> : undefined} delivery={!!food} subtitle={food ? "Confirm your food reservation" : undefined} busy={mutation.isPending}
+      <Dialog icon={food ? <Utensils size={24} aria-hidden="true" /> : undefined} delivery={!!food} busy={mutation.isPending}
         open={open}
         title={title}
         onClose={() => {
           if (!mutation.isPending) setOpen(false);
         }}
       >
-        {food ? <><div className="food-request-summary"><div className="food-request-summary__photo">{food.photoId ? <PrivatePhoto id={food.photoId} width={640} /> : <NoFoodPhoto />}</div><div><h3>{food.description || label(food.category)}</h3><p>{amount(food.quantity, food.unit)}{food.foodTags?.length ? ' \u00b7 ' + food.foodTags.join(' \u00b7 ') : ''}</p><small>Available for reservation</small></div><div className="food-request-summary__deadline">Use by <strong>{localTime(food.useBy)}</strong></div></div><p>Eligible requests are accepted immediately.</p></> : <p>{description}</p>}
+        {food ? <div className="food-request-content"><section className="food-request-summary" aria-label="Food details"><div className="food-request-summary__photo">{food.photoId ? <PrivatePhoto id={food.photoId} width={640} /> : <Utensils size={28} aria-hidden="true" />}</div><div className="food-request-summary__copy"><h3>{food.description || label(food.category)}</h3><p>{amount(food.quantity, food.unit)}</p>{!!food.foodTags?.length && <p>{food.foodTags.join(', ')}</p>}</div><div className="food-request-summary__deadline"><Clock3 size={18} aria-hidden="true" /><div><span>Donor-declared use-by</span><time dateTime={food.useBy}>{localTime(food.useBy)}</time></div></div></section><p className="food-request-info"><Info size={18} aria-hidden="true" /><span>Eligible requests are accepted immediately.</span></p></div> : <p>{description}</p>}
         {reason && (
           <label>
             Reason
@@ -106,7 +105,7 @@ export function Action({
           disabled={
             disabled || !online || mutation.isPending || (reason && !why.trim())
           }
-          onClick={() => mutation.mutate()}
+          onClick={() => { if (!mutation.isPending) mutation.mutate(); }}
         >
           <DeliverySubmitLabel pending={mutation.isPending} pendingText="Submitting…">{food ? "Confirm request" : "Confirm " + title.toLowerCase()}</DeliverySubmitLabel>
         </Button></div>

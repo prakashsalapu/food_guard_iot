@@ -326,6 +326,7 @@
 .volunteer-dashboard-panels .fg-empty { min-height:0; padding:24px 12px; }
 .volunteer-dashboard-panels .fg-empty h3 { margin-top:10px; }
 .volunteer-dashboard-panels .fg-empty p { margin-top:5px; }
+.volunteer-dashboard-nearby { min-width:0; container-type:inline-size; }
 .volunteer-dashboard-recent { min-width:0; }
 .volunteer-recent-list { list-style:none; display:grid; gap:0; margin:0; padding:0; }
 .volunteer-recent-list li { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:12px 0; border-top:1px solid #e5e9df; min-width:0; }
@@ -689,10 +690,10 @@
 }
 
 /* Active delivery food details */
-.rider-food-card { position:relative; overflow:hidden; padding:20px; border-color:#dfe5eb; color:#172336; }
+.rider-food-card { position:relative; overflow:hidden; padding:16px; border-color:#dfe5eb; color:#172336; }
 .rider-food-card > h2 { margin:0; padding-right:100px; color:#617083; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
-.rider-food-card .rider-secondary-content { padding-top:20px; }
-:is(.rider-screen, .participant-detail) .rider-food-card .food-display--details.fg-card { display:grid; grid-template-columns:minmax(90px, 150px) minmax(0,1fr); grid-template-rows:auto auto auto auto auto auto; gap:8px 18px; overflow:visible; }
+.rider-food-card .rider-secondary-content { padding-top:16px; }
+:is(.rider-screen, .participant-detail) .rider-food-card .food-display--details.fg-card { display:grid; grid-template-columns:minmax(90px, 150px) minmax(0,1fr); grid-template-rows:auto auto auto auto auto auto; gap:8px 12px; overflow:visible; background:transparent; border:0; box-shadow:none; }
 :is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-image { grid-column:1; grid-row:1 / span 4; width:100%; height:auto; aspect-ratio:1; border-radius:12px; }
 .rider-food-card .food-display-category { grid-column:2; grid-row:4; justify-content:start; }
 .rider-food-card .food-display-category > span:first-child { padding:4px 10px; border-radius:999px; background:#eef1f5; color:#526173; font-size:12px; }
@@ -702,7 +703,7 @@
 .rider-food-card .food-tags { grid-column:2; grid-row:1; }
 .rider-food-card .food-tags .fg-badge { background:#e7f8ef; color:#087d52; }
 :is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-expiry { grid-column:1 / -1; grid-row:5; margin-top:10px; padding:12px 14px; border:1px solid #f0d37c; border-radius:10px; background:#fff5d1; color:#8a4c0c; font-size:14px; font-weight:600; }
-:is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-facts { grid-column:1 / -1; grid-row:6; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px 12px; margin-top:8px; padding:12px 14px; border:1px solid #dce2ea; border-radius:10px; background:#f7f9fc; font-size:12px; }
+:is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-facts { grid-column:1 / -1; grid-row:6; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 12px; margin-top:8px; padding:0; border:0; border-radius:0; background:transparent; font-size:13px; }
 .rider-food-card .food-display-facts dt { grid-column:1; color:#607084; }
 .rider-food-card .food-display-facts dd { grid-column:2; text-align:right; }
 :is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-safety { grid-column:1 / -1; grid-row:7; margin:12px -20px -20px; padding:14px 20px; border-top:1px solid #f0dcae; background:#fff8e8; color:#7a4616; font-size:13px; }
@@ -734,3 +735,7 @@
 .rider-location-dot.is-active { background:#16a34a; }
 :is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-safety { margin:12px 0 0; padding:12px 14px; border:1px solid #a85c18; border-radius:10px; background:transparent; }
 @media(max-width:480px) { :is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-safety { margin:10px 0 0; padding:12px 14px; } }
+
+@media (min-width:768px) {
+  .volunteer-device-monitoring .food-display--details .food-display-image { align-self:stretch; height:100%; min-height:200px; max-height:none; }
+}

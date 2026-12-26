@@ -50,7 +50,7 @@ function presentation(item: Item, role?: string) {
       return { ...known, title: `${amount} of ${food} requested${normalized.endsWith('urgent') ? ' urgently' : ''}`, description: [context.organizationName ? `Orphanage ${context.organizationName} needs food` : 'An organization needs food', deadline ? `by ${deadline}` : null, distance].filter(Boolean).join(' · ') };
     }
     if (normalized === 'food_requirement_accepted' && context?.actorName) return { ...known, title: `Donor ${context.actorName} has accepted your food request`, description: amount && food ? `Your request for ${amount} of ${food} is being fulfilled.` : known.description };
-    if (normalized === 'delivery_receipt_confirmed') return { ...known, title: 'Your kindness made a difference', description: context?.organizationName ? `Orphanage ${context.organizationName} has confirmed receipt of the delivery.` : 'The orphanage has confirmed receipt of the delivery.' };
+    if (normalized === 'delivery_receipt_confirmed') return { ...known, title: 'Delivery Completed', description: role === 'ORPHANAGE' ? 'Your food delivery has been received.' : role === 'VOLUNTEER' ? 'Your delivery is complete. Receipt confirmed.' : context?.organizationName ? `${context.organizationName} confirmed receipt of the food.` : 'The recipient confirmed receipt of the food.' };
     if (normalized === 'delivery-updated') {
       if (context?.state === 'ASSIGNED') return { ...known, title: context.actorName ? `Volunteer ${context.actorName} is handling your delivery` : 'A volunteer accepted the delivery', description: 'Your delivery has been assigned to a volunteer.' };
       if (context?.state === 'HEADING_TO_PICKUP') {

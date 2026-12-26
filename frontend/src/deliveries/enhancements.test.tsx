@@ -75,5 +75,6 @@ it('ETA uses a calculated road route from live GPS and does not invent arrival f
   expect(document.querySelector('time')).toBeNull();
   rerender(<RouteEstimate route={{ ...route, source: 'volunteer', destination: 'pickup' }} />);
   expect(document.querySelector('time')?.dateTime).toBe('2026-12-17T10:05:00.000Z');
-  expect(screen.getByText(/km to pickup/)).toBeTruthy();
+  expect(screen.getByText('Distance to pickup')).toBeTruthy();
+  expect(screen.getByText('1.2 km')).toBeTruthy();
 });

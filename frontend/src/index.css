@@ -669,7 +669,7 @@ fieldset > .field-hint {
   border: 1px solid var(--fg-border);
   border-radius: var(--fg-radius);
   box-shadow: var(--fg-shadow);
-  padding: 20px;
+  padding: var(--padding-card, 16px);
   min-width: 0;
 }
 .fg-metric-grid,
@@ -1013,7 +1013,7 @@ fieldset > .field-hint {
   width: min(92vw, 30rem);
   border: 1px solid var(--fg-border);
   border-radius: var(--fg-radius);
-  padding: 24px;
+  padding: 20px;
   background: var(--theme-surface, #fff);
   box-shadow: 0 16px 40px #10251a33;
   color: var(--fg-text);
@@ -1022,8 +1022,8 @@ fieldset > .field-hint {
   background: #10251a99;
 }
 .fg-dialog h2 {
-  font-weight: 700;
-  font-size: 18px;
+  font-weight: 600;
+  font-size: 20px;
   margin-bottom: 12px;
 }
 .fg-dialog .fg-button {

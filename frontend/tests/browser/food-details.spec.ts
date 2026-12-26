@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-for (const width of [360, 768, 1440]) test(`food details theme layout at ${width}px`, async ({ page }) => {
+for (const width of [320, 360, 768, 1440]) test(`food details theme layout at ${width}px`, async ({ page }) => {
   page.on('pageerror', error => console.log(error.message));
   await page.setViewportSize({ width, height: 900 });
   await page.route('**/food-preview', route => route.fulfill({ contentType: 'text/html', body: '<html><body><div id="preview"></div></body></html>' }));
@@ -31,13 +31,26 @@ for (const width of [360, 768, 1440]) test(`food details theme layout at ${width
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   await page.getByRole('button', { name: 'Request food', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Request food' });
-  await expect(dialog).toHaveCSS('padding', '16px');
+  await expect(dialog).toHaveCSS('padding', '20px');
+  await expect(dialog.getByText('Confirm your food reservation')).toHaveCount(0);
+  await expect(dialog.getByText('Available for reservation')).toHaveCount(0);
+  await expect(dialog.locator('.food-request-summary')).toHaveCSS('padding', '12px');
+  await expect(dialog.locator('.food-request-content')).toHaveCSS('gap', '16px');
+  await expect(dialog.locator('.food-request-summary__photo')).toHaveCSS('width', '72px');
+  await expect(dialog.locator('.food-request-summary__photo')).toHaveCSS('height', '72px');
+  await expect(dialog.locator('.food-request-summary__photo')).toHaveText('');
+  await expect(dialog.locator('.food-request-summary__photo svg')).toBeVisible();
+  await expect(dialog.getByText('Donor-declared use-by')).toBeVisible();
+  await expect(dialog.locator('.food-request-info svg')).toBeVisible();
+
   await expect(dialog.getByText('Vegetarian', { exact: false })).toBeVisible();
+  await dialog.screenshot({ path: test.info().outputPath('request-light.png') });
   const dialogLight = await dialog.boundingBox();
   const light = await details.boundingBox();
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   expect(await details.boundingBox()).toEqual(light);
   expect(await dialog.boundingBox()).toEqual(dialogLight);
+  await dialog.screenshot({ path: test.info().outputPath('request-dark.png') });
   const buttons = dialog.locator('.fg-delivery-dialog-actions button');
   expect((await buttons.nth(0).boundingBox())?.height).toBe((await buttons.nth(1).boundingBox())?.height);
   await dialog.getByRole('button', { name: 'Confirm request' }).click();

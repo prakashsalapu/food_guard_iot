@@ -78,10 +78,10 @@ export function Dialog({
       aria-labelledby={titleId}
       aria-describedby={delivery && subtitle ? `${titleId}-subtitle` : undefined}
       aria-busy={busy || undefined}
-      onCancel={onClose}
+      onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
       onClose={onClose}
     >
-      {delivery ? <header className="fg-delivery-dialog-header"><span className="fg-delivery-dialog-icon">{icon ?? <PackageCheck size={24} aria-hidden="true" />}</span><button type="button" aria-label="Close" onClick={onClose}><X size={20} aria-hidden="true" /></button><h2 id={titleId}>{title}</h2>{subtitle && <p id={`${titleId}-subtitle`}>{subtitle}</p>}</header> : <h2 id={titleId}>{title}</h2>}
+      {delivery ? <header className="fg-delivery-dialog-header"><span className="fg-delivery-dialog-icon">{icon ?? <PackageCheck size={24} aria-hidden="true" />}</span><h2 id={titleId}>{title}</h2><button type="button" aria-label="Close" disabled={busy} onClick={onClose}><X size={20} aria-hidden="true" /></button>{subtitle && <p id={`${titleId}-subtitle`}>{subtitle}</p>}</header> : <h2 id={titleId}>{title}</h2>}
       <div>{children}</div>
       {!delivery && <Button variant="secondary" onClick={onClose}>Close</Button>}
     </dialog>

@@ -217,16 +217,11 @@ export function Tracking({
       {route.data && <RouteEstimate route={route.data} liveAllowed={trackingLive} />}
       {route.isError && <p role="status">{route.data ? 'Route stale. Showing the last successful road route while retrying.' : 'Road route unavailable. Pickup and destination markers remain available.'}</p>}
       {!route.data && !route.isError && <p role="status">{route.isFetching ? 'Loading road route...' : 'Road route unavailable or waiting for a fresh shared location.'}</p>}
-      <p role="status">{gpsStatus}</p><p role="status">{trackingLive ? 'Location shared' : 'Location sharing delayed'}</p>
-      {consent && state?.accuracyM !== undefined && Number.isFinite(state.accuracyM) && <p>Current GPS accuracy approximately {Math.round(state.accuracyM)} metres.</p>}
-      {!consent && latest.data && <p>Last shared GPS accuracy approximately {Math.round(latest.data.accuracyM)} metres.</p>}
+      <dl className="food-display-facts"><dt>GPS status</dt><dd role="status">{gpsStatus}</dd><dt>Location sharing</dt><dd role="status">{trackingLive ? 'Location shared' : 'Location sharing delayed'}</dd></dl>
+      {consent && state?.accuracyM !== undefined && Number.isFinite(state.accuracyM) && <dl className="food-display-facts"><dt>Current GPS accuracy</dt><dd>Approximately {Math.round(state.accuracyM)} metres</dd></dl>}
+      {!consent && latest.data && <dl className="food-display-facts"><dt>Last shared GPS accuracy</dt><dd>Approximately {Math.round(latest.data.accuracyM)} metres</dd></dl>}
       {((consent && state?.accuracyM !== undefined && state.accuracyM > 100) || (!consent && latest.data && latest.data.accuracyM > 100)) && <p role="status">GPS accuracy is low; the location may be imprecise.</p>}
-      {sent && (
-        <p>
-          Last location update <time dateTime={sent}>{localTime(sent)}</time>
-          {stale ? ' · Stale' : ''}
-        </p>
-      )}
+      {sent && <dl className="food-display-facts"><dt>Last location update</dt><dd><time dateTime={sent}>{localTime(sent)}</time>{stale ? ' \u00b7 Stale' : ''}</dd></dl>}
       {import.meta.env.DEV && <details><summary>Tracking diagnostics</summary><pre>{JSON.stringify({ fixAgeMs: state?.capturedAt ? now - Date.parse(state.capturedAt) : null, sharedAgeMs: sent ? now - Date.parse(sent) : null, accuracyM: state?.accuracyM, heading: state?.heading, localFresh: currentFresh, sharedFresh: trackingLive, online, deviationM: progress?.offRouteM, snapped: confidentlyOnRoute, routeFetching: route.isFetching, rerouteConfirmations: offRoute.current.count }, null, 2)}</pre></details>}
       {latest.isError && !denied && (
         <Failure error={latest.error} retry={latest.refetch} />

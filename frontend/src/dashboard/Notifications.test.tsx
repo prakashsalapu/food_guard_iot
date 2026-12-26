@@ -91,3 +91,13 @@ it('loads 125 notifications without duplicate rows and reconciles individual and
   await screen.findByRole('button', { name: 'Notifications, 0 unread' });
   cache.clear();
 }, 15000);
+
+it('uses completion copy for every role without changing the delivery link', () => {
+  for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN']) {
+    const item = { id: 'done', kind: 'DELIVERY_RECEIPT_CONFIRMED', resourceId: 'delivery', createdAt: new Date().toISOString(), readAt: null };
+    const view = render(<MemoryRouter><NotificationGroups items={[item]} role={role} onOpen={() => {}} /></MemoryRouter>);
+    expect(screen.getByText('Delivery Completed')).toBeTruthy();
+    expect(notificationPath(item, role)).toContain('delivery');
+    view.unmount();
+  }
+});

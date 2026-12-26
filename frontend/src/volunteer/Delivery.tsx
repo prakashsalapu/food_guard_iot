@@ -129,7 +129,7 @@ function DeliveryContent({
     );
   if (!device && !ended) return <RiderScreen delivery={delivery} category={category} donorName={donorName} />;
   return (
-    <div className="volunteer-stack">
+    <div className={`volunteer-stack${device ? " volunteer-device-monitoring" : ""}`}>
       <FoodDetails food={delivery}>{delivery.mode === "SIMULATED" && <p role="status">Simulated delivery</p>}</FoodDetails>
       {(!delivery.assignment || delivery.monitoringAvailability) && <Card><p role="status">Manual verification</p></Card>}
       {device ? (
@@ -237,7 +237,7 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
       <div className="rider-contact-row"><span className="rider-contact-avatar"><UserRound size={20} aria-hidden="true" /></span><div><strong>{person || (pickupPhase ? 'Donor unavailable' : 'Recipient unavailable')}</strong><small>{pickupPhase ? 'Donor' : 'Recipient'}</small></div>{contact && <a href={contact.call} aria-label="Call contact"><Phone size={19} /></a>}{contact?.whatsapp && <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Message contact on WhatsApp"><WhatsAppIcon size={19} /></a>}</div>
       {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.permittedActions.includes('manual-resume') ? 'Inspect the food and packaging before resuming.' : d.holdReason ? safetyExplanation(d.holdReason) : 'Safety review and an authorized resolution are required.'}</span></div>}
       <div className="rider-primary">{primary?.href === '#rider-handover' ? <DemoVolunteerHandover delivery={d} arrivalAllowed={arrivalAllowed} /> : primary && <a className="rider-primary-link" href={primary.href}>{primary.label}</a>}</div>
-      <button type="button" className="rider-route-link" onClick={() => setRouteDetailsOpen(true)}>Route and location details</button><Dialog open={routeDetailsOpen} title="Route and location details" onClose={() => setRouteDetailsOpen(false)}>{diagnostics}</Dialog>
+      <button type="button" className="rider-route-link" onClick={() => setRouteDetailsOpen(true)}>Route and location details</button><Dialog open={routeDetailsOpen} delivery icon={<MapPin size={24} aria-hidden="true" />} title="Route and location details" onClose={() => setRouteDetailsOpen(false)}><dl className="food-display-facts"><dt>Pickup address</dt><dd>{d.pickupAddress || "Unavailable"}</dd><dt>Delivery address</dt><dd>{d.dropoffAddress || "Unavailable"}</dd></dl>{diagnostics}</Dialog>
     </section>; }} />
     <Alerts id={d.id} hideEmpty />
     <div className="rider-safety-actions">
@@ -469,10 +469,10 @@ function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false 
             </Button>
           ))}
       </div>
-      <Dialog delivery subtitle="Review and confirm this delivery action" busy={mutation.isPending}
+      <Dialog delivery icon={action === "transit" || action === "heading" ? <Navigation size={24} aria-hidden="true" /> : <PackageCheck size={24} aria-hidden="true" />} busy={mutation.isPending}
         open={!!action}
         title={action ? actionLabels[action] : 'Delivery action'}
-        onClose={() => setAction(undefined)}
+        onClose={() => { if (!mutation.isPending) setAction(undefined); }}
       >
         {action && (
           <form
@@ -480,6 +480,7 @@ function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false 
             className="volunteer-stack"
             onSubmit={(e) => {
               e.preventDefault();
+              if (mutation.isPending) return;
               const reason = String(
                 new FormData(e.currentTarget).get('reason') ?? '',
               ).trim();
@@ -489,6 +490,7 @@ function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false 
               mutation.mutate({ action, ...(reason ? { reason } : {}) });
             }}
           >
+            <dl className="food-display-facts"><dt>Food</dt><dd>{d.description || label(d.category ?? "Food")}</dd><dt>Quantity</dt><dd>{amount(d.quantity, d.unit)}</dd></dl>
             {action === 'heading' || action === 'transit' ? <p>{action === 'heading' ? 'Confirm you are heading to the donor pickup.' : 'Confirm you are transporting the inspected food to the recipient.'}</p> : action === 'pickup' ? (
               <p>Start {d.assignment ? "monitored" : "manually verified"} custody for {amount(d.quantity, d.unit)}.</p>
             ) : action === 'manual-resume' ? (

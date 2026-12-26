@@ -14,7 +14,7 @@ test('distinguishes participants with the same name and preserves anonymous fall
   const same = { actorName: 'Bhanu', donorName: 'Bhanu', organizationName: 'Bhanu', state: 'HEADING_TO_PICKUP' };
   assert.equal(notificationContent('delivery-updated', 'ORPHANAGE', same)?.title, 'Volunteer Bhanu is collecting your food from Donor Bhanu');
   assert.equal(notificationContent('FOOD_REQUIREMENT_ACCEPTED', 'ORPHANAGE', same)?.title, 'Donor Bhanu has accepted your food request');
-  assert.equal(notificationContent('DELIVERY_RECEIPT_CONFIRMED', 'DONOR', same)?.description, 'Orphanage Bhanu has confirmed receipt of the delivery.');
+  assert.equal(notificationContent('DELIVERY_RECEIPT_CONFIRMED', 'DONOR', same)?.description, 'Bhanu confirmed receipt of the food.');
   assert.equal(notificationContent('delivery-updated', 'DONOR', { state: 'ASSIGNED' })?.title, 'A volunteer accepted the delivery');
 });
 
@@ -28,3 +28,11 @@ test('creates contextual content for existing request, donation and delivery sta
     assert.ok(notificationContent('delivery-updated', 'DONOR', { ...context, state }), state);
   }
 });
+
+for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN']) {
+  test(`completion content for ${role}`, () => {
+    const content = notificationContent('DELIVERY_RECEIPT_CONFIRMED', role);
+    assert.equal(content?.title, 'Delivery Completed');
+    assert.ok(content?.description);
+  });
+}

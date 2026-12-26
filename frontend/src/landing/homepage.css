@@ -3277,7 +3277,7 @@
 .home-nav-actions .home-mobile-sign-in { display:none; }
 @media (max-width:960px) {
   .home-nav-actions .home-desktop-sign-in, .home-nav-actions .home-desktop-signup { display:none; }
-  .home-nav-actions .home-mobile-sign-in { position:relative; display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 10px; border:0; background:transparent; color:#fff; font-size:13px; font-weight:600; line-height:1; white-space:nowrap; }
+  .home-nav-actions .home-mobile-sign-in { position:relative; display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 12px; border:0; border-radius:8px; background:transparent; color:#fff; font-size:13px; font-weight:600; line-height:1; white-space:nowrap; }
   .home-nav-actions .home-mobile-sign-in::after { content:''; position:absolute; inset:5px 0; border:1px solid #b7d8bd; border-radius:8px; pointer-events:none; }
   .home-nav-actions .home-mobile-sign-in:hover { background:transparent; transform:none; box-shadow:none; }
   .home-nav-actions .home-mobile-sign-in:hover::after { background:#ffffff1a; border-color:#fff; }

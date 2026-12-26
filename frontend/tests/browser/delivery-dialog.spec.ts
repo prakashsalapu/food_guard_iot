@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-for (const width of [320, 360, 1440]) {
+for (const width of [320, 360, 768, 1440]) {
   test(`delivery dialogs preserve theme and submission geometry at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     // Render the actual shared UI without mounting the app or contacting an API.
@@ -36,6 +36,17 @@ for (const width of [320, 360, 1440]) {
     });
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveCSS('padding', '20px');
+    await expect(dialog.locator('h2')).toHaveCSS('font-size', '20px');
+    await expect(dialog.locator('h2')).toHaveCSS('font-weight', '600');
+    const header = await dialog.locator('.fg-delivery-dialog-header').evaluate(node => {
+      const icon = node.querySelector('.fg-delivery-dialog-icon')!.getBoundingClientRect();
+      const heading = node.querySelector('h2')!.getBoundingClientRect();
+      const close = node.querySelector('button')!.getBoundingClientRect();
+      return { aligned: Math.abs(icon.y + icon.height / 2 - heading.y - heading.height / 2) < 1, closeRight: close.x > heading.x };
+    });
+    expect(header).toEqual({ aligned: true, closeRight: true });
+
     const geometry = () => dialog.evaluate(node => {
       const box = (element: Element) => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
       return { dialog: box(node), actions: [...node.querySelectorAll('.fg-delivery-dialog-actions button')].map(box) };

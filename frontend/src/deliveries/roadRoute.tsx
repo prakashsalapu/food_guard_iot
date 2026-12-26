@@ -86,7 +86,5 @@ export function RouteEstimate({ route, liveAllowed = true }: { route: NonNullabl
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const arrival = liveAllowed ? arrivalEstimate(route, now) : null;
-  return <p>{route.source === 'pickup' ? 'Static pickup-to-destination route · ' : arrival ? 'Live GPS route · ' : 'Last calculated GPS route · '}{(route.distanceM / 1000).toFixed(1)} km to {route.destination === 'pickup' ? 'pickup' : 'recipient'} · Estimated driving time {Math.ceil(route.durationSeconds / 60)} min.
-    {arrival && <> Estimated arrival <time dateTime={arrival.toISOString()}>{arrival.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>.</>}
-    {' '}<GoogleMapsAttribution />. Traffic and stops may change arrival time.</p>;
+  return <section aria-label="Route estimate"><dl className="food-display-facts"><dt>Route</dt><dd>{route.source === 'pickup' ? 'Pickup to destination' : arrival ? 'Live GPS route' : 'Last calculated GPS route'}</dd><dt>Distance to {route.destination === 'pickup' ? 'pickup' : 'recipient'}</dt><dd>{(route.distanceM / 1000).toFixed(1)} km</dd><dt>Estimated driving time</dt><dd>{Math.ceil(route.durationSeconds / 60)} min</dd>{arrival && <><dt>Estimated arrival</dt><dd><time dateTime={arrival.toISOString()}>{arrival.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time></dd></>}</dl><p><GoogleMapsAttribution />. Traffic and stops may change arrival time.</p></section>;
 }

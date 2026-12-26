@@ -60,7 +60,7 @@ beforeEach(() => {
         }),
         renderButton: vi.fn((element: HTMLElement, options: unknown) => {
           const button = document.createElement('button');
-          expect(options).toMatchObject({ shape: 'pill', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', width: 360 });
+          expect(options).toMatchObject({ shape: 'pill', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', logo_alignment: 'center', width: 320 });
           button.textContent = 'Continue with Google';
           button.onclick = () => {
             credential({ credential: 'test-credential' });

@@ -535,9 +535,9 @@
   margin-inline: auto;
 }
 .gis-button {
-  width: min(100%, 400px);
+  width: min(80%, 320px);
   margin-inline: auto;
-  min-height: 40px;
+  height: 44px;
 }
 .gis-button:not([hidden]) {
   display: flex;

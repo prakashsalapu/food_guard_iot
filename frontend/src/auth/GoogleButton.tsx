@@ -164,7 +164,7 @@ export function GoogleButton({
           text: 'continue_with', logo_alignment: 'center', width,
         });
       }
-      const fitButton = () => render(Math.min(400, host.clientWidth));
+      const fitButton = () => render(Math.min(320, host.clientWidth));
       fitButton();
       themeObserver = new MutationObserver(fitButton);
       themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

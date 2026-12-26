@@ -34,6 +34,6 @@ export function notificationContent(kind: string, role: string, context: Notific
   if (kind === 'delivery-updated' && context.state === 'HOLD') return { title: 'Delivery paused for a safety review', description: 'Open the delivery to review the current status.' };
   if (kind === 'delivery-updated' && context.state === 'RESUMED') return { title: 'The delivery has resumed', description: 'The safety hold has been cleared.' };
   if (kind === 'delivery-updated' && (context.state === 'CANCELLED' || context.state === 'REJECTED')) return { title: context.state === 'REJECTED' ? 'The delivery was rejected' : 'The delivery was cancelled', description: 'Open the delivery to review the details.' };
-  if (kind === 'DELIVERY_RECEIPT_CONFIRMED') return { title: 'Your kindness made a difference', description: context.organizationName ? `Orphanage ${context.organizationName} has confirmed receipt of the delivery.` : 'The orphanage has confirmed receipt of the delivery.' };
+  if (kind === 'DELIVERY_RECEIPT_CONFIRMED') return { title: 'Delivery Completed', description: role === 'ORPHANAGE' ? 'Your food delivery has been received.' : role === 'VOLUNTEER' ? 'Your delivery is complete. Receipt confirmed.' : context.organizationName ? `${context.organizationName} confirmed receipt of the food.` : 'The recipient confirmed receipt of the food.' };
   return undefined;
 }
