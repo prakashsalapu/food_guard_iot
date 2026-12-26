@@ -59,7 +59,7 @@ deliveryRouter.get('/deliveries/:id/route', ...guards, routeLimit, async (req, r
       workflowEvents.emit('route-updated', { deliveryId: req.params.id, version: 'version' in delivery ? delivery.version : null });
       return data;
     }).catch(error => { routeCache.delete(key); throw error; });
-    cached = { expires: Date.now() + 15000, value };
+    cached = { expires: Date.now() + 60000, value };
     routeCache.set(key, cached);
   }
   res.json({ data: await cached.value });

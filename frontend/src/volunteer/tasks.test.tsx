@@ -40,7 +40,7 @@ it('provides a visible selected-task action without a false existing-assignment 
 });
 it('rechecks eligibility and only claims the selected ID after explicit confirmation', async () => {
   setup(); fireEvent.click(await screen.findByRole('button', { name: 'Review and claim' }));
-  const confirm = await screen.findByRole('button', { name: 'Confirm claim' });
+  const confirm = await screen.findByRole('button', { name: 'Claim delivery' });
   await waitFor(() => expect(confirm.hasAttribute('disabled')).toBe(false));
   expect(deliveryApi.command).not.toHaveBeenCalled();
   fireEvent.click(confirm);
@@ -79,7 +79,7 @@ it('keeps the real claim conflict explanation instead of replacing it with a gen
   const response = { data: { code: 'STATE_CONFLICT', message: 'Another volunteer just accepted this delivery.' }, status: 409, statusText: 'Conflict', headers: {}, config: { headers: new AxiosHeaders() } };
   vi.mocked(deliveryApi.command).mockRejectedValue(new AxiosError('Conflict', 'ERR_BAD_REQUEST', undefined, undefined, response));
   setup(); fireEvent.click(await screen.findByRole('button', { name: 'Review and claim' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm claim' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Claim delivery' }));
   await screen.findByText('Another volunteer just accepted this delivery.');
   expect(screen.queryByText('That task is no longer available to claim. The task list has been refreshed.')).toBeNull();
 });
@@ -150,7 +150,7 @@ it('prompts offline volunteers to go online before discovering tasks', async () 
 it('does not claim when location permission is denied', async () => {
   Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (_success: PositionCallback, failure: PositionErrorCallback) => failure({ code: 1 } as GeolocationPositionError) } });
   setup(); fireEvent.click(await screen.findByRole('button', { name: 'Review and claim' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm claim' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Claim delivery' }));
   await screen.findByText('Allow location access before accepting a delivery.');
   expect(deliveryApi.command).not.toHaveBeenCalled();
 });

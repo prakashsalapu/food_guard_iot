@@ -1,8 +1,9 @@
+import { DeliveryCompletionBoundary, useDeliveryCompletion } from './DeliverySuccess';
 import { updateArrivalState, type ArrivalState } from './arrival';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { OtpInput } from '../auth/OtpInput';
 import { FoodDetails } from '../food/FoodDisplay';
-import { DeliveryProgress, DeliveryContact, NavigationButtons, DeliveryAlert, safetyExplanation } from '../deliveries/Enhancements';
+import { DeliveryProgress, DeliveryContact, NavigationButtons, DeliveryAlert, ManualVerificationNotice, safetyExplanation } from '../deliveries/Enhancements';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { contactLinks } from '../deliveries/links';
 import { arrivalEstimate, useRoadRoute } from '../deliveries/roadRoute';
@@ -11,7 +12,6 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   ArrowLeft,
-  ArrowRight,
   Check,
   Phone,
   Navigation,
@@ -33,7 +33,7 @@ import {
   SensorCard,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog, notifySuccess } from '../components/ui/feedback';
+import { Dialog, DeliverySubmitLabel, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime } from '../food/api';
 import { Failure, More, usePages } from '../food/shared';
 import { queryClient } from '../lib/query-client';
@@ -50,6 +50,10 @@ import { Tracking } from './Tracking';
 import { useVolunteerGPS } from './VolunteerGPS';
 
 export function ActivePage({ device = false }: { device?: boolean }) {
+  const location = useLocation();
+  return <DeliveryCompletionBoundary key={location.key}><ActiveDeliveryContent device={device} /></DeliveryCompletionBoundary>;
+}
+function ActiveDeliveryContent({ device }: { device: boolean }) {
   const [search] = useSearchParams();
   const selectedId = search.get("id");
   const current = useActive();
@@ -237,7 +241,7 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
     </section>; }} />
     <Alerts id={d.id} hideEmpty />
     <div className="rider-safety-actions">
-      {(!d.assignment || d.monitoringAvailability) && <div className="rider-safety" role="status"><strong>Manual verification</strong><span>Inspect the food and packaging for safety.</span></div>}
+      {(!d.assignment || d.monitoringAvailability) && <ManualVerificationNotice />}
       <div id="rider-actions"><DeliveryActions delivery={d} compact arrivalAllowed={arrivalAllowed} /></div>
     </div>
     <div className="rider-details-grid">
@@ -465,7 +469,7 @@ function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false 
             </Button>
           ))}
       </div>
-      <Dialog
+      <Dialog delivery subtitle="Review and confirm this delivery action" busy={mutation.isPending}
         open={!!action}
         title={action ? actionLabels[action] : 'Delivery action'}
         onClose={() => setAction(undefined)}
@@ -496,21 +500,22 @@ function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false 
               </label>
             )}
             {mutation.isError && <div className="delivery-command-error"><Failure error={mutation.error} /><p>Current delivery status: <strong>{d.progress?.label ?? label(d.status)}</strong>. Close this dialog and review the latest delivery details and alerts before trying again.</p></div>}
-            <Button
+            <div className="fg-delivery-dialog-actions"><Button type="button" variant="secondary" disabled={mutation.isPending} onClick={() => setAction(undefined)}>Cancel</Button><Button
               type="submit"
               disabled={
                 mutation.isPending || !navigator.onLine || (action === 'pickup' && !arrivalAllowed) || !d.permittedActions.includes(action) || (action === 'manual-resume' && !safety)
               }
             >
-              {mutation.isPending ? 'Saving…' : 'Confirm'}
-            </Button>
+              <DeliverySubmitLabel pending={mutation.isPending} pendingText="Saving…">Confirm</DeliverySubmitLabel>
+            </Button></div>
           </form>
         )}
       </Dialog>
     </Card>
   );
 }
-function DemoVolunteerHandover({ delivery: d, arrivalAllowed = false }: { delivery: Delivery; arrivalAllowed?: boolean }) {
+export function DemoVolunteerHandover({ delivery: d, arrivalAllowed = false }: { delivery: Delivery; arrivalAllowed?: boolean }) {
+  const recordCompletion = useDeliveryCompletion();
   const [otp, setOtp] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const saved = useRef({ digest: '', key: '' });
@@ -521,14 +526,14 @@ function DemoVolunteerHandover({ delivery: d, arrivalAllowed = false }: { delive
       if (saved.current.digest !== digest) saved.current = { digest, key: crypto.randomUUID() };
       return deliveryApi.handover(d.id, 'volunteer-receipt', saved.current.key, body);
     },
-    onSuccess: async () => { setOtp(''); setDialogOpen(false); notifySuccess(`receipt:${d.id}`, 'Delivery completed. Recipient OTP verified'); await refreshDeliveries(); },
+    onSuccess: async (response) => { if (response.data?.data?.id === d.id && response.data.data.status === 'DELIVERED') recordCompletion({ ...d, status: 'DELIVERED' }); setOtp(''); setDialogOpen(false); notifySuccess(`receipt:${d.id}`, 'Delivery completed. Recipient OTP verified'); await refreshDeliveries(); },
     onError: () => refreshDeliveries(),
   });
   if (!d.permittedActions.includes('volunteer-receipt')) return null;
-  return <><Button className="rider-primary-link" disabled={!arrivalAllowed} onClick={() => setDialogOpen(true)}>Verify delivery OTP</Button><Dialog open={dialogOpen} title="Verify delivery OTP" onClose={() => setDialogOpen(false)}><div className="volunteer-handover">
+  return <><Button className="rider-primary-link" disabled={!arrivalAllowed} onClick={() => setDialogOpen(true)}>Verify delivery OTP</Button><Dialog delivery subtitle="Verify the recipient's delivery OTP" busy={complete.isPending} open={dialogOpen} title="Delivery confirmation" onClose={() => setDialogOpen(false)}><div className="volunteer-handover">
     <form className="volunteer-handover__form" onSubmit={event => { event.preventDefault(); if (arrivalAllowed && navigator.onLine && /^\d{6}$/.test(otp)) complete.mutate(); }}>
       <div className="volunteer-handover__section"><div className="volunteer-handover__step"><span>1</span><div><h3>Enter delivery OTP</h3><p>Ask the assigned orphanage for their six-digit code after handover.</p></div></div><div className="volunteer-handover__otp"><OtpInput value={otp} onChange={setOtp} /></div><p className="volunteer-handover__hint">You can type or paste the code.</p></div>
-      <div className="volunteer-handover__footer">{complete.isError && <Failure error={complete.error} />}<Button type="submit" disabled={!arrivalAllowed || !/^\d{6}$/.test(otp) || complete.isPending || !navigator.onLine}>{complete.isPending ? 'Verifying…' : 'Verify & Complete Delivery'}<ArrowRight size={17} aria-hidden="true" /></Button>{!navigator.onLine && <p role="status">Reconnect to complete this delivery.</p>}</div>
+      <div className="volunteer-handover__footer">{complete.isError && <Failure error={complete.error} />}<div className="fg-delivery-dialog-actions"><Button type="button" variant="secondary" disabled={complete.isPending} onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit" disabled={!arrivalAllowed || !/^\d{6}$/.test(otp) || complete.isPending || !navigator.onLine}><DeliverySubmitLabel pending={complete.isPending} pendingText="Verifying…">Confirm delivery</DeliverySubmitLabel></Button></div>{!navigator.onLine && <p role="status">Reconnect to complete this delivery.</p>}</div>
     </form>
   </div></Dialog></>;
 }

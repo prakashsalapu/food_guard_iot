@@ -28,7 +28,7 @@ export function useRoadRoute(id: string, enabled: boolean, language: 'en-IN' | '
       const attemptedLocation = location.data?.capturedAt;
       try {
         const result = z.object({ distanceM: z.number().nonnegative(), durationSeconds: z.number().nonnegative(), lines: z.array(z.array(pointSchema)), steps: z.array(z.object({ instruction: z.string(), maneuver: z.string(), distanceM: z.number(), end: pointSchema.optional() })).optional(), source: z.enum(['pickup', 'volunteer']).default('pickup'), destination: z.enum(['pickup', 'dropoff']).default('dropoff'), calculatedAt: z.string().optional(), locationCapturedAt: z.string().optional() }).parse((await accountClient.get(`/deliveries/${id}/route`, { params: { language }, signal })).data.data);
-        if (result.destination !== (heading ? 'pickup' : 'dropoff') || (result.locationCapturedAt && attemptedLocation && Date.parse(result.locationCapturedAt) < Date.parse(attemptedLocation) - 15000)) throw new Error('Route response no longer matches the current delivery or location.');
+        if (result.destination !== (heading ? 'pickup' : 'dropoff') || (result.locationCapturedAt && attemptedLocation && Date.parse(result.locationCapturedAt) < Date.parse(attemptedLocation) - 60000)) throw new Error('Route response no longer matches the current delivery or location.');
         return result;
       } catch (error) {
         if (import.meta.env.DEV) console.debug('[GPS] route request failed', { status: axios.isAxiosError(error) ? error.response?.status : undefined, code: axios.isAxiosError(error) ? error.response?.data?.code : undefined });
@@ -37,10 +37,10 @@ export function useRoadRoute(id: string, enabled: boolean, language: 'en-IN' | '
       }
     },
     enabled: ready,
-    staleTime: 300000,
+    staleTime: 60000,
     refetchInterval: query => ready && !locationUnavailable(query.state.error) && (!navigation || !!query.state.error) ? 60000 : false,
-    refetchOnWindowFocus: !navigation,
-    refetchOnReconnect: !navigation,
+    refetchOnWindowFocus: query => Date.now() - Math.max(query.state.dataUpdatedAt, query.state.errorUpdatedAt) >= 60000,
+    refetchOnReconnect: query => Date.now() - Math.max(query.state.dataUpdatedAt, query.state.errorUpdatedAt) >= 60000,
     retry: false,
   });
   const unavailable = locationUnavailable(route.error);

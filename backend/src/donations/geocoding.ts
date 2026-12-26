@@ -2,8 +2,12 @@
 import { env } from '../config/env.js';
 import { AuthError } from '../auth/service.js';
 import { pointSchema } from '../database/geography.js';
+import pino from 'pino';
+const routeLogger = pino();
 
 type Point = z.infer<typeof pointSchema>;
+// A provider quota denial must not be retried independently by every delivery/role.
+const providerCooldown = new Map<string, number>();
 let windowStart = Date.now(), requests = 0, dayStart = Date.now(), dailyRequests = 0;
 function consumeBudget() {
   if (Date.now() - dayStart >= 86400000) { dayStart = Date.now(); dailyRequests = 0; }
@@ -15,10 +19,19 @@ function consumeBudget() {
 async function google(url: string, mask: string, body?: object): Promise<unknown> {
   const key = env.GOOGLE_MAPS_SERVER_API_KEY;
   if (!key) throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Google location service is not configured.');
+  const service = new URL(url).hostname;
+  if ((providerCooldown.get(service) ?? 0) > Date.now()) throw new AuthError(429, 'RATE_LIMITED', 'Google location service quota reached. Please try again later.');
   consumeBudget();
   try {
     const response = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': mask, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(8000), redirect: 'error' });
-    if (response.status === 429) throw new AuthError(429, 'RATE_LIMITED', 'Google location service quota reached. Please try again later.');
+    if (!response.ok) {
+      const failure = z.object({ error: z.object({ status: z.string().regex(/^[A-Z_]+$/).optional(), details: z.array(z.object({ reason: z.string().regex(/^[A-Z_]+$/).optional(), metadata: z.object({ quota_limit: z.string().regex(/^[A-Za-z]+$/).optional(), quota_limit_value: z.string().regex(/^\d+$/).optional() }).optional() })).optional() }) }).safeParse(await response.clone().json().catch(() => null));
+      routeLogger.warn({ service, providerStatus: response.status, providerCode: failure.success ? failure.data.error.status : undefined, quota: failure.success ? failure.data.error.details?.map(item => ({ reason: item.reason, ...item.metadata })) : undefined }, 'Google location provider rejected request');
+    }
+    if (response.status === 429) {
+      providerCooldown.set(service, Date.now() + 60000);
+      throw new AuthError(429, 'RATE_LIMITED', 'Google location service quota reached. Please try again later.');
+    }
     if (!response.ok) throw new Error('Provider unavailable');
     return await response.json();
   } catch (error) {

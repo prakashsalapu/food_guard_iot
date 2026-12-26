@@ -1,5 +1,5 @@
 import { StatusBadge } from '../components/ui/StatusBadge';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Utensils } from 'lucide-react';
 import { deliveryApi, keys as deliveryKeys } from '../volunteer/api';
 import { FoodDetails } from './FoodDisplay';
 import { useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ import {
   PageHeader,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog, notifySuccess } from '../components/ui/feedback';
+import { Dialog, DeliverySubmitLabel, notifySuccess } from '../components/ui/feedback';
 import {
   amount,
   foodApi,
@@ -26,19 +26,23 @@ import {
   ConnectionNotice,
   Failure,
   More,
+  PrivatePhoto,
+  NoFoodPhoto,
   useConnection,
   usePages,
 } from './shared';
 import { Requests, type Workspace } from './Lists';
 
-function Action({
+export function Action({
   title,
   description,
   reason = false,
   perform,
   done,
   disabled = false,
+  food,
 }: {
+  food?: Food;
   title: string;
   description: string;
   reason?: boolean;
@@ -77,14 +81,14 @@ function Action({
       >
         {title}
       </Button>
-      <Dialog
+      <Dialog icon={food ? <Utensils size={24} aria-hidden="true" /> : undefined} delivery={!!food} subtitle={food ? "Confirm your food reservation" : undefined} busy={mutation.isPending}
         open={open}
         title={title}
         onClose={() => {
           if (!mutation.isPending) setOpen(false);
         }}
       >
-        <p>{description}</p>
+        {food ? <><div className="food-request-summary"><div className="food-request-summary__photo">{food.photoId ? <PrivatePhoto id={food.photoId} width={640} /> : <NoFoodPhoto />}</div><div><h3>{food.description || label(food.category)}</h3><p>{amount(food.quantity, food.unit)}{food.foodTags?.length ? ' \u00b7 ' + food.foodTags.join(' \u00b7 ') : ''}</p><small>Available for reservation</small></div><div className="food-request-summary__deadline">Use by <strong>{localTime(food.useBy)}</strong></div></div><p>Eligible requests are accepted immediately.</p></> : <p>{description}</p>}
         {reason && (
           <label>
             Reason
@@ -97,15 +101,15 @@ function Action({
           </label>
         )}
         {mutation.isError && <Failure error={mutation.error} />}
-        <Button
+        <div className={food ? "fg-delivery-dialog-actions" : undefined}>{food && <Button variant="secondary" disabled={mutation.isPending} onClick={() => setOpen(false)}>Cancel</Button>}<Button
           variant={reason ? 'danger' : 'primary'}
           disabled={
             disabled || !online || mutation.isPending || (reason && !why.trim())
           }
           onClick={() => mutation.mutate()}
         >
-          {mutation.isPending ? 'Saving\u2026' : title === 'Request food' ? 'Confirm food request' : 'Confirm ' + title.toLowerCase()}
-        </Button>
+          <DeliverySubmitLabel pending={mutation.isPending} pendingText="Submitting…">{food ? "Confirm request" : "Confirm " + title.toLowerCase()}</DeliverySubmitLabel>
+        </Button></div>
       </Dialog>
       {mutation.isError && !open && <Failure error={mutation.error} />}
     </>
@@ -208,6 +212,7 @@ function LotActions({
     );
   return available ? (
     <Action
+      food={lot}
       title="Request food"
       description={
         'Reserve all ' +

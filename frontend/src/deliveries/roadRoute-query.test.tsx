@@ -107,3 +107,29 @@ it('rejects a response for the wrong delivery phase', async () => {
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(result.current.data).toBeUndefined();
 });
+
+it('keeps the last successful road geometry and metrics during a temporary quota failure', async () => {
+  api.latest.mockResolvedValue(location(new Date().toISOString()));
+  const { client, result } = setup();
+  await waitFor(() => expect(result.current.data?.distanceM).toBe(100));
+  const previous = result.current.data;
+  api.route.mockRejectedValue(failure(429, 'RATE_LIMITED'));
+  await act(async () => { await client.invalidateQueries({ queryKey: ['private', 'delivery-road-route', 'delivery'] }); });
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(result.current.data).toEqual(previous);
+});
+it('accepts a shared server route within its one-minute cache window', async () => {
+  api.latest.mockResolvedValue(location(new Date().toISOString()));
+  api.route.mockResolvedValue({ data: { data: { distanceM: 100, durationSeconds: 60, lines: [], source: 'volunteer', destination: 'pickup', locationCapturedAt: new Date(Date.now() - 30000).toISOString() } } });
+  const { result } = setup();
+  await waitFor(() => expect(result.current.data?.distanceM).toBe(100));
+  expect(result.current.isError).toBe(false);
+});
+it('immediately hides retained geometry after authorization is denied', async () => {
+  api.latest.mockResolvedValue(location(new Date().toISOString()));
+  const { client, result } = setup();
+  await waitFor(() => expect(result.current.data?.distanceM).toBe(100));
+  api.route.mockRejectedValue(failure(403, 'FORBIDDEN'));
+  await act(async () => { await client.invalidateQueries({ queryKey: ['private', 'delivery-road-route', 'delivery'] }); });
+  await waitFor(() => expect(result.current.data).toBeUndefined());
+});

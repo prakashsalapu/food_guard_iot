@@ -303,7 +303,7 @@ export function Notifications() {
       // each fix needlessly competes with delivery commands for database slots.
       void cache.invalidateQueries({ queryKey: ['private', 'volunteer', 'location', event.deliveryId] }, { cancelRefetch: false });
       const routeKey = ['private', 'delivery-road-route', event.deliveryId];
-      void cache.invalidateQueries({ queryKey: routeKey, predicate: query => Date.now() - query.state.dataUpdatedAt >= 60000 });
+      void cache.invalidateQueries({ queryKey: routeKey, predicate: query => Date.now() - Math.max(query.state.dataUpdatedAt, query.state.errorUpdatedAt) >= 60000 }, { cancelRefetch: false });
     };
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
@@ -311,7 +311,7 @@ export function Notifications() {
     socket.on('availability-changed', onAvailability);
     socket.on('donation-updated', onDonation);
     socket.onAny(onAny);
-    const onRoute = (event: { deliveryId?: string }) => { if (event.deliveryId) void cache.invalidateQueries({ queryKey: ['private', 'delivery-road-route', event.deliveryId] }, { cancelRefetch: false }); };
+    const onRoute = (event: { deliveryId?: string }) => { if (event.deliveryId) void cache.invalidateQueries({ queryKey: ['private', 'delivery-road-route', event.deliveryId], predicate: query => Date.now() - Math.max(query.state.dataUpdatedAt, query.state.errorUpdatedAt) >= 60000 }, { cancelRefetch: false }); };
     socket.on('route-updated', onRoute);
     socket.on('location-updated', onLocation);
     document.addEventListener('visibilitychange', visibility);

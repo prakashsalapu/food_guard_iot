@@ -15,7 +15,7 @@ import {
   PageHeader,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog } from '../components/ui/feedback';
+import { DeliverySubmitLabel, Dialog } from '../components/ui/feedback';
 import { amount, label, localTime, refreshFood } from '../food/api';
 import { Failure, More, usePages, useConnection } from '../food/shared';
 import {
@@ -270,14 +270,14 @@ function ReceiptActions({ delivery: d }: { delivery: Delivery }) {
   if (!reject) return null;
   return <Card className="volunteer-panel participant-rejection">
     <Button variant="danger" disabled={command.isPending || !connected} onClick={() => { command.reset(); setOpen(true); }}>Reject food</Button>
-    <Dialog open={open} title="Reject full lot" onClose={() => { if (!command.isPending) setOpen(false); }}>
+    <Dialog delivery subtitle="Record your food safety inspection" busy={command.isPending} open={open} title="Reject food" onClose={() => { if (!command.isPending) setOpen(false); }}>
       <form className="volunteer-stack receipt-dialog-form" onSubmit={event => { event.preventDefault(); command.mutate(); }}>
         <p>{amount(d.quantity, d.unit)} - Use by {localTime(d.useBy)}</p>
         <label>Inspection<textarea required maxLength={1000} value={form.inspection} onChange={event => setForm({ ...form, inspection: event.target.value })} /></label>
         <label>Reason<textarea required maxLength={1000} value={form.reason} onChange={event => setForm({ ...form, reason: event.target.value })} /></label>
         <label>Disposal outcome<textarea required maxLength={1000} value={form.disposalOutcome} onChange={event => setForm({ ...form, disposalOutcome: event.target.value })} /></label>
         {command.isError && <Failure error={command.error} />}
-        <Button type="submit" disabled={!connected || command.isPending || !form.inspection.trim() || !form.reason.trim() || !form.disposalOutcome.trim()}>Record rejection</Button>
+        <div className="fg-delivery-dialog-actions"><Button type="button" variant="secondary" disabled={command.isPending} onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" disabled={!connected || command.isPending || !form.inspection.trim() || !form.reason.trim() || !form.disposalOutcome.trim()}><DeliverySubmitLabel pending={command.isPending} pendingText="Recording…">Record rejection</DeliverySubmitLabel></Button></div>
       </form>
     </Dialog></Card>;
 }

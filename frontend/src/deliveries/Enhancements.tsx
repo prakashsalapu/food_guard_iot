@@ -1,11 +1,15 @@
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useState } from 'react';
-import { AlertTriangle, Check, Clock, Phone } from 'lucide-react';
+import { AlertTriangle, Check, Clock, Phone, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../auth/store';
 import { label, localTime } from '../food/api';
 import type { Delivery } from '../volunteer/api';
 import { contactLinks, navigationLink } from './links';
+
+export function ManualVerificationNotice() {
+  return <div className="rider-safety manual-verification-notice" role="status"><span className="manual-verification-notice__icon"><ShieldCheck size={22} aria-hidden="true" /></span><div><strong>Manual verification</strong><p>Inspect the food and packaging for safety.</p></div></div>;
+}
 
 export function DeliveryContact({ delivery: d, alwaysVisible = false }: { delivery: Delivery; alwaysVisible?: boolean }) {
   const role = useAuth(s => s.user?.role);

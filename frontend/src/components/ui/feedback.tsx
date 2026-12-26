@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { Button } from './foundation';
 import { create } from 'zustand';
-import { Check, X } from 'lucide-react';
+import { Check, X, PackageCheck, Clock3, MapPin } from 'lucide-react';
 import { useAuth } from '../../auth/store';
 
 export const useSuccessToast = create<{
@@ -52,12 +52,18 @@ export function Dialog({
   children,
   onClose,
   delivery = false,
+  subtitle,
+  icon,
+  busy = false,
 }: {
   open: boolean;
   title: string;
   children: ReactNode;
   onClose: () => void;
   delivery?: boolean;
+  subtitle?: string;
+  icon?: ReactNode;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -70,14 +76,27 @@ export function Dialog({
       ref={ref}
       className={`fg-dialog${delivery ? " fg-dialog--delivery" : ""}`} 
       aria-labelledby={titleId}
+      aria-describedby={delivery && subtitle ? `${titleId}-subtitle` : undefined}
+      aria-busy={busy || undefined}
       onCancel={onClose}
       onClose={onClose}
     >
-      {delivery ? <header className="fg-delivery-dialog-header"><span aria-hidden="true">&#x1F4E6;</span><h2 id={titleId}>{title}</h2><button type="button" aria-label="Close" onClick={onClose}>&times;</button></header> : <h2 id={titleId}>{title}</h2>}
+      {delivery ? <header className="fg-delivery-dialog-header"><span className="fg-delivery-dialog-icon">{icon ?? <PackageCheck size={24} aria-hidden="true" />}</span><button type="button" aria-label="Close" onClick={onClose}><X size={20} aria-hidden="true" /></button><h2 id={titleId}>{title}</h2>{subtitle && <p id={`${titleId}-subtitle`}>{subtitle}</p>}</header> : <h2 id={titleId}>{title}</h2>}
       <div>{children}</div>
       {!delivery && <Button variant="secondary" onClick={onClose}>Close</Button>}
     </dialog>
   );
+}
+export function DeliveryDialogSummary({ name, quantity, deadline }: { name: string; quantity: string; deadline: string }) {
+  const date = new Date(deadline);
+  const valid = !Number.isNaN(date.getTime());
+  return <section className="fg-delivery-dialog-summary" aria-label="Food details"><h3>{name}</h3><dl><div><dt>Quantity</dt><dd>{quantity}</dd></div><div className="fg-delivery-dialog-deadline"><Clock3 size={18} aria-hidden="true" /><div><dt>Collect before</dt><dd>{valid ? <time dateTime={deadline}>{date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}<small>{date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small></time> : 'Unavailable'}</dd></div></div></dl></section>;
+}
+export function DeliveryLocationDisclosure() {
+  return <div className="fg-delivery-dialog-location"><MapPin size={20} aria-hidden="true" /><div><strong>Live location required</strong><p>Shared with authorized participants during delivery.</p></div></div>;
+}
+export function DeliverySubmitLabel({ pending, children, pendingText }: { pending: boolean; children: ReactNode; pendingText: string }) {
+  return <span className="fg-delivery-submit-label"><span className="fg-delivery-dialog-spinner" style={{ visibility: pending ? 'visible' : 'hidden' }} aria-hidden="true" />{pending ? pendingText : children}</span>;
 }
 export function Toast({
   message,

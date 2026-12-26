@@ -16,7 +16,7 @@ import {
   PageHeader,
   Skeleton,
 } from '../components/ui/foundation';
-import { Dialog, notifySuccess } from '../components/ui/feedback';
+import { Dialog, DeliveryDialogSummary, DeliveryLocationDisclosure, DeliverySubmitLabel, notifySuccess } from '../components/ui/feedback';
 import { amount, label, localTime } from '../food/api';
 import { Failure, More, usePages, useConnection } from '../food/shared';
 import { DashboardPanel, StatCard, WelcomeBanner } from '../dashboard/Widgets';
@@ -328,15 +328,15 @@ export function Tasks() {
         <Button disabled={!!busy || !connected || claim.isPending} onClick={() => review(job)}>Review and claim</Button>
       </JobCard>)}</div> : <EmptyState title={selectedId && selectedClaimable ? 'No other tasks nearby' : 'No claimable tasks nearby'} description={busy ? 'Your existing assignment must be safely resolved first.' : 'New tasks appear when nearby food is reserved. Keep your service area and availability up to date.'} />}</div>}
     </section>
-    <Dialog delivery open={!!focused} title="Claim delivery" onClose={() => setFocused(undefined)}>
+    <Dialog delivery subtitle="Confirm your assignment" busy={claim.isPending} open={!!focused} title="Claim delivery" onClose={() => setFocused(undefined)}>
       {focused && <>
-        <p>Review this delivery before accepting.</p><dl className="fg-delivery-dialog-facts"><dt>Food</dt><dd>{focused.description || (focused.category ? label(focused.category) : 'Food donation')}</dd><dt>Quantity</dt><dd>{amount(focused.quantity, focused.unit)}</dd><dt>Collect before</dt><dd>{localTime(focused.useBy)}</dd></dl>
-        <p>Location access is required during this delivery so your progress can be shared with authorized participants.</p>
+        <DeliveryDialogSummary name={focused.description || (focused.category ? label(focused.category) : 'Food donation')} quantity={amount(focused.quantity, focused.unit)} deadline={focused.useBy} />
+        <DeliveryLocationDisclosure />
         {detail.isPending && <Skeleton label="Checking task eligibility" />}
         {detail.isError && <Failure error={detail.error} />}
         {claim.isError && <Failure error={claim.error} />}
         {!connected && <p role="status">Reconnect before confirming this task.</p>}
-        <div className="fg-delivery-dialog-actions"><Button variant="secondary" disabled={claim.isPending} onClick={() => setFocused(undefined)}>Cancel</Button><Button disabled={claim.isPending || !!busy || !connected || !detail.data?.permittedActions.includes('claim') || detail.isError || Date.parse(detail.data?.useBy ?? '') <= Date.now()} onClick={() => claim.mutate(focused.id)}>{claim.isPending ? <><span className="fg-delivery-dialog-spinner" aria-hidden="true" />Claiming…</> : 'Claim delivery'}</Button></div>
+        <div className="fg-delivery-dialog-actions"><Button variant="secondary" disabled={claim.isPending} onClick={() => setFocused(undefined)}>Cancel</Button><Button disabled={claim.isPending || !!busy || !connected || !detail.data?.permittedActions.includes('claim') || detail.isError || Date.parse(detail.data?.useBy ?? '') <= Date.now()} onClick={() => claim.mutate(focused.id)}><DeliverySubmitLabel pending={claim.isPending} pendingText="Claiming…">Claim delivery</DeliverySubmitLabel></Button></div>
       </>}
     </Dialog>
   </div>;

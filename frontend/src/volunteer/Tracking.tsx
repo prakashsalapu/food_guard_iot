@@ -143,11 +143,11 @@ export function Tracking({
     ? routeProgress(state.point, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds) : undefined,
   [currentFresh, state?.point, state?.accuracyM, route.data]);
   useEffect(() => {
-    if (!trackingLive || (state?.accuracyM ?? Infinity) > 50 || !state?.sent || !route.isError || route.isFetching || routeRecovery.current.fix === state.sent || Date.now() - routeRecovery.current.lastAttempt < 15000) return;
+    if (!trackingLive || (state?.accuracyM ?? Infinity) > 50 || !state?.sent || !route.isError || route.isFetching || routeRecovery.current.fix === state.sent || Date.now() - Math.max(routeRecovery.current.lastAttempt, route.errorUpdatedAt ?? 0) < 60000) return;
     routeRecovery.current = { fix: state.sent, lastAttempt: Date.now() };
     if (import.meta.env.DEV) console.debug('[GPS] retrying route after fresh uploaded fix');
     void route.refetch();
-  }, [trackingLive, state?.accuracyM, state?.sent, route.isError, route.isFetching, route.refetch]);
+  }, [trackingLive, state?.accuracyM, state?.sent, route.isError, route.isFetching, route.refetch, route.errorUpdatedAt]);
   useEffect(() => {
     if (!trackingLive || !state?.sent || !state.sharedPoint || !route.data || offRoute.current.lastFix === state.sent) return;
     const sharedProgress = routeProgress(state.sharedPoint, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds);
@@ -215,7 +215,7 @@ export function Tracking({
       {mapsNotice && <p className="rider-tracking-caption" role="status">Background tracking may pause in Google Maps; it resumes when you return.</p>}</div>
       {(() => { const diagnostics = <div className="rider-tracking-details">
       {route.data && <RouteEstimate route={route.data} liveAllowed={trackingLive} />}
-      {route.isError && <p role="status">Road route unavailable. Pickup and destination markers remain available.</p>}
+      {route.isError && <p role="status">{route.data ? 'Route stale. Showing the last successful road route while retrying.' : 'Road route unavailable. Pickup and destination markers remain available.'}</p>}
       {!route.data && !route.isError && <p role="status">{route.isFetching ? 'Loading road route...' : 'Road route unavailable or waiting for a fresh shared location.'}</p>}
       <p role="status">{gpsStatus}</p><p role="status">{trackingLive ? 'Location shared' : 'Location sharing delayed'}</p>
       {consent && state?.accuracyM !== undefined && Number.isFinite(state.accuracyM) && <p>Current GPS accuracy approximately {Math.round(state.accuracyM)} metres.</p>}

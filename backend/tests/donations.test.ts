@@ -168,3 +168,15 @@ test('open Indian-type forms normalize to existing database enums', () => {
   assert.equal(updateSchema.parse({ expectedVersion: 1, category: 'FRUITS_VEGETABLES' }).category, 'PRODUCE');
   assert.equal(listSchema.parse({ category: 'CURRIES_DAL' }).category, 'COOKED');
 });
+
+ test('Routes quota rejection suppresses repeated upstream requests across deliveries', async () => {
+  const oldKey = env.GOOGLE_MAPS_SERVER_API_KEY, oldFetch = globalThis.fetch;
+  let calls = 0;
+  try {
+    env.GOOGLE_MAPS_SERVER_API_KEY = 'test-only-key';
+    globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED' } }), { status: 429 }); };
+    await assert.rejects(roadRoute({ lat: 12, lng: 77 }, { lat: 13, lng: 78 }), { status: 429 });
+    await assert.rejects(roadRoute({ lat: 14, lng: 77 }, { lat: 15, lng: 78 }), { status: 429 });
+    assert.equal(calls, 1);
+  } finally { env.GOOGLE_MAPS_SERVER_API_KEY = oldKey; globalThis.fetch = oldFetch; }
+});
