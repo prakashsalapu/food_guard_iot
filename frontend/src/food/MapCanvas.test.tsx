@@ -31,6 +31,9 @@ const maps = vi.hoisted(() => {
     panTo = panTo;
     setHeading = vi.fn();
     getZoom = () => 12;
+    getCenter = () => ({ lat: () => 11, lng: () => 21 });
+    getHeading = () => 35;
+    getTilt = () => 20;
     getRenderingType = () => 'RASTER';
     setTilt = vi.fn();
     addListener = vi.fn();
@@ -46,7 +49,25 @@ const maps = vi.hoisted(() => {
   return { options, fitBounds, setCenter, setZoom, panTo, marker, polyline, setPosition, setIcon, advanced, advancedInstances, importLibrary, google: { importLibrary, Size: class { constructor(public width: number, public height: number) {} }, Point: class { constructor(public x: number, public y: number) {} }, Map, LatLngBounds: Bounds, Marker, Polyline, SymbolPath: { CIRCLE: 0 }, event: { clearInstanceListeners: vi.fn(), addListenerOnce: vi.fn(() => ({ remove: vi.fn() })) } } };
 });
 vi.mock('../lib/google-maps', async importOriginal => ({ ...await importOriginal<object>(), loadGoogleMaps: () => Promise.resolve(maps.google), onMapsFailure: () => () => {} }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); delete document.documentElement.dataset.theme; vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+it('recreates a themed delivery map with its camera and route intact', async () => {
+  vi.stubGlobal('google', { maps: maps.google });
+  vi.stubEnv('VITE_GOOGLE_MAPS_MAP_ID', 'test-map-id');
+  const start = maps.options.mock.calls.length;
+  const markerStart = maps.advanced.mock.calls.length;
+  const markers = [{ point: { lat: 10, lng: 20 }, label: 'Pickup', color: 'green', kind: 'pickup' as const }];
+  const route = [[{ lat: 10, lng: 20 }, { lat: 11, lng: 21 }]];
+  render(<Canvas markers={markers} routeLines={route} viewportKey="delivery" />);
+  await waitFor(() => expect(maps.options.mock.calls.length).toBe(start + 1));
+  await waitFor(() => expect(maps.advanced.mock.calls.length).toBe(markerStart + 1));
+  document.documentElement.dataset.theme = 'dark';
+  await waitFor(() => expect(maps.options.mock.calls.length).toBe(start + 2));
+  expect(maps.options).toHaveBeenLastCalledWith(expect.objectContaining({ colorScheme: 'DARK', mapId: 'test-map-id', center: { lat: 11, lng: 21 }, zoom: 12, heading: 35, tilt: 20 }));
+  await waitFor(() => expect(maps.polyline).toHaveBeenLastCalledWith(expect.objectContaining({ path: route[0], strokeColor: '#70b5ff' })));
+  await waitFor(() => expect(maps.advanced.mock.calls.length).toBe(markerStart + 2));
+  expect(maps.advancedInstances.at(-1)?.position).toEqual({ lat: 10, lng: 20 });
+});
 
 it('keeps the delivery viewport stable across marker and route refreshes, and recenters on the volunteer', async () => {
   vi.stubEnv('VITE_GOOGLE_MAPS_MAP_ID', '');

@@ -1,11 +1,11 @@
 .fg-status-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; white-space: nowrap; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 650; line-height: 1.3; vertical-align: middle; text-align: center; }
-.fg-status-badge--available { color: #166534; background: #dcfce7; }
-.fg-status-badge--reserved { color: #78350f; background: #fef3c7; }
-.fg-status-badge--assigned { color: #3730a3; background: #e0e7ff; }
-.fg-status-badge--picked-up { color: #155e75; background: #cffafe; }
-.fg-status-badge--in-delivery { color: #1e40af; background: #dbeafe; }
-.fg-status-badge--delivered { color: #ffffff; background: #15803d; }
-.fg-status-badge--hold { color: #9a3412; background: #ffedd5; }
-.fg-status-badge--expired { color: #991b1b; background: #fee2e2; }
-.fg-status-badge--cancelled, .fg-status-badge--neutral { color: #374151; background: #f3f4f6; }
-.fg-status-badge--rejected { color: #9f1239; background: #ffe4e6; }
+.fg-status-badge--available { color: var(--badge-success-text, #166534); background: var(--badge-success-bg, #dcfce7); }
+.fg-status-badge--reserved { color: var(--badge-warning-text, #78350f); background: var(--badge-warning-bg, #fef3c7); }
+.fg-status-badge--assigned { color: var(--badge-info-text, #3730a3); background: var(--badge-info-bg, #e0e7ff); }
+.fg-status-badge--picked-up { color: var(--badge-info-text, #155e75); background: var(--badge-info-bg, #cffafe); }
+.fg-status-badge--in-delivery { color: var(--badge-info-text, #1e40af); background: var(--badge-info-bg, #dbeafe); }
+.fg-status-badge--delivered { color: var(--badge-success-text, #ffffff); background: var(--badge-success-bg, #15803d); }
+.fg-status-badge--hold { color: var(--badge-warning-text, #9a3412); background: var(--badge-warning-bg, #ffedd5); }
+.fg-status-badge--expired { color: var(--badge-danger-text, #991b1b); background: var(--badge-danger-bg, #fee2e2); }
+.fg-status-badge--cancelled, .fg-status-badge--neutral { color: var(--badge-neutral-text, #374151); background: var(--badge-neutral-bg, #f3f4f6); }
+.fg-status-badge--rejected { color: var(--badge-danger-text, #9f1239); background: var(--badge-danger-bg, #ffe4e6); }

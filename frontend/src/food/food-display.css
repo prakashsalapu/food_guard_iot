@@ -1,6 +1,6 @@
 .food-display.fg-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; height: 100%; gap: 0; min-width: 0; }
 .food-display-image { aspect-ratio: 16 / 10; width: 100%; background: #edf2e5; display: grid; place-items: center; overflow: hidden; color: #5f7066; }
-.food-photo-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #f3f5f0; color: #71816d; font-size: 14px; font-weight: 600; text-align: center; }
+.food-photo-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #f3f5f0; color: #526452; font-size: 14px; font-weight: 600; text-align: center; }
 .food-photo-placeholder svg { width: min(120px, 35%); height: auto; }
 .food-display-image .food-photo { width: 100%; height: 100%; max-height: none; max-width: none; object-fit: cover; }
 .food-display-body { padding: 16px; display: grid; gap: 10px; min-width: 0; }

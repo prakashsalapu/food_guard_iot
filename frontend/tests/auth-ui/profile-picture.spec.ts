@@ -50,9 +50,9 @@ for (const role of ['DONOR', 'VOLUNTEER', 'ORPHANAGE', 'ADMIN']) {
     await expect(page.getByText('Image upload failed.')).toBeVisible();
     await expect(page.locator('.fg-profile-avatar img').first()).toBeVisible();
     await page.getByRole('button', { name: 'Cancel crop' }).click();
-    await page.getByRole('button', { name: 'Remove picture' }).click();
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(page.locator('.fg-profile-avatar').first()).toHaveText('TU');
-    await page.locator('input[type=file]').setInputFiles({ name: 'bad.gif', mimeType: 'image/gif', buffer: Buffer.from('bad') });
-    await expect(page.getByText('Choose a JPEG, PNG or WebP image up to 5 MB.')).toBeVisible();
+    await page.locator('input[type=file]').setInputFiles({ name: 'bad.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('bad') });
+    await expect(page.getByText('Choose a JPEG, PNG, GIF or WebP image up to 5 MB.')).toBeVisible();
   });
 }

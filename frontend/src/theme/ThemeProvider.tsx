@@ -8,8 +8,8 @@ const ThemeContext = createContext<{ preference: ThemePreference; setPreference:
 function readPreference(): ThemePreference {
   try {
     const value = localStorage.getItem(storageKey);
-    return value === 'light' || value === 'dark' ? value : 'system';
-  } catch { return 'system'; }
+    return value === 'system' || value === 'dark' ? value : 'light';
+  } catch { return 'light'; }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -31,7 +31,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', sync);
   }, []);
   const value = useMemo(() => ({ preference, setPreference: (next: ThemePreference) => {
-    try { if (next === 'system') localStorage.removeItem(storageKey); else localStorage.setItem(storageKey, next); } catch { /* Keep the selection for this session. */ }
+    try { localStorage.setItem(storageKey, next); } catch { /* Keep the selection for this session. */ }
     setPreferenceState(next);
   } }), [preference]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

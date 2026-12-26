@@ -517,12 +517,12 @@ fieldset > .field-hint {
   display: flex;
   gap: 10px;
   align-items: center;
-  color: #52665a;
+  color: var(--theme-breadcrumb-text, #52665a);
   font-size: 13px;
   min-width: 0;
 }
 .fg-breadcrumb strong {
-  color: #34483d;
+  color: var(--theme-breadcrumb-current, #34483d);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -860,7 +860,7 @@ fieldset > .field-hint {
 }
 .fg-skeleton {
   height: 70px;
-  background: #eef3f0;
+  background: var(--theme-skeleton, #eef3f0);
   border-radius: 8px;
 }
 .fg-table-wrap {
@@ -1014,6 +1014,7 @@ fieldset > .field-hint {
   border: 1px solid var(--fg-border);
   border-radius: var(--fg-radius);
   padding: 24px;
+  background: var(--theme-surface, #fff);
   box-shadow: 0 16px 40px #10251a33;
   color: var(--fg-text);
 }

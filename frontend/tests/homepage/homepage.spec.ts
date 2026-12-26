@@ -51,7 +51,7 @@ test('public previews, keyboard tabs, workflow, FAQ and existing auth routes', a
     page.getByRole('tab', { name: 'Orphanage', exact: true }),
   ).toBeFocused();
   await expect(page.getByRole('tabpanel')).toContainText(
-    'Find nearby food, reserve within capacity and review incoming deliveries.',
+    'Find nearby food, reserve donations and review incoming deliveries.',
   );
   await page.getByRole('tab', { name: 'Orphanage', exact: true }).press('End');
   await expect(page.getByRole('tabpanel')).toContainText('Device monitoring');
@@ -69,9 +69,10 @@ test('public previews, keyboard tabs, workflow, FAQ and existing auth routes', a
   });
   await page.getByRole('link', { name: 'Donate Food', exact: true }).click();
   await expect(page).toHaveURL(/\/register\/donor$/);
-  await expect(
-    page.getByRole('heading', { name: 'Create your account' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Choose your role' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Donor/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 

@@ -1199,3 +1199,106 @@ An isolated active-query fixture reproduced redundant reads: a GPS upload follow
 Added development-only lifecycle entries with fixed categories for completed API request duration, status and overlapping duplicates, GPS and route requests, and image-cache memory/revalidation/miss outcomes. No request URLs, query values, tokens or bodies are persisted by the new diagnostics. Existing backend request logs already provide status, duration, request ID, error type/code and pool counts on failures; the existing FG_PROFILE_DB=yes process option adds query and transaction-acquisition timings when the backend is restarted. It was not enabled on the running service.
 
 Full frontend: 376 passed. Backend unit suite: 147 passed, five skipped; tests use unreachable fixture credentials and no production writes. Frontend/backend lint, typechecks and builds passed. Backend typecheck/build skipped their Prisma generation pre-scripts to avoid disrupting the live service. Local frontend, liveness, readiness, anonymous session and CSRF checks returned 200, 200, 200, 401 and 204 respectively after changes; both prior paired-service PIDs retained their start times. Live four-role workflows, production-linked database traces, actual image/network counts, root cause of intermittent 500/503s, and real GPS/IoT validation remain unverified; no production deployment, test accounts, database, migration, reset or environment file was created.
+
+### Theme request baseline, 25 December 2026
+
+Theme implementation is paused under the P0 regression-prevention requirement: the previously reported intermittent 500/503 failures have no established root cause, and the local frontend on port 5173 and backend on port 5001 refused connections during this check. Authentication, database readiness, browser behavior and active-delivery checks could not be established. The paired startup was not run because the previous investigation identified its normal database target as production-linked, and backend startup enables database-backed background jobs. No application files were modified and no tests or builds were run. A verified isolated local target and a working runtime baseline are needed before theme work can proceed.
+
+### Frontend theme continuation, 26 December 2026
+
+At the user's direction, frontend-only work proceeded without starting the backend. The existing System/Light/Dark provider and Appearance section remain in place. This continuation updated `frontend/src/theme/theme.css` and `frontend/index.html` for dark surfaces, contrast and first-paint background; `frontend/src/theme/useResolvedTheme.ts`, `frontend/src/food/MapCanvas.tsx` and `frontend/src/auth/LocationMap.tsx` now recreate Google maps on appearance changes, retaining the captured camera and restoring overlays. The corresponding map tests were updated. Google Maps only accepts its color scheme at map initialization; actual map rendering and camera behavior have not been checked against the live API.
+
+Frontend unit suite: 381 passed. Frontend lint, typecheck and build passed (build reported existing dependency annotation and chunk-size warnings). A browser with intercepted synthetic API responses rendered the four role dashboards and their Appearance settings at 390px; switching Light and Dark in each settings view produced no additional API or image requests in the measured interval. Existing preference tests cover system changes, storage and remount. An automated flat-background text contrast check found no issues or horizontal overflow on the landing, login, registration selection and password-recovery pages at 390px and 1440px after the latest fixes; this is not a full WCAG audit, and gradients, images and unvisited application states need manual review.
+
+The implementation is not yet verified across every authenticated page or real data state. Real login/logout persistence, active-delivery map switching, GPS, socket synchronization, image transfers under real sessions, installed-PWA splash behavior and Google Maps cloud styles remain unverified. The preceding P0 investigation's intermittent 500/503 root cause remains unresolved. The independently started frontend was stopped after verification. No backend, database, environment, test account or deployment changes were made.
+
+### Theme route audit continuation, 26 December 2026
+
+Reused the already-running frontend and backend without restarting either. Read-only checks returned frontend 200, liveness 200, readiness 200, anonymous session 401 and CSRF 204 with the localhost Origin. Browser API requests were intercepted with synthetic responses for the authenticated routes listed in `App.tsx`, including the four roles and account settings sections at 390px. Missing detail, registry and admin data produced error states, so their populated states were not audited. A volunteer active-delivery fixture and donor/orphanage donation-detail fixtures were also rendered. Corrected shared dark styling for account menus and forms, delivery tabs and panels, food cards, chart text, dialogs, dropdowns, skeletons and status badges in `frontend/src/theme/theme.css`. Existing light styles were not changed. The most recent active-delivery contrast pass found two issues; styles were added for those after that pass, without a further complete active-delivery audit.
+
+A synthetic donor browser session verified System as default, live system changes, dark browser theme color, and preference persistence across refresh, navigation, logout and login. Switching produced no API or image requests during the measured interval. A new `ThemeProvider.test.tsx` test checks that a mounted service is not unmounted on theme changes. `MapCanvas.test.tsx` now also checks restoration of the configured map ID and custom pickup marker alongside camera and route in mocks. These tests do not establish the behavior of actual GPS watchers, sockets, wake locks, Google Maps or installed PWAs.
+
+Full frontend unit suite: 382 passed. Focused theme/map suite: 18 passed. Frontend lint, typecheck and final build passed. The existing isolated browser dashboard/delivery suite reported 5 passed and 8 failed: four flag the existing light-mode welcome-name contrast; the others expected a different verification heading, dashboard header, manifest icon list and delivery-progress heading. The manifest and light welcome color were already present in the baseline; the other browser failures have not been proven pre-existing by a baseline run. No tests or safety rules were weakened. Browser checks do not cover all populated route states, desktop layouts for every role, real login/logout, PWA splash/status bar, production image transfers, active GPS or socket synchronization. These remain open verification work; no deployment or backend/database changes were made.
+
+### Theme route verification matrix — ongoing
+
+Status requires both themes, all five requested widths, and applicable populated, loading, empty, error, disabled, hover, focus and selected states. **BLOCKED** below means that evidence is incomplete; it does not assert that the route is broken. Evidence: P = public-page flat-background contrast/overflow check at 390 and 1440 before this continuation; M = synthetic dark 390px route visit, generally empty; E = synthetic dark 390px error state only; D = synthetic populated dark 390px donation detail; V = synthetic populated dark 390px volunteer delivery; A = synthetic dark 390px shared account view. Screenshots, controls, live service behavior and all remaining combinations still require review. `/account/status` redirected to each approved user's dashboard in the M fixture; the unverified gate is separately exercised in the browser tests.
+
+| Route | Status | Evidence / gap |
+| --- | --- | --- |
+| `/` | BLOCKED | P; other widths and states incomplete |
+| `/login` | BLOCKED | P; other widths and states incomplete |
+| `/register` | BLOCKED | P; other widths and states incomplete |
+| `/forgot-password` | BLOCKED | P; other widths and states incomplete |
+| `/privacy` | BLOCKED | Route-specific two-theme visual review incomplete |
+| `/terms` | BLOCKED | Route-specific two-theme visual review incomplete |
+| `/admin/login` | BLOCKED | Route-specific two-theme visual review incomplete |
+| `/register/:role` | BLOCKED | Route-specific two-theme visual review incomplete |
+| `/register/google` | BLOCKED | Route-specific two-theme visual review incomplete |
+| `/unauthorized` | BLOCKED | Route-specific two-theme visual review incomplete |
+| `/app` | BLOCKED | Route-specific two-theme visual review incomplete |
+| `/account/status` | BLOCKED | M redirects for approved users; other account states and widths incomplete |
+| `/account/profile` | BLOCKED | A; other widths and role-specific populated states incomplete |
+| `/account/profile?section=security` | BLOCKED | A; remaining widths and states incomplete |
+| `/account/profile?section=notifications` | BLOCKED | A; remaining widths and states incomplete |
+| `/account/profile?section=privacy` | BLOCKED | A; remaining widths and states incomplete |
+| `/account/profile?section=appearance` | BLOCKED | A; remaining widths and states incomplete |
+| `/account/profile/edit` | BLOCKED | A; validation and remaining widths incomplete |
+| `/account/password` | BLOCKED | A; validation and remaining widths incomplete |
+| `/donor/dashboard` | BLOCKED | M; populated five-width two-theme review incomplete |
+| `/donor/deliveries` | BLOCKED | M; populated states incomplete |
+| `/donor/history` | BLOCKED | M; populated states incomplete |
+| `/donor/deliveries/:id` | BLOCKED | E; populated detail incomplete |
+| `/donor/create-donation` | BLOCKED | M; complete form states and widths incomplete |
+| `/donor/donations` | BLOCKED | M; populated list incomplete |
+| `/donor/donations/:id` | BLOCKED | D; other widths and states incomplete |
+| `/donor/donations/:id/edit` | BLOCKED | E; populated edit incomplete |
+| `/donor/requests` | BLOCKED | M; populated states incomplete |
+| `/donor/requests/:id` | BLOCKED | E; populated detail incomplete |
+| `/donor/settings` | BLOCKED | A; remaining widths and states incomplete |
+| `/orphanage/dashboard` | BLOCKED | M; populated five-width two-theme review incomplete |
+| `/orphanage/deliveries` | BLOCKED | M; populated states incomplete |
+| `/orphanage/deliveries/:id` | BLOCKED | E; populated detail incomplete |
+| `/orphanage/nearby` | BLOCKED | M; populated discovery incomplete |
+| `/orphanage/donations/:id` | BLOCKED | D; other widths and states incomplete |
+| `/orphanage/requests` | BLOCKED | M; populated request and dialog states incomplete |
+| `/orphanage/requests/:id` | BLOCKED | E; populated detail incomplete |
+| `/orphanage/allocated` | BLOCKED | M; populated states incomplete |
+| `/orphanage/received` | BLOCKED | M; redirects to history; populated states incomplete |
+| `/orphanage/history` | BLOCKED | M; populated states incomplete |
+| `/volunteer/dashboard` | BLOCKED | M; populated five-width two-theme review incomplete |
+| `/volunteer/tasks` | BLOCKED | M; populated five-width two-theme review incomplete |
+| `/volunteer/delivery` | BLOCKED | V; live tracking, maps and remaining states/widths incomplete |
+| `/volunteer/monitoring` | BLOCKED | M; populated states incomplete |
+| `/volunteer/history` | BLOCKED | M; populated states incomplete |
+| `/volunteer/history/:id` | BLOCKED | E; populated detail incomplete |
+| `/admin/dashboard` | BLOCKED | M/E; populated charts incomplete |
+| `/admin/donations` | BLOCKED | E; populated table incomplete |
+| `/admin/requests` | BLOCKED | E; populated table incomplete |
+| `/admin/deliveries` | BLOCKED | E; populated table incomplete |
+| `/admin/donations/:id` | BLOCKED | E; populated details incomplete |
+| `/admin/deliveries/:id` | BLOCKED | E; populated details incomplete |
+| `/admin/users/:id` | BLOCKED | E; populated details incomplete |
+| `/admin/users` | BLOCKED | Synthetic populated flat-surface contrast and overflow checks passed in both themes at 360, 390, 768, 1024 and 1440px; menus, dialogs and other states remain incomplete |
+| `/admin/volunteers` | BLOCKED | M; populated states and remaining widths incomplete |
+| `/admin/notifications` | BLOCKED | M; populated states and remaining widths incomplete |
+| `/admin/monitoring` | BLOCKED | Placeholder route; two-theme visual review incomplete |
+| `/admin/settings` | BLOCKED | A; populated states and remaining widths incomplete |
+| `/admin/devices` | BLOCKED | M; populated states and remaining widths incomplete |
+| `/admin/devices/:id` | BLOCKED | E; populated monitoring incomplete |
+| `/:role/:section` | BLOCKED | Placeholder states need route-specific review |
+| Unmatched routes | BLOCKED | Not-found state needs route-specific review |
+
+### Theme remediation and regression continuation
+
+The eight previously reported browser failures were investigated. The light welcome-name color was darkened for contrast. Browser fixtures now exercise the current email OTP gate, first-name account header, maskable manifest icons and in-app delivery controls; the orphanage case exercises discovery before checking results. All 13 dashboard/delivery cases in that focused run passed. The test API fixture no longer returns JSON as a Google Maps script. Existing safety and authentication behavior was not changed.
+
+Centralized badge colors in `frontend/src/components/ui/status-badge.css` through theme tokens, with a contrast test resolving both palettes; chart labels/grid and skeleton colors now use shared tokens. Corrected public technology-label and profile text contrast at their source. A populated synthetic administrator user-management fixture found an actual 768px overflow and dark table contrast defects; the layout and tokenized table, menu and KPI colors were corrected. The new browser regression passed flat-surface contrast and overflow checks in both themes at 360, 390, 768, 1024 and 1440px. Four profile-photo browser cases passed after aligning their remove control and accepted-file fixture with the current implementation. Real photo storage was not used.
+
+Frontend unit suite passed 382 tests after the badge test was repaired; backend unit suite passed 147 with five skipped using its unreachable fixture database. Frontend/backend lint and typechecks and both TypeScript builds passed; backend TypeScript commands omitted Prisma generation to avoid disturbing the existing service. The public browser suite passed 11 tests after contrast and role-flow corrections. A wider authentication browser run completed with 18 passes and 20 failures before subsequent focused corrections. It exposed stale signup, Google Maps, Google sign-in, carousel, account and profile-photo fixtures; not all have been repaired or rerun. The matrix above remains BLOCKED for incomplete route/state/viewport evidence. The live frontend and backend remained available on their existing ports, with readiness and anonymous-auth checks passing. No deployment, environment, database, backend source or safety workflow changes were made.
+
+After that wider run, the administrator KPI filter case and four login cases passed in a focused rerun; login tests retain a credential-storage check while allowing the existing development diagnostics. The four profile-photo cases passed in their focused rerun. The wider authentication suite has not been rerun in full since those fixture changes, and remaining signup, map, login-error, carousel and long-content cases are not established as passing. Populated donor/orphanage donation and volunteer delivery fixtures were checked at the five requested widths in both themes; initial checks exposed light placeholder and delivery contrast issues, which were subsequently adjusted, but those complete combinations have not all been rechecked. Final frontend unit suite: 382 passed; frontend lint, typechecks (including browser types) and build passed. Frontend 200, backend liveness/readiness 200, anonymous session 401 and localhost-origin CSRF 204 were observed after the build; existing services were left running. Application-wide styling conversion and all route/state visual verification remain incomplete.
+
+### Light default
+
+Light is now the default when no valid appearance preference is stored, including on dark-configured devices. Explicit Light, Dark and System choices are stored; System still follows device changes. The previous implementation represented System by an absent storage key, so an earlier System selection cannot be distinguished from no selection and now defaults to Light until System is chosen again. A browser check with the React module blocked confirmed the first-paint theme and browser color for no preference, Dark and System on a dark-configured device. Focused theme/session/map tests passed (28), the existing two-theme browser fixture passed, and frontend lint, typecheck and build passed. Final frontend/liveness/readiness/anonymous/CSRF probes returned 200/200/200/401/204; the existing services remained running.

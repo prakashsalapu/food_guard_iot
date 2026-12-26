@@ -184,9 +184,7 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN']) {
     await expect(
       page.getByRole('heading', { name: 'Welcome back' }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Continue with Google' }),
-    ).toBeDisabled();
+    await expect(page.getByText('Google sign-in is unavailable.')).toBeVisible();
     await page
       .getByLabel('Email address', { exact: true })
       .fill('synthetic@example.invalid');
@@ -203,9 +201,12 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN']) {
       .click();
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(`/${role.toLowerCase()}/dashboard`);
-    expect(
-      await page.evaluate(() => [Object.keys(localStorage).filter(key => key !== 'foodguard-permission-onboarding-' + 'a0000000-0000-4000-8000-000000000001').length, sessionStorage.length]),
-    ).toEqual([0, 0]);
+    expect(await page.evaluate(() => {
+      const allowedLocal = new Set(['foodguard-dev-lifecycle', 'foodguard-permission-onboarding-a0000000-0000-4000-8000-000000000001']);
+      const unexpected = [...Object.keys(localStorage).filter(key => !allowedLocal.has(key)), ...Object.keys(sessionStorage).filter(key => key !== 'foodguard-dev-tab')];
+      const credentialKeys = [localStorage, sessionStorage].flatMap(store => Object.keys(store).filter(key => /ui-test-access|ui-test-csrf|Synthetic-passphrase-2026/.test(store.getItem(key) ?? '')));
+      return { unexpected, credentialKeys };
+    })).toEqual({ unexpected: [], credentialKeys: [] });
   });
 }
 

@@ -44,10 +44,10 @@ export function CountBarChart({
           data={data}
           margin={{ top: showLabels ? 22 : 12, right: 8, left: -20, bottom: 12 }}
         >
-          <CartesianGrid vertical={false} stroke="#e5e7db" strokeDasharray="3 3" />
+          <CartesianGrid vertical={false} stroke="var(--theme-chart-grid, #e5e7db)" strokeDasharray="3 3" />
           <XAxis
             dataKey="name"
-            tick={{ fill: '#52655a', fontSize: 11 }}
+            tick={{ fill: 'var(--theme-chart-label, #52655a)', fontSize: 11 }}
             interval="preserveStartEnd"
             minTickGap={16}
             axisLine={{ stroke: '#d7dfd3' }}
@@ -55,7 +55,7 @@ export function CountBarChart({
           />
           <YAxis
             allowDecimals={false}
-            tick={{ fill: '#64748b', fontSize: 11 }}
+            tick={{ fill: 'var(--theme-chart-secondary, #64748b)', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
           />
@@ -71,7 +71,7 @@ export function CountBarChart({
               <LabelList
                 dataKey="count"
                 position="top"
-                fill="#18251b"
+                fill="var(--theme-chart-value, #18251b)"
                 fontSize={12}
                 fontWeight={700}
               />
@@ -157,9 +157,9 @@ export function DeliveryActivityChart({
           data={data}
           margin={{ top: 12, right: 8, left: -20, bottom: 12 }}
         >
-          <CartesianGrid vertical={false} stroke="#e5e7db" strokeDasharray="3 3" />
-          <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 11 }} />
-          <YAxis allowDecimals={false} tick={{ fill: '#64748b', fontSize: 11 }} />
+          <CartesianGrid vertical={false} stroke="var(--theme-chart-grid, #e5e7db)" strokeDasharray="3 3" />
+          <XAxis dataKey="name" tick={{ fill: 'var(--theme-chart-secondary, #64748b)', fontSize: 11 }} />
+          <YAxis allowDecimals={false} tick={{ fill: 'var(--theme-chart-secondary, #64748b)', fontSize: 11 }} />
           <Tooltip />
           <Legend />
           <Bar

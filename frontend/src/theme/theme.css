@@ -22,6 +22,27 @@
   --theme-warning: #ffd18a;
   --theme-danger: #ffaaa4;
   --theme-info: #a9d2ff;
+  --theme-skeleton: var(--theme-raised);
+  --theme-chart-grid: var(--theme-border);
+  --theme-chart-label: var(--theme-text);
+  --theme-chart-secondary: var(--theme-text);
+  --theme-chart-value: var(--theme-text);
+  --theme-breadcrumb-text: var(--theme-muted);
+  --theme-breadcrumb-current: var(--theme-text);
+  --theme-rider-muted: var(--theme-muted);
+  --theme-admin-muted: var(--theme-muted);
+  --theme-admin-text: var(--theme-text);
+  --theme-admin-card: var(--theme-surface);
+  --theme-admin-border: var(--theme-border);
+  --theme-admin-selected-bg: #183d2a;
+  --theme-admin-selected-border: var(--theme-primary);
+  --theme-admin-selected-text: var(--theme-success);
+  --theme-profile-muted: var(--theme-muted);
+  --badge-success-text: #a0e5b7; --badge-success-bg: #183d2a;
+  --badge-warning-text: #ffd18a; --badge-warning-bg: #49351d;
+  --badge-info-text: #b8d7ff; --badge-info-bg: #203a50;
+  --badge-danger-text: #ffb8b2; --badge-danger-bg: #4a2928;
+  --badge-neutral-text: var(--theme-text); --badge-neutral-bg: var(--theme-raised);
 }
 .fg-appearance fieldset { display:grid; gap:10px; border:0; padding:0; margin:0; min-width:0; }
 .fg-appearance-option { display:flex; align-items:center; gap:14px; min-height:64px; padding:12px 14px; border:1px solid var(--theme-border); border-radius:10px; cursor:pointer; }
@@ -45,6 +66,39 @@
 :root[data-theme='dark'] :is(.fg-settings-row, .fg-settings-tabs button[aria-current], .fg-shell .fg-page-search, .fg-shell .fg-user-chip:hover) { background:var(--theme-raised); color:var(--theme-text); }
 :root[data-theme='dark'] :is(.fg-settings-tabs button, .fg-settings-card-heading p, .fg-profile-details dt, .fg-profile-identity p, .fg-profile-name span) { color:var(--theme-muted); }
 :root[data-theme='dark'] :is(.fg-profile-heading h1, .fg-settings-title, .fg-profile-name h2, .fg-profile-card-heading, .fg-profile-card-heading h2, .fg-profile-details dd) { color:var(--theme-text); }
+:root[data-theme='dark'] :is(.fg-settings-mobile-header h1, .fg-settings-mobile-header button, .fg-shell .fg-stat-label, .fg-shell .fg-stat small, .fg-shell .fg-bottom-nav-item:not(.is-active)) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .fg-bottom-nav-item.is-active { color:#164827; }
+:root[data-theme='dark'] .fg-shell .fg-bottom-nav-item.is-active { background:#d6f1dd; color:#0d3022; }
+:root[data-theme='dark'] .fg-settings-page :is(.fg-settings-mobile-summary, .fg-settings-tabs) { background:var(--theme-surface); }
+:root[data-theme='dark'] .fg-settings-page :is(.fg-settings-mobile-summary strong, .fg-settings-tabs button) { color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-settings-page :is(.fg-settings-mobile-summary span:not(.fg-profile-avatar), .fg-settings-menu-label, .fg-settings-nav-icon, .fg-settings-nav-chevron) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-settings-page .fg-settings-mobile-signout button { color:var(--theme-danger); }
+:root[data-theme='dark'] .fg-shell :is(.account-card .field-hint, .account-card .intro, .fg-picture-hint, .fg-password-recovery) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .account-card a:not(.primary-button):not(.secondary-button) { color:#a0e5b7; }
+:root[data-theme='dark'] .fg-shell .delivery-tabs { border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-shell .delivery-tabs button { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .delivery-tabs button[aria-selected='true'] { color:var(--theme-success); border-bottom-color:var(--theme-primary); }
+:root[data-theme='dark'] .fg-shell .food-status-filters button { color:var(--theme-text); background:var(--theme-raised); border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-shell .food-status-filters button[aria-pressed='true'] { color:#103420; background:#d6f1dd; }
+:root[data-theme='dark'] .fg-shell :is(.requirement-form > p, .requirement-address p, .requirement-filters label, .requirement-filters .food-selection-field > span, .volunteer-availability p) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell :is(.volunteer-availability a, .nearby-heading a) { color:var(--theme-success); }
+:root[data-theme='dark'] .fg-shell .fg-content .volunteer-tasks-page .volunteer-availability--compact > div:first-child > a { color:var(--theme-success); }
+:root[data-theme='dark'] .fg-shell .fg-notification-toolbar { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .rider-screen :is(.rider-summary-card, .rider-secondary) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-shell .rider-screen :is(.rider-map-canvas, .rider-map-canvas .food-map) { background:var(--theme-raised); color:var(--theme-text); }
+:root[data-theme='dark'] .fg-shell .rider-screen :is(.rider-summary-heading span, .rider-summary-metrics small, .rider-timeline strong, .rider-timeline small, .rider-address, .rider-stop p, .rider-eyebrow, .rider-activity-timeline small, .rider-device p) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .rider-screen :is(.rider-summary-metrics strong, .rider-contact-row strong, .rider-contact > span, .rider-activity-timeline strong) { color:var(--theme-text); }
+:root[data-theme='dark'] .fg-shell .rider-screen .rider-contact-row small { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .rider-screen .rider-route-link { color:var(--theme-success); }
+:root[data-theme='dark'] .fg-shell .rider-screen :is(.rider-timeline, .rider-stop + .rider-stop) { border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-shell :is(.food-photo-placeholder, .food-display-facts) { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-shell .food-display-facts dt { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .food-display-category { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .food-display-expiry { color:var(--theme-warning); background:#49351d; }
+:root[data-theme='dark'] :is(.field-error, .error-notice, .fg-shell [role='alert']) { color:var(--theme-danger); }
+:root[data-theme='dark'] .fg-shell .fg-content :is(.fg-card, .fg-panel, .fg-stat, .fg-section-link) { background:var(--theme-surface); border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(.fg-shell .fg-content h1, .fg-shell .fg-content h2, .fg-shell .fg-content h3) { color:var(--theme-text); }
+:root[data-theme='dark'] :is(.fg-shell .fg-content .fg-welcome h1, .fg-shell .fg-content .fg-welcome h2, .fg-shell .fg-content .fg-welcome h3) { color:#18251b; }
 :root[data-theme='dark'] :is(.fg-content .fg-profile-page .fg-profile-edit, .fg-content .fg-profile-page .fg-profile-section-edit, .secondary-button) { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
 :root[data-theme='dark'] :is(.form-field input, .form-field textarea, .form-field select, .auth-experience .form-field.fg-floating-field .fg-floating-control > input, .fg-phone-field .fg-phone-control, .form-field.fg-phone-field .fg-phone-control > label, .auth-experience .form-field.fg-floating-field .fg-floating-control > label) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
 :root[data-theme='dark'] :is(.fg-phone-prefix, .form-field.fg-phone-field .fg-phone-control > input, .auth-policy-consent-label) { color:var(--theme-text); }
@@ -56,6 +110,40 @@
 :root[data-theme='dark'] :is(.home-solution, .home-features, .home-roles, .home-faq, .home-final) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
 :root[data-theme='dark'] :is(.home-feature, .home-role, .home-step-visual, .home-dashboard, .home-tracking-preview) { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
 :root[data-theme='dark'] :is(.home-hero-copy h1 span:last-child, .home-kicker, .home-hero-micro svg) { color:#82dba9; }
+:root[data-theme='dark'] .foodguard-home :is(.home-hero, .home-workflow, .home-product, .home-tracking, .home-solution, .home-features, .home-roles, .home-faq, .home-final) :is(h1, h2, h3, p, span, small, strong, summary, code, a, b) { color:var(--theme-text); }
+:root[data-theme='dark'] .foodguard-home :is(.home-hero, .home-workflow, .home-product, .home-tracking, .home-solution, .home-features, .home-roles, .home-faq, .home-final) :is(p, small) { color:var(--theme-muted); }
+:root[data-theme='dark'] .foodguard-home :is(.home-map-label, .home-skip, .home-button-outline) { color:#173b26; }
+:root[data-theme='dark'] .foodguard-home .home-hero-copy h1 span:last-child { color:#82dba9; }
+:root[data-theme='dark'] .foodguard-home :is(.home-role a, .home-text-link) { color:#a0e5b7; }
+:root[data-theme='dark'] .foodguard-home :is(.home-window-bar, .home-map-label, .home-map-caption, .home-capabilities small, .home-steps button.is-selected, .home-mini-lot, .home-mini-sensors > span, .home-mini-roles > span) :is(span, small, strong, b) { color:#173b26; }
+:root[data-theme='dark'] .foodguard-home :is(.home-map-label, .home-map-caption, .home-capabilities small) { color:#173b26; }
+:root[data-theme='dark'] .foodguard-home :is(.home-mini-sensors > span, .home-mini-roles > span) { color:#173b26; }
+:root[data-theme='dark'] .foodguard-home :is(.home-visual-overline, .home-impact-principle p, .home-hardware-label, .home-hardware small) { color:#b3c8ba; }
+:root[data-theme='dark'] .foodguard-home .home-tech-cloud small { color:#b3c8ba; }
+:root[data-theme='dark'] .auth-form-panel .auth-role-choice { background:var(--theme-raised); border-color:var(--theme-border); color:var(--theme-text); }
+:root[data-theme='dark'] .auth-form-panel .auth-role-choice.is-selected { border-color:var(--theme-primary); }
+:root[data-theme='dark'] .auth-form-panel .auth-role-description :is(small, span) { color:var(--theme-muted); }
+:root[data-theme='dark'] .auth-form-panel .auth-divider { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .skip-link { color:#173b26; }
+:root[data-theme='dark'] .fg-shell .fg-content :is(.fg-category-analytics-empty, .fg-tracking-empty) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .fg-content .fg-panel-head-right a { color:#a0e5b7; }
+:root[data-theme='dark'] .fg-shell .fg-button--primary { color:#101713; }
+:root[data-theme='dark'] .fg-shell .fg-welcome-name { color:#914800; }
+:root[data-theme='dark'] .fg-shell .food-tag-chip { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-shell .food-tag-chip[aria-pressed='true'] { background:#d6f1dd; color:#173b26; border-color:var(--theme-primary); }
+:root[data-theme='dark'] .fg-shell :is(.food-safety-hint, .nearby-intro p, .nearby-heading > p:not(.nearby-eyebrow)) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .nearby-eyebrow { color:#a0e5b7; }
+:root[data-theme='dark'] .fg-shell :is(.food-form .field-hint, .food-section-title small, .fg-admin-operational li span, .fg-admin-operational-note) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell :is(.fg-admin-operational li strong, .fg-admin-filters label) { color:var(--theme-text); }
+:root[data-theme='dark'] .fg-shell :is(.fg-admin-filters input, .fg-admin-filters select) { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(.fg-location-card, .fg-address-panel, .fg-map-status, .fg-places-search > span, .fg-location-back, .fg-map-controls button) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] :is(.fg-address-heading strong) { color:var(--theme-text); }
+:root[data-theme='dark'] :is(.fg-address-heading span, .fg-address-detail, .fg-location-message) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-places-search gmp-place-autocomplete { color-scheme:dark; background:var(--theme-surface); }
+:root[data-theme='dark'] .fg-places-search gmp-place-autocomplete::part(input), :root[data-theme='dark'] .fg-places-search gmp-place-autocomplete::part(prediction-list) { background:var(--theme-surface); color:var(--theme-text); }
+:root[data-theme='dark'] :is(.fg-dialog, .food-select-menu, .food-select-trigger) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] .food-select-menu button[aria-selected='true'] { color:var(--theme-success); }
+:root[data-theme='dark'] .fg-chart .recharts-default-tooltip { background:var(--theme-surface) !important; border-color:var(--theme-border) !important; color:var(--theme-text); }
 :root[data-theme='dark'] :is(.auth-form-panel h1, .auth-form-panel label, .auth-form-panel .auth-switch, .auth-form-panel .auth-signup-note) { color:var(--theme-text); }
 :root[data-theme='dark'] :is(.auth-introduction, .auth-back-home, .auth-form-footnote, .auth-form-panel input::placeholder, .auth-form-panel .password-toggle) { color:var(--theme-muted); }
 :root[data-theme='dark'] :is(.auth-form-panel a, .auth-form-panel .auth-signup-actions button) { color:#a0e5b7; }

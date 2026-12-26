@@ -1211,7 +1211,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #8abb9e;
+  color: #b3c8ba;
   font-size: 8px;
   letter-spacing: 0.1em;
   margin-bottom: 18px;
@@ -1236,7 +1236,7 @@
 }
 .home-hardware small {
   font-size: 8px;
-  color: #94b69f;
+  color: #b3c8ba;
   margin-left: auto;
 }
 .home-tech-connection {
@@ -1291,7 +1291,7 @@
 }
 .home-esp32 small {
   font-size: 8px;
-  color: #92b69d;
+  color: #b3c8ba;
 }
 .home-tech-cloud {
   display: flex;
@@ -1309,7 +1309,7 @@
 }
 .home-tech-cloud small {
   font-size: 8px;
-  color: #92b69d;
+  color: #b3c8ba;
 }
 .home-tech-endpoints {
   display: flex;

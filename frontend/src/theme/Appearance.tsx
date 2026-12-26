@@ -3,7 +3,7 @@ import { useTheme } from './ThemeProvider';
 import type { ThemePreference } from './ThemeProvider';
 
 const options: { value: ThemePreference; label: string; detail: string; icon: typeof Monitor }[] = [
-  { value: 'system', label: 'System default', detail: 'Follow your device appearance', icon: Monitor },
+  { value: 'system', label: 'System mode', detail: 'Follow your device appearance', icon: Monitor },
   { value: 'light', label: 'Light mode', detail: 'Always use the light appearance', icon: Sun },
   { value: 'dark', label: 'Dark mode', detail: 'Always use the dark appearance', icon: Moon },
 ];

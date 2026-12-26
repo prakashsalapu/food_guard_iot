@@ -135,18 +135,19 @@ for (const role of roles) {
     if (role === 'ORPHANAGE') {
       await page.setViewportSize({ width: 1280, height: 844 });
       await page.locator('a[href="/orphanage/nearby"]:visible').first().click();
+      await page.getByRole('button', { name: 'Discover Nearby Food' }).click();
       await expect(
-        page.getByRole('heading', { name: 'Available nearby food' }),
+        page.getByRole('heading', { name: 'Available nearby' }),
       ).toBeVisible();
-      await expect(page.getByText('No matching donations')).toBeVisible();
+      await expect(page.getByText('No donations nearby')).toBeVisible();
       await page
         .locator('a[href="/orphanage/requests"]:visible')
         .first()
         .click();
       await expect(
-        page.getByRole('heading', { name: 'My requests' }),
+        page.getByRole('heading', { name: 'Published requests' }),
       ).toBeVisible();
-      await expect(page.getByText('No matching requests')).toBeVisible();
+      await expect(page.getByText('No food requests')).toBeVisible();
       expect(pageErrors).toEqual([]);
     }
   });
@@ -194,6 +195,12 @@ test('unverified volunteer remains on account status and can refresh verificatio
         },
       });
     }
+    if (path.endsWith('/me/email-verification/send')) return route.fulfill({ status: 204 });
+    if (path.endsWith('/me/email-verification/verify')) {
+      if (route.request().postDataJSON()?.code !== '123456') return route.fulfill({ status: 400, json: { code: 'INVALID_CODE' } });
+      verified = true;
+      return route.fulfill({ status: 204 });
+    }
     if (path.endsWith('/me/profile'))
       return route.fulfill({
         json: {
@@ -219,11 +226,13 @@ test('unverified volunteer remains on account status and can refresh verificatio
     .fill('Synthetic-passphrase-2026');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/account/status');
-  await expect(page.getByRole('heading', { name: 'Email verification pending' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
   await page.goto('/volunteer/dashboard');
-  await expect(page).toHaveURL('/account/status');
-  verified = true;
-  await page.getByRole('button', { name: 'Check account status' }).click();
+  await expect(page).toHaveURL('/volunteer/dashboard');
+  await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send verification code' }).click();
+  await page.getByLabel('Verification code digit 1 of 6').fill('123456');
+  await page.getByRole('button', { name: 'Verify and continue' }).click();
   await expect(page).toHaveURL('/volunteer/dashboard');
 });
 
@@ -446,6 +455,7 @@ test('Donor dashboard redesign: responsive desktop/tablet/mobile layouts, real d
   ];
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
+    if (url.hostname === 'maps.googleapis.com') return route.abort();
     const path = url.pathname;
     if (path.endsWith('/auth/csrf'))
       return route.fulfill({ json: { data: { csrfToken: 'test-csrf' } } });
@@ -536,7 +546,7 @@ test('Donor dashboard redesign: responsive desktop/tablet/mobile layouts, real d
   );
 
   const header = page.locator('.fg-topbar');
-  await expect(header.getByText('Bhanu Prakash')).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Account settings for Bhanu' })).toBeVisible();
   await expect(header.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
   await expect(header.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
   await expect(header.locator('.fg-profile-menu')).toHaveCount(0);
@@ -614,9 +624,9 @@ test('Donor dashboard redesign: responsive desktop/tablet/mobile layouts, real d
   await bottomNav.getByRole('link', { name: 'Profile' }).click();
   await expect(page).toHaveURL('/account/profile');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Settings' }),
+    page.getByRole('heading', { level: 1, name: 'Account settings' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL('/login');
   expect(pageErrors).toEqual([]);
 });

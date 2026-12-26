@@ -51,7 +51,7 @@
 .fg-picture-editor .fg-picture-remove:hover { color:#912018; text-decoration:underline; }
 .fg-picture-editor button:focus-visible { outline:2px solid #15803d; outline-offset:3px; }
 .fg-picture-editor button:disabled { opacity:.6; cursor:not-allowed; }
-.fg-picture-hint, .fg-picture-message, .fg-picture-progress { margin:0; color:#718177; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.fg-picture-hint, .fg-picture-message, .fg-picture-progress { margin:0; color:var(--theme-profile-muted,#52665a); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .fg-picture-message { color:#276143; }
 .fg-picture-error { color:#b42318; }
 .fg-picture-crop { display:grid; gap:10px; width:min(100%, 256px); min-width:0; }
@@ -120,7 +120,7 @@
 .fg-profile-name { display:grid; gap:4px; }
 .fg-profile-name h2 { color:#203a2b; font-size:18px; }
 .fg-profile-name span { width:fit-content; padding:0; background:transparent; color:#617568; font-size:13px; font-weight:500; }
-.fg-profile-identity p { color:#708177; font-size:13px; }
+.fg-profile-identity p { color:var(--theme-profile-muted,#52665a); font-size:13px; }
 .fg-profile-page .fg-profile-edit, .fg-profile-section-edit { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:7px 12px; border:1px solid #dbe5dc; border-radius:9px; background:#fff; color:#276143; font-size:13px; font-weight:600; text-decoration:none; }
 .fg-profile-section-edit:hover, .fg-profile-page .fg-profile-edit:hover { background:#f2f8f2; }
 .fg-profile-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
@@ -128,7 +128,7 @@
 .fg-profile-card-heading h2 { color:#203a2b; font-size:16px; }
 .fg-profile-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 24px; }
 .fg-profile-details > div { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; padding:0; border:0; }
-.fg-profile-details dt { color:#718177; font-size:12px; font-weight:500; }
+.fg-profile-details dt { color:var(--theme-profile-muted,#52665a); font-size:12px; font-weight:500; }
 .fg-profile-details dd { color:#253c2e; font-size:14px; }
 .fg-settings-row { background:#f6f9f6; }
 @media (min-width:768px) {
@@ -220,8 +220,8 @@
   .fg-settings-page .fg-settings-mobile-summary { display:flex; align-items:center; gap:12px; padding:14px; border-radius:12px; background:#fff; }
   .fg-settings-mobile-summary > div { display:grid; gap:4px; min-width:0; }
   .fg-settings-mobile-summary strong { overflow-wrap:anywhere; color:#203a2b; font-size:15px; }
-  .fg-settings-mobile-summary span:not(.fg-profile-avatar) { color:#718177; font-size:13px; }
-  .fg-settings-page .fg-settings-menu-label { display:block; margin:20px 0 7px 12px; color:#75877b; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
+  .fg-settings-mobile-summary span:not(.fg-profile-avatar) { color:var(--theme-profile-muted,#52665a); font-size:13px; }
+  .fg-settings-page .fg-settings-menu-label { display:block; margin:20px 0 7px 12px; color:var(--theme-profile-muted,#52665a); font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
   .fg-settings-page .fg-settings-tabs { gap:0; padding:0 12px; border:0; border-radius:12px; background:#fff; }
   .fg-settings-page .fg-settings-tabs button { display:flex; align-items:center; gap:12px; width:100%; min-width:0; min-height:48px; padding:0; border-bottom:1px solid #edf1ed; border-radius:0; background:transparent; color:#344d3d; font-size:14px; font-weight:500; }
   .fg-settings-page .fg-settings-tabs button:last-child { border-bottom:0; }

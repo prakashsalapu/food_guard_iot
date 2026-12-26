@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#0b3026" />
     <script>
       let preference;
-      try { preference = localStorage.getItem('foodguard-theme'); } catch { /* Use the system preference. */ }
-      const dark = preference === 'dark' || (preference !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+      try { preference = localStorage.getItem('foodguard-theme'); } catch { /* Use the light preference. */ }
+      const dark = preference === 'dark' || (preference === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#101713' : '#0b3026');
     </script>
@@ -31,6 +31,8 @@
     </script>
     <!-- Inline so startup and module-load failures remain styled before JS/CSS loads. -->
     <style>
+      html[data-theme="dark"] { background: #101713; color-scheme: dark; }
+      html[data-theme="dark"] .fg-startup { background: #101713; }
       body { margin: 0; }
       .fg-startup { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: grid; place-items: center; padding: 24px; background: #0b3026; font: 15px/1.5 Inter, system-ui, sans-serif; color: #fff; }
       .fg-startup-card { box-sizing: border-box; width: min(100%, 340px); min-height: 320px; padding: 36px 24px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; text-align: center; }

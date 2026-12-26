@@ -20,7 +20,19 @@ const mock = vi.hoisted(() => {
   return { listeners, panTo, setZoom, options, maps: { Map, event: { clearInstanceListeners: vi.fn() } } };
 });
 vi.mock('../lib/google-maps', async importOriginal => ({ ...await importOriginal<object>(), loadGoogleMaps: () => Promise.resolve(mock.maps), onMapsFailure: () => () => {} }));
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); delete document.documentElement.dataset.theme; vi.useRealTimers(); vi.unstubAllGlobals(); });
+it('preserves the location camera without reporting a new selection when the theme changes', async () => {
+  vi.stubGlobal('google', { maps: mock.maps });
+  const onChange = vi.fn();
+  const before = mock.options.mock.calls.length;
+  render(<LocationMap value={{ lat: 17.12345678, lng: 78.12345678 }} onChange={onChange} />);
+  await waitFor(() => expect(mock.options.mock.calls.length).toBe(before + 1));
+  document.documentElement.dataset.theme = 'dark';
+  await waitFor(() => expect(mock.options.mock.calls.length).toBe(before + 2));
+  expect(mock.options).toHaveBeenLastCalledWith(expect.objectContaining({ colorScheme: 'DARK', center: { lat: 17.12345678, lng: 78.12345678 }, zoom: 14 }));
+  act(() => { mock.listeners.idle(); });
+  expect(onChange).not.toHaveBeenCalled();
+});
 it('does not reselect or reset a high precision profile location on idle or equivalent updates', async () => {
   vi.stubGlobal('google', { maps: mock.maps });
   const onChange = vi.fn();
