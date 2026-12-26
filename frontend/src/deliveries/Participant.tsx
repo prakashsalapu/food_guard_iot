@@ -135,7 +135,7 @@ function DeliveryContent({
   const point = custody && !gps.isError ? gps.data : undefined;
   const fresh = point && !point.stale && point.accuracyM <= 50 && now - Date.parse(point.capturedAt) <= 15000 && isFreshLocation(point.capturedAt, now);
   const progress = useMemo(() => fresh && point && route.data ? routeProgress(point, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds) : undefined, [fresh, point, route.data]);
-  const onRoute = progress && point && progress.offRouteM <= Math.max(35, point.accuracyM * 2) ? progress : undefined;
+  const onRoute = progress && point && !route.isError && route.data?.calculatedAt && now - Date.parse(route.data.calculatedAt) < 60000 && progress.offRouteM <= Math.max(35, point.accuracyM * 2) ? progress : undefined;
   const routeLines = useMemo(() => onRoute ? [onRoute.remainingLine] : route.data?.lines, [onRoute, route.data?.lines]);
   const pointLat = point?.lat, pointLng = point?.lng;
   const markers = useMemo<NonNullable<MapProps['markers']>>(() => [
@@ -144,12 +144,12 @@ function DeliveryContent({
     ...(pointLat !== undefined && pointLng !== undefined ? [{ point: { lat: pointLat, lng: pointLng }, kind: 'volunteer' as const, stale: !fresh, label: fresh ? 'Volunteer - Live GPS' : 'Volunteer - Stale GPS', color: fresh ? '#047857' : '#a9431f' }] : []),
   ], [d.pickupLat, d.pickupLng, d.dropoffLat, d.dropoffLng, pointLat, pointLng, fresh]);
   const incidents = alerts.data?.pages.flatMap((p) => p.data);
-  const eta = d.status === 'HOLD' || !fresh ? null : onRoute ? new Date(now + onRoute.seconds * 1000) : !progress ? arrivalEstimate(route.data, now) : null;
+  const eta = d.status === 'HOLD' || !fresh || route.isError ? null : onRoute ? new Date(now + onRoute.seconds * 1000) : !progress ? arrivalEstimate(route.data, now) : null;
   return <div className={`participant-detail participant-detail--${role}`}>
     <div className="participant-hero">
       <section className="participant-map" aria-label="Delivery map">
         {markers.length > 0 ? <>
-          {<Suspense fallback={<Skeleton label="Loading map" />}><MapCanvas markers={markers} routeLines={routeLines} viewportKey={[d.id, d.progressStatus === 'HEADING_TO_PICKUP' ? 'pickup' : 'dropoff', d.pickupLat, d.pickupLng, d.dropoffLat, d.dropoffLng].join(':')} recenterRequest={recenterRequest} /></Suspense>}
+          {<Suspense fallback={<Skeleton label="Loading map" />}><MapCanvas markers={markers} routeLines={routeLines} routeEndpoints={{ origin: fresh && point ? { lat: point.lat, lng: point.lng } : undefined, destination: route.data?.destination === 'pickup' && d.pickupLat !== undefined && d.pickupLng !== undefined ? { lat: d.pickupLat, lng: d.pickupLng } : route.data?.destination === 'dropoff' && d.dropoffLat !== undefined && d.dropoffLng !== undefined ? { lat: d.dropoffLat, lng: d.dropoffLng } : undefined }} viewportKey={[d.id, d.progressStatus === 'HEADING_TO_PICKUP' ? 'pickup' : 'dropoff', d.pickupLat, d.pickupLng, d.dropoffLat, d.dropoffLng].join(':')} recenterRequest={recenterRequest} /></Suspense>}
           <div className="participant-gps-status" role="status">{fresh ? 'Live GPS' : point ? 'GPS unavailable' : 'Waiting for GPS'}</div><div className="participant-map-controls"><Button variant="secondary" aria-label="Recenter map" onClick={() => setRecenterRequest(value => value + 1)}><LocateFixed size={20} /></Button></div>
         </> : <p role="status">Delivery locations are unavailable.</p>}
       </section>
@@ -157,8 +157,8 @@ function DeliveryContent({
         <h2>Delivery activity</h2>
         <div className="participant-tracking-metrics">
           <div><span>Status</span><strong className="participant-status">{d.progress?.label ?? label(d.status)}</strong></div>
-          <div><span>{eta ? 'Arriving in' : 'ETA'}</span><strong>{eta ? `${Math.ceil((eta.getTime() - now) / 60000)} min` : 'Unavailable'}</strong></div>
-          <div><span>Distance</span><strong>{onRoute ? `${(onRoute.remainingM / 1000).toFixed(1)} km` : 'Unavailable'}</strong></div>
+          <div><span>{eta ? 'Arriving in' : route.data ? 'Last travel time (stale)' : 'ETA'}</span><strong>{eta ? `${Math.ceil((eta.getTime() - now) / 60000)} min` : route.data ? `${Math.ceil(route.data.durationSeconds / 60)} min` : 'Unavailable'}</strong></div>
+          <div><span>{onRoute ? 'Distance' : route.data ? 'Last distance (stale)' : 'Distance'}</span><strong>{onRoute ? `${(onRoute.remainingM / 1000).toFixed(1)} km` : route.data ? `${(route.data.distanceM / 1000).toFixed(1)} km` : 'Unavailable'}</strong></div>
         </div>
         <DeliveryProgress delivery={d} inlineEvents hideStatus />
         {d.status === 'HOLD' && <p role="status">On hold{d.holdReason ? ': ' + safetyExplanation(d.holdReason) : '.'} Safety review and an authorized resolution are required before transport can resume.</p>}

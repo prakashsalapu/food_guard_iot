@@ -1,3 +1,4 @@
+import { updateArrivalState, type ArrivalState } from './arrival';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { OtpInput } from '../auth/OtpInput';
 import { FoodDetails } from '../food/FoodDisplay';
@@ -199,16 +200,19 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
   const route = useRoadRoute(d.id, d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined, 'en-IN', true);
   const [now, setNow] = useState(Date.now());
   const [routeDetailsOpen, setRouteDetailsOpen] = useState(false);
-  const [arrivalConfirmed, setArrivalConfirmed] = useState(false);
   const phase = d.status === 'ASSIGNED' ? 'pickup' : 'dropoff';
   const gps = useVolunteerGPS();
   const uploadedGPS = gps.id === d.id && gps.sharing && !gps.permissionDenied && gps.arrivalReadyAt !== undefined;
   const arrivalEnabled = d.progressStatus === 'HEADING_TO_PICKUP' || ['PICKED_UP', 'IN_TRANSIT'].includes(d.status);
   const arrival = useQuery({ queryKey: ['private', 'delivery-arrival', d.id, phase, gps.arrivalReadyAt ?? 'acquiring'], queryFn: () => deliveryApi.arrival(d.id), enabled: arrivalEnabled && uploadedGPS, refetchInterval: arrivalEnabled && uploadedGPS ? 5000 : false, retry: false });
-  useEffect(() => { setArrivalConfirmed(false); }, [d.id, phase, gps.arrivalReadyAt]);
-  useEffect(() => { if (arrival.isError || arrival.data?.status === 'away' || arrival.data?.status === 'unavailable') setArrivalConfirmed(false); }, [arrival.isError, arrival.data?.status]);
-  const arrivalAllowed = uploadedGPS && !!gps.capturedAt && now - Date.parse(gps.capturedAt) <= 15000 && (gps.accuracyM ?? Infinity) <= 20 && !document.hidden && navigator.onLine && now - arrival.dataUpdatedAt < 5000 && !arrival.isError && !!arrival.data && (arrival.data.status === 'arrived' || (arrival.data.status === 'confirm' && arrivalConfirmed));
-  const arrivalNotice = uploadedGPS && navigator.onLine && now - arrival.dataUpdatedAt < 5000 && arrival.data && !arrival.isError && ['arrived', 'confirm'].includes(arrival.data.status) ? <div role="status"><strong>{phase === 'pickup' ? "You've arrived at the pickup location" : "You've arrived at the orphanage"}</strong>{arrival.data.status === 'confirm' && <label><input type="checkbox" checked={arrivalConfirmed} onChange={event => setArrivalConfirmed(event.target.checked)} /> I confirm I am at the location</label>}</div> : null;
+  const [arrivalState, setArrivalState] = useState<ArrivalState>({ status: 'unavailable', awayCount: 0, updatedAt: 0 });
+  useEffect(() => { setArrivalState({ status: 'unavailable', awayCount: 0, updatedAt: 0 }); }, [d.id, phase, gps.arrivalReadyAt]);
+  useEffect(() => {
+    if (!arrival.data || !arrival.dataUpdatedAt) return;
+    setArrivalState(previous => updateArrivalState(previous, arrival.data.status, arrival.dataUpdatedAt));
+  }, [arrival.data, arrival.dataUpdatedAt]);
+  const arrivalAllowed = uploadedGPS && !!gps.capturedAt && now - Date.parse(gps.capturedAt) <= 15000 && (gps.accuracyM ?? Infinity) <= 20 && !document.hidden && navigator.onLine && now - arrivalState.updatedAt <= 15000 && arrivalState.status === 'arrived' && arrival.data?.status === 'arrived';
+  const arrivalNotice = arrivalEnabled && uploadedGPS && now - arrivalState.updatedAt <= 15000 && (arrivalAllowed || arrivalState.status === 'away') ? <div role="status"><strong>{arrivalAllowed ? (phase === 'pickup' ? 'Arrived at pickup' : 'Arrived at drop-off') : arrivalState.status === 'away' && uploadedGPS && now - arrivalState.updatedAt <= 15000 ? (phase === 'pickup' ? 'Outside pickup radius' : 'Outside drop-off radius') : 'Checking location…'}</strong></div> : null;
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -221,21 +225,20 @@ function RiderScreen({ delivery: d, donorName }: { delivery: Delivery; category?
   const timeline = [{ label: 'Head to pickup', data: step('HEADING_TO_PICKUP'), icon: Navigation }, { label: 'Collect food', data: step('PICKED_UP'), icon: PackageCheck }, { label: 'Deliver food', data: step('IN_TRANSIT'), icon: MapPin }];
   const primary = d.permittedActions.includes('pickup') ? { href: '#rider-actions', label: 'Confirm pickup' } : d.permittedActions.includes('heading') ? { href: '#rider-actions', label: 'Head to pickup' } : d.permittedActions.includes('transit') ? { href: '#rider-actions', label: 'Start transit' } : d.permittedActions.includes('volunteer-receipt') ? { href: '#rider-handover', label: 'Verify delivery OTP' } : undefined;
   return <div className="rider-screen">
-    {arrivalEnabled && !arrivalAllowed && <p role="status">{gps.permissionDenied ? 'Location permission is required to verify arrival.' : !uploadedGPS || !gps.capturedAt || now - Date.parse(gps.capturedAt) > 15000 ? 'Acquiring and sharing fresh GPS to verify arrival?' : (gps.accuracyM ?? Infinity) > 20 ? 'GPS accuracy is too low to verify arrival. Move outdoors and wait for a precise fix.' : arrival.data?.status === 'away' ? `Outside the permitted ${phase === 'pickup' ? 'pickup' : '50-metre delivery'} radius.` : 'Checking your location with the server?'}</p>}
-    <Tracking deliveryStatus={d.status} arrived={phase === 'dropoff' && arrivalAllowed} navigationNotice={arrivalNotice} id={d.id} routePhase={d.pickupAt || ['PICKED_UP', 'IN_TRANSIT'].includes(d.status) ? 'dropoff' : 'pickup'} pickupAt={d.pickupAt} allowed={d.progressStatus === 'HEADING_TO_PICKUP' || ['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status)} pickup={d.pickupLat === undefined || d.pickupLng === undefined ? undefined : { lat: d.pickupLat, lng: d.pickupLng }} destination={d.dropoffLat === undefined || d.dropoffLng === undefined ? undefined : { lat: d.dropoffLat, lng: d.dropoffLng }} journeyPanel={(diagnostics, trackingLive) => { const eta = d.status === 'HOLD' || !trackingLive ? null : arrivalEstimate(route.data, now); return <section className="rider-summary-card">
-      {arrivalNotice}<div className="rider-summary-heading"><span>Current delivery</span><h2>{progress?.label ?? label(d.status)}</h2></div>
-      <div className="rider-summary-metrics"><span><Clock3 size={17} aria-hidden="true" /><span><small>{eta ? 'Live ETA' : 'ETA'}</small><strong>{eta ? <time dateTime={eta.toISOString()}>{eta.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time> : 'Unavailable'}</strong></span></span><span><MapPin size={17} aria-hidden="true" /><span><small>Distance</small><strong>{route.data ? route.data.distanceM < 1000 ? `${Math.round(route.data.distanceM)} m` : `${(route.data.distanceM / 1000).toFixed(1)} km` : 'Unavailable'}</strong></span></span></div>
+    <Tracking deliveryStatus={d.status} arrived={phase === 'dropoff' && arrivalAllowed} navigationNotice={arrivalNotice} id={d.id} routePhase={d.pickupAt || ['PICKED_UP', 'IN_TRANSIT'].includes(d.status) ? 'dropoff' : 'pickup'} pickupAt={d.pickupAt} allowed={d.progressStatus === 'HEADING_TO_PICKUP' || ['PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(d.status)} pickup={d.pickupLat === undefined || d.pickupLng === undefined ? undefined : { lat: d.pickupLat, lng: d.pickupLng }} destination={d.dropoffLat === undefined || d.dropoffLng === undefined ? undefined : { lat: d.dropoffLat, lng: d.dropoffLng }} journeyPanel={(diagnostics, trackingLive) => { const eta = d.status === 'HOLD' || !trackingLive || route.isError ? null : arrivalEstimate(route.data, now); return <section className="rider-summary-card">
+      <div className="rider-summary-heading"><span>Current delivery</span><h2>{progress?.label ?? label(d.status)}</h2></div>
+      <div className="rider-summary-metrics"><span><Clock3 size={17} aria-hidden="true" /><span><small>{eta ? 'Live ETA' : route.data ? 'Last travel time (stale)' : 'ETA'}</small><strong>{eta ? <time dateTime={eta.toISOString()}>{eta.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time> : route.data ? `${Math.ceil(route.data.durationSeconds / 60)} min` : 'Unavailable'}</strong></span></span><span><MapPin size={17} aria-hidden="true" /><span><small>{route.data && !eta ? 'Last distance (stale)' : 'Distance'}</small><strong>{route.data ? route.data.distanceM < 1000 ? `${Math.round(route.data.distanceM)} m` : `${(route.data.distanceM / 1000).toFixed(1)} km` : 'Unavailable'}</strong></span></span></div>
       {progress ? <ol className="rider-timeline" aria-label="Delivery progress">{timeline.map(item => { const state = item.data?.state ?? 'pending'; const Icon = state === 'completed' ? Check : item.icon; return <li key={item.label} className={`is-${state}`} aria-current={state === 'active' || state === 'blocked' ? 'step' : undefined}><span aria-hidden="true"><Icon size={16} /></span><strong>{item.label}</strong><small>{state === 'completed' ? 'Completed' : state === 'active' ? 'In progress' : state === 'blocked' ? 'On hold' : 'Coming up'}</small></li>; })}</ol> : <p>Delivery progress unavailable.</p>}
 
       <div className="rider-contact-row"><span className="rider-contact-avatar"><UserRound size={20} aria-hidden="true" /></span><div><strong>{person || (pickupPhase ? 'Donor unavailable' : 'Recipient unavailable')}</strong><small>{pickupPhase ? 'Donor' : 'Recipient'}</small></div>{contact && <a href={contact.call} aria-label="Call contact"><Phone size={19} /></a>}{contact?.whatsapp && <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Message contact on WhatsApp"><WhatsAppIcon size={19} /></a>}</div>
       {d.status === 'HOLD' && <div className="rider-safety" role="status"><strong>Delivery on hold</strong><span>{d.permittedActions.includes('manual-resume') ? 'Inspect the food and packaging before resuming.' : d.holdReason ? safetyExplanation(d.holdReason) : 'Safety review and an authorized resolution are required.'}</span></div>}
-      <div className="rider-primary">{primary?.href === '#rider-handover' ? <DemoVolunteerHandover delivery={d} arrivalAllowed={arrivalAllowed} arrivalConfirmed={arrivalConfirmed} /> : primary && <a className="rider-primary-link" href={primary.href}>{primary.label}</a>}</div>
+      <div className="rider-primary">{primary?.href === '#rider-handover' ? <DemoVolunteerHandover delivery={d} arrivalAllowed={arrivalAllowed} /> : primary && <a className="rider-primary-link" href={primary.href}>{primary.label}</a>}</div>
       <button type="button" className="rider-route-link" onClick={() => setRouteDetailsOpen(true)}>Route and location details</button><Dialog open={routeDetailsOpen} title="Route and location details" onClose={() => setRouteDetailsOpen(false)}>{diagnostics}</Dialog>
     </section>; }} />
     <Alerts id={d.id} hideEmpty />
     <div className="rider-safety-actions">
       {(!d.assignment || d.monitoringAvailability) && <div className="rider-safety" role="status"><strong>Manual verification</strong><span>Inspect the food and packaging for safety.</span></div>}
-      <div id="rider-actions"><DeliveryActions delivery={d} compact arrivalAllowed={arrivalAllowed} arrivalConfirmed={arrivalConfirmed} /></div>
+      <div id="rider-actions"><DeliveryActions delivery={d} compact arrivalAllowed={arrivalAllowed} /></div>
     </div>
     <div className="rider-details-grid">
     <div className="rider-details-column">
@@ -341,7 +344,7 @@ export function DevicePanel({ delivery: d, compact = false }: { delivery: Delive
                 disabled={assign.isPending || !navigator.onLine}
                 type="submit"
               >
-                {assign.isPending ? 'Pairingâ€¦' : 'Pair device'}
+                {assign.isPending ? 'Pairing…' : 'Pair device'}
               </Button>
             </form>
           )}
@@ -360,7 +363,7 @@ const actionLabels = {
   hold: 'Report a concern',
   'manual-resume': 'Resume after manual inspection',
 };
-function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false, arrivalConfirmed = false }: { delivery: Delivery; compact?: boolean; arrivalAllowed?: boolean; arrivalConfirmed?: boolean }) {
+function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false }: { delivery: Delivery; compact?: boolean; arrivalAllowed?: boolean }) {
   const [safety, setSafety] = useState(false);
   const [identity, setIdentity] = useState(false);
   const [packaging, setPackaging] = useState(false);
@@ -374,7 +377,7 @@ function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false,
     }: {
       action: keyof typeof actionLabels;
       reason?: string;
-    }) => { const result = action === 'manual-resume' ? await deliveryApi.manualResume(d.id, key.current, reason ?? '') : await deliveryApi.command(d.id, action, key.current, reason, safety, arrivalConfirmed); return { data: result.data }; },
+    }) => { const result = action === 'manual-resume' ? await deliveryApi.manualResume(d.id, key.current, reason ?? '') : await deliveryApi.command(d.id, action, key.current, reason, safety); return { data: result.data }; },
     onSuccess: async (result, variables) => {
       if (variables.action === 'pickup') await applyPickupConfirmation(d.id, result.data.data);
       if (variables.action === 'pickup') notifySuccess(`pickup:${d.id}`, 'Pickup confirmed successfully');
@@ -499,7 +502,7 @@ function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false,
                 mutation.isPending || !navigator.onLine || (action === 'pickup' && !arrivalAllowed) || !d.permittedActions.includes(action) || (action === 'manual-resume' && !safety)
               }
             >
-              {mutation.isPending ? 'Savingâ€¦' : 'Confirm'}
+              {mutation.isPending ? 'Saving…' : 'Confirm'}
             </Button>
           </form>
         )}
@@ -507,13 +510,13 @@ function DeliveryActions({ delivery: d, compact = false, arrivalAllowed = false,
     </Card>
   );
 }
-function DemoVolunteerHandover({ delivery: d, arrivalAllowed = false, arrivalConfirmed = false }: { delivery: Delivery; arrivalAllowed?: boolean; arrivalConfirmed?: boolean }) {
+function DemoVolunteerHandover({ delivery: d, arrivalAllowed = false }: { delivery: Delivery; arrivalAllowed?: boolean }) {
   const [otp, setOtp] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const saved = useRef({ digest: '', key: '' });
   const complete = useMutation({
     mutationFn: () => {
-      const body = { otp, ...(arrivalConfirmed ? { arrivalConfirmed: true as const } : {}) };
+      const body = { otp };
       const digest = JSON.stringify(body);
       if (saved.current.digest !== digest) saved.current = { digest, key: crypto.randomUUID() };
       return deliveryApi.handover(d.id, 'volunteer-receipt', saved.current.key, body);
@@ -525,7 +528,7 @@ function DemoVolunteerHandover({ delivery: d, arrivalAllowed = false, arrivalCon
   return <><Button className="rider-primary-link" disabled={!arrivalAllowed} onClick={() => setDialogOpen(true)}>Verify delivery OTP</Button><Dialog open={dialogOpen} title="Verify delivery OTP" onClose={() => setDialogOpen(false)}><div className="volunteer-handover">
     <form className="volunteer-handover__form" onSubmit={event => { event.preventDefault(); if (arrivalAllowed && navigator.onLine && /^\d{6}$/.test(otp)) complete.mutate(); }}>
       <div className="volunteer-handover__section"><div className="volunteer-handover__step"><span>1</span><div><h3>Enter delivery OTP</h3><p>Ask the assigned orphanage for their six-digit code after handover.</p></div></div><div className="volunteer-handover__otp"><OtpInput value={otp} onChange={setOtp} /></div><p className="volunteer-handover__hint">You can type or paste the code.</p></div>
-      <div className="volunteer-handover__footer">{complete.isError && <Failure error={complete.error} />}<Button type="submit" disabled={!arrivalAllowed || !/^\d{6}$/.test(otp) || complete.isPending || !navigator.onLine}>{complete.isPending ? 'Verifying?' : 'Verify & Complete Delivery'}<ArrowRight size={17} aria-hidden="true" /></Button>{!navigator.onLine && <p role="status">Reconnect to complete this delivery.</p>}</div>
+      <div className="volunteer-handover__footer">{complete.isError && <Failure error={complete.error} />}<Button type="submit" disabled={!arrivalAllowed || !/^\d{6}$/.test(otp) || complete.isPending || !navigator.onLine}>{complete.isPending ? 'Verifying…' : 'Verify & Complete Delivery'}<ArrowRight size={17} aria-hidden="true" /></Button>{!navigator.onLine && <p role="status">Reconnect to complete this delivery.</p>}</div>
     </form>
   </div></Dialog></>;
 }
@@ -552,7 +555,7 @@ function Alerts({ id, hideEmpty = false }: { id: string; hideEmpty?: boolean }) 
   );
 }
 const sensors = [
-  ['Temperature (Â°C)', Thermometer],
+  ['Temperature (°C)', Thermometer],
   ['Humidity (%)', Droplets],
   ['BME688 gas resistance (Î©)', Wind],
   ['Atmospheric pressure (hPa)', Gauge],
@@ -563,11 +566,11 @@ function Monitoring({ delivery: d }: { delivery: Delivery }) {
   if (!d.assignment) return <Card><p role="status">Manual verification</p></Card>;
   const risk =
     d.risk === 'HOLD'
-      ? 'On hold â€” review required'
+      ? 'On hold — review required'
       : d.risk === 'WARNING'
-        ? 'Warning â€” inspect conditions'
+        ? 'Warning — inspect conditions'
         : d.risk === 'MONITORING'
-          ? 'Monitoring â€” no configured anomaly detected'
+          ? 'Monitoring — no configured anomaly detected'
           : 'Reading unavailable';
   return (
     <>

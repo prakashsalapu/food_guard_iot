@@ -99,11 +99,11 @@ export function LocationSelector({ value, onChange, onInvalidate, error, address
     {open && <div className="fg-location-card">
       <div className="fg-location-map-wrap">
         <div className="fg-location-search-row"><button type="button" className="fg-location-back" aria-label="Back" onClick={() => { setOpen(false); }}><ArrowLeft size={20} /></button><PlacesSearch onSelect={selectPlace} /></div>
-        <Suspense fallback={<p role="status">Loading map?</p>}><LocationMap value={selection.point} onChange={adjusted} onLocate={locate} onMoving={() => { ++version.current; setBusy(false); onInvalidate?.(); setSelection(previous => ({ ...previous, resolved: false })); setResolving(true); setMessage('Move the map to select a location.'); }} busy={busy} locateRequest={locateRequest} /></Suspense>
+        <Suspense fallback={<p role="status">Loading map…</p>}><LocationMap value={selection.point} onChange={adjusted} onLocate={locate} onMoving={() => { ++version.current; setBusy(false); onInvalidate?.(); setSelection(previous => ({ ...previous, resolved: false })); setResolving(true); setMessage('Move the map to select a location.'); }} busy={busy} locateRequest={locateRequest} /></Suspense>
       </div>
       <div className="fg-address-panel">
         <div className="fg-address-heading"><MapPin size={20} /><div><span>SELECTED LOCATION</span><strong>{selection.resolved ? selection.address.split(',')[0] : 'Choose your location'}</strong></div></div>
-        <p className="fg-address-detail">{resolving || busy ? 'Finding your address?' : selection.resolved ? selection.address : 'Search for an address or move the map to select a location.'}</p>
+        <p className="fg-address-detail">{resolving || busy ? 'Finding your address…' : selection.resolved ? selection.address : 'Search for an address or move the map to select a location.'}</p>
         {accuracy !== undefined && <p className="fg-address-detail">GPS accuracy: about {Math.round(accuracy)} metres.</p>}
         {message && <p className="fg-location-message" role="status">{message}</p>}
         <button className="primary-button fg-location-confirm" type="button" disabled={!selection.point || !selection.resolved || resolving || busy} onClick={confirm}>Confirm location</button>

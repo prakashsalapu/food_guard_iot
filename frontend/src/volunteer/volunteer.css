@@ -721,3 +721,17 @@
 .rider-location-status small { font-size:11px; }
 [data-theme="dark"] .rider-location-status { color:#afbeb5; }
 [data-theme="dark"] .rider-location-status strong { color:#d9f2e2; }
+.rider-location-dot { width:8px; height:8px; flex:none; border-radius:50%; background:#ad5c27; }
+.rider-location-dot.is-active { background:#16a34a; }
+:is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-safety { margin:12px 0 0; padding:12px 14px; border:1px solid #a85c18; border-radius:10px; background:transparent; }
+@media(max-width:480px) { :is(.rider-screen, .participant-detail) .rider-food-card .food-display--details .food-display-safety { margin:10px 0 0; padding:12px 14px; } }
+.fg-dialog--delivery { width:min(100% - 2rem, 440px); box-sizing:border-box; color:var(--theme-text); background:var(--theme-surface); border:1px solid var(--theme-border); }
+.fg-delivery-dialog-header { display:flex; align-items:center; gap:12px; }
+.fg-delivery-dialog-header h2 { flex:1; margin:0; }
+.fg-delivery-dialog-header button { border:0; background:transparent; color:inherit; font-size:24px; cursor:pointer; }
+.fg-delivery-dialog-facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 16px; }
+.fg-delivery-dialog-facts dd { margin:0; overflow-wrap:anywhere; }
+.fg-delivery-dialog-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
+.fg-dialog .fg-delivery-dialog-actions .fg-button { width:100%; min-height:44px; margin:0; justify-content:center; }
+.fg-delivery-dialog-spinner { display:inline-block; width:14px; height:14px; margin-right:8px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:fg-delivery-spin .8s linear infinite; }
+@keyframes fg-delivery-spin { to { transform:rotate(360deg); } }

@@ -68,7 +68,7 @@ export function Tracking({
     const request = ++locateVersion.current;
     let waiting = false;
     let accuracy: number | undefined;
-    setLocateMessage('Finding your current location?');
+    setLocateMessage('Finding your current location…');
     const fail = (error: GeolocationPositionError) => {
       if (request !== locateVersion.current) return;
       if (waiting && error.code !== 1) return;
@@ -86,7 +86,7 @@ export function Tracking({
         return;
       }
       if (valid) accuracy = metres;
-      setLocateMessage(valid ? `GPS accuracy about ${Math.round(metres)} metres. Waiting for a more precise location?` : 'Waiting for a fresh GPS location?');
+      setLocateMessage(valid ? `GPS accuracy about ${Math.round(metres)} metres. Waiting for a more precise location…` : 'Waiting for a fresh GPS location…');
       if (!waiting && navigator.geolocation.watchPosition) {
         waiting = true;
         locateTimer.current = setTimeout(() => {
@@ -138,7 +138,6 @@ export function Tracking({
     if (trackingLive && state?.accuracyM !== undefined && state.accuracyM <= 50) setLocateMessage(message => message.startsWith('GPS accuracy is about ') ? '' : message);
   }, [trackingLive, state?.accuracyM, state?.capturedAt]);
   useEffect(() => { if (awaitingRecenter.current && currentFresh && state?.point && (state.accuracyM ?? Infinity) <= 50) { awaitingRecenter.current = false; setRecenterPoint(state.point); setRecenterRequest(value => value + 1); setLocateMessage(''); } }, [currentFresh, state?.point, state?.accuracyM]);
-  const sharingStatus = state?.permissionDenied || state?.message.startsWith('Location permission denied') ? 'Permission denied' : state?.id && /Acquiring|Reconnecting/.test(state.message) ? 'Acquiring GPS' : currentFresh ? (state?.accuracyM ?? Infinity) > 50 ? 'Low accuracy' : 'Live' : 'GPS unavailable';
   const gpsStatus = !currentFresh ? (state?.point ? 'GPS stale \u00b7 Last known position' : state?.message ?? 'GPS unavailable') : (state?.accuracyM ?? Infinity) > 50 ? 'GPS accuracy low' : 'Live GPS';
   const progress = useMemo(() => currentFresh && state?.point && state.accuracyM !== undefined && state.accuracyM <= 50 && route.data
     ? routeProgress(state.point, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds) : undefined,
@@ -164,7 +163,7 @@ export function Tracking({
   const pickupLat = pickup?.lat, pickupLng = pickup?.lng;
   const destinationLat = destination?.lat, destinationLng = destination?.lng;
   const confidentlyOnRoute = !!(currentFresh && progress && (state?.accuracyM ?? Infinity) <= 25 && progress.offRouteM <= Math.max(8, Math.min(20, state?.accuracyM ?? 0)));
-  const markerPoint = confidentlyOnRoute ? progress?.remainingLine[0] : current;
+  const markerPoint = current;
   const currentLat = markerPoint?.lat, currentLng = markerPoint?.lng;
   const markerHeading = localFix ? state?.heading : undefined;
   const markers = useMemo<NonNullable<MapProps['markers']>>(() => [
@@ -204,15 +203,15 @@ export function Tracking({
       <div className="rider-map-main"><div className="rider-map-canvas">
       {!!markers.length && (
         <Suspense fallback={<Skeleton label="Loading delivery map" />}>
-          <MapCanvas markers={markers} routeLines={visibleRoute} viewportKey={[id, routePhase, pickup?.lat, pickup?.lng, destination?.lat, destination?.lng].join(':')} recenterRequest={recenterRequest} recenterPoint={recenterPoint} />
+          <MapCanvas markers={markers} routeLines={visibleRoute} routeEndpoints={{ origin: currentFresh ? current : undefined, destination: target }} viewportKey={[id, routePhase, pickup?.lat, pickup?.lng, destination?.lat, destination?.lng].join(':')} recenterRequest={recenterRequest} recenterPoint={recenterPoint} />
         </Suspense>
       )}
-      <div className="rider-sharing-indicator" role="status">{locateMessage || gpsStatus}</div>
+      {locateMessage && <div className="rider-sharing-indicator" role="status">{locateMessage}</div>}
 
       {!markers.length && <p role="status">Delivery locations are unavailable.</p>}
       <div className="rider-map-controls">{!!markers.length && <Button variant="secondary" className="rider-recenter" aria-label="Recenter map" title="Recenter map" onClick={recenter}><LocateFixed size={20} /></Button>}</div>
       </div>
-      <div className="rider-navigation-actions"><div><span className="rider-location-status" role="status" aria-label="Location sharing"><span>Location sharing</span><strong>{sharingStatus}</strong>{currentFresh && !trackingLive && <small>Sync delayed</small>}</span>{progress && <><strong>{Math.round(progress.remainingM)} m remaining</strong><span> ? {Math.ceil(progress.seconds / 60)} min</span></>}{navigationNotice}</div><div className="rider-navigation-controls">{mapsUrl && <a className="fg-button fg-button--primary rider-navigate-button" aria-label="Navigate in Google Maps" href={mapsUrl} target="_blank" rel="noopener noreferrer" onClick={leaving}><Navigation size={19} aria-hidden="true" />Navigate</a>}</div></div>
+      <div className="rider-navigation-actions"><div><span className="rider-location-status" role="status" aria-label="Location sharing"><span className={trackingLive && currentFresh ? "rider-location-dot is-active" : "rider-location-dot"} aria-hidden="true" /><strong>{trackingLive && currentFresh ? "Location Sharing Active" : "Location Sharing Unavailable"}</strong>{state?.permissionDenied && <small>Enable location permission to resume sharing.</small>}</span>{progress && <><strong>{Math.round(progress.remainingM)} m remaining</strong><span> ? {Math.ceil(progress.seconds / 60)} min</span></>}{navigationNotice}</div><div className="rider-navigation-controls">{mapsUrl && <a className="fg-button fg-button--primary rider-navigate-button" aria-label="Navigate in Google Maps" href={mapsUrl} target="_blank" rel="noopener noreferrer" onClick={leaving}><Navigation size={19} aria-hidden="true" />Navigate</a>}</div></div>
       {mapsNotice && <p className="rider-tracking-caption" role="status">Background tracking may pause in Google Maps; it resumes when you return.</p>}</div>
       {(() => { const diagnostics = <div className="rider-tracking-details">
       {route.data && <RouteEstimate route={route.data} liveAllowed={trackingLive} />}

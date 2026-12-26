@@ -312,7 +312,7 @@ export function Tasks() {
       </div> : q.isError ? <Failure error={q.error} retry={q.refetch} /> : <div className="nearby-results">
       <div className="nearby-results-heading"><div><p className="nearby-eyebrow">YOUR LOCAL COMMUNITY</p><h2>{selectedId ? 'More nearby tasks' : 'Available nearby'}</h2><p>{otherJobs?.length ?? 0} {(otherJobs?.length ?? 0) === 1 ? 'task' : 'tasks'} found</p></div><button type="button" disabled={searchingAgain} onClick={async () => {
         setSearchingAgain(true);
-        setSearchStatus('Searching nearby tasks?');
+        setSearchStatus('Searching nearby tasks…');
         try {
           const [result] = await Promise.all([q.refetch(), new Promise<void>(resolve => window.setTimeout(resolve, 700))]);
           if (result.isError) setSearchStatus('Could not refresh nearby tasks. Please try again.');
@@ -321,22 +321,22 @@ export function Tasks() {
             setSearchStatus(`Search complete. ${count} ${count === 1 ? 'task' : 'tasks'} found.`);
           }
         } finally { setSearchingAgain(false); }
-      }}><Radar size={16} /> {searchingAgain ? 'Searching?' : 'Search again'}</button></div>
+      }}><Radar size={16} /> {searchingAgain ? 'Searching…' : 'Search again'}</button></div>
       <p className="nearby-search-status" role="status">{searchStatus}</p>
       {otherJobs?.length ? <div className="volunteer-grid volunteer-task-grid">{otherJobs.map(job => <JobCard key={job.id} job={job}>
         <p>Addresses are shared after assignment.</p>
         <Button disabled={!!busy || !connected || claim.isPending} onClick={() => review(job)}>Review and claim</Button>
       </JobCard>)}</div> : <EmptyState title={selectedId && selectedClaimable ? 'No other tasks nearby' : 'No claimable tasks nearby'} description={busy ? 'Your existing assignment must be safely resolved first.' : 'New tasks appear when nearby food is reserved. Keep your service area and availability up to date.'} />}</div>}
     </section>
-    <Dialog open={!!focused} title="Claim delivery" onClose={() => setFocused(undefined)}>
+    <Dialog delivery open={!!focused} title="Claim delivery" onClose={() => setFocused(undefined)}>
       {focused && <>
-        <p>Collect <strong>{focused.description || (focused.category ? label(focused.category) : 'Food donation')}</strong> ({amount(focused.quantity, focused.unit)}) before {localTime(focused.useBy)}?</p>
+        <p>Review this delivery before accepting.</p><dl className="fg-delivery-dialog-facts"><dt>Food</dt><dd>{focused.description || (focused.category ? label(focused.category) : 'Food donation')}</dd><dt>Quantity</dt><dd>{amount(focused.quantity, focused.unit)}</dd><dt>Collect before</dt><dd>{localTime(focused.useBy)}</dd></dl>
         <p>Location access is required during this delivery so your progress can be shared with authorized participants.</p>
         {detail.isPending && <Skeleton label="Checking task eligibility" />}
         {detail.isError && <Failure error={detail.error} />}
         {claim.isError && <Failure error={claim.error} />}
         {!connected && <p role="status">Reconnect before confirming this task.</p>}
-        <Button disabled={claim.isPending || !!busy || !connected || !detail.data?.permittedActions.includes('claim') || detail.isError || Date.parse(detail.data?.useBy ?? '') <= Date.now()} onClick={() => claim.mutate(focused.id)}>{claim.isPending ? 'Claiming...' : 'Confirm claim'}</Button>
+        <div className="fg-delivery-dialog-actions"><Button variant="secondary" disabled={claim.isPending} onClick={() => setFocused(undefined)}>Cancel</Button><Button disabled={claim.isPending || !!busy || !connected || !detail.data?.permittedActions.includes('claim') || detail.isError || Date.parse(detail.data?.useBy ?? '') <= Date.now()} onClick={() => claim.mutate(focused.id)}>{claim.isPending ? <><span className="fg-delivery-dialog-spinner" aria-hidden="true" />Claiming…</> : 'Claim delivery'}</Button></div>
       </>}
     </Dialog>
   </div>;

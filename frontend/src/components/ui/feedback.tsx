@@ -51,11 +51,13 @@ export function Dialog({
   title,
   children,
   onClose,
+  delivery = false,
 }: {
   open: boolean;
   title: string;
   children: ReactNode;
   onClose: () => void;
+  delivery?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -66,16 +68,14 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="fg-dialog"
+      className={`fg-dialog${delivery ? " fg-dialog--delivery" : ""}`} 
       aria-labelledby={titleId}
       onCancel={onClose}
       onClose={onClose}
     >
-      <h2 id={titleId}>{title}</h2>
+      {delivery ? <header className="fg-delivery-dialog-header"><span aria-hidden="true">&#x1F4E6;</span><h2 id={titleId}>{title}</h2><button type="button" aria-label="Close" onClick={onClose}>&times;</button></header> : <h2 id={titleId}>{title}</h2>}
       <div>{children}</div>
-      <Button variant="secondary" onClick={onClose}>
-        Close
-      </Button>
+      {!delivery && <Button variant="secondary" onClick={onClose}>Close</Button>}
     </dialog>
   );
 }

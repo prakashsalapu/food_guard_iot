@@ -67,7 +67,7 @@ it('recreates a themed delivery map with its camera and route intact', async () 
   document.documentElement.dataset.theme = 'dark';
   await waitFor(() => expect(maps.options.mock.calls.length).toBe(start + 2));
   expect(maps.options).toHaveBeenLastCalledWith(expect.objectContaining({ colorScheme: 'DARK', mapId: 'test-map-id', center: { lat: 11, lng: 21 }, zoom: 12, heading: 35, tilt: 20 }));
-  await waitFor(() => expect(maps.polyline).toHaveBeenLastCalledWith(expect.objectContaining({ path: route[0], strokeColor: '#70b5ff' })));
+  await waitFor(() => expect(maps.polyline).toHaveBeenLastCalledWith(expect.objectContaining({ path: route[0], strokeColor: '#1BEFF1' })));
   await waitFor(() => expect(maps.advanced.mock.calls.length).toBe(markerStart + 2));
   expect(maps.advancedInstances.at(-1)?.position).toEqual({ lat: 10, lng: 20 });
 });
@@ -180,4 +180,17 @@ it('retains the existing route polyline when only a rider position changes', asy
   await waitFor(() => expect(maps.polyline.mock.calls.length).toBe(before + 1));
   view.rerender(<Canvas markers={marker(11)} routeLines={line} viewportKey="delivery" />);
   expect(maps.polyline.mock.calls.length).toBe(before + 1);
+});
+
+it('draws bounded dashed connectors from actual endpoints without replacing the road route', async () => {
+  vi.stubGlobal('google', { maps: maps.google });
+  const route = [[{ lat: 10, lng: 20 }, { lat: 10.01, lng: 20 }]];
+  const origin = { lat: 10.0001, lng: 20 };
+  const destination = { lat: 10.0101, lng: 20 };
+  const before = maps.polyline.mock.calls.length;
+  render(<Canvas markers={[]} routeLines={route} routeEndpoints={{ origin, destination }} />);
+  await waitFor(() => expect(maps.polyline.mock.calls.length).toBeGreaterThanOrEqual(before + 3));
+  expect(maps.polyline).toHaveBeenCalledWith(expect.objectContaining({ path: [origin, route[0]![0]], strokeOpacity: 0 }));
+  expect(maps.polyline).toHaveBeenCalledWith(expect.objectContaining({ path: [route[0]![1], destination], strokeOpacity: 0 }));
+  expect(maps.polyline).toHaveBeenCalledWith(expect.objectContaining({ path: route[0], strokeColor: '#1BEFF1' }));
 });

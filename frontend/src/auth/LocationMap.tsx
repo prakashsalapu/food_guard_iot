@@ -61,7 +61,7 @@ export default function LocationMap({ value, onChange, onLocate, onMoving, busy,
     {ready && !error && <><div className="fg-map-pin" aria-hidden="true"><span>Move map to select location</span><i /></div><div className="fg-map-controls">
       <button type="button" aria-label="Use current location" onClick={onLocate} disabled={busy}><Crosshair size={19} /></button>
     </div></>}
-    {!ready && !error && <p className="fg-map-status" role="status">Loading Google Mapsâ€¦</p>}
+    {!ready && !error && <p className="fg-map-status" role="status">Loading Google Maps…</p>}
     {error && <p className="fg-map-status field-error" role="alert">{error}</p>}
   </div>;
 }

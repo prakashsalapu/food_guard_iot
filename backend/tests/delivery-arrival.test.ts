@@ -2,20 +2,17 @@
 import { test } from 'node:test';
 import { evaluateArrival, arrivalPermitsAction } from '../src/deliveries/arrival.js';
 
-test('arrival respects five metre target, explicit fallback, accuracy and freshness', () => {
-  assert.equal(evaluateArrival(5, 5, 15), 'arrived');
-  assert.equal(evaluateArrival(5.1, 5, 1), 'confirm');
-  assert.equal(evaluateArrival(15, 15, 1), 'confirm');
-  assert.equal(evaluateArrival(20, 20, 1), 'confirm');
-  assert.equal(evaluateArrival(20.1, 20, 1), 'away');
-  assert.equal(evaluateArrival(1, 20.1, 1), 'unavailable');
-  assert.equal(evaluateArrival(1, 1, 15.1), 'unavailable');
-  assert.equal(evaluateArrival(1, 1, -1), 'unavailable');
-  assert.equal(arrivalPermitsAction('arrived', false), true);
-  assert.equal(arrivalPermitsAction('confirm', false), false);
-  assert.equal(arrivalPermitsAction('confirm', true), true);
-  assert.equal(arrivalPermitsAction('away', true), false);
-  assert.equal(arrivalPermitsAction('unavailable', true), false);
+test('pickup and dropoff use the same inclusive 50 metre GPS rule', () => {
+  for (const phase of ['pickup', 'dropoff'] as const) {
+    for (const metres of [0, 49, 50]) assert.equal(evaluateArrival(metres, 20, 15, phase), 'arrived');
+    assert.equal(evaluateArrival(51, 20, 1, phase), 'away');
+    assert.equal(evaluateArrival(1, 20.1, 1, phase), 'unavailable');
+    assert.equal(evaluateArrival(1, 1, 15.1, phase), 'unavailable');
+    assert.equal(evaluateArrival(1, 1, -1, phase), 'unavailable');
+  }
+  assert.equal(arrivalPermitsAction('arrived'), true);
+  assert.equal(arrivalPermitsAction('away'), false);
+  assert.equal(arrivalPermitsAction('unavailable'), false);
 });
 
 test('arrival checks use the assigned stop and the latest delivery fix', async () => {
@@ -36,13 +33,3 @@ test('dropoff permits OTP within 50 metres only with a fresh accurate fix', () =
   assert.equal(evaluateArrival(25, 20.1, 1, 'dropoff'), 'unavailable');
 });
 
-test('49/50/51 metre boundaries preserve the stricter pickup policy and exact OTP radius', () => {
-  for (const metres of [49, 50, 51]) {
-    assert.equal(evaluateArrival(metres, 5, 1, 'pickup'), 'away');
-    assert.equal(evaluateArrival(metres, 5, 1, 'dropoff'), metres <= 50 ? 'arrived' : 'away');
-    for (const phase of ['pickup', 'dropoff'] as const) {
-      assert.equal(evaluateArrival(metres, 5, 15.001, phase), 'unavailable');
-      assert.equal(evaluateArrival(metres, 20.001, 1, phase), 'unavailable');
-    }
-  }
-});

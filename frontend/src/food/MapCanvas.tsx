@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyVectorTiltWhenReady, loadGoogleMaps, onMapsFailure } from '../lib/google-maps';
 import type { Point } from './api';
 import { deliveryMarkerIcon, type DeliveryMarkerKind } from './delivery-markers';
+import { distance } from '../volunteer/navigation';
 import { useResolvedTheme } from '../theme/useResolvedTheme';
-export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number; recenterPoint?: Point };
-export default function Canvas({ point, onPick, radius, distances, markers, routeLines, viewportKey, recenterRequest, recenterPoint }: MapProps) {
+export type MapProps = { routeLines?: Point[][]; routeEndpoints?: { origin?: Point; destination?: Point }; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number; recenterPoint?: Point };
+export default function Canvas({ point, onPick, radius, distances, markers, routeLines, routeEndpoints, viewportKey, recenterRequest, recenterPoint }: MapProps) {
   const theme = useResolvedTheme();
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
@@ -104,9 +105,24 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
   useEffect(() => {
     const instance = map.current;
     if (!ready || !instance) return;
-    const lines = (routeLines ?? []).filter(line => line.length > 0).map(line => new google.maps.Polyline({ map: instance, path: line, strokeColor: theme === 'DARK' ? '#70b5ff' : '#2563eb', strokeWeight: 4 }));
+    const lines = (routeLines ?? []).filter(line => line.length > 0).map(line => new google.maps.Polyline({ map: instance, path: line, strokeColor: '#1BEFF1', strokeWeight: 4 }));
     return () => { lines.forEach(line => line.setMap(null)); };
   }, [ready, generation, routeLines, theme]);
+  const originLat = routeEndpoints?.origin?.lat, originLng = routeEndpoints?.origin?.lng;
+  const targetLat = routeEndpoints?.destination?.lat, targetLng = routeEndpoints?.destination?.lng;
+  const stableEndpoints = useMemo(() => ({ origin: originLat !== undefined && originLng !== undefined ? { lat: originLat, lng: originLng } : undefined, destination: targetLat !== undefined && targetLng !== undefined ? { lat: targetLat, lng: targetLng } : undefined }), [originLat, originLng, targetLat, targetLng]);
+  useEffect(() => {
+    const instance = map.current;
+    const first = routeLines?.[0];
+    const last = routeLines?.[routeLines.length - 1];
+    if (!ready || !instance || !first?.length || !last?.length ) return;
+    const pairs = [[stableEndpoints.origin, first[0]], [last[last.length - 1], stableEndpoints.destination]];
+    const connectors = pairs.flatMap(([a, b]) => {
+      if (!a || !b || distance(a, b) < 1 || distance(a, b) > 100) return [];
+      return [new google.maps.Polyline({ map: instance, path: [a, b], strokeOpacity: 0, icons: [{ icon: { path: 'M 0,-1 0,1', strokeColor: '#1BEFF1', strokeOpacity: 1, strokeWeight: 3, scale: 2 }, offset: '0', repeat: '12px' }] })];
+    });
+    return () => { connectors.forEach(line => line.setMap(null)); };
+  }, [ready, generation, routeLines, stableEndpoints]);
   const rings = [...new Set(distances)].filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b).join(',');
   useEffect(() => {
     const instance = map.current;

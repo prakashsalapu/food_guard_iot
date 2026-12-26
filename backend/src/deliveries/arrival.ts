@@ -2,15 +2,12 @@
 import type { Tx } from '../donations/repository.js';
 import type { Job } from './repository.js';
 
-export function evaluateArrival(distanceM: number, accuracyM: number, ageSeconds: number, phase: 'pickup' | 'dropoff' = 'pickup') {
+export function evaluateArrival(distanceM: number, accuracyM: number, ageSeconds: number, _phase: 'pickup' | 'dropoff' = 'pickup') {
   if (![distanceM, accuracyM, ageSeconds].every(Number.isFinite) || distanceM < 0 || accuracyM < 0 || accuracyM > 20 || ageSeconds < 0 || ageSeconds > 15) return 'unavailable' as const;
-  if (phase === 'dropoff') return distanceM <= 50 ? 'arrived' as const : 'away' as const;
-  if (accuracyM <= 5 && distanceM <= 5) return 'arrived' as const;
-  if (distanceM <= Math.min(20, Math.max(10, accuracyM))) return 'confirm' as const;
-  return 'away' as const;
+  return distanceM <= 50 ? 'arrived' as const : 'away' as const;
 }
-export function arrivalPermitsAction(status: ReturnType<typeof evaluateArrival>, confirmed: boolean) {
-  return status === 'arrived' || (status === 'confirm' && confirmed);
+export function arrivalPermitsAction(status: ReturnType<typeof evaluateArrival>) {
+  return status === 'arrived';
 }
 export async function arrivalForJob(tx: Tx, job: Job, phase: 'pickup' | 'dropoff') {
   const [fix] = await tx.$queryRaw<Array<{ distanceM: number | null; accuracyM: number; ageSeconds: number }>>(Prisma.sql`

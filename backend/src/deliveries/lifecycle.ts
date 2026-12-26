@@ -284,8 +284,8 @@ export async function run(
     if (c.action === 'pickup' && !headingRecorded(j)) return conflict('Record heading to pickup before confirming pickup.');
     if (c.action === 'pickup' || c.action === 'volunteer-receipt') {
       const arrival = await arrivalForJob(tx, j, c.action === 'pickup' ? 'pickup' : 'dropoff');
-      if (!arrivalPermitsAction(arrival.status, c.body.arrivalConfirmed === true))
-        return conflict('A fresh, accurate GPS location near the assigned destination is required; confirm arrival when prompted.');
+      if (!arrivalPermitsAction(arrival.status))
+        return conflict('A fresh, accurate GPS location within 50 metres of the assigned destination is required.');
     }
     let to: DeliveryStatus, reason: string;
     switch (c.action) {

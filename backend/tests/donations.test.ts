@@ -137,6 +137,11 @@ test('Google routes returns decoded road geometry, distance and duration', async
     assert.equal(route.distanceM, 1000); assert.equal(route.durationSeconds, 120);
     assert.equal(route.steps[0]?.instruction, 'Turn right');
     assert.deepEqual(route.lines[0]?.[0], { lat: 38.5, lng: -120.2 });
+    // Google omits the protobuf default distanceMeters when the road distance is zero.
+    globalThis.fetch = async () => new Response(JSON.stringify({ routes: [{ duration: '16s', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' } }] }));
+    const atDestination = await roadRoute({ lat: 12, lng: 77 }, { lat: 12, lng: 77 });
+    assert.equal(atDestination.distanceM, 0); assert.equal(atDestination.durationSeconds, 16);
+    assert.ok(atDestination.lines[0]!.length >= 2);
     globalThis.fetch = async () => new Response(JSON.stringify({ routes: [] }));
     await assert.rejects(roadRoute({ lat: 12, lng: 77 }, { lat: 13, lng: 78 }), { status: 503 });
   } finally { env.GOOGLE_MAPS_SERVER_API_KEY = previousKey; globalThis.fetch = previousFetch; }

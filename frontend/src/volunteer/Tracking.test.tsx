@@ -47,7 +47,7 @@ it('keeps fresh local navigation live offline while server sharing is delayed', 
     expect(rider()?.stale).toBe(false);
     expect(screen.getByText('Tracking live')).toBeTruthy();
     act(() => { browser.onLine = false; window.dispatchEvent(new Event('offline')); });
-    expect(screen.getAllByText(/GPS/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Location Sharing/).length).toBeGreaterThan(0);
     expect(screen.getByText('Tracking not live')).toBeTruthy();
     expect(rider()?.stale).toBe(false);
     expect(geo.watchPosition).toHaveBeenCalledTimes(1);
@@ -71,7 +71,7 @@ it('does not replace a newer GPS fix when an older upload completes', async () =
     act(() => { receive(position(10)); receive(position(11)); });
     expect(upload).toHaveBeenCalledTimes(1);
     await act(async () => { resolveUpload({ id: 'fix', capturedAt: new Date(timestamp).toISOString() }); });
-    await waitFor(() => expect(screen.getAllByText('Live GPS').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText('Location Sharing Active').length).toBeGreaterThan(0));
     const markers = (mocks.canvas.mock.lastCall?.[0] as { markers: { kind: string; point: { lat: number } }[] }).markers;
     expect(markers.find(marker => marker.kind === 'volunteer')?.point.lat).toBe(11);
   } finally { useAuth.setState({ user: previousUser }); }
@@ -89,7 +89,7 @@ it('does not report live sharing when the GPS upload fails', async () => {
     await screen.findByRole('region', { name: 'Delivery locations map' });
     const position = { timestamp: Date.now(), coords: { latitude: 10, longitude: 20, accuracy: 8, speed: 2, heading: 90 } } as GeolocationPosition;
     await act(async () => { receive(position); });
-    await waitFor(() => expect(screen.getAllByText('Live GPS').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText('Location Sharing Unavailable').length).toBeGreaterThan(0));
     expect(screen.getByText('Tracking not live')).toBeTruthy();
     const markers = (mocks.canvas.mock.lastCall?.[0] as { markers: { kind: string; stale?: boolean }[] }).markers;
     expect(markers.find(marker => marker.kind === 'volunteer')?.stale).toBe(false);
@@ -270,3 +270,4 @@ it.each(['Android', 'Desktop'].flatMap(platform => [
   expect(url.searchParams.has('origin')).toBe(false);
   expect(window.location.href).toBe(initialUrl);
 });
+

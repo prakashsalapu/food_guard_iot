@@ -311,3 +311,16 @@ html:root[data-theme='dark'] textarea:focus,
 html:root[data-theme='dark'] select:focus { outline:none; box-shadow:none; border-color:var(--theme-focus); }
 :root[data-theme='dark'] input:not([type='checkbox']):not([type='radio']):not([type='file'])[aria-invalid='true']:focus { border-color:var(--theme-danger); }
 :root[data-theme='dark'] :is(.fg-phone-control, .nearby-search):focus-within { outline:none; box-shadow:none; border-color:var(--theme-focus); }
+
+/* Keep delivery details on one surface in dark mode. */
+:root[data-theme='dark'] .fg-shell .rider-food-card .food-display--details.fg-card,
+:root[data-theme='dark'] .fg-shell .participant-verification .participant-rejection.fg-card { background:transparent; border:0; box-shadow:none; }
+:root[data-theme='dark'] .fg-shell .rider-food-card .food-display--details .food-display-facts { background:transparent; border-color:var(--theme-border); color:var(--theme-text); }
+:root[data-theme='dark'] .fg-shell .rider-food-card .food-display-facts dt,
+:root[data-theme='dark'] .fg-shell .delivery-progress :is(li, time, small) { color:var(--theme-muted); }
+:root[data-theme='dark'] .fg-shell .delivery-progress strong { color:var(--theme-text); }
+:root[data-theme='dark'] .volunteer-stack textarea { background:var(--theme-input); color:var(--theme-text); border-color:var(--theme-input-border); }
+:root[data-theme='dark'] .volunteer-stack textarea::placeholder { color:var(--theme-muted); opacity:1; }
+:root[data-theme='dark'] .fg-shell .delivery-pickup-checklist .volunteer-check { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-shell .delivery-pickup-checklist .volunteer-check:has(input:checked) { background:var(--theme-active-bg); color:var(--theme-text); border-color:var(--theme-active-text); }
+:root[data-theme='dark'] .fg-shell .rider-food-card .food-display--details .food-display-safety { background:transparent; border-color:var(--theme-warning); }
