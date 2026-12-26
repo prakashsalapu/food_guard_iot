@@ -141,7 +141,7 @@ export function startRealtime(server: HttpServer) {
         const deliveryId = row.destination.startsWith('delivery:') ? row.destination.slice(9) : null;
         const adminUpdate = row.destination === 'role:ADMIN';
         if (!deliveryId && !adminUpdate) continue;
-        const delivery = deliveryId ? await getPrisma().delivery.findUnique({ where: { id: deliveryId }, select: { donation: { select: { donor_id: true } }, orphanage_id: true, volunteer_id: true } }) : null;
+        const delivery = deliveryId ? await getPrisma().delivery.findUnique({ where: { id: deliveryId }, select: { donation: { select: { donor_id: true } }, orphanage_id: true, volunteer_id: true, status: true } }) : null;
         if (deliveryId && !delivery) continue;
         const recipients = delivery ? [delivery.donation.donor_id, delivery.orphanage_id, delivery.volunteer_id] : [];
         const availabilityOwners = deliveryId && ['RESERVED', 'ASSIGNED'].includes(row.event.to_state ?? '')
@@ -158,6 +158,7 @@ export function startRealtime(server: HttpServer) {
           if (!principal) { socket.disconnect(true); continue; }
           if (principal.role !== 'ADMIN' && !recipients.includes(principal.id)) continue;
           const payload = row.payload as Record<string, unknown>;
+          if (payload.type === 'location-updated' && (payload.volunteerId !== delivery?.volunteer_id || !delivery || !['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(delivery.status))) continue;
           const event = typeof payload.type === 'string' ? payload.type : 'delivery-updated';
           socket.emit(event, { eventId: row.event_id, ownerId: principal.id, createdAt: row.event.timestamp.toISOString(),
             severity: row.event.to_state === 'HOLD' && row.event.from_state !== 'HOLD' ? 'CRITICAL' : 'NORMAL', deliveryId, data: payload });
@@ -182,6 +183,19 @@ export function startRealtime(server: HttpServer) {
     })().catch(() => { /* The recovery tick retries after database availability returns. */ }).finally(() => { draining = undefined; if (requested && !stopped) wake(); });
   }
   workflowEvents.on('committed', wake);
+  const routeUpdated = (event: { deliveryId: string; version: number }) => {
+    void (async () => {
+      const principals = await authorizedSockets();
+      const delivery = await getPrisma().delivery.findUnique({ where: { id: event.deliveryId }, select: { version: true, status: true, volunteer_id: true, orphanage_id: true, donation: { select: { donor_id: true } } } });
+      if (!delivery || delivery.version !== event.version || !['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(delivery.status)) return;
+      const recipients = [delivery.volunteer_id, delivery.orphanage_id, delivery.donation.donor_id];
+      for (const [id, principal] of principals) if (principal.role === 'ADMIN' || recipients.includes(principal.id)) {
+        const socket = io.sockets.sockets.get(id);
+        if (socket && !socket.data.monitor) socket.emit('route-updated', event);
+      }
+    })().catch(() => { /* Periodic authorized route reads recover missed signals. */ });
+  };
+  workflowEvents.on('route-updated', routeUpdated);
   // Password resets publish after commit so all workers promptly revalidate
   // connected sessions. The periodic wake remains the recovery path.
   let listener: Client | undefined;
@@ -207,6 +221,7 @@ export function startRealtime(server: HttpServer) {
   return async () => {
     stopped = true;
     workflowEvents.off('committed', wake);
+    workflowEvents.off('route-updated', routeUpdated);
     clearInterval(recovery);
     clearTimeout(listenerRetry);
     await listener?.end().catch(() => {});

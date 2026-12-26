@@ -3,7 +3,7 @@ import { applyVectorTiltWhenReady, loadGoogleMaps, onMapsFailure } from '../lib/
 import type { Point } from './api';
 import { deliveryMarkerIcon, type DeliveryMarkerKind } from './delivery-markers';
 import { useResolvedTheme } from '../theme/useResolvedTheme';
-export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number }[]; viewportKey?: string; recenterRequest?: number; recenterPoint?: Point; follow?: boolean };
+export type MapProps = { routeLines?: Point[][]; point?: Point; onPick?: (point: Point) => void; radius?: number; distances?: number[]; markers?: { point: Point; label: string; color: string; kind?: DeliveryMarkerKind; stale?: boolean; heading?: number; speed?: number }[]; viewportKey?: string; recenterRequest?: number; recenterPoint?: Point; follow?: boolean };
 export default function Canvas({ point, onPick, radius, distances, markers, routeLines, viewportKey, recenterRequest, recenterPoint, follow = false }: MapProps) {
   const theme = useResolvedTheme();
   const host = useRef<HTMLDivElement>(null);
@@ -175,6 +175,10 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     const center = instance.getCenter();
     const start = center ? { lat: center.lat(), lng: center.lng() } : ahead;
     const initialHeading = instance.getHeading() ?? heading;
+    const initialZoom = instance.getZoom() ?? 18;
+    const desiredZoom = 19 - Math.min(1, Math.max(0, (rider.speed ?? 0) / 15));
+    const targetZoom = state.focused ? initialZoom + Math.max(-0.35, Math.min(0.35, desiredZoom - initialZoom)) : desiredZoom;
+    const initialTilt = instance.getTilt() ?? 0;
     const headingDelta = ((heading - initialHeading + 540) % 360) - 180;
     if (cameraFrame.current !== undefined) cancelAnimationFrame(cameraFrame.current);
     const started = performance.now();
@@ -182,12 +186,12 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
       if (state.interacted) return;
       const progress = Math.min(1, Math.max(0, (time - started) / 500));
       const eased = progress * (2 - progress);
-      instance.moveCamera({ center: { lat: start.lat + (ahead.lat - start.lat) * eased, lng: start.lng + (ahead.lng - start.lng) * eased }, heading: (initialHeading + headingDelta * eased + 360) % 360, ...(!state.focused || requested ? { zoom: 18, tilt: 50 } : {}) });
+      instance.moveCamera({ center: { lat: start.lat + (ahead.lat - start.lat) * eased, lng: start.lng + (ahead.lng - start.lng) * eased }, heading: (initialHeading + headingDelta * eased + 360) % 360, zoom: initialZoom + (targetZoom - initialZoom) * eased, tilt: initialTilt + (50 - initialTilt) * eased });
       if (progress < 1) cameraFrame.current = requestAnimationFrame(animate);
       else { cameraFrame.current = undefined; state.focused = true; }
     };
     cameraFrame.current = requestAnimationFrame(animate);
     return () => { if (cameraFrame.current !== undefined) cancelAnimationFrame(cameraFrame.current); };
-  }, [ready, generation, follow, rider?.point.lat, rider?.point.lng, rider?.stale, rider?.heading, recenterRequest, recenterPoint?.lat, recenterPoint?.lng]);
+  }, [ready, generation, follow, rider?.point.lat, rider?.point.lng, rider?.stale, rider?.heading, rider?.speed, recenterRequest, recenterPoint?.lat, recenterPoint?.lng]);
   return <><div className="food-map" ref={host} role="region" aria-label={markers ? 'Delivery locations map' : onPick ? 'Pickup location map' : 'Search area map'} />{!ready && !error && <p role="status">Loading Google Maps…</p>}{error && <p role="status">{error}</p>}</>;
 }

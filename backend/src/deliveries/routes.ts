@@ -7,6 +7,8 @@ import { detail, locations, arrivalStatus } from './service.js';
 import { paging } from '../allocation/schemas.js';
 import { roadRoute } from '../donations/geocoding.js';
 import { AuthError } from '../auth/service.js';
+import { workflowEvents } from '../donations/repository.js';
+const routeCache = new Map<string, { expires: number; value: Promise<object> }>();
 export const deliveryRouter = Router();
 const guards = [authenticate, requireOperational];
 const challengeLimit = rateLimit({
@@ -48,7 +50,19 @@ deliveryRouter.get('/deliveries/:id/route', ...guards, routeLimit, async (req, r
   }
   const destination = heading ? { lat: p.pickupLat, lng: p.pickupLng } : { lat: p.dropoffLat, lng: p.dropoffLng };
   if (source !== 'volunteer') throw new AuthError(409, 'LOCATION_UNAVAILABLE', 'Share a current GPS location to calculate the route.');
-  res.json({ data: { ...await roadRoute(origin, destination, language), source, locationCapturedAt, destination: heading ? 'pickup' : 'dropoff', calculatedAt: new Date().toISOString() } });
+  const key = JSON.stringify([req.params.id, 'version' in delivery ? delivery.version : null, source, destination, heading, language]);
+  for (const [entry, value] of routeCache) if (value.expires <= Date.now()) routeCache.delete(entry);
+  let cached = routeCache.get(key);
+  if (!cached) {
+    const value = roadRoute(origin, destination, language).then(route => {
+      const data = { ...route, source, locationCapturedAt, destination: heading ? 'pickup' : 'dropoff', calculatedAt: new Date().toISOString() };
+      workflowEvents.emit('route-updated', { deliveryId: req.params.id, version: 'version' in delivery ? delivery.version : null });
+      return data;
+    }).catch(error => { routeCache.delete(key); throw error; });
+    cached = { expires: Date.now() + 15000, value };
+    routeCache.set(key, cached);
+  }
+  res.json({ data: await cached.value });
 });
 for (const action of [
   'claim',

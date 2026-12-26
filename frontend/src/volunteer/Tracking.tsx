@@ -181,8 +181,8 @@ export function Tracking({
   const markers = useMemo<NonNullable<MapProps['markers']>>(() => [
     ...(pickupLat !== undefined && pickupLng !== undefined ? [{ point: { lat: pickupLat, lng: pickupLng }, kind: 'pickup' as const, label: 'Pickup', color: '#047857' }] : []),
     ...(destinationLat !== undefined && destinationLng !== undefined ? [{ point: { lat: destinationLat, lng: destinationLng }, kind: 'dropoff' as const, label: 'Destination', color: '#2563a1' }] : []),
-    ...(currentLat !== undefined && currentLng !== undefined ? [{ point: { lat: currentLat, lng: currentLng }, kind: 'volunteer' as const, stale: !currentFresh || (state?.accuracyM ?? Infinity) > 50, heading: markerHeading, label: `${localFix ? 'Your location' : 'Volunteer location'} - ${currentFresh && (state?.accuracyM ?? Infinity) <= 50 ? 'Live GPS' : currentFresh ? 'GPS accuracy low' : 'Stale GPS'}`, color: '#a9431f' }] : []),
-  ], [pickupLat, pickupLng, destinationLat, destinationLng, currentLat, currentLng, currentFresh, localFix, markerHeading, state?.accuracyM]);
+    ...(currentLat !== undefined && currentLng !== undefined ? [{ point: { lat: currentLat, lng: currentLng }, kind: 'volunteer' as const, stale: !currentFresh || (state?.accuracyM ?? Infinity) > 50, heading: markerHeading, speed: state?.speed, label: `${localFix ? 'Your location' : 'Volunteer location'} - ${currentFresh && (state?.accuracyM ?? Infinity) <= 50 ? 'Live GPS' : currentFresh ? 'GPS accuracy low' : 'Stale GPS'}`, color: '#a9431f' }] : []),
+  ], [pickupLat, pickupLng, destinationLat, destinationLng, currentLat, currentLng, currentFresh, localFix, markerHeading, state?.accuracyM, state?.speed]);
   const visibleRoute = useMemo(() => progress && progress.offRouteM <= Math.max(45, (state?.accuracyM ?? 0) * 2) ? [progress.remainingLine] : route.data?.lines, [progress, state?.accuracyM, route.data?.lines]);
   const sent =
     allowed && !denied ? (state?.sent ?? latest.data?.capturedAt) : undefined;

@@ -19,6 +19,17 @@ describe('navigation progress', () => {
   it('reports a meaningful distance from the route after a wrong turn', () => {
     expect(routeProgress({ lat: 0.001, lng: 0 }, line, steps, 120)!.offRouteM).toBeGreaterThan(90);
   });
+  it('keeps departure and upcoming instruction indices aligned and uses actual maneuver endpoints', () => {
+    const located = steps.map((step, index) => ({ ...step, distanceM: 9999, end: line[index + 1] }));
+    const departure = routeProgress(line[0]!, line, located, 120)!;
+    expect(departure.stepIndex).toBe(0);
+    expect(departure.step?.instruction).toBe('Go straight');
+    const approaching = routeProgress({ lat: 0, lng: 0.0008 }, line, located, 120)!;
+    expect(approaching.stepIndex).toBe(1);
+    expect(approaching.step?.instruction).toBe('Turn left');
+    expect(approaching.stepDistance).toBeGreaterThan(15);
+    expect(approaching.stepDistance).toBeLessThan(30);
+  });
 });
 
 it('requires repeated accurate off-route readings and respects the route request cooldown', () => {

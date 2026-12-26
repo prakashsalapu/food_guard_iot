@@ -9,6 +9,7 @@ import { useAuth } from '../auth/store';
 import { useSessionSocket } from '../auth/SessionMonitor';
 import { enablePush, listenPush, pushConfigured } from '../pwa/push';
 import { soundForNotification } from '../pwa/notification-sound';
+import { locationSchema } from '../volunteer/api';
 
 export const notificationSchema = z.object({ id: z.string(), eventId: z.string().optional(), kind: z.string(), resourceId: z.string(), createdAt: z.string(), readAt: z.string().nullable(), availability: z.string().nullish(), content: z.object({ title: z.string(), description: z.string() }).optional(), context: z.object({ state: z.string().nullish(), actorName: z.string().nullish(), donorName: z.string().nullish(), organizationName: z.string().nullish(), category: z.string().nullish(), quantity: z.string().nullish(), unit: z.string().nullish(), deadline: z.string().nullish(), distanceM: z.number().nullish() }).nullish() });
 const inbox = z.object({ data: z.object({ items: z.array(notificationSchema), unread: z.number(), nextCursor: z.string().nullable().default(null) }) });
@@ -283,13 +284,24 @@ export function Notifications() {
     const onAvailability = () => refresh();
     const onDonation = (event: { eventId?: string; deliveryId?: string }) => { deliveryEvent(event); sound(event); };
     const onAny = (eventName: string, event: { eventId?: string; deliveryId?: string }) => {
-      if (!['location-updated', 'notification-created', 'donation-updated'].includes(eventName) && event?.deliveryId) { deliveryEvent(event); sound(event); }
+      if (!['route-updated', 'location-updated', 'notification-created', 'donation-updated'].includes(eventName) && event?.deliveryId) { deliveryEvent(event); sound(event); }
     };
-    const onLocation = (event: { deliveryId?: string }) => {
+    const onLocation = (event: { deliveryId?: string; eventId?: string; data?: { location?: unknown } }) => {
       if (!event?.deliveryId) return;
+      if (event.eventId) {
+        if (liveEvents.current.has(event.eventId)) return;
+        if (liveEvents.current.size >= 1000) liveEvents.current.clear();
+        liveEvents.current.add(event.eventId);
+      }
+      const accepted = locationSchema.safeParse(event.data?.location);
+      if (accepted.success && Number.isFinite(Date.parse(accepted.data.capturedAt))) {
+        const point = accepted.data;
+        cache.setQueryData<z.infer<typeof locationSchema>>(['private', 'volunteer', 'location', event.deliveryId], previous => previous && Date.parse(previous.capturedAt) >= Date.parse(point.capturedAt) ? previous : { ...point, stale: Date.now() - Date.parse(point.capturedAt) >= 60000 });
+        return;
+      }
       // GPS changes only the point and route. Reloading every dashboard query on
       // each fix needlessly competes with delivery commands for database slots.
-      void cache.invalidateQueries({ queryKey: ['private', 'volunteer', 'location', event.deliveryId] });
+      void cache.invalidateQueries({ queryKey: ['private', 'volunteer', 'location', event.deliveryId] }, { cancelRefetch: false });
       const routeKey = ['private', 'delivery-road-route', event.deliveryId];
       void cache.invalidateQueries({ queryKey: routeKey, predicate: query => Date.now() - query.state.dataUpdatedAt >= 60000 });
     };
@@ -299,12 +311,14 @@ export function Notifications() {
     socket.on('availability-changed', onAvailability);
     socket.on('donation-updated', onDonation);
     socket.onAny(onAny);
+    const onRoute = (event: { deliveryId?: string }) => { if (event.deliveryId) void cache.invalidateQueries({ queryKey: ['private', 'delivery-road-route', event.deliveryId] }, { cancelRefetch: false }); };
+    socket.on('route-updated', onRoute);
     socket.on('location-updated', onLocation);
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('blur', away);
     window.addEventListener('focus', resume);
     if (socket.connected) onConnect();
-    return () => { disposed = true; document.removeEventListener('visibilitychange', visibility); window.removeEventListener('blur', away); window.removeEventListener('focus', resume); socket.off('connect', onConnect); socket.off('disconnect', onDisconnect); socket.off('notification-created', onNotification); socket.off('availability-changed', onAvailability); socket.off('donation-updated', onDonation); socket.offAny(onAny); socket.off('location-updated', onLocation); };
+    return () => { disposed = true; document.removeEventListener('visibilitychange', visibility); window.removeEventListener('blur', away); window.removeEventListener('focus', resume); socket.off('connect', onConnect); socket.off('disconnect', onDisconnect); socket.off('notification-created', onNotification); socket.off('availability-changed', onAvailability); socket.off('donation-updated', onDonation); socket.offAny(onAny); socket.off('location-updated', onLocation); socket.off('route-updated', onRoute); };
   }, [userId, socket, cache, showToast]);
   if (!user) return null;
   const unread = firstPage?.unread ?? 0;

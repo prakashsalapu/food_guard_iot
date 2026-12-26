@@ -273,6 +273,9 @@ export function postLocation(
       trace,
       'location-updated',
       'Consented location updated.',
+      undefined,
+      undefined,
+      { location: { id: row.id, capturedAt: row.capturedAt.toISOString(), lat: b.lat, lng: b.lng, accuracyM: b.accuracyM, stale: false } },
     );
     return row;
   });

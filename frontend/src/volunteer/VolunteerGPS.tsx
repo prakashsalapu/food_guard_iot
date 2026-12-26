@@ -5,7 +5,7 @@ import { useAuth } from '../auth/store';
 import { deliveryApi, keys } from './api';
 import type { Point } from '../food/api';
 
-type GPS = { id?: string; point?: Point; accuracyM?: number; capturedAt?: string; sent?: string; sharedPoint?: Point; sharedAccuracyM?: number; heading?: number; sharing?: boolean; message: string; uploadFailed?: boolean };
+type GPS = { id?: string; point?: Point; accuracyM?: number; capturedAt?: string; sent?: string; sharedPoint?: Point; sharedAccuracyM?: number; heading?: number; speed?: number; sharing?: boolean; message: string; uploadFailed?: boolean };
 const Context = createContext<GPS>({ message: 'GPS unavailable' });
 export const useVolunteerGPS = () => useContext(Context);
 export function VolunteerGPSProvider({ children, userId }: { children: ReactNode; userId?: string }) {
@@ -32,7 +32,7 @@ export function VolunteerGPSProvider({ children, userId }: { children: ReactNode
       if (import.meta.env.DEV) console.debug('[GPS] fix', { ageMs: age, accuracyM: c.accuracy });
       if (!Number.isFinite(position.timestamp) || age > 15000 || age < -5000 || position.timestamp < lastFix || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) || Math.abs(c.latitude) > 90 || Math.abs(c.longitude) > 180 || !Number.isFinite(c.accuracy) || c.accuracy < 0) return;
       lastFix = position.timestamp;
-      setState(old => ({ ...old, id, point: { lat: c.latitude, lng: c.longitude }, accuracyM: c.accuracy, capturedAt: new Date(position.timestamp).toISOString(), heading: c.speed != null && c.speed >= 1 && c.heading != null && Number.isFinite(c.heading) && c.accuracy <= 50 ? c.heading : undefined }));
+      setState(old => ({ ...old, id, point: { lat: c.latitude, lng: c.longitude }, accuracyM: c.accuracy, capturedAt: new Date(position.timestamp).toISOString(), speed: c.speed != null && Number.isFinite(c.speed) ? Math.max(0, c.speed) : undefined, heading: c.speed != null && c.speed >= 1 && c.heading != null && Number.isFinite(c.heading) && c.accuracy <= 50 ? c.heading : undefined }));
       if (!navigator.onLine || pending || position.timestamp <= lastSent || Date.now() - lastAttempt < (c.speed != null && c.speed >= 3 ? 2000 : c.speed != null && c.speed < 0.5 ? 5000 : 4000)) return;
       pending = true; lastSent = position.timestamp; lastAttempt = Date.now();
       void deliveryApi.location(id, position, controller.signal).then(saved => { if (live) { if (import.meta.env.DEV) console.debug('[GPS] upload accepted'); queryClient.setQueryData<Awaited<ReturnType<typeof deliveryApi.latest>>>(keys.location(id), previous => previous && Date.parse(previous.capturedAt) > Date.parse(saved.capturedAt) ? previous : { id: saved.id, capturedAt: saved.capturedAt, lat: c.latitude, lng: c.longitude, accuracyM: c.accuracy, stale: false }); setState(old => ({ ...old, sent: saved.capturedAt, sharedPoint: { lat: c.latitude, lng: c.longitude }, sharedAccuracyM: c.accuracy, sharing: true, uploadFailed: false, message: 'Live GPS' })); } }).catch(error => { if (import.meta.env.DEV) console.debug('[GPS] upload failed', { status: axios.isAxiosError(error) ? error.response?.status : undefined, code: axios.isAxiosError(error) ? error.response?.data?.code : undefined }); if (live) { lastSent = 0; setState(old => ({ ...old, sharing: false, uploadFailed: true, message: 'GPS unavailable' })); } }).finally(() => { pending = false; });

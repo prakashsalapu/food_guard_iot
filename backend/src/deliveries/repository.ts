@@ -175,6 +175,7 @@ export async function event(
   reason: string,
   to: string = j.status,
   from = j.status,
+  extra: Prisma.InputJsonObject = {},
 ) {
   // Wake push after a committed inbox event, but never for location-only updates.
   markWorkflowChange(tx, kind !== 'location-updated');
@@ -218,7 +219,7 @@ export async function event(
       event_id: audit.id,
       channel: 'SOCKET',
       destination: 'delivery:' + j.id,
-      payload: { type: kind, deliveryId: j.id, status: updated.status, progressStatus: progress.current, version: updated.version },
+      payload: { ...extra, type: kind, deliveryId: j.id, volunteerId: j.volunteer_id, status: updated.status, progressStatus: progress.current, version: updated.version },
     },
   });
   if (to === 'AWAITING_CLAIM' && from === 'ASSIGNED') {

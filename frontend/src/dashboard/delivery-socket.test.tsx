@@ -64,9 +64,10 @@ it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'] as const)('%s receives a lo
   const connected = new Promise<void>(resolve => socket.once('connection', resolve));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let point = 'Original GPS';
+  const readLocation = vi.fn(async () => point);
   function Tracking() {
-    const location = useQuery({ queryKey: keys.location('test-delivery'), queryFn: async () => point });
-    return <span>{location.data}</span>;
+    const location = useQuery({ queryKey: keys.location('test-delivery'), queryFn: readLocation });
+    return <span>{typeof location.data === 'string' ? location.data : JSON.stringify(location.data)}</span>;
   }
   try {
     useAuth.setState({ user: { id: 'test-participant', role, approval: 'APPROVED', verified: true }, accessToken: 'test-token' });
@@ -76,6 +77,20 @@ it.each(['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN'] as const)('%s receives a lo
     point = 'Updated GPS';
     act(() => { socket.emit('location-updated', { deliveryId: 'test-delivery' }); });
     await screen.findByText('Updated GPS');
+    const before = readLocation.mock.calls.length;
+    const started = performance.now();
+    const accepted = { id: '11111111-1111-4111-8111-111111111111', lat: 12, lng: 77, accuracyM: 5, stale: false, capturedAt: new Date().toISOString() };
+    act(() => { socket.emit('location-updated', { deliveryId: 'test-delivery', eventId: 'accepted', data: { location: accepted } }); });
+    await waitFor(() => expect(client.getQueryData(keys.location('test-delivery'))).toEqual(accepted));
+    const latency = performance.now() - started;
+    act(() => {
+      socket.emit('location-updated', { deliveryId: 'test-delivery', eventId: 'accepted', data: { location: accepted } });
+      socket.emit('location-updated', { deliveryId: 'test-delivery', eventId: 'older', data: { location: { ...accepted, lat: 0, capturedAt: new Date(Date.now() - 10000).toISOString() } } });
+    });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(client.getQueryData(keys.location('test-delivery'))).toEqual(accepted);
+    expect(readLocation).toHaveBeenCalledTimes(before);
+    console.log(`[navigation socket] ${role}: 3 payload events, 0 location HTTP refetches, accepted latency ${latency.toFixed(1)} ms`);
   } finally {
     cleanup(); client.clear();
     await new Promise<void>(resolve => socket.close(resolve));

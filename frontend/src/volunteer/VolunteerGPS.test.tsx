@@ -92,3 +92,22 @@ it('keeps a newer cached GPS fix when an older upload completes', async () => {
   expect(client.getQueryData(keys.location('delivery'))).toEqual(newer);
   client.clear();
 });
+it.each([[5, 30], [0, 12]])('bounds 60 seconds of 1 Hz GPS at speed %s to %s uploads', async (speed, expected) => {
+  let receive!: PositionCallback;
+  vi.stubGlobal('navigator', { onLine: true, geolocation: { watchPosition: (ok: PositionCallback) => { receive = ok; return 1; }, clearWatch: vi.fn() } });
+  useAuth.setState({ user: { id: 'volunteer', role: 'VOLUNTEER' } as never });
+  vi.spyOn(deliveryApi, 'list').mockResolvedValue({ data: [{ id: 'delivery' }] as never, nextCursor: null });
+  const upload = vi.spyOn(deliveryApi, 'location').mockImplementation(async (_id, position) => ({ id: 'fix', capturedAt: new Date(position.timestamp).toISOString() }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><VolunteerGPSProvider userId="volunteer"><div /></VolunteerGPSProvider></QueryClientProvider>);
+  await waitFor(() => expect(receive).toBeDefined());
+  const initial = Date.now();
+  let clock = initial;
+  vi.spyOn(Date, 'now').mockImplementation(() => clock);
+  for (let second = 0; second < 60; second++) {
+    clock = initial + second * 1000;
+    await act(async () => receive({ timestamp: clock, coords: { latitude: 10 + second * speed / 111320, longitude: 20, accuracy: 5, speed, heading: 0 } } as GeolocationPosition));
+  }
+  expect(upload).toHaveBeenCalledTimes(expected);
+  client.clear();
+});

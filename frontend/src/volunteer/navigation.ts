@@ -25,12 +25,14 @@ export function routeProgress(point: Point, line: Point[], steps: NavigationStep
   const remaining = Math.max(0, along - nearestAlong);
   let cumulative = 0, stepIndex = Math.max(0, steps.length - 1);
   for (let i = 0; i < steps.length; i++) {
-    cumulative += steps[i]!.distanceM;
+    const end = steps[i]!.end;
+    cumulative = end ? along - (routeProgress(end, line, [], 0)?.remainingM ?? along) : cumulative + steps[i]!.distanceM;
     if (cumulative > nearestAlong + 5) { stepIndex = i; break; }
   }
-  const step = steps[stepIndex + 1] ?? steps[stepIndex];
+  const instructionIndex = nearestAlong < 5 ? stepIndex : Math.min(stepIndex + 1, steps.length - 1);
+  const step = steps[instructionIndex];
   const stepDistance = step ? Math.max(0, cumulative - nearestAlong) : undefined;
-  return { remainingLine: [nearestPoint, ...line.slice(nearestIndex + 1)], offRouteM: best, remainingM: remaining, seconds: along > 0 ? duration * remaining / along : 0, step, stepDistance, stepIndex };
+  return { remainingLine: [nearestPoint, ...line.slice(nearestIndex + 1)], offRouteM: best, remainingM: remaining, seconds: along > 0 ? duration * remaining / along : 0, step, stepDistance, stepIndex: instructionIndex };
 }
 
 export function advanceOffRoute(count: number, distanceM: number, accuracyM: number, lastRequest: number, routeUpdatedAt: number, now: number) {

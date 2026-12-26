@@ -133,7 +133,7 @@ function DeliveryContent({
   const [recenterRequest, setRecenterRequest] = useState(0);
   const route = useRoadRoute(d.id, d.pickupLat !== undefined && d.pickupLng !== undefined && d.dropoffLat !== undefined && d.dropoffLng !== undefined);
   const point = custody && !gps.isError ? gps.data : undefined;
-  const fresh = point && !point.stale && point.accuracyM <= 50 && isFreshLocation(point.capturedAt, now);
+  const fresh = point && !point.stale && point.accuracyM <= 50 && now - Date.parse(point.capturedAt) <= 15000 && isFreshLocation(point.capturedAt, now);
   const progress = useMemo(() => fresh && point && route.data ? routeProgress(point, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds) : undefined, [fresh, point, route.data]);
   const onRoute = progress && point && progress.offRouteM <= Math.max(35, point.accuracyM * 2) ? progress : undefined;
   const routeLines = useMemo(() => onRoute ? [onRoute.remainingLine] : route.data?.lines, [onRoute, route.data?.lines]);
@@ -144,7 +144,7 @@ function DeliveryContent({
     ...(pointLat !== undefined && pointLng !== undefined ? [{ point: { lat: pointLat, lng: pointLng }, kind: 'volunteer' as const, stale: !fresh, label: fresh ? 'Volunteer - Live GPS' : 'Volunteer - Stale GPS', color: fresh ? '#047857' : '#a9431f' }] : []),
   ], [d.pickupLat, d.pickupLng, d.dropoffLat, d.dropoffLng, pointLat, pointLng, fresh]);
   const incidents = alerts.data?.pages.flatMap((p) => p.data);
-  const eta = d.status === 'HOLD' ? null : onRoute ? new Date(now + onRoute.seconds * 1000) : !progress ? arrivalEstimate(route.data, now) : null;
+  const eta = d.status === 'HOLD' || !fresh ? null : onRoute ? new Date(now + onRoute.seconds * 1000) : !progress ? arrivalEstimate(route.data, now) : null;
   return <div className={`participant-detail participant-detail--${role}`}>
     <div className="participant-hero">
       <section className="participant-map" aria-label="Delivery map">
