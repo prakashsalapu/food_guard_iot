@@ -132,33 +132,37 @@ export function Tracking({
   useEffect(() => {
     if (trackingLive && state?.accuracyM !== undefined && state.accuracyM <= 50) setLocateMessage(message => message.startsWith('GPS accuracy is about ') ? '' : message);
   }, [trackingLive, state?.accuracyM, state?.capturedAt]);
-  const gpsStatus = !trackingLive ? (state?.message ?? 'GPS unavailable') : (state?.accuracyM ?? Infinity) > 50 ? 'GPS accuracy low' : 'Live GPS';
+  const gpsStatus = !trackingLive ? (state?.message && state.message !== 'Live GPS' ? state.message : 'GPS unavailable') : (state?.accuracyM ?? Infinity) > 50 ? 'GPS accuracy low' : 'Live GPS';
   const progress = useMemo(() => currentFresh && state?.point && state.accuracyM !== undefined && state.accuracyM <= 50 && route.data
     ? routeProgress(state.point, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds) : undefined,
   [currentFresh, state?.point, state?.accuracyM, route.data]);
   useEffect(() => {
-    if (!navigation || !trackingLive || (state?.accuracyM ?? Infinity) > 50 || !state?.sent || !route.isError || route.isFetching || routeRecovery.current.fix === state.sent || Date.now() - routeRecovery.current.lastAttempt < 15000) return;
+    if (!trackingLive || (state?.accuracyM ?? Infinity) > 50 || !state?.sent || !route.isError || route.isFetching || routeRecovery.current.fix === state.sent || Date.now() - routeRecovery.current.lastAttempt < 15000) return;
     routeRecovery.current = { fix: state.sent, lastAttempt: Date.now() };
     if (import.meta.env.DEV) console.debug('[GPS] retrying route after fresh uploaded fix');
     void route.refetch();
   }, [navigation, trackingLive, state?.accuracyM, state?.sent, route.isError, route.isFetching, route.refetch]);
   useEffect(() => {
-    if (!navigation || !progress || !state?.capturedAt || offRoute.current.lastFix === state.capturedAt) return;
-    offRoute.current.lastFix = state.capturedAt;
-    const decision = advanceOffRoute(offRoute.current.count, progress.offRouteM, state.accuracyM ?? 50, offRoute.current.lastRequest, route.dataUpdatedAt ?? 0, Date.now());
-    offRoute.current.count = decision.count;
+    if (!trackingLive || !state?.sent || !state.sharedPoint || !route.data || offRoute.current.lastFix === state.sent) return;
+    const sharedProgress = routeProgress(state.sharedPoint, route.data.lines[0] ?? [], route.data.steps ?? [], route.data.durationSeconds);
+    if (!sharedProgress) return;
+    offRoute.current.lastFix = state.sent;
+    const decision = advanceOffRoute(offRoute.current.count, sharedProgress.offRouteM, state.sharedAccuracyM ?? 50, offRoute.current.lastRequest, route.dataUpdatedAt ?? 0, Date.now());
+    offRoute.current.count = decision.reroute && route.isFetching ? 3 : decision.count;
     if (decision.reroute && !route.isFetching) {
       offRoute.current.lastRequest = Date.now();
       void route.refetch();
     }
-  }, [navigation, progress, state?.capturedAt, state?.accuracyM, route.isFetching, route.refetch, route.dataUpdatedAt]);
+  }, [navigation, trackingLive, state?.sent, state?.sharedPoint, state?.sharedAccuracyM, route.data, route.isFetching, route.refetch, route.dataUpdatedAt]);
+  const guidance = progress && progress.offRouteM <= Math.max(35, (state?.accuracyM ?? 0) * 2) ? progress : undefined;
+  useEffect(() => { if (navigation && !guidance && 'speechSynthesis' in window) { window.speechSynthesis.cancel(); lastSpoken.current = ''; } }, [navigation, !!guidance]);
   useEffect(() => {
-    if (!navigation || muted || arrived || !progress?.step?.instruction || !('speechSynthesis' in window)) return;
-    const key = `${routePhase}:${progress.stepIndex}:${progress.step.instruction}`;
+    if (!navigation || muted || arrived || !guidance?.step?.instruction || !('speechSynthesis' in window)) return;
+    const key = `${routePhase}:${guidance.stepIndex}:${guidance.step.instruction}`;
     if (lastSpoken.current === key) return;
     lastSpoken.current = key;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(progress.step.instruction);
+    const utterance = new SpeechSynthesisUtterance(guidance.step.instruction);
     utterance.lang = language;
     const voices = window.speechSynthesis.getVoices();
     const voice = voices.find(item => item.lang.toLowerCase() === language.toLowerCase()) ?? voices.find(item => item.lang.toLowerCase().startsWith(language.slice(0, 2).toLowerCase() + '-'));
@@ -166,7 +170,7 @@ export function Tracking({
     setVoiceUnavailable(false);
     if (voice) utterance.voice = voice;
     window.speechSynthesis.speak(utterance);
-  }, [navigation, muted, progress?.step?.instruction, progress?.stepIndex, routePhase, language, arrived]);
+  }, [navigation, muted, guidance?.step?.instruction, guidance?.stepIndex, routePhase, language, arrived]);
   useEffect(() => { if (arrived && 'speechSynthesis' in window) window.speechSynthesis.cancel(); }, [arrived]);
   useEffect(() => { if (!allowed) setNavigation(false); }, [allowed]);
   useEffect(() => { if (!navigation && 'speechSynthesis' in window) window.speechSynthesis.cancel(); }, [navigation]);
@@ -194,8 +198,8 @@ export function Tracking({
           <MapCanvas markers={markers} routeLines={visibleRoute} viewportKey={[id, routePhase, pickup?.lat, pickup?.lng, destination?.lat, destination?.lng].join(':')} recenterRequest={recenterRequest} recenterPoint={recenterPoint} follow={navigation} />
         </Suspense>
       )}
-      {navigation && <div className="rider-navigation-banner" role="status">{arrived ? <strong>You've arrived at the orphanage</strong> : <><strong>{progress?.stepDistance !== undefined ? `${Math.round(progress.stepDistance)} m` : 'Guidance unavailable'}</strong><span>{progress?.step?.instruction || 'Turn guidance unavailable'}</span></>}</div>}
-      {navigation && <div className="rider-navigation-info">{progress ? <><strong>{Math.ceil(progress.seconds / 60)} min</strong><span>{progress.remainingM < 1000 ? `${Math.round(progress.remainingM)} m` : `${(progress.remainingM / 1000).toFixed(1)} km`} remaining</span><span>Estimated arrival {new Date(now + progress.seconds * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span></> : null}{arrived && <span>You've arrived at the orphanage</span>}</div>}
+      {navigation && <div className="rider-navigation-banner" role="status">{arrived ? <strong>You've arrived at the orphanage</strong> : <><strong>{guidance?.stepDistance !== undefined ? `${Math.round(guidance.stepDistance)} m` : 'Guidance unavailable'}</strong><span>{guidance?.step?.instruction || 'Turn guidance unavailable'}</span></>}</div>}
+      {navigation && <div className="rider-navigation-info">{guidance ? <><strong>{Math.ceil(guidance.seconds / 60)} min</strong><span>{guidance.remainingM < 1000 ? `${Math.round(guidance.remainingM)} m` : `${(guidance.remainingM / 1000).toFixed(1)} km`} remaining</span><span>Estimated arrival {new Date(now + guidance.seconds * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span></> : null}{arrived && <span>You've arrived at the orphanage</span>}</div>}
       <div className="rider-sharing-indicator" role="status">{locateMessage || gpsStatus}</div>
 
       {!markers.length && <p role="status">Delivery locations are unavailable.</p>}

@@ -15,6 +15,8 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
   const displayedPositions = useRef(new Map<string, Point>());
   const targets = useRef(new Map<string, Point>());
   const movement = useRef(new Map<string, number>());
+  const cameraFrame = useRef<number | undefined>(undefined);
+  const wasFollowing = useRef(false);
   const pick = useRef(onPick); pick.current = onPick;
   const failed = useRef(false);
   const viewport = useRef({ key: viewportKey, request: recenterRequest, fitted: false, hadRoute: false, interacted: false, focused: false });
@@ -25,7 +27,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     let active = true;
     setReady(false);
     const node = host.current;
-    const markInteraction = () => { viewport.current.interacted = true; };
+    const markInteraction = () => { viewport.current.interacted = true; if (cameraFrame.current !== undefined) cancelAnimationFrame(cameraFrame.current); };
     const off = onMapsFailure(() => { if (active) { failed.current = true; setError('Google Maps could not authenticate. Check the key, restrictions and quota.'); } });
     void loadGoogleMaps().then(async maps => {
       const deliveryMap = markers !== undefined;
@@ -36,7 +38,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
       }
       if (!active || !host.current) return;
       const saved = camera.current;
-      const instance = new maps.Map(host.current, { center: saved?.center ?? { lat: 15, lng: 30 }, zoom: saved?.zoom ?? 2, gestureHandling: 'cooperative', ...(deliveryMap ? { scrollwheel: false, disableDefaultUI: true, fullscreenControl: false } : {}), cameraControl: false, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: theme, renderingType: 'VECTOR', heading: saved?.heading ?? 0, ...(saved?.tilt !== undefined ? { tilt: saved.tilt } : {}), headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
+      const instance = new maps.Map(host.current, { center: saved?.center ?? { lat: 15, lng: 30 }, zoom: saved?.zoom ?? 2, gestureHandling: 'greedy', ...(deliveryMap ? { disableDefaultUI: true, fullscreenControl: false } : {}), cameraControl: false, zoomControl: false, mapTypeControl: false, streetViewControl: false, mapTypeId: 'roadmap', colorScheme: theme, renderingType: 'VECTOR', heading: saved?.heading ?? 0, ...(saved?.tilt !== undefined ? { tilt: saved.tilt } : {}), headingInteractionEnabled: true, tiltInteractionEnabled: true, ...(mapId ? { mapId } : {}) });
       map.current = instance;
       restoredCamera.current = !!saved;
       if (!saved) applyVectorTiltWhenReady(instance);
@@ -56,7 +58,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     (markers ?? []).forEach((item, index) => {
       const key = item.kind ?? `marker:${index}`;
       used.add(key);
-      const icon = item.kind ? deliveryMarkerIcon(item.kind, item.stale, item.heading) : { path: google.maps.SymbolPath.CIRCLE, fillColor: item.color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, scale: 8 };
+      const icon = item.kind ? deliveryMarkerIcon(item.kind, item.stale, item.heading, follow) : { path: google.maps.SymbolPath.CIRCLE, fillColor: item.color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, scale: 8 };
       const existing = deliveryMarkers.current.get(key);
       if (existing) {
         const target = targets.current.get(key);
@@ -100,7 +102,7 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
       targets.current.set(key, item.point);
     });
     deliveryMarkers.current.forEach((marker, key) => { if (!used.has(key)) { const frame = movement.current.get(key); if (frame !== undefined) cancelAnimationFrame(frame); movement.current.delete(key); targets.current.delete(key); displayedPositions.current.delete(key); if ('setMap' in marker) marker.setMap(null); else marker.map = null; deliveryMarkers.current.delete(key); } });
-  }, [ready, generation, markers]);
+  }, [ready, generation, markers, follow]);
   useEffect(() => {
     const instance = map.current;
     if (!ready || !instance) return;
@@ -149,19 +151,43 @@ export default function Canvas({ point, onPick, radius, distances, markers, rout
     const instance = map.current;
     if (!ready || !instance) return;
     const state = viewport.current;
+    if (follow && !wasFollowing.current) { state.interacted = false; state.focused = false; }
+    wasFollowing.current = follow;
     const requested = state.request !== recenterRequest;
     if (requested) {
       state.request = recenterRequest;
       const target = recenterPoint ?? rider?.point;
       if (!target) return;
       state.focused = true; state.interacted = false;
-      instance.panTo(target); instance.setZoom(18);
-      return;
+      if (!follow) { instance.panTo(target); instance.setZoom(18); return; }
     }
     if (!follow || !rider || rider.stale || state.interacted) return;
-    instance.panTo(rider.point);
-    if (!state.focused) { instance.setZoom(17); state.focused = true; }
-    if (rider.heading !== undefined) instance.setHeading(rider.heading);
+    const target = requested && recenterPoint ? recenterPoint : rider.point;
+    if (instance.getRenderingType?.() !== 'VECTOR' || typeof instance.moveCamera !== 'function') {
+      instance.panTo(target);
+      if (!state.focused || requested) instance.setZoom(18);
+      state.focused = true;
+      return;
+    }
+    const heading = rider.heading ?? instance.getHeading() ?? 0;
+    const radians = heading * Math.PI / 180;
+    const ahead = { lat: target.lat + 35 * Math.cos(radians) / 111320, lng: target.lng + 35 * Math.sin(radians) / (111320 * Math.max(0.01, Math.cos(target.lat * Math.PI / 180))) };
+    const center = instance.getCenter();
+    const start = center ? { lat: center.lat(), lng: center.lng() } : ahead;
+    const initialHeading = instance.getHeading() ?? heading;
+    const headingDelta = ((heading - initialHeading + 540) % 360) - 180;
+    if (cameraFrame.current !== undefined) cancelAnimationFrame(cameraFrame.current);
+    const started = performance.now();
+    const animate = (time: number) => {
+      if (state.interacted) return;
+      const progress = Math.min(1, Math.max(0, (time - started) / 500));
+      const eased = progress * (2 - progress);
+      instance.moveCamera({ center: { lat: start.lat + (ahead.lat - start.lat) * eased, lng: start.lng + (ahead.lng - start.lng) * eased }, heading: (initialHeading + headingDelta * eased + 360) % 360, ...(!state.focused || requested ? { zoom: 18, tilt: 50 } : {}) });
+      if (progress < 1) cameraFrame.current = requestAnimationFrame(animate);
+      else { cameraFrame.current = undefined; state.focused = true; }
+    };
+    cameraFrame.current = requestAnimationFrame(animate);
+    return () => { if (cameraFrame.current !== undefined) cancelAnimationFrame(cameraFrame.current); };
   }, [ready, generation, follow, rider?.point.lat, rider?.point.lng, rider?.stale, rider?.heading, recenterRequest, recenterPoint?.lat, recenterPoint?.lng]);
   return <><div className="food-map" ref={host} role="region" aria-label={markers ? 'Delivery locations map' : onPick ? 'Pickup location map' : 'Search area map'} />{!ready && !error && <p role="status">Loading Google Maps…</p>}{error && <p role="status">{error}</p>}</>;
 }

@@ -85,3 +85,25 @@ it('does not request a route or location for a completed delivery', async () => 
   expect(api.latest).not.toHaveBeenCalled();
   expect(api.route).not.toHaveBeenCalled();
 });
+
+it('cancels an obsolete destination request and ignores its late response', async () => {
+  api.latest.mockResolvedValue(location(new Date().toISOString()));
+  let finish!: (value: unknown) => void;
+  api.route.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const { client, result } = setup();
+  await waitFor(() => expect(api.route).toHaveBeenCalledTimes(1));
+  const signal = api.route.mock.calls[0]![1].signal as AbortSignal;
+  act(() => client.setQueryData(['private', 'volunteer', 'detail', 'delivery'], { ...job, pickupLat: 12.5 }));
+  await waitFor(() => expect(api.route).toHaveBeenCalledTimes(2));
+  expect(signal.aborted).toBe(true);
+  await act(async () => finish({ data: { data: { distanceM: 999, durationSeconds: 60, lines: [], source: 'volunteer', destination: 'pickup' } } }));
+  await waitFor(() => expect(result.current.data?.distanceM).toBe(100));
+});
+
+it('rejects a response for the wrong delivery phase', async () => {
+  api.latest.mockResolvedValue(location(new Date().toISOString()));
+  api.route.mockResolvedValue({ data: { data: { distanceM: 100, durationSeconds: 60, lines: [], source: 'volunteer', destination: 'dropoff' } } });
+  const { result } = setup();
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(result.current.data).toBeUndefined();
+});

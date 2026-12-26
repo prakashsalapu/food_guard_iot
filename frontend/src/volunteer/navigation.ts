@@ -34,7 +34,7 @@ export function routeProgress(point: Point, line: Point[], steps: NavigationStep
 }
 
 export function advanceOffRoute(count: number, distanceM: number, accuracyM: number, lastRequest: number, routeUpdatedAt: number, now: number) {
-  const next = distanceM > Math.max(45, accuracyM * 2) ? count + 1 : 0;
-  const reroute = next >= 3 && now - Math.max(lastRequest, routeUpdatedAt) >= 60000;
+  const next = accuracyM <= 25 && distanceM > Math.max(35, accuracyM * 2) ? count + 1 : 0;
+  const reroute = next >= 3 && now - Math.max(lastRequest, routeUpdatedAt) >= 15000;
   return { count: reroute ? 0 : next, reroute };
 }

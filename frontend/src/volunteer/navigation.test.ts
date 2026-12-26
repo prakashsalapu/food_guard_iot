@@ -31,4 +31,7 @@ it('requires repeated accurate off-route readings and respects the route request
   expect(advanceOffRoute(2, 80, 10, 102000, 0, 103000).reroute).toBe(false);
   expect(advanceOffRoute(2, 20, 10, 0, 0, 100000).count).toBe(0);
   expect(advanceOffRoute(2, 80, 45, 0, 0, 100000).count).toBe(0);
+  expect(advanceOffRoute(2, 36, 10, 0, 0, 15000).reroute).toBe(true);
+  expect(advanceOffRoute(2, 36, 10, 0, 0, 14999).reroute).toBe(false);
+  expect(advanceOffRoute(2, 80, 26, 0, 0, 100000).count).toBe(0);
 });

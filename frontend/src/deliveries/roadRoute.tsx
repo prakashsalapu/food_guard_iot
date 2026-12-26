@@ -20,12 +20,16 @@ export function useRoadRoute(id: string, enabled: boolean, language: 'en-IN' | '
   const blockedKey = ['private', 'delivery-route-unavailable-location', id];
   const blocked = useQuery<string | null>({ queryKey: blockedKey, queryFn: async () => null, enabled: false });
   const ready = enabled && custody && !delivery.isError && pickup.success && dropoff.success && (fresh && location.data?.capturedAt !== blocked.data);
+  const destination = heading ? pickup : dropoff;
+  const destinationKey = destination.success ? `${destination.data.lat}:${destination.data.lng}` : '';
   const route = useQuery({
-    queryKey: ['private', 'delivery-road-route', id, heading ? 'pickup' : 'dropoff', language],
-    queryFn: async () => {
+    queryKey: ['private', 'delivery-road-route', id, heading ? 'pickup' : 'dropoff', language, destinationKey],
+    queryFn: async ({ signal }) => {
       const attemptedLocation = location.data?.capturedAt;
       try {
-        return z.object({ distanceM: z.number().nonnegative(), durationSeconds: z.number().nonnegative(), lines: z.array(z.array(pointSchema)), steps: z.array(z.object({ instruction: z.string(), maneuver: z.string(), distanceM: z.number(), end: pointSchema.optional() })).optional(), source: z.enum(['pickup', 'volunteer']).default('pickup'), destination: z.enum(['pickup', 'dropoff']).default('dropoff'), calculatedAt: z.string().optional(), locationCapturedAt: z.string().optional() }).parse((await accountClient.get(`/deliveries/${id}/route`, { params: { language } })).data.data);
+        const result = z.object({ distanceM: z.number().nonnegative(), durationSeconds: z.number().nonnegative(), lines: z.array(z.array(pointSchema)), steps: z.array(z.object({ instruction: z.string(), maneuver: z.string(), distanceM: z.number(), end: pointSchema.optional() })).optional(), source: z.enum(['pickup', 'volunteer']).default('pickup'), destination: z.enum(['pickup', 'dropoff']).default('dropoff'), calculatedAt: z.string().optional(), locationCapturedAt: z.string().optional() }).parse((await accountClient.get(`/deliveries/${id}/route`, { params: { language }, signal })).data.data);
+        if (result.destination !== (heading ? 'pickup' : 'dropoff') || (result.locationCapturedAt && attemptedLocation && Date.parse(result.locationCapturedAt) < Date.parse(attemptedLocation))) throw new Error('Route response no longer matches the current delivery or location.');
+        return result;
       } catch (error) {
         if (import.meta.env.DEV) console.debug('[GPS] route request failed', { status: axios.isAxiosError(error) ? error.response?.status : undefined, code: axios.isAxiosError(error) ? error.response?.data?.code : undefined });
         if (attemptedLocation && locationUnavailable(error)) client.setQueryData(blockedKey, attemptedLocation);
