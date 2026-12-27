@@ -22,10 +22,16 @@ for (const width of [320, 360, 768, 1440]) test(`food details theme layout at ${
     const { QueryClient, QueryClientProvider } = await load(queryPath);
     await load('/src/index.css');
     await load('/src/theme/theme.css');
+    await load('/src/volunteer/volunteer.css');
     const food = { description: 'Fresh meals', quantity: '8', unit: 'KG', category: 'COOKED', foodTags: ['Vegetarian'], status: 'AVAILABLE', useBy: '2030-01-01T12:00:00Z' };
-    createRoot(document.getElementById('preview')).render(React.createElement(QueryClientProvider, { client: new QueryClient() }, React.createElement(MemoryRouter, null, React.createElement(FoodDetails, { food: { description: 'Fresh meals', quantity: '8', unit: 'KG', status: 'AVAILABLE', useBy: '2030-01-01T12:00:00Z', preparedAt: '2029-12-31T12:00:00Z', pickupAddress: 'Full pickup address, village, district, postal code' } }, React.createElement(Action, { title: 'Request food', description: '', food, perform: () => new Promise(() => {}) })))));
+    createRoot(document.getElementById('preview')).render(React.createElement(QueryClientProvider, { client: new QueryClient() }, React.createElement(MemoryRouter, null, React.createElement('div', { className: 'volunteer-device-monitoring' }, React.createElement(FoodDetails, { food: { description: 'Fresh meals', quantity: '8', unit: 'KG', status: 'AVAILABLE', useBy: '2030-01-01T12:00:00Z', preparedAt: '2029-12-31T12:00:00Z', pickupAddress: 'Full pickup address, village, district, postal code' } }, React.createElement(Action, { title: 'Request food', description: '', food, perform: () => new Promise(() => {}) }))))));
   });
   const details = page.locator('.food-display--details');
+  if (width >= 768) {
+    const card = await details.boundingBox();
+    const image = await details.locator('.food-display-image').boundingBox();
+    expect(Math.abs(image!.height - (card!.height - 2))).toBeLessThanOrEqual(1);
+  }
   await expect(details.getByRole('heading', { name: 'Fresh meals' })).toBeVisible();
   await expect(details.getByText('Full pickup address, village, district, postal code')).toBeVisible();
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
