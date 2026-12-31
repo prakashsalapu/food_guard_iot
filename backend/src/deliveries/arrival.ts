@@ -2,6 +2,14 @@
 import type { Tx } from '../donations/repository.js';
 import type { Job } from './repository.js';
 
+export function demoArrivalBypass(settings: NodeJS.ProcessEnv = process.env) {
+  if (settings.NODE_ENV !== 'test' || settings.FG_MOBILE_TEST !== '1' || settings.FG_DEMO_ARRIVAL_BYPASS !== 'true') return false;
+  try {
+    const db = new URL(settings.DATABASE_URL ?? '');
+    return ['postgres:', 'postgresql:'].includes(db.protocol) && db.hostname === '127.0.0.1' && (!db.port || db.port === '5432') && db.username === 'foodguard_mobile_test' && db.pathname === '/foodguard_mobile_test' && !db.search && !db.hash;
+  } catch { return false; }
+}
+
 export function evaluateArrival(distanceM: number, accuracyM: number, ageSeconds: number, _phase: 'pickup' | 'dropoff' = 'pickup') {
   if (![distanceM, accuracyM, ageSeconds].every(Number.isFinite) || distanceM < 0 || accuracyM < 0 || accuracyM > 20 || ageSeconds < 0 || ageSeconds > 15) return 'unavailable' as const;
   return distanceM <= 50 ? 'arrived' as const : 'away' as const;

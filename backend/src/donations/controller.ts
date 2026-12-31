@@ -7,7 +7,9 @@ import { imageWidth, photoService } from './photos.js';
 import { keySchema } from '../allocation/schemas.js';
 
 const id = (req: Request) => z.uuid().parse(req.params.id);
-const photos = photoService();
+import { localTestImages } from './local-test-images.js';
+import { mobileMailpitEnabled } from '../auth/signup-verification.js';
+const photos = photoService(mobileMailpitEnabled() ? localTestImages() : undefined);
 export const create = async (req: Request, res: Response) => {
   const key = req.get('Idempotency-Key');
   res.status(201).json({ data: await donations.createDonation(res.locals.principal!, createSchema.parse(req.body), res.locals.requestId!, key === undefined ? undefined : keySchema.parse(key)) });

@@ -129,6 +129,7 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
             path: notificationPath(notification.kind, notification.resource_id, device.owner.role),
             ...(copy ?? {}) },
           // Keep data-only messages: the worker owns display and sound preference handling.
+          android: { priority: 'high', ttl: 3600000 },
           webpush: { headers: { TTL: '3600', Urgency: critical || notification.kind === 'FOOD_REQUIREMENT_URGENT' ? 'high' : 'normal' } } });
       }
       await db.outbox.update({ where: { id: row.id }, data: { sent_at: new Date(), lease_until: null, last_error: null } });

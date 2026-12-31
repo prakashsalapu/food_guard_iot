@@ -1,6 +1,6 @@
 ﻿import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { evaluateArrival, arrivalPermitsAction } from '../src/deliveries/arrival.js';
+import { evaluateArrival, arrivalPermitsAction, demoArrivalBypass } from '../src/deliveries/arrival.js';
 
 test('pickup and dropoff use the same inclusive 50 metre GPS rule', () => {
   for (const phase of ['pickup', 'dropoff'] as const) {
@@ -33,3 +33,13 @@ test('dropoff permits OTP within 50 metres only with a fresh accurate fix', () =
   assert.equal(evaluateArrival(25, 20.1, 1, 'dropoff'), 'unavailable');
 });
 
+
+
+test('demo arrival bypass requires the explicitly enabled local mobile test target', () => {
+  const local = { NODE_ENV: 'test', FG_MOBILE_TEST: '1', FG_DEMO_ARRIVAL_BYPASS: 'true', DATABASE_URL: 'postgresql://foodguard_mobile_test:secret@127.0.0.1:5432/foodguard_mobile_test' };
+  assert.equal(demoArrivalBypass(local), true);
+  assert.equal(demoArrivalBypass({ ...local, NODE_ENV: 'production' }), false);
+  assert.equal(demoArrivalBypass({ ...local, FG_DEMO_ARRIVAL_BYPASS: 'false' }), false);
+  assert.equal(demoArrivalBypass({ ...local, FG_MOBILE_TEST: undefined }), false);
+  assert.equal(demoArrivalBypass({ ...local, DATABASE_URL: 'postgresql://foodguard_mobile_test:secret@example.com/foodguard_mobile_test' }), false);
+});

@@ -9,6 +9,7 @@ import { pack, unpack } from '../allocation/schemas.js';
 import { cursorSchema } from '../donations/schemas.js';
 import type { List } from './schemas.js';
 import { deliveryProgress, progressForJobs } from './progress.js';
+import { pickupLocality } from '../donations/pickup-locality.js';
 
 export const denied = () => new AuthError(403, 'FORBIDDEN', 'Access denied.');
 export const missing = () =>
@@ -122,6 +123,8 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
       distanceM: number | null;
       createdAt: string;
       photoId: string | null;
+      pickupAddress: string | null;
+  pickupLocality: string | null;
       donorName: string | null;
       volunteerName: string | null;
       checklist: Prisma.JsonValue;
@@ -129,7 +132,7 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
       completed_at: Date | null;
     }[]
   >(Prisma.sql`
-    SELECT j.id,j.status,j.version,d.category,d.description,d.food_tags AS "foodTags",d.allergens,d.storage_history AS "storageHistory",d.prepared_at AS "preparedAt",d.quantity::text,d.unit,d.use_by AS "useBy",
+    SELECT j.id,j.status,j.version,d.category,d.description,d.food_tags AS "foodTags",d.allergens,d.storage_history AS "storageHistory",d.prepared_at AS "preparedAt",d.quantity::text,d.unit,d.use_by AS "useBy",d.pickup_address AS "pickupAddress",d.pickup_locality AS "pickupLocality",
     j.checklist,j.pickup_at,j.completed_at, d.photo_id AS "photoId", CASE WHEN ${q.view === 'nearby'} THEN NULL ELSE donor.display_name END AS "donorName", volunteer.display_name AS "volunteerName",
     CASE WHEN j.status='AWAITING_CLAIM' AND ${p.role}='VOLUNTEER' THEN (round(ST_Distance(p.service_point,d.pickup_point)/100)*100)::int END AS "distanceM",
     to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
@@ -145,9 +148,9 @@ export async function page(tx: Tx, p: Principal, q: List, id?: string) {
     ${cursor ? Prisma.sql`AND (r.created_at,j.id)<(${cursor.createdAt}::timestamptz,${cursor.id}::uuid)` : Prisma.empty}
     ORDER BY r.created_at DESC,j.id DESC LIMIT ${q.limit + 1}`);
   const progressById = await progressForJobs(tx, rows);
-  return paginated(rows.map(({ checklist: _checklist, pickup_at: _pickupAt, completed_at: _completedAt, ...row }) => {
+  return paginated(rows.map(({ checklist: _checklist, pickup_at: _pickupAt, completed_at: _completedAt, pickupAddress, ...row }) => {
     const progress = progressById.get(row.id)!;
-    return { ...row, progressStatus: progress.current, progress };
+    return { ...row, pickupLocality: row.pickupLocality ?? pickupLocality(pickupAddress), progressStatus: progress.current, progress };
   }), q.limit);
 }
 export function paginated<T extends { id: string; createdAt: string }>(

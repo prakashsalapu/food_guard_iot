@@ -8,7 +8,7 @@ test('GPS upload is bounded by the latest current volunteer assignment and fresh
   const db = getPrisma(), original = db.$transaction;
   const accepted = Date.now() - 10000;
   const actor = { id: 'volunteer', sessionId: 'session', role: 'VOLUNTEER' as const, approval: 'APPROVED' as const, verified: true };
-  let queryChecked = false;
+  let queryChecked = false, last = -Infinity;
   const job = { id: 'delivery', status: 'ASSIGNED', volunteer_id: actor.id, orphanage_id: 'recipient', donation_id: 'food', donation: { donor_id: 'donor' } };
   const tx = {
     $queryRaw: async (q: TemplateStringsArray | { strings: readonly string[]; values: unknown[] }) => {
@@ -17,10 +17,11 @@ test('GPS upload is bounded by the latest current volunteer assignment and fresh
       if (sql.includes('INSERT INTO location_history')) {
         assert.match(sql, /MAX\(a\.timestamp\)/); assert.match(sql, /a\.actor_id=j\.volunteer_id/);
         assert.match(sql, /a\.from_state='AWAITING_CLAIM'/); assert.match(sql, /a\.to_state='ASSIGNED'/);
-        assert.match(sql, /interval '60 seconds'/); assert.match(sql, /AND clock_timestamp\(\)/);
+        assert.match(sql, /interval '60 seconds'/); assert.match(sql, /interval '30 seconds'/); assert.match(sql, /MAX\(l\.captured_at\)/);
         const captured = Date.parse(String((q as { values: unknown[] }).values[1]));
         queryChecked = true;
-        return captured >= accepted && captured <= Date.now() && captured >= Date.now() - 60000 ? [{ id: 'gps', capturedAt: new Date(captured) }] : [];
+        if (captured >= accepted && captured <= Date.now() + 30000 && captured >= Date.now() - 60000 && captured > last) { last = captured; return [{ id: 'gps', capturedAt: new Date(captured), receivedAt: new Date() }]; }
+        return [];
       }
       if (sql.includes('AS cause')) return [{ cause: null, critical: false }];
       return [{ id: 'delivery' }];
@@ -34,7 +35,11 @@ test('GPS upload is bounded by the latest current volunteer assignment and fresh
   try {
     await upload(accepted + 1000); assert.equal(queryChecked, true);
     await assert.rejects(upload(accepted - 1000), /outside custody/);
-    await assert.rejects(upload(Date.now() + 30000), /outside custody/);
+    const future = Date.now() + 11000;
+    await upload(future);
+    await assert.rejects(upload(future), /outside custody/);
+    await assert.rejects(upload(future - 1000), /outside custody/);
+    await assert.rejects(upload(Date.now() + 31000), /outside custody/);
     await assert.rejects(upload(Date.now() - 61000), /outside custody/);
   } finally { db.$transaction = original; await disconnectDatabase(); }
 });

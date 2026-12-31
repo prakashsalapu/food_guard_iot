@@ -1,4 +1,4 @@
-import { arrivalForJob, arrivalPermitsAction } from './arrival.js';
+import { arrivalForJob, arrivalPermitsAction, demoArrivalBypass } from './arrival.js';
 import { createHmac } from 'node:crypto';
 import type { z } from 'zod';
 import { Prisma, type DeliveryStatus } from '../generated/prisma/client.js';
@@ -283,8 +283,9 @@ export async function run(
       return conflict('Reservation expired or changed.');
     if (c.action === 'pickup' && !headingRecorded(j)) return conflict('Record heading to pickup before confirming pickup.');
     if (c.action === 'pickup' || c.action === 'volunteer-receipt') {
-      const arrival = await arrivalForJob(tx, j, c.action === 'pickup' ? 'pickup' : 'dropoff');
-      if (!arrivalPermitsAction(arrival.status))
+      const bypass = demoArrivalBypass() && c.body.arrivalConfirmed === true;
+      const arrival = bypass ? null : await arrivalForJob(tx, j, c.action === 'pickup' ? 'pickup' : 'dropoff');
+      if (arrival && !arrivalPermitsAction(arrival.status))
         return conflict('A fresh, accurate GPS location within 50 metres of the assigned destination is required.');
     }
     let to: DeliveryStatus, reason: string;

@@ -285,6 +285,7 @@ model Donation {
   use_by          DateTime                             @db.Timestamptz(6)
   pickup_point    Unsupported("geography(Point,4326)")
   pickup_address  String
+  pickup_locality String?                              @default(dbgenerated())
   photo_id        String?                              @db.Uuid
   status          DonationStatus                       @default(AVAILABLE)
   version         Int                                  @default(1)

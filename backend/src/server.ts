@@ -5,7 +5,7 @@ import { startExpiry } from './allocation/expiry.js';
 import { startRealtime } from './notifications/socket.js';
 import { startProfileImageCleanup } from './auth/profile-image.js';
 import { startPush } from './notifications/push.js';
-const server = app.listen(env.PORT, '0.0.0.0');
+const server = app.listen(env.PORT, env.NODE_ENV === 'test' && process.env.FG_MOBILE_TEST === '1' ? '127.0.0.1' : '0.0.0.0');
 let stopRealtime: () => Promise<void> = async () => {};
 let stopPush: () => Promise<void> = async () => {};
 let stopImageCleanup: () => Promise<void> = async () => {};

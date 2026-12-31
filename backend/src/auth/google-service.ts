@@ -94,6 +94,7 @@ export async function exchangeGoogle(
   binding: FlowBinding,
   credential: string,
   context: SessionContext = {},
+  android = false,
 ): Promise<GoogleResult> {
   const available = await db().googleFlow.findFirst({
     where: { ...activeGoogleFlow(binding), subject: null },
@@ -103,6 +104,7 @@ export async function exchangeGoogle(
     credential,
     audience(),
     csrfFor(binding.id, binding.browser_digest),
+    android ? env.GOOGLE_ANDROID_CLIENT_ID : undefined,
   );
   await validateEmailDomain(identity.email);
   const linkedIdentity = await db().providerIdentity.findUnique({ where: { provider_subject: { provider: 'GOOGLE', subject: identity.subject } }, include: { user: { select: { email: true } } } });

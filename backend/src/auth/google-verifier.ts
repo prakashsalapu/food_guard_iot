@@ -27,6 +27,7 @@ export async function verifyGoogle(
   credential: string,
   audience: string,
   nonce: string,
+  androidPresenter?: string,
 ) {
   try {
     let ticket;
@@ -39,7 +40,7 @@ export async function verifyGoogle(
     const payload = claims.parse(ticket.getPayload());
     if (
       payload.aud !== audience ||
-      (payload.azp !== undefined && payload.azp !== audience) ||
+      (payload.azp !== undefined && payload.azp !== audience && payload.azp !== androidPresenter) ||
       payload.nonce !== nonce ||
       payload.exp <= Date.now() / 1000
     )

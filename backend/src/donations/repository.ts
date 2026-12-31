@@ -4,6 +4,7 @@ import { getPrisma } from '../database/client.js';
 import { geographyPoint } from '../database/geography.js';
 import { AuthError } from '../auth/service.js';
 import type { DonationInput, ListInput, decodeCursor } from './schemas.js';
+import { pickupLocality } from './pickup-locality.js';
 
 export type Tx = Prisma.TransactionClient;
 export const db = getPrisma;
@@ -24,7 +25,7 @@ export async function insertDonation(tx: Tx, donorId: string, input: DonationInp
       ARRAY['UNKNOWN']::text[],${input.foodTags ?? []}::text[],'UNKNOWN',${new Date(input.preparedAt)},${new Date(input.useBy)},
       ${geographyPoint(input.pickupPoint)},${input.pickupAddress},${input.photoId ?? null}::uuid)
     RETURNING id, donor_id, category, description, quantity, unit, allergens, food_tags, storage_history, prepared_at, use_by,
-      pickup_address, photo_id, status, version, created_at),
+      pickup_address, pickup_locality, photo_id, status, version, created_at),
     history AS (
       INSERT INTO audit_logs(actor_id,entity_type,entity_id,to_state,reason,request_id)
       SELECT ${donorId}::uuid,'DONATION',id,'AVAILABLE','Published by donor.',${requestId} FROM published RETURNING id
@@ -46,7 +47,7 @@ export async function donationPage(tx: Tx, ownerId: string, query: ListInput, cu
     (CASE WHEN status IN ('AVAILABLE','RESERVED') AND use_by <= clock_timestamp() THEN 'EXPIRED' ELSE status::text END) = ${query.status}` : Prisma.empty;
   return tx.$queryRaw<Array<Donation & { cursor_time: string }>>(Prisma.sql`
     SELECT id,donor_id,category,description,quantity,unit,allergens,food_tags,storage_history,prepared_at,use_by,
-      pickup_address,photo_id,status,version,created_at,${cursorTimestamp} AS cursor_time
+      pickup_address,pickup_locality,photo_id,status,version,created_at,${cursorTimestamp} AS cursor_time
     FROM donations WHERE donor_id=${ownerId}::uuid ${status}
       ${query.search ? Prisma.sql`AND (strpos(lower(description), lower(${query.search})) > 0 OR strpos(lower(category::text), lower(${query.search})) > 0 OR EXISTS (SELECT 1 FROM unnest(food_tags) AS tag WHERE strpos(lower(tag), lower(${query.search})) > 0))` : Prisma.empty}
       ${query.category ? Prisma.sql`AND category=${query.category}::"Category"` : Prisma.empty}
@@ -72,7 +73,7 @@ export function donationDto(donation: Donation, point?: { lat: number; lng: numb
     id: donation.id, category: donation.category, description: donation.description,
     quantity: donation.quantity.toString(), unit: donation.unit, allergens: donation.allergens, foodTags: donation.food_tags,
     storageHistory: donation.storage_history, preparedAt: donation.prepared_at.toISOString(), useBy: donation.use_by.toISOString(),
-    photoId: donation.photo_id, status: effectiveStatus(donation), version: donation.version, createdAt: donation.created_at.toISOString(),
+    photoId: donation.photo_id, status: effectiveStatus(donation), version: donation.version, createdAt: donation.created_at.toISOString(), pickupLocality: donation.pickup_locality ?? pickupLocality(donation.pickup_address),
     ...(point ? { pickupPoint: point, pickupAddress: donation.pickup_address } : {}),
   };
 }

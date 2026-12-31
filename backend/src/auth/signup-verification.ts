@@ -1,6 +1,7 @@
 ﻿import { createHmac, randomInt } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import MailComposer from 'nodemailer/lib/mail-composer';
+import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 import { db, type Tx } from './repository.js';
 import { digest, newRefresh } from './security.js';
@@ -60,7 +61,25 @@ async function verificationMessage(sender: string, email: string, code: string, 
   return new MailComposer({ from: { name: 'FoodGuard', address: sender }, to: email,
     subject: purpose === 'reset' ? 'Your FoodGuard password reset code' : 'Your FoodGuard verification code', text, html, textEncoding: 'base64' }).compile().build();
 }
+// Only the verified, credential-free local mobile runner may enable this sink.
+export function mobileMailpitEnabled() {
+  if (process.env.FG_MOBILE_TEST !== '1') return false;
+  let target: URL;
+  try { target = new URL(env.DATABASE_URL ?? ''); } catch { throw unavailable(); }
+  if (env.NODE_ENV !== 'test' || target.hostname !== '127.0.0.1' || (target.port && target.port !== '5432') || target.username !== 'foodguard_mobile_test' || target.pathname !== '/foodguard_mobile_test' || target.search || target.hash || env.DATABASE_URL !== process.env.FG_TEST_DATABASE_URL) throw unavailable();
+  return true;
+}
+export function testMailRecipientAllowed(email: string) { return /^[a-z0-9][a-z0-9._+-]*\.foodguard-test@gmail\.com$/i.test(email); }
+export function signupMailConfigured() {
+  if (mobileMailpitEnabled()) return !!env.JWT_SECRET;
+  return !!(env.GMAIL_SENDER && env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN && env.JWT_SECRET);
+}
 export async function deliver(email: string, code: string, purpose: 'verify' | 'reset' = 'verify') {
+  if (mobileMailpitEnabled()) {
+    if (!testMailRecipientAllowed(email)) throw unavailable();
+    try { const raw = await verificationMessage('test@foodguard.invalid', email, code, purpose); await nodemailer.createTransport({ host: '127.0.0.1', port: 1025, secure: false }).sendMail({ envelope: { from: 'test@foodguard.invalid', to: email }, raw }); return; }
+    catch { throw unavailable(); }
+  }
   const { GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN } = env;
   if (GMAIL_SENDER?.toLowerCase() !== 'foodguard.iot@gmail.com' || !GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN) throw unavailable();
   try {
@@ -81,7 +100,7 @@ export async function deliver(email: string, code: string, purpose: 'verify' | '
   } catch { throw unavailable(); }
 }
 export async function sendCode(email: string) {
-  if (!env.GMAIL_SENDER || !env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET || !env.GMAIL_REFRESH_TOKEN || !env.JWT_SECRET) throw unavailable();
+  if (!signupMailConfigured() || (mobileMailpitEnabled() && !testMailRecipientAllowed(email))) throw unavailable();
   // Keep recent rows for the hourly send limit; discard old expired signup state.
   const cutoff = new Date(Date.now() - hour);
   await db().signupVerification.deleteMany({ where: { expires_at: { lt: cutoff }, sent_at: { lt: cutoff } } });

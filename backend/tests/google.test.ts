@@ -9,6 +9,13 @@ test('official Google verifier with a local signing key and mocked certificates'
   const nonce = 'test-request-nonce';
   const verify = (credential: string) =>
     verifyGoogle(credential, testAudience, nonce);
+  await t.test('native Android presenter is accepted only when explicitly configured, with the same nonce', async () => {
+    const android = 'approved-android.apps.googleusercontent.com';
+    const credential = fixture.token(nonce, { azp: android });
+    await assert.rejects(verify(credential));
+    assert.equal((await verifyGoogle(credential, testAudience, nonce, android)).subject, 'fixture-subject');
+    await assert.rejects(verifyGoogle(credential, testAudience, 'wrong-nonce', android));
+  });
   await t.test(
     'valid signed claims and normalized provider email',
     async () => {

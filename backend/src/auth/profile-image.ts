@@ -4,6 +4,11 @@ import { cloudinaryProvider, downloadImage, imageVersion, MAX_IMAGE_BYTES, type 
 import { db } from './repository.js';
 import { AuthError } from './service.js';
 import { env } from '../config/env.js';
+import { localTestImages } from '../donations/local-test-images.js';
+import { mobileMailpitEnabled } from './signup-verification.js';
+
+// Use the existing filesystem provider only in the guarded isolated mobile stack.
+const profileImageProvider = mobileMailpitEnabled() ? localTestImages() : cloudinaryProvider;
 
 export async function prepareProfileImage(buffer: Buffer, mime: string) {
   if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) throw new AuthError(413, 'PAYLOAD_TOO_LARGE', 'Image must be at most 5 MiB.');
@@ -30,7 +35,7 @@ export async function retryProfileImageCleanup() {
       const active = await tx.profile.findFirst({ where: { image_public_id: job.asset_key }, select: { user_id: true } });
       if (active) { await tx.profileImageCleanup.delete({ where: { asset_key: job.asset_key } }); return; }
       try {
-        await cloudinaryProvider.destroy(job.asset_key);
+        await profileImageProvider.destroy(job.asset_key);
         await tx.profileImageCleanup.delete({ where: { asset_key: job.asset_key } });
       } catch {
         await tx.profileImageCleanup.update({ where: { asset_key: job.asset_key }, data: { attempts: { increment: 1 }, next_attempt_at: new Date(Date.now() + cleanupDelayMs(job.attempts)) } });
@@ -49,7 +54,7 @@ export async function replaceProfileImage(userId: string, buffer: Buffer, mime: 
   const key = `${env.CLOUDINARY_ASSET_FOLDER ?? 'foodguard/profiles'}/${randomUUID()}`;
   // Persist the cleanup intent before the external upload, including ambiguous timeouts.
   await db().profileImageCleanup.create({ data: { asset_key: key, owner_id: userId, next_attempt_at: new Date(Date.now() + 15 * 60_000) } });
-  try { await cloudinaryProvider.upload(key, clean); }
+  try { await profileImageProvider.upload(key, clean); }
   catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image upload failed.'); }
   await db().$transaction(async tx => {
     await tx.$queryRaw`SELECT user_id FROM profiles WHERE user_id=${userId}::uuid FOR UPDATE`;
@@ -74,7 +79,7 @@ export async function readProfileImageConditional(userId: string, width?: ImageW
   if (!profile?.image_public_id) throw new AuthError(404, 'NOT_FOUND', 'Profile image not found.');
   const version = imageVersion(profile.image_public_id, width);
   if (previousVersion === version) return { buffer: Buffer.alloc(0), version, notModified: true };
-  try { return { buffer: (await downloadImage(cloudinaryProvider, profile.image_public_id, 'image/jpeg', width)).buffer, version, notModified: false }; }
+  try { return { buffer: (await downloadImage(profileImageProvider, profile.image_public_id, 'image/jpeg', width)).buffer, version, notModified: false }; }
   catch { throw new AuthError(503, 'TEMPORARILY_UNAVAILABLE', 'Image unavailable.'); }
 }
 export async function readProfileImage(userId: string, width?: ImageWidth) {

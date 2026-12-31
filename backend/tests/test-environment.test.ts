@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { devNull } from 'node:os';
-import { assertIsolatedBrowserEnvironment, assertIsolatedBrowserServer, assertTestDatabase, configureTestEnvironment } from '../scripts/test-environment.mjs';
+import { assertIsolatedBrowserEnvironment, assertIsolatedBrowserServer, assertTestDatabase, configureTestEnvironment, assertLocalMobileTarget, configureLocalMobileEnvironment } from '../scripts/test-environment.mjs';
 
 test('isolated test configuration rejects missing and production database targets', () => {
   const production = 'postgresql://postgres.azpwhfvzhtzfntdenclp:fixture@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres';
@@ -52,4 +52,14 @@ test('browser workflows reject an unreachable fixture server', async () => {
   target.searchParams.set('options', '-c search_path=fg_frontend_verify_123456789abc,public,extensions');
   const env = { FG_BROWSER_TEST: 'yes', FG_ISOLATED_BROWSER: 'yes', FG_TEST_DATABASE_URL: target.toString(), FG_ISOLATED_SERVER_PROOF: 'test-proof' };
   await assert.rejects(assertIsolatedBrowserServer(env, (async () => { throw new Error('Connection refused'); }) as typeof fetch), /isolated browser server is unavailable/);
+});
+
+
+test('local mobile targets are opt-in and cannot redirect or target another database', async () => {
+  const local = 'postgresql://foodguard_mobile_test:fixture@127.0.0.1:5432/foodguard_mobile_test';
+  assert.equal(assertLocalMobileTarget(local), local);
+  for (const value of [undefined, local.replace('127.0.0.1', 'localhost'), local.replace('foodguard_mobile_test:fixture', 'postgres:fixture'), local.replace('/foodguard_mobile_test', '/postgres'), `${local}?host=production.example`, `${local}?options=-csearch_path%3Dpublic`, local.replace(':5432', ':5433')]) assert.throws(() => assertLocalMobileTarget(value));
+  assert.throws(() => assertTestDatabase(local));
+  await assert.rejects(configureLocalMobileEnvironment({ FG_TEST_DATABASE_URL: local, PGHOST: 'other-host' }), /overrides/);
+  await assert.rejects(configureLocalMobileEnvironment({ FG_TEST_DATABASE_URL: local, FG_TEST_DIRECT_URL: 'postgresql://not-allowed' }), /direct URL/);
 });

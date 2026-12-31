@@ -5,6 +5,7 @@ import { cursorSchema } from '../donations/schemas.js';
 import type { Principal } from '../auth/middleware.js';
 import type { Tx } from '../donations/repository.js';
 import { pack, unpack, type Discovery, type RequestList } from './schemas.js';
+import { pickupLocality } from '../donations/pickup-locality.js';
 
 type Food = {
   id: string;
@@ -22,6 +23,8 @@ type Food = {
   storageHistory: string;
   version: number;
   photoId: string | null;
+  pickupAddress: string | null;
+  pickupLocality: string | null;
 };
 export async function discover(
   tx: Tx,
@@ -38,7 +41,7 @@ export async function discover(
     z.strictObject({ useBy: z.iso.datetime({ offset: true }), distanceM: z.number().int().nonnegative(), id: z.uuid() }),
   );
   const rows = await tx.$queryRaw<Food[]>(Prisma.sql`
-    WITH nearby AS (SELECT d.id,d.category,d.description,d.quantity::text,d.unit,d.status,d.version,d.allergens,d.food_tags AS "foodTags",d.photo_id AS "photoId",
+    WITH nearby AS (SELECT d.id,d.category,d.description,d.quantity::text,d.unit,d.status,d.version,d.allergens,d.food_tags AS "foodTags",d.photo_id AS "photoId",d.pickup_address AS "pickupAddress",d.pickup_locality AS "pickupLocality",
       d.prepared_at AS "preparedAt",d.use_by AS "useBy",d.storage_history AS "storageHistory",
       to_char(d.use_by AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "expiryCursor",
       (round(ST_Distance(d.pickup_point,p.service_point)/100)*100)::int AS "distanceM"
@@ -59,7 +62,7 @@ export async function discover(
   const data = rows.slice(0, q.limit),
     last = data.at(-1);
   return {
-    data: data.map(({ expiryCursor: _cursor, ...food }) => food),
+    data: data.map(({ expiryCursor: _cursor, pickupAddress, ...food }) => ({ ...food, pickupLocality: food.pickupLocality ?? pickupLocality(pickupAddress) })),
     nextCursor:
       rows.length > q.limit && last
         ? pack({ useBy: last.expiryCursor, distanceM: last.distanceM, id: last.id })
@@ -80,14 +83,22 @@ export async function requestPage(
       deliveryId: string;
       status: string;
       donationStatus: string;
+      description: string;
+      category: string;
+      photoId: string | null;
+      donorName: string | null;
+      donorContact: string | null;
+      pickupAddress: string | null;
+      pickupLocality: string | null;
       quantity: string;
       unit: string;
       createdAt: string;
     }>
   >(Prisma.sql`
     SELECT r.id,r.donation_id AS "donationId",j.id AS "deliveryId",r.status,d.status AS "donationStatus",
+      d.description,d.category,d.photo_id AS "photoId",donor.display_name AS "donorName",donor.adult_contact AS "donorContact",d.pickup_address AS "pickupAddress",d.pickup_locality AS "pickupLocality",
       d.quantity::text,d.unit,to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
-    FROM food_requests r JOIN donations d ON d.id=r.donation_id JOIN deliveries j ON j.request_id=r.id
+    FROM food_requests r JOIN donations d ON d.id=r.donation_id JOIN deliveries j ON j.request_id=r.id LEFT JOIN profiles donor ON donor.user_id=d.donor_id
     WHERE ${actor.role === 'DONOR' ? Prisma.sql`d.donor_id` : Prisma.sql`r.orphanage_id`}=${actor.id}::uuid
     ${donationId ? Prisma.sql`AND d.id=${donationId}::uuid` : Prisma.empty}
     ${q.status ? Prisma.sql`AND r.status=${q.status}::"RequestStatus"` : Prisma.empty}
@@ -97,7 +108,7 @@ export async function requestPage(
   const data = rows.slice(0, q.limit),
     last = data.at(-1);
   return {
-    data,
+    data: data.map(({ pickupAddress, ...row }) => ({ ...row, pickupLocality: row.pickupLocality ?? pickupLocality(pickupAddress) })),
     nextCursor:
       rows.length > q.limit && last
         ? pack({ createdAt: last.createdAt, id: last.id })

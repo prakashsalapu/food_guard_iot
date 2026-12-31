@@ -13,6 +13,7 @@ const schema = z.object({
   GMAIL_CLIENT_SECRET: z.string().min(1).optional(),
   GMAIL_REFRESH_TOKEN: z.string().min(1).optional(),
   GOOGLE_CLIENT_ID: z.string().trim().transform(value => value || undefined).optional(),
+  GOOGLE_ANDROID_CLIENT_ID: z.string().trim().transform(value => value || undefined).optional(),
   FCM_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   FOOD_REQUIREMENTS_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),

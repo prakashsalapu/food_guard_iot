@@ -11,6 +11,7 @@ import { operationalEligibility } from './eligibility.js';
 import { approvedOrigin, clearRefreshCookie, csrfFor, csrfValid, digest, REFRESH_COOKIE, setRefreshCookie, verifyAccess } from './security.js';
 import { db, lockSessionFamily } from './repository.js';
 import * as google from './google-controller.js';
+import { startGoogle, exchangeGoogle, completeGoogle, onboardingSchema } from './google-service.js';
 import * as signup from './signup-verification.js';
 import * as recovery from './password-reset.js';
 import { isDisposableEmail, validateEmailDomain } from './email-policy.js';
@@ -80,6 +81,127 @@ const resetAccountLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 10, standa
   keyGenerator: req => digest(typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : `source:${ipKeyGenerator(req.ip ?? 'unknown')}`), handler: signupLimitHandler });
 const resetVerifyLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, handler: signupLimitHandler });
 const resetCookie = 'fg_password_reset';
+// Native clients use explicit bearer secrets, never ambient browser cookies.
+// Origin/cookie rejection protects browser routes and does not identify an app.
+export const nativeAuthRouter = Router();
+const nativeProof = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const nativeCode = z.string().regex(/^\d{6}$/);
+async function acceptAccountPolicy(userId: string) {
+  await db().user.updateMany({ where: { id: userId, role: { not: 'ADMIN' }, policy_accepted_at: null }, data: { policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
+}
+async function validateNativeEmail(value: string) {
+  if (signup.mobileMailpitEnabled() && !signup.testMailRecipientAllowed(value)) throw new AuthError(400, 'EMAIL_INVALID', 'Use a test address ending in .foodguard-test@gmail.com.');
+  await validateEmailDomain(value);
+}
+nativeAuthRouter.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.get('Origin') || req.get('Cookie') || req.get('Sec-Fetch-Site') || !req.is('application/json') || (env.NODE_ENV === 'production' && !req.secure)) {
+    return next(new AuthError(403, 'FORBIDDEN', 'Request not allowed.'));
+  }
+  next();
+});
+const nativeResult = (result: { token: string; data: { accessToken: string; user: unknown } }) => ({ accessToken: result.data.accessToken, refreshToken: result.token, user: result.data.user });
+const nativeGoogleBinding = z.object({ flowId: z.uuid(), proof: nativeProof });
+const googleBinding = (body: z.infer<typeof nativeGoogleBinding>) => ({ id: body.flowId, browser_digest: digest(body.proof) });
+nativeAuthRouter.post('/google/start', googleLimiter, wrap(async (req, res) => {
+  z.strictObject({}).parse(req.body);
+  if (!env.GOOGLE_ANDROID_CLIENT_ID) throw new AuthError(503, 'GOOGLE_UNAVAILABLE', 'Google sign-in is not available yet. Please use email sign-in.');
+  const result = await startGoogle();
+  res.json({ data: { ...result.data, proof: result.cookie } });
+}));
+nativeAuthRouter.post('/google/credential', googleLimiter, wrap(async (req, res) => {
+  const input = nativeGoogleBinding.extend({ credential: z.string().min(1).max(16384) }).strict().parse(req.body);
+  if (!env.GOOGLE_ANDROID_CLIENT_ID) throw new AuthError(503, 'GOOGLE_UNAVAILABLE', 'Google sign-in is not available yet. Please use email sign-in.');
+  const result = await exchangeGoogle(googleBinding(input), input.credential, { userAgent: req.get('User-Agent') }, true);
+  if ('session' in result) { recordLogin(result.session.audit, 'GOOGLE'); res.json({ data: { step: 'authenticated', ...nativeResult(result.session) } }); }
+  else res.json({ data: result });
+}));
+nativeAuthRouter.post('/google/link', limiter, wrap(async (req, res) => {
+  const input = nativeGoogleBinding.extend({ password: z.string().min(1).max(1024) }).strict().parse(req.body);
+  const session = await completeGoogle(googleBinding(input), { password: input.password }, { userAgent: req.get('User-Agent') });
+  recordLogin(session.audit, 'GOOGLE'); res.json({ data: nativeResult(session) });
+}));
+nativeAuthRouter.post('/google/register', limiter, wrap(async (req, res) => {
+  const input = nativeGoogleBinding.extend({ details: onboardingSchema }).strict().parse(req.body);
+  const session = await completeGoogle(googleBinding(input), { details: input.details }, { userAgent: req.get('User-Agent') });
+  recordLogin(session.audit, 'GOOGLE'); res.status(201).json({ data: nativeResult(session) });
+}));
+nativeAuthRouter.post('/login', limiter, accountLimiter, wrap(async (req, res) => {
+  const input = loginSchema.parse(req.body);
+  await validateNativeEmail(input.email);
+  await consumeLoginBudget(input.email);
+  const result = await login(input.email, input.password, { userAgent: req.get('User-Agent') });
+  recordLogin(result.audit, 'PASSWORD');
+  res.json({ data: nativeResult(result) });
+}));
+nativeAuthRouter.post('/signup/send', signupSendLimiter, wrap(async (req, res) => {
+  const input = z.strictObject({ email }).parse(req.body);
+  await validateNativeEmail(input.email);
+  res.json({ data: { proof: await signup.sendCode(input.email) } });
+}));
+nativeAuthRouter.post('/signup/verify', signupVerifyLimiter, wrap(async (req, res) => {
+  const input = z.strictObject({ proof: nativeProof, code: nativeCode }).parse(req.body);
+  await signup.verifyCode(input.proof, input.code); res.json({ data: { verified: true } });
+}));
+nativeAuthRouter.post('/signup/password', signupVerifyLimiter, wrap(async (req, res) => {
+  const input = z.strictObject({ proof: nativeProof, password }).parse(req.body);
+  await signup.setSignupPassword(input.proof, input.password); res.json({ data: { ready: true } });
+}));
+nativeAuthRouter.post('/register', limiter, accountLimiter, wrap(async (req, res) => {
+  const input = signupCompletionSchema.extend({ proof: nativeProof }).parse(req.body);
+  const { proof, ...details } = input;
+  await validateNativeEmail(details.email);
+  const result = await register(details, proof, { userAgent: req.get('User-Agent') });
+  recordLogin(result.audit, 'PASSWORD'); res.status(201).json({ data: nativeResult(result) });
+}));
+nativeAuthRouter.post('/password-reset/send', resetSendLimiter, resetAccountLimiter, wrap(async (req, res) => {
+  const input = z.strictObject({ email }).parse(req.body); await validateNativeEmail(input.email);
+  res.json({ data: { proof: await recovery.sendResetCode(input.email) } });
+}));
+nativeAuthRouter.post('/password-reset/verify', resetVerifyLimiter, wrap(async (req, res) => {
+  const input = z.strictObject({ proof: nativeProof, code: nativeCode }).parse(req.body);
+  res.json({ data: { proof: await recovery.verifyResetCode(input.proof, input.code) } });
+}));
+nativeAuthRouter.post('/password-reset/complete', resetVerifyLimiter, wrap(async (req, res) => {
+  const input = z.strictObject({ proof: nativeProof, password }).parse(req.body);
+  await recovery.resetPassword(input.proof, input.password); res.json({ data: { reset: true } });
+}));
+nativeAuthRouter.post('/account/policy-acceptance', authenticate, limiter, wrap(async (req, res) => {
+  z.strictObject({ policyAccepted: z.literal(true) }).parse(req.body);
+  await acceptAccountPolicy(res.locals.principal!.id); res.status(204).end();
+}));
+nativeAuthRouter.post('/account/email-verification/send', authenticate, signupSendLimiter, wrap(async (req, res) => {
+  z.strictObject({}).parse(req.body);
+  await signup.sendAccountCode(res.locals.principal!.id); res.json({ data: { sent: true } });
+}));
+nativeAuthRouter.post('/account/email-verification/verify', authenticate, signupVerifyLimiter, wrap(async (req, res) => {
+  const { code } = z.strictObject({ code: nativeCode }).parse(req.body);
+  await signup.verifyAccountCode(res.locals.principal!.id, code); res.json({ data: { verified: true } });
+}));
+nativeAuthRouter.post('/refresh', async (req, res, next) => {
+  try {
+    const { refreshToken } = z.strictObject({ refreshToken: nativeProof }).parse(req.body);
+    const session = await db().session.findUnique({ where: { refresh_digest: digest(refreshToken) }, select: { family_id: true } });
+    if (!session) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
+    res.locals.refreshContext = { token: refreshToken, familyId: session.family_id }; next();
+  } catch (error) {
+    if (!(error instanceof AuthError) || ![401, 403].includes(error.status)) return next(error);
+    await invalidRefreshLimiter(req, res, limitError => next(limitError || error));
+  }
+}, refreshLimiter, wrap(async (_req, res) => {
+  res.json({ data: nativeResult(await refresh(res.locals.refreshContext!.token)) });
+}));
+nativeAuthRouter.post('/logout', limiter, wrap(async (req, res) => {
+  const { refreshToken } = z.strictObject({ refreshToken: nativeProof }).parse(req.body);
+  let identity: ReturnType<typeof verifyAccess>;
+  try { identity = verifyAccess((req.get('Authorization') ?? '').replace(/^Bearer /, ''), { allowExpiredForLogout: true }); }
+  catch { throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.'); }
+  const current = await db().session.findUnique({ where: { refresh_digest: digest(refreshToken) } });
+  const bearer = await db().session.findUnique({ where: { id: identity.sessionId } });
+  if (!current || !bearer || current.user_id !== identity.userId || bearer.user_id !== identity.userId || current.family_id !== bearer.family_id || current.revoked_at || current.consumed_at || current.expires_at <= new Date()) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
+  await logout(refreshToken); res.status(204).end();
+}));
+authRouter.use('/native', nativeAuthRouter);
 const resetCookieOptions = { ...signupCookieOptions, path: '/api/v1/auth/password-reset' };
 function resetProof(req: Request) {
   const result = z.string().regex(/^[A-Za-z0-9_-]{43}$/).safeParse(req.cookies?.[resetCookie]);
@@ -211,7 +333,7 @@ meRouter.post('/email-verification/verify', signupVerifyLimiter, wrap(async (req
 meRouter.post('/policy-acceptance', wrap(async (req, res) => {
   requireOrigin(req);
   z.strictObject({ policyAccepted: z.literal(true) }).parse(req.body);
-  await db().user.updateMany({ where: { id: res.locals.principal!.id, role: { not: 'ADMIN' }, policy_accepted_at: null }, data: { policy_accepted_at: new Date(), privacy_version: '2026-12-16', terms_version: '2026-12-16' } });
+  await acceptAccountPolicy(res.locals.principal!.id);
   res.status(204).end();
 }));
 meRouter.get('/', wrap(async (_req, res) => {

@@ -1,4 +1,4 @@
-import { arrivalForJob } from './arrival.js';
+import { arrivalForJob, demoArrivalBypass } from './arrival.js';
 import { headingRecorded } from './progress.js';
 import { env } from '../config/env.js';
 import type { z } from 'zod';
@@ -7,6 +7,7 @@ import type { Principal } from '../auth/middleware.js';
 import { geographyPoint } from '../database/geography.js';
 import { paging, unpack } from '../allocation/schemas.js';
 import { cursorSchema } from '../donations/schemas.js';
+import { pickupLocality } from '../donations/pickup-locality.js';
 import type { Tx } from '../donations/repository.js';
 import { deliveryProgress } from './progress.js';
 import { actions } from './lifecycle.js';
@@ -108,7 +109,7 @@ export function detail(p: Principal, id: string, trace: string) {
         if (!notified) throw denied();
         const d = j.donation;
         const availability = j.status === 'CANCELLED' || d.status === 'CANCELLED' ? 'CANCELLED' : d.status === 'EXPIRED' || (!j.pickup_at && d.use_by <= new Date()) ? 'EXPIRED' : j.volunteer_id && !terminal.includes(j.status) ? 'ALREADY_ASSIGNED' : 'UNAVAILABLE';
-        return { id, status: j.status, version: j.version, category: d.category, description: d.description, quantity: d.quantity.toString(), unit: d.unit, useBy: d.use_by, photoId: d.photo_id, foodTags: d.food_tags, allergens: d.allergens, preparedAt: d.prepared_at, availability, permittedActions: [] };
+        return { id, status: j.status, version: j.version, category: d.category, description: d.description, quantity: d.quantity.toString(), unit: d.unit, useBy: d.use_by, photoId: d.photo_id, foodTags: d.food_tags, allergens: d.allergens, preparedAt: d.prepared_at, pickupLocality: pickupLocality(d.pickup_address), availability, permittedActions: [] };
       }
       return { ...coarse, permittedActions: ['claim'] };
     }
@@ -178,6 +179,7 @@ export function detail(p: Principal, id: string, trace: string) {
       donationId: j.donation_id,
       category: j.donation.category,
       description: j.donation.description,
+      pickupLocality: pickupLocality(j.donation.pickup_address),
       foodTags: j.donation.food_tags,
       allergens: j.donation.allergens,
       storageHistory: j.donation.storage_history,
@@ -250,17 +252,18 @@ export function postLocation(
     const j = await lockedJob(tx, id);
     gpsAccess(p, j);
     const [row] = await tx.$queryRaw<
-      { id: string; capturedAt: Date }[]
+      { id: string; capturedAt: Date; receivedAt: Date }[]
     >(Prisma.sql`INSERT INTO location_history
       (delivery_id,volunteer_id,captured_at,point,accuracy_m) SELECT j.id,${p.id}::uuid,${b.capturedAt}::timestamptz,${geographyPoint({ lat: b.lat, lng: b.lng })},${b.accuracyM}
       FROM deliveries j JOIN food_requests r ON r.id=j.request_id
       WHERE j.id=${id}::uuid AND j.volunteer_id=${p.id}::uuid
       AND ${b.capturedAt}::timestamptz BETWEEN GREATEST(r.created_at, clock_timestamp()-interval '60 seconds',
         (SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.entity_type='DELIVERY' AND a.entity_id=j.id
-          AND a.actor_id=j.volunteer_id AND a.from_state='AWAITING_CLAIM' AND a.to_state='ASSIGNED')) AND clock_timestamp()
+          AND a.actor_id=j.volunteer_id AND a.from_state='AWAITING_CLAIM' AND a.to_state='ASSIGNED')) AND clock_timestamp()+interval '30 seconds'
+      AND ${b.capturedAt}::timestamptz > COALESCE((SELECT MAX(l.captured_at) FROM location_history l WHERE l.delivery_id=j.id AND l.volunteer_id=j.volunteer_id AND l.received_at >= (SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.entity_type='DELIVERY' AND a.entity_id=j.id AND a.actor_id=j.volunteer_id AND a.from_state='AWAITING_CLAIM' AND a.to_state='ASSIGNED')), '-infinity'::timestamptz)
       AND EXISTS (SELECT 1 FROM audit_logs a WHERE a.entity_type='DELIVERY' AND a.entity_id=j.id
         AND a.actor_id=j.volunteer_id AND a.from_state='AWAITING_CLAIM' AND a.to_state='ASSIGNED')
-      ON CONFLICT DO NOTHING RETURNING id,captured_at AS "capturedAt"`);
+      ON CONFLICT DO NOTHING RETURNING id,captured_at AS "capturedAt",received_at AS "receivedAt"`);
     if (!row)
       throw conflict(
         'Location timestamp is outside custody or already recorded.',
@@ -275,7 +278,7 @@ export function postLocation(
       'Consented location updated.',
       undefined,
       undefined,
-      { location: { id: row.id, capturedAt: row.capturedAt.toISOString(), lat: b.lat, lng: b.lng, accuracyM: b.accuracyM, stale: false } },
+      { location: { id: row.id, capturedAt: row.capturedAt.toISOString(), receivedAt: row.receivedAt.toISOString(), lat: b.lat, lng: b.lng, accuracyM: b.accuracyM, stale: false } },
     );
     return row;
   });
@@ -295,14 +298,15 @@ export function locations(
         id: string;
         createdAt: string;
         capturedAt: Date;
+        receivedAt: Date;
         accuracyM: number;
         lat: number;
         lng: number;
         stale: boolean;
       }[]
     >(Prisma.sql`
-      SELECT id,captured_at AS "capturedAt",accuracy_m AS "accuracyM",ST_Y(point::geometry) AS lat,ST_X(point::geometry) AS lng,
-      captured_at < clock_timestamp()-interval '60 seconds' AS stale,
+      SELECT id,captured_at AS "capturedAt",received_at AS "receivedAt",accuracy_m AS "accuracyM",ST_Y(point::geometry) AS lat,ST_X(point::geometry) AS lng,
+      received_at < clock_timestamp()-interval '60 seconds' OR captured_at < clock_timestamp()-interval '60 seconds' AS stale,
       to_char(captured_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
       FROM location_history WHERE delivery_id=${id}::uuid AND volunteer_id=${job.volunteer_id}::uuid
       AND captured_at >= (SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.entity_type='DELIVERY' AND a.entity_id=${id}::uuid
@@ -312,7 +316,7 @@ export function locations(
     // Cursor metadata belongs to history pagination, not the strict public GPS
     // point contract consumed by donor and volunteer tracking.
     const point = rows[0];
-    return latest ? { data: point ? { id: point.id, capturedAt: point.capturedAt,
+    return latest ? { data: point ? { id: point.id, capturedAt: point.capturedAt, receivedAt: point.receivedAt,
       accuracyM: point.accuracyM, lat: point.lat, lng: point.lng, stale: point.stale } : null } : paginated(rows, q.limit);
   });
 }
@@ -372,8 +376,8 @@ export function arrivalStatus(p: Principal, id: string) {
   return operation(p, ['VOLUNTEER'], async tx => {
     const job = await lockedJob(tx, id);
     if (job.volunteer_id !== p.id) throw denied();
-    if (job.status === 'ASSIGNED' && headingRecorded(job)) return arrivalForJob(tx, job, 'pickup');
-    if (['PICKED_UP', 'IN_TRANSIT'].includes(job.status)) return arrivalForJob(tx, job, 'dropoff');
+    if (job.status === 'ASSIGNED' && headingRecorded(job)) return demoArrivalBypass() ? { phase: 'pickup' as const, status: 'confirm' as const, demoBypass: true } : arrivalForJob(tx, job, 'pickup');
+    if (['PICKED_UP', 'IN_TRANSIT'].includes(job.status)) return demoArrivalBypass() ? { phase: 'dropoff' as const, status: 'confirm' as const, demoBypass: true } : arrivalForJob(tx, job, 'dropoff');
     throw conflict('Arrival is unavailable in the current delivery state.');
   });
 }

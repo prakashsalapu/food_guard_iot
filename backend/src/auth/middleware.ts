@@ -24,11 +24,13 @@ export const authenticate: RequestHandler = async (req, res, next) => {
     if (session?.user_id === userId && session.revoked_reason === 'REPLACED') throw replaced();
     if (!session || session.user_id !== userId || session.revoked_at || session.consumed_at || session.expires_at <= new Date() || session.user.approval === 'SUSPENDED') throw new AuthError(401, 'UNAUTHENTICATED', 'Authentication required.');
     if (isDisposableEmail(session.user.email)) throw new AuthError(403, 'EMAIL_DISPOSABLE', 'This email address cannot be used to access FoodGuard.');
-    if (session.user.role !== 'ADMIN' && !session.user.policy_accepted_at && !(req.baseUrl === '/api/v1/me' && req.path === '/policy-acceptance')) throw new AuthError(403, 'POLICY_ACCEPTANCE_REQUIRED', 'Please accept the Privacy Policy and Terms of Service.');
+    const nativeAccount = req.baseUrl === '/api/v1/auth/native' && req.method === 'POST';
+    const policyRoute = (req.baseUrl === '/api/v1/me' && req.path === '/policy-acceptance') || (nativeAccount && req.path === '/account/policy-acceptance');
+    if (session.user.role !== 'ADMIN' && !session.user.policy_accepted_at && !policyRoute) throw new AuthError(403, 'POLICY_ACCEPTANCE_REQUIRED', 'Please accept the Privacy Policy and Terms of Service.');
     const verificationRoute = req.baseUrl === '/api/v1/me' && (
       (req.method === 'GET' && req.path === '/') ||
       (req.method === 'POST' && ['/policy-acceptance', '/email-verification/send', '/email-verification/verify'].includes(req.path))
-    );
+    ) || (nativeAccount && ['/account/policy-acceptance', '/account/email-verification/send', '/account/email-verification/verify'].includes(req.path));
     if (!env.TEMPORARY_RELAX_EMAIL_POLICY && !session.user.verified_at && !verificationRoute) throw new AuthError(403, 'EMAIL_VERIFICATION_REQUIRED', 'Please verify your email to continue.');
     res.locals.principal = { id: userId, email: session.user.email, sessionId, familyId: session.family_id, role: session.user.role, approval: session.user.approval, verified: !!session.user.verified_at };
     // Throttle writes, retain unknown legacy activity until an authenticated use.

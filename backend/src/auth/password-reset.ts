@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { db, lockedUser, type Tx } from './repository.js';
 import { digest, newRefresh } from './security.js';
 import { AuthError } from './service.js';
-import { deliver } from './signup-verification.js';
+import { deliver, mobileMailpitEnabled, signupMailConfigured, testMailRecipientAllowed } from './signup-verification.js';
 import { validatePassword } from './password-policy.js';
 
 const lifetime = 10 * 60_000;
@@ -22,7 +22,7 @@ function codeDigest(key: string, code: string) {
 }
 
 export async function sendResetCode(email: string) {
-  if (!env.JWT_SECRET || !env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET || !env.GMAIL_REFRESH_TOKEN || env.GMAIL_SENDER?.toLowerCase() !== 'foodguard.iot@gmail.com')
+  if (!signupMailConfigured() || (mobileMailpitEnabled() ? !testMailRecipientAllowed(email) : env.GMAIL_SENDER?.toLowerCase() !== 'foodguard.iot@gmail.com'))
     throw new AuthError(503, 'EMAIL_UNAVAILABLE', 'Password recovery is temporarily unavailable. Please try again later.');
   const cutoff = new Date(Date.now() - hour);
   await db().signupVerification.deleteMany({ where: { email: { startsWith: 'password-reset:' }, expires_at: { lt: cutoff }, sent_at: { lt: cutoff } } });

@@ -1,6 +1,7 @@
 import { progressForJobs } from '../deliveries/progress.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { adminDb, donationSelect } from './repository.js';
+import { pickupLocality } from '../donations/pickup-locality.js';
 
 const db = adminDb;
 const since = () => {
@@ -49,7 +50,7 @@ export async function overview() {
 }
 
 export function donationDto(d: Prisma.DonationGetPayload<{ select: typeof donationSelect }>) {
-  return { id: d.id, donorId: d.donor_id, donorEmail: d.donor.email, donorName: d.donor.profile?.display_name ?? null, category: d.category, description: d.description, quantity: d.quantity.toString(), unit: d.unit, foodTags: d.food_tags, allergens: d.allergens, storageHistory: d.storage_history, preparedAt: d.prepared_at, useBy: d.use_by, pickupAddress: d.pickup_address, photoId: d.photo_id, status: d.status, createdAt: d.created_at, requests: d.requests.map(r => ({ id: r.id, status: r.status, createdAt: r.created_at, orphanageEmail: r.orphanage.email, orphanageName: r.orphanage.profile?.display_name ?? null, delivery: r.delivery })) };
+  return { id: d.id, donorId: d.donor_id, donorEmail: d.donor.email, donorName: d.donor.profile?.display_name ?? null, category: d.category, description: d.description, quantity: d.quantity.toString(), unit: d.unit, foodTags: d.food_tags, allergens: d.allergens, storageHistory: d.storage_history, preparedAt: d.prepared_at, useBy: d.use_by, pickupAddress: d.pickup_address, pickupLocality: d.pickup_locality ?? pickupLocality(d.pickup_address), photoId: d.photo_id, status: d.status, createdAt: d.created_at, requests: d.requests.map(r => ({ id: r.id, status: r.status, createdAt: r.created_at, orphanageEmail: r.orphanage.email, orphanageName: r.orphanage.profile?.display_name ?? null, delivery: r.delivery })) };
 }
 
 export async function donations(q: ListQuery) {

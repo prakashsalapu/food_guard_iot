@@ -3,6 +3,7 @@ import { AuthError } from '../auth/service.js';
 import type { Principal } from '../auth/middleware.js';
 import { env } from '../config/env.js';
 import { eligibleActor, closeBeforePickup } from '../donations/service.js';
+import { pickupLocality } from '../donations/pickup-locality.js';
 import {
   markWorkflowChange, transaction,
   lockDonation,
@@ -49,10 +50,10 @@ export function detail(p: Principal, id: string) {
     if (!page.data[0]) {
       const notification = await tx.notification.count({ where: { owner_id: p.id, kind: 'DONATION_AVAILABLE', resource_id: id } });
       if (!notification) throw forbidden();
-      const food = await tx.donation.findUniqueOrThrow({ where: { id }, select: { id: true, category: true, description: true, quantity: true, unit: true, allergens: true, food_tags: true, storage_history: true, prepared_at: true, use_by: true, status: true, version: true, photo_id: true } });
+      const food = await tx.donation.findUniqueOrThrow({ where: { id }, select: { id: true, category: true, description: true, quantity: true, unit: true, allergens: true, food_tags: true, storage_history: true, prepared_at: true, use_by: true, status: true, version: true, photo_id: true, pickup_address: true } });
       if (food.status === 'AVAILABLE' && food.use_by > new Date()) throw forbidden();
       const availability = food.status === 'CANCELLED' ? 'CANCELLED' : food.status === 'EXPIRED' || (food.status !== 'IN_DELIVERY' && food.use_by <= new Date()) ? 'EXPIRED' : ['RESERVED', 'IN_DELIVERY'].includes(food.status) ? 'ALREADY_RESERVED' : 'UNAVAILABLE';
-      return { id: food.id, category: food.category, description: food.description, quantity: food.quantity.toString(), unit: food.unit, allergens: food.allergens, foodTags: food.food_tags, storageHistory: food.storage_history, preparedAt: food.prepared_at, useBy: food.use_by, status: food.status, version: food.version, photoId: food.photo_id, availability };
+      return { id: food.id, category: food.category, description: food.description, quantity: food.quantity.toString(), unit: food.unit, allergens: food.allergens, foodTags: food.food_tags, storageHistory: food.storage_history, preparedAt: food.prepared_at, useBy: food.use_by, status: food.status, version: food.version, photoId: food.photo_id, pickupLocality: pickupLocality(food.pickup_address), availability };
     }
     return page.data[0];
   });
