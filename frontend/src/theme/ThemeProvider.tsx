@@ -19,7 +19,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       const dark = preference === 'dark' || (preference === 'system' && !!media?.matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#20231f' : '#0b3026');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101010' : '#0b3026');
     };
     apply();
     media?.addEventListener?.('change', apply);
