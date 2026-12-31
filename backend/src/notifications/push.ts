@@ -1,5 +1,5 @@
 import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app';
-import { getMessaging, type TokenMessage } from 'firebase-admin/messaging';
+import { getMessaging, type AndroidConfig, type TokenMessage } from 'firebase-admin/messaging';
 import { env } from '../config/env.js';
 import { getPrisma } from '../database/client.js';
 import { operationalEligibility } from '../auth/eligibility.js';
@@ -8,6 +8,12 @@ import { isDisposableEmail } from '../auth/email-policy.js';
 import { workflowEvents } from '../donations/repository.js';
 import { notificationContent, type NotificationContext } from './content.js';
 import { pushContexts } from './context.js';
+
+export function androidPushConfig(data: Record<string, string>): AndroidConfig {
+  // Expo auto-presents flat title/message fields in the background. An Android
+  // JSON envelope leaves display, sound and deduplication to the registered task.
+  return { priority: 'high', ttl: 3600000, data: { body: JSON.stringify(data) } };
+}
 
 export function requirementPushMessage(kind: string, role: string) {
   if (kind === 'FOOD_REQUIREMENT_ACCEPTED' && role === 'ORPHANAGE') return 'Your food request has been accepted.';
@@ -123,13 +129,13 @@ export async function dispatchPush(dependencies: { db?: ReturnType<typeof getPri
         const critical = notification.event.to_state === 'HOLD' && notification.event.from_state !== 'HOLD';
         const generated = notificationContent(notification.kind, device.owner.role, { ...context, state: notification.event.to_state, actorName: permittedActorName });
         const copy = generated ? { title: generated.title, body: generated.description } : pushCopy(notification.kind, device.owner.role, notification.event.to_state, permittedActorName);
-        await send({ token: revealToken(device.protected_token, env.JWT_SECRET),
-          data: { eventId: notification.event_id, notificationId: notification.id, ownerId: notification.owner_id,
+        const data = { eventId: notification.event_id, notificationId: notification.id, ownerId: notification.owner_id,
             createdAt: notification.event.timestamp.toISOString(), severity: critical ? 'CRITICAL' : 'NORMAL',
             path: notificationPath(notification.kind, notification.resource_id, device.owner.role),
-            ...(copy ?? {}) },
+            ...(copy ?? {}) };
+        await send({ token: revealToken(device.protected_token, env.JWT_SECRET), data,
           // Keep data-only messages: the worker owns display and sound preference handling.
-          android: { priority: 'high', ttl: 3600000 },
+          android: androidPushConfig(data),
           webpush: { headers: { TTL: '3600', Urgency: critical || notification.kind === 'FOOD_REQUIREMENT_URGENT' ? 'high' : 'normal' } } });
       }
       await db.outbox.update({ where: { id: row.id }, data: { sent_at: new Date(), lease_until: null, last_error: null } });

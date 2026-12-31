@@ -1,10 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { protectToken, revealToken, tokenDigest, notificationPath } from '../src/notifications/push-security.js';
-import { dispatchPush, pushCopy, requirementPushMessage, startPush } from '../src/notifications/push.js';
+import { androidPushConfig, dispatchPush, pushCopy, requirementPushMessage, startPush } from '../src/notifications/push.js';
 import { workflowEvents } from '../src/donations/repository.js';
 import { env } from '../src/config/env.js';
 import type { getPrisma } from '../src/database/client.js';
+
+test('Android headless envelope prevents Expo background auto-display and preserves payload', () => {
+  const data = { eventId: 'event', ownerId: 'owner', title: 'FoodGuard update', body: 'Your food is on its way.' };
+  const android = androidPushConfig(data);
+  assert.equal(android.priority, 'high');
+  assert.equal(android.ttl, 3600000);
+  assert.deepEqual(Object.keys(android.data!), ['body']);
+  assert.deepEqual(JSON.parse(android.data!.body), data);
+  assert.equal(data.title, 'FoodGuard update', 'common Web payload remains unchanged');
+});
 
 test('device tokens are authenticated encrypted values and reject tampering/wrong keys', () => {
   const token = 'synthetic-browser-registration-token';
