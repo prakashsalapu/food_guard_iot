@@ -4,20 +4,20 @@
   --space-component: 12px;
   --padding-card: 16px;
   --padding-modal: 20px;
-  --theme-raised: #f2f6f3;
-  --theme-unread: #edf6e7;
+  --theme-raised: #F4F8F4;
+  --theme-unread: #F4F8F4;
   --theme-input: var(--theme-surface);
   --theme-input-border: var(--theme-border);
   --theme-placeholder: var(--theme-muted);
-  --theme-active-bg: #e0f2e7;
-  --theme-active-text: #087044;
-  --theme-background: #fbf8ef;
-  --theme-surface: #fffef9;
-  --theme-text: #18251b;
-  --theme-muted: #5f7066;
-  --theme-border: #e5e4d6;
-  --theme-primary: #15803d;
-  --theme-focus: #15803d;
+  --theme-active-bg: #E5F2E7;
+  --theme-active-text: #28683A;
+  --theme-background: #CEE4D2;
+  --theme-surface: #FFFFFF;
+  --theme-text: #152019;
+  --theme-muted: #606B63;
+  --theme-border: #DDE2DD;
+  --theme-primary: #28683A;
+  --theme-focus: #28683A;
 }
 :root[data-theme] .food-display.food-display--details .food-display-facts, .food-request-details .food-facts { background:transparent; border:0; padding:0; gap:0 12px; }
 .food-display.food-display--details .food-display-facts :is(dt,dd), .food-request-details .food-facts :is(dt,dd) { background:transparent; border-radius:0; padding:10px 0; margin:0; border-bottom:1px solid var(--theme-border); line-height:1.5; }
@@ -85,18 +85,18 @@
 @media(prefers-reduced-motion:reduce) { .fg-delivery-dialog-spinner { animation:none; } }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --theme-background: #20231f;
-  --theme-surface: #121412;
-  --theme-raised: #252a25;
-  --theme-input: #1e211e;
-  --theme-input-border: #78857b;
-  --theme-placeholder: #929e96;
+  --theme-background: #050807;
+  --theme-surface: #0D1412;
+  --theme-raised: #111B17;
+  --theme-input: #111B17;
+  --theme-input-border: #26352F;
+  --theme-placeholder: #85878B;
   --food-placeholder-icon-bg: #303b32;
-  --food-placeholder-icon-stroke: #a6b2aa;
-  --theme-active-bg: #203b29;
-  --theme-active-text: #8fd4a5;
-  --theme-unread: #202923;
-  --theme-header: #121412;
+  --food-placeholder-icon-stroke: #A6AFAB;
+  --theme-active-bg: #123B28;
+  --theme-active-text: #46EAA0;
+  --theme-unread: #111B17;
+  --theme-header: #050807;
   --theme-banner-overlay: rgba(16, 23, 19, .12);
   --theme-sidebar-top: #101c16;
   --theme-sidebar-bottom: #14271d;
@@ -109,15 +109,15 @@
   --theme-map-parks: #28372b;
   --theme-map-roads: #425047;
   --theme-map-road-detail: #2d3930;
-  --theme-accent: #55b879;
-  --theme-text: #f0f4f1;
-  --theme-muted: #a6b2aa;
-  --theme-border: #303630;
-  --theme-primary: #087044;
-  --theme-focus: #82dba9;
-  --theme-success: #a0e5b7;
-  --theme-warning: #e5a05b;
-  --theme-danger: #f28b82;
+  --theme-accent: #46EAA0;
+  --theme-text: #F5F7F6;
+  --theme-muted: #A6AFAB;
+  --theme-border: #26352F;
+  --theme-primary: #16834F;
+  --theme-focus: #46EAA0;
+  --theme-success: #46EAA0;
+  --theme-warning: #F5B85C;
+  --theme-danger: #FF777E;
   --theme-info: #a9d2ff;
   --theme-skeleton: var(--theme-raised);
   --theme-chart-grid: var(--theme-border);
@@ -135,7 +135,7 @@
   --theme-admin-selected-border: var(--theme-primary);
   --theme-admin-selected-text: var(--theme-success);
   --theme-profile-muted: var(--theme-muted);
-  --badge-success-text: #a0e5b7; --badge-success-bg: #183d2a;
+  --badge-success-text: #46EAA0; --badge-success-bg: #183d2a;
   --badge-warning-text: #ffd18a; --badge-warning-bg: #49351d;
   --badge-info-text: #b8d7ff; --badge-info-bg: #203a50;
   --badge-danger-text: #ffb8b2; --badge-danger-bg: #4a2928;
@@ -402,3 +402,8 @@ html:root[data-theme='dark'] select:focus { outline:none; box-shadow:none; borde
 :root[data-theme='dark'] .fg-shell .delivery-pickup-checklist .volunteer-check { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
 :root[data-theme='dark'] .fg-shell .delivery-pickup-checklist .volunteer-check:has(input:checked) { background:var(--theme-active-bg); color:var(--theme-text); border-color:var(--theme-active-text); }
 :root[data-theme='dark'] .fg-shell .rider-food-card .food-display--details .food-display-safety { background:transparent; border-color:var(--theme-warning); }
+
+/* Typography sizes follow the native shared title, heading, and copy styles. */
+.fg-shell .fg-content h1 { font-size: 25px; font-weight: 700; }
+.fg-shell .fg-content h2 { font-size: 16px; font-weight: 600; }
+.auth-form-panel h1 { font-size: 22px; font-weight: 700; }

@@ -1,9 +1,9 @@
 .fg-permission-overlay { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; overflow: hidden; background: #0009; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); animation: fg-permission-fade .18s ease-out; }
-.fg-permission-sheet { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: min(100%, 480px); max-height: 90dvh; min-width: 0; overflow: hidden; padding: 22px; border-radius: 20px; background: #fffef9; color: #18251b; box-shadow: 0 16px 50px #0003; animation: fg-permission-enter .2s ease-out; }
+.fg-permission-sheet { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: min(100%, 480px); max-height: 90dvh; min-width: 0; overflow: hidden; padding: 22px; border-radius: 20px; background: var(--theme-surface); color: var(--theme-text); box-shadow: 0 16px 50px #0003; animation: fg-permission-enter .2s ease-out; }
 .fg-permission-content { display: grid; gap: 12px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px; overscroll-behavior: contain; }
 .fg-permission-brand { display: flex; gap: 8px; align-items: center; color: #14612f; font-size: 18px; font-weight: 700; }
 .fg-permission-sheet h1 { font-size: 22px; line-height: 1.25; font-weight: 700; margin: 0; }
-.fg-permission-intro, .fg-permission-list p { color: #5f7066; font-size: 13px; line-height: 1.4; margin: 0; }
+.fg-permission-intro, .fg-permission-list p { color: var(--theme-muted); font-size: 13px; line-height: 1.4; margin: 0; }
 .fg-permission-list { display: grid; gap: 14px; margin: 0; }
 .fg-permission-list > div { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
 .fg-permission-list > div > span { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: #e6f2e3; color: #12632f; }
@@ -13,16 +13,16 @@
 .fg-permission-switch { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .fg-permission-switch > span { display: flex; align-items: center; width: 38px; height: 24px; padding: 3px; border-radius: 999px; background: #748177; box-sizing: border-box; }
 .fg-permission-switch > span > span { width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0002; transition: transform .18s ease; }
-.fg-permission-switch[aria-checked="true"] > span { background: #15803d; }
+.fg-permission-switch[aria-checked="true"] > span { background: var(--theme-primary); }
 .fg-permission-switch[aria-checked="true"] > span > span { transform: translateX(14px); }
-.fg-permission-privacy { display: flex; align-items: center; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid #e3e9e2; color: #5f7066; font-size: 12px; line-height: 1.4; }
+.fg-permission-privacy { display: flex; align-items: center; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid #e3e9e2; color: var(--theme-muted); font-size: 12px; line-height: 1.4; }
 .fg-permission-privacy svg { flex: none; }
 .fg-permission-message { margin: 0; color: #526452; font-size: 13px; line-height: 1.4; }
 .fg-permission-actions { display: grid; gap: 4px; flex: none; }
 .fg-permission-primary, .fg-permission-later { box-sizing: border-box; width: 100%; border: 0; font: inherit; font-size: 14px; cursor: pointer; }
 .fg-permission-primary { min-height: 46px; padding: 10px 12px; border-radius: 10px; background: #176433; color: #fff; font-weight: 700; }
 .fg-permission-later { min-height: 40px; padding: 8px 12px; border-radius: 10px; background: transparent; color: #526452; }
-.fg-permission-sheet :is(button):focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
+.fg-permission-sheet :is(button):focus-visible { outline: 2px solid var(--theme-primary); outline-offset: 2px; }
 .fg-permission-sheet button:disabled { opacity: .6; cursor: default; }
 .fg-permission-sheet :is(p, h1, h2) { overflow-wrap: anywhere; }
 @media (hover: hover) { .fg-permission-primary:hover:not(:disabled) { background: #12532b; } .fg-permission-later:hover:not(:disabled) { background: #edf2e5; } }
