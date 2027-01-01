@@ -1,0 +1,4 @@
+{
+  "platforms": ["android"],
+  "android": { "modules": ["org.foodguard.google.FoodGuardGoogleModule", "org.foodguard.google.FoodGuardSpeechModule"] }
+}

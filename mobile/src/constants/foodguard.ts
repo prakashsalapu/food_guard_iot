@@ -1,0 +1,1 @@
+export const theme = { colors: { background: '#f8faf9', surface: '#ffffff', primary: '#065f46', accent: '#047857', text: '#172b24', muted: '#4b6358', border: '#d9e3de' }, spacing: { sm: 8, md: 16, lg: 24, xl: 32 }, radius: 12 } as const;
