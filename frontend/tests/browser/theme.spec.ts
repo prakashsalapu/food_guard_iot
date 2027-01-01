@@ -10,38 +10,38 @@ for (const theme of ['light', 'dark'] as const) {
     const map = page.locator('.home-feature-discovery .home-map-drawing > rect').first();
     await expect(map).toHaveCSS('fill', theme === 'dark' ? 'rgb(29, 39, 32)' : 'rgb(237, 241, 233)');
     if (theme === 'dark') {
-      await expect(page.locator('.home-mini-sensors')).toHaveCSS('background-color', 'rgb(18, 20, 18)');
-      await expect(page.locator('.home-mini-status')).toHaveCSS('background-color', 'rgb(32, 59, 41)');
-      await expect(page.locator('.home-mini-status')).toHaveCSS('color', 'rgb(143, 212, 165)');
-      await expect(page.locator('.home-mini-task > span').first()).toHaveCSS('border-bottom-color', 'rgb(48, 54, 48)');
+      await expect(page.locator('.home-mini-sensors')).toHaveCSS('background-color', 'rgb(28, 28, 28)');
+      await expect(page.locator('.home-mini-status')).toHaveCSS('background-color', 'rgb(24, 51, 40)');
+      await expect(page.locator('.home-mini-status')).toHaveCSS('color', 'rgb(70, 234, 160)');
+      await expect(page.locator('.home-mini-task > span').first()).toHaveCSS('border-bottom-color', 'rgb(44, 44, 44)');
     }
   });
 }
 
-test('dark landing navigation matches the sidebar gradient before and after scrolling', async ({ page }) => {
+test('dark landing navigation matches the charcoal sidebar before and after scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem('foodguard-theme', 'dark'));
   await page.route('**/api/**', route => route.fulfill({ status: 204, body: '' }));
   await page.goto('/');
   const header = page.locator('.home-header');
-  await expect(header).toHaveCSS('background-image', /linear-gradient\(172deg, rgb\(16, 28, 22\), rgb\(20, 39, 29\)\)/);
+  await expect(header).toHaveCSS('background-color', 'rgb(22, 22, 22)');
   await page.evaluate(() => window.scrollTo(0, 200));
   await expect(header).toHaveClass(/is-scrolled/);
-  await expect(header).toHaveCSS('background-image', /linear-gradient\(172deg, rgb\(16, 28, 22\), rgb\(20, 39, 29\)\)/);
+  await expect(header).toHaveCSS('background-color', 'rgb(22, 22, 22)');
 });
 
-test('dark startup uses the sidebar gradient before the app loads', async ({ page }) => {
+test('dark startup uses the charcoal sidebar color before the app loads', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('foodguard-theme', 'dark'));
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/src/main.tsx', async route => { await gate; await route.continue(); });
   try {
     await page.goto('/login', { waitUntil: 'commit' });
-    await expect(page.locator('.fg-startup')).toHaveCSS('background-image', /linear-gradient\(172deg, rgb\(16, 28, 22\), rgb\(20, 39, 29\)\)/);
+    await expect(page.locator('.fg-startup')).toHaveCSS('background-color', 'rgb(22, 22, 22)');
   } finally { release(); }
 });
 
-test('dark session restoration keeps the sidebar gradient', async ({ page }) => {
+test('dark session restoration keeps the charcoal sidebar color', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('foodguard-theme', 'dark'));
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
@@ -53,7 +53,7 @@ test('dark session restoration keeps the sidebar gradient', async ({ page }) => 
     await page.goto('/donor/dashboard');
     const startup = page.locator('.fg-startup:not([data-bootstrap])');
     await expect(startup).toBeVisible({ timeout: 25000 });
-    await expect(startup).toHaveCSS('background-image', /linear-gradient\(172deg, rgb\(16, 28, 22\), rgb\(20, 39, 29\)\)/);
+    await expect(startup).toHaveCSS('background-color', 'rgb(22, 22, 22)');
   } finally { release(); }
 });
 
@@ -103,10 +103,10 @@ test('dark admin pagination remains readable and changes pages', async ({ page }
   const previous = page.getByRole('button', { name: 'Previous' });
   const next = page.getByRole('button', { name: 'Next' });
   await expect(previous).toBeDisabled();
-  await expect(previous).toHaveCSS('background-color', 'rgb(18, 20, 18)');
-  await expect(previous).toHaveCSS('color', 'rgb(166, 178, 170)');
-  await expect(next).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-  await expect(next).toHaveCSS('color', 'rgb(240, 244, 241)');
+  await expect(previous).toHaveCSS('background-color', 'rgb(28, 28, 28)');
+  await expect(previous).toHaveCSS('color', 'rgb(163, 163, 163)');
+  await expect(next).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(next).toHaveCSS('color', 'rgb(245, 245, 245)');
   await next.click();
   await expect(page.getByText('Fixture donation page 2')).toBeVisible();
   await expect(next).toBeDisabled();
@@ -123,17 +123,17 @@ test('dark empty notifications use dark surfaces and retain navigation', async (
   await expect(page.getByText('No notifications yet')).toBeVisible();
   const all = page.getByRole('tab', { name: 'All' });
   const unread = page.getByRole('tab', { name: 'Unread' });
-  await expect(all).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-  await expect(all).toHaveCSS('color', 'rgb(143, 212, 165)');
-  await expect(unread).toHaveCSS('color', 'rgb(166, 178, 170)');
+  await expect(all).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(all).toHaveCSS('color', 'rgb(70, 234, 160)');
+  await expect(unread).toHaveCSS('color', 'rgb(163, 163, 163)');
   await unread.click();
-  await expect(unread).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-  await expect(all).toHaveCSS('color', 'rgb(166, 178, 170)');
-  await expect(page.locator('.fg-notification-empty-icon')).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-  await expect(page.locator('.fg-notification-empty-icon')).toHaveCSS('color', 'rgb(143, 212, 165)');
+  await expect(unread).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(all).toHaveCSS('color', 'rgb(163, 163, 163)');
+  await expect(page.locator('.fg-notification-empty-icon')).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(page.locator('.fg-notification-empty-icon')).toHaveCSS('color', 'rgb(70, 234, 160)');
   const viewAll = page.getByRole('button', { name: 'View all notifications' });
-  await expect(viewAll).toHaveCSS('background-color', 'rgb(18, 20, 18)');
-  await expect(viewAll).toHaveCSS('color', 'rgb(143, 212, 165)');
+  await expect(viewAll).toHaveCSS('background-color', 'rgb(28, 28, 28)');
+  await expect(viewAll).toHaveCSS('color', 'rgb(70, 234, 160)');
   await viewAll.click();
   await expect(page).toHaveURL(/\/admin\/notifications$/);
 });
@@ -162,19 +162,19 @@ test('dark volunteer and admin content has readable surfaces', async ({ page }) 
   await fixtureWorkspace(page, 'VOLUNTEER');
   await page.goto('/volunteer/dashboard');
   const activity = page.locator('.volunteer-recent-list');
-  await expect(activity.getByRole('link', { name: 'Fixture bananas', exact: true })).toHaveCSS('color', 'rgb(240, 244, 241)');
-  await expect(activity.locator('li > div span')).toHaveCSS('color', 'rgb(166, 178, 170)');
-  await expect(page.locator('.recharts-legend-item-text').first()).toHaveCSS('color', 'rgb(240, 244, 241)');
+  await expect(activity.getByRole('link', { name: 'Fixture bananas', exact: true })).toHaveCSS('color', 'rgb(245, 245, 245)');
+  await expect(activity.locator('li > div span')).toHaveCSS('color', 'rgb(163, 163, 163)');
+  await expect(page.locator('.recharts-legend-item-text').first()).toHaveCSS('color', 'rgb(245, 245, 245)');
   await page.goto('/volunteer/tasks');
-  await expect(page.locator('.volunteer-tasks-page .nearby-intro')).toHaveCSS('background-color', 'rgb(18, 20, 18)');
-  await expect(page.getByRole('heading', { name: 'Find delivery tasks near you' })).toHaveCSS('color', 'rgb(240, 244, 241)');
+  await expect(page.locator('.volunteer-tasks-page .nearby-intro')).toHaveCSS('background-color', 'rgb(28, 28, 28)');
+  await expect(page.getByRole('heading', { name: 'Find delivery tasks near you' })).toHaveCSS('color', 'rgb(245, 245, 245)');
   await page.unroute('**/api/**');
   await fixtureWorkspace(page, 'ADMIN');
   await page.goto('/admin/users/10000000-0000-4000-8000-000000000001');
   const cards = page.locator('.fg-account-activity-cards');
-  await expect(cards.locator('> div').first()).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-  await expect(cards.locator('span').first()).toHaveCSS('color', 'rgb(166, 178, 170)');
-  await expect(page.locator('.fg-account-stats dd').first()).toHaveCSS('color', 'rgb(240, 244, 241)');
+  await expect(cards.locator('> div').first()).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(cards.locator('span').first()).toHaveCSS('color', 'rgb(163, 163, 163)');
+  await expect(page.locator('.fg-account-stats dd').first()).toHaveCSS('color', 'rgb(245, 245, 245)');
 });
 
 for (const theme of ['light', 'dark']) for (const width of [320, 768, 1440]) for (const path of ['/login', '/register']) {
@@ -226,20 +226,20 @@ test('dark notification, request and profile surfaces stay readable', async ({ p
   await page.goto('/donor/dashboard');
   const trigger = page.getByRole('button', { name: /^Notifications,/ });
   await trigger.hover();
-  await expect(trigger).toHaveCSS('background-color', 'rgb(37, 42, 37)');
+  await expect(trigger).toHaveCSS('background-color', 'rgb(36, 36, 36)');
   await trigger.click();
   const close = page.getByRole('button', { name: 'Close notifications' });
   await close.hover();
-  await expect(close).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-  await expect(close).toHaveCSS('color', 'rgb(240, 244, 241)');
+  await expect(close).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(close).toHaveCSS('color', 'rgb(245, 245, 245)');
   await close.click();
   await page.goto('/account/profile');
-  await expect(page.locator('.fg-profile-impact > div').first()).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-  await expect(page.locator('.fg-profile-history small').first()).toHaveCSS('color', 'rgb(166, 178, 170)');
+  await expect(page.locator('.fg-profile-impact > div').first()).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(page.locator('.fg-profile-history small').first()).toHaveCSS('color', 'rgb(163, 163, 163)');
   await page.goto('/donor/requests?requirement=10000000-0000-4000-8000-000000000001');
   await expect(page.getByRole('heading', { name: 'Request details' })).toBeVisible();
-  await expect(page.locator('.requirement-detail-fields dd').first()).toHaveCSS('color', 'rgb(240, 244, 241)');
-  await expect(page.locator('.requirement-detail-summary-copy strong')).toHaveCSS('color', 'rgb(240, 244, 241)');
+  await expect(page.locator('.requirement-detail-fields dd').first()).toHaveCSS('color', 'rgb(245, 245, 245)');
+  await expect(page.locator('.requirement-detail-summary-copy strong')).toHaveCSS('color', 'rgb(245, 245, 245)');
   await expect(page.locator('.nearby-radar > span').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
@@ -250,14 +250,14 @@ test('dark donor controls keep readable surfaces and one search focus ring', asy
   await page.goto('/donor/dashboard');
   await expect(page.getByText('Fixture bananas').first()).toBeVisible({ timeout: 25000 });
   await expect(page.locator('.food-donation-card .food-display-expiry').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(page.locator('.fg-panel-icon').first()).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-  await expect(page.locator('.food-photo-placeholder ellipse').first()).toHaveCSS('fill', 'rgb(48, 59, 50)');
+  await expect(page.locator('.fg-panel-icon').first()).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(page.locator('.food-photo-placeholder ellipse').first()).toHaveCSS('fill', 'rgb(36, 36, 36)');
   const workspaceSearch = page.getByLabel('Find a workspace page');
   await workspaceSearch.focus();
   await expect(workspaceSearch).toHaveCSS('outline-style', 'none');
   await expect(page.locator('.fg-page-search')).toHaveCSS('outline-style', 'none');
-  await expect(page.locator('.fg-page-search')).toHaveCSS('border-color', 'rgb(143, 212, 165)');
-  await expect(page.getByRole('listbox', { name: 'Workspace pages' })).toHaveCSS('background-color', 'rgb(18, 20, 18)');
+  await expect(page.locator('.fg-page-search')).toHaveCSS('border-color', 'rgb(70, 234, 160)');
+  await expect(page.getByRole('listbox', { name: 'Workspace pages' })).toHaveCSS('background-color', 'rgb(28, 28, 28)');
   await workspaceSearch.fill('history');
   await workspaceSearch.press('ArrowDown');
   await expect(page.getByRole('option', { name: 'Donation history' })).toHaveAttribute('aria-selected', 'true');
@@ -268,12 +268,12 @@ test('dark donor controls keep readable surfaces and one search focus ring', asy
   await expect(page).toHaveURL(/\/donor\/history$/);
   await page.goto('/donor/donations');
   const donationSearch = page.getByLabel('Search donations');
-  await expect(donationSearch).toHaveCSS('background-color', 'rgb(30, 33, 30)');
-  await expect(donationSearch).toHaveCSS('color', 'rgb(240, 244, 241)');
+  await expect(donationSearch).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(donationSearch).toHaveCSS('color', 'rgb(245, 245, 245)');
   await page.goto('/donor/create-donation');
   const address = page.getByLabel('Pickup address');
-  await expect(address).toHaveCSS('background-color', 'rgb(30, 33, 30)');
-  await expect(address).toHaveCSS('color', 'rgb(240, 244, 241)');
+  await expect(address).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await expect(address).toHaveCSS('color', 'rgb(245, 245, 245)');
 });
 
 test('dark text fields use a focus border without an outline', async ({ page }) => {
@@ -284,12 +284,12 @@ test('dark text fields use a focus border without an outline', async ({ page }) 
   const search = page.getByLabel('Search', { exact: true });
   await search.focus();
   await expect(search).toHaveCSS('outline-style', 'none');
-  await expect(search).toHaveCSS('border-top-color', 'rgb(130, 219, 169)');
+  await expect(search).toHaveCSS('border-top-color', 'rgb(70, 234, 160)');
   await page.goto('/login?recovery=1');
   const email = page.getByLabel('Email address', { exact: true });
   await email.focus();
   await expect(email).toHaveCSS('outline-style', 'none');
-  await expect(email).toHaveCSS('border-top-color', 'rgb(130, 219, 169)');
+  await expect(email).toHaveCSS('border-top-color', 'rgb(70, 234, 160)');
 });
 
 for (const theme of ['light', 'dark'] as const) {
@@ -304,12 +304,12 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (theme === 'dark') {
-        await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#20231f');
-        expect(await page.locator('html').evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(32, 35, 31)');
+        await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#101010');
+        expect(await page.locator('html').evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(16, 16, 16)');
         const input = page.getByLabel('Email address', { exact: true });
-        await expect(input).toHaveCSS('background-color', 'rgb(30, 33, 30)');
-        await expect(input).toHaveCSS('color', 'rgb(240, 244, 241)');
-        await expect(page.locator('.auth-divider > span').first()).toHaveCSS('background-color', 'rgb(48, 54, 48)');
+        await expect(input).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+        await expect(input).toHaveCSS('color', 'rgb(245, 245, 245)');
+        await expect(page.locator('.auth-divider > span').first()).toHaveCSS('background-color', 'rgb(44, 44, 44)');
       }
       await page.screenshot({ path: test.info().outputPath('login.png'), fullPage: true });
     });
@@ -360,22 +360,22 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN']) {
 
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         if (theme === 'dark') {
-          await expect(page.locator('.fg-topbar')).toHaveCSS('background-image', /linear-gradient\(172deg, rgb\(16, 28, 22\), rgb\(20, 39, 29\)\)/);
-          if (width === 390) await expect(page.locator('.fg-bottom-nav')).toHaveCSS('background-image', /linear-gradient\(172deg, rgb\(16, 28, 22\), rgb\(20, 39, 29\)\)/);
-          await expect(page.locator('.fg-stat').first()).toHaveCSS('background-color', 'rgb(18, 20, 18)');
-          if (role === 'DONOR') await expect(page.locator('.food-donation-card').first()).toHaveCSS('background-color', 'rgb(18, 20, 18)');
-          if (role === 'VOLUNTEER') await expect(page.locator('.volunteer-availability a')).toHaveCSS('color', 'rgb(143, 212, 165)');
+          await expect(page.locator('.fg-topbar')).toHaveCSS('background-color', 'rgb(22, 22, 22)');
+          if (width === 390) await expect(page.locator('.fg-bottom-nav')).toHaveCSS('background-color', 'rgb(22, 22, 22)');
+          await expect(page.locator('.fg-stat').first()).toHaveCSS('background-color', 'rgb(28, 28, 28)');
+          if (role === 'DONOR') await expect(page.locator('.food-donation-card').first()).toHaveCSS('background-color', 'rgb(28, 28, 28)');
+          if (role === 'VOLUNTEER') await expect(page.locator('.volunteer-availability a')).toHaveCSS('color', 'rgb(70, 234, 160)');
           if (width === 1440) {
             const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
             await collapse.hover();
-            await expect(collapse).toHaveCSS('background-color', 'rgb(37, 42, 37)');
-            await expect(collapse).toHaveCSS('color', 'rgb(240, 244, 241)');
+            await expect(collapse).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+            await expect(collapse).toHaveCSS('color', 'rgb(245, 245, 245)');
             await collapse.click();
             await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-pressed', 'true');
             await page.getByRole('button', { name: 'Expand sidebar' }).click();
-            await expect(page.locator('.fg-sidebar')).toHaveCSS('background-image', /linear-gradient\(172deg, rgb\(16, 28, 22\), rgb\(20, 39, 29\)\)/);
-            await expect(page.locator('.fg-sidebar .fg-nav-item.is-active')).toHaveCSS('background-color', 'rgb(32, 59, 41)');
-            await expect(page.locator('.fg-sidebar .fg-nav-item.is-active')).toHaveCSS('color', 'rgb(143, 212, 165)');
+            await expect(page.locator('.fg-sidebar')).toHaveCSS('background-color', 'rgb(22, 22, 22)');
+            await expect(page.locator('.fg-sidebar .fg-nav-item.is-active')).toHaveCSS('background-color', 'rgb(24, 51, 40)');
+            await expect(page.locator('.fg-sidebar .fg-nav-item.is-active')).toHaveCSS('color', 'rgb(70, 234, 160)');
           }
         }
         await page.getByRole('button', { name: 'Notifications, 10 unread' }).click();
@@ -387,13 +387,13 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN']) {
         expect(await selectedTab.evaluate(node => {
           const pill = getComputedStyle(node, '::before');
           return { top: pill.top, bottom: pill.bottom, background: pill.backgroundColor };
-        })).toEqual({ top: '6px', bottom: '6px', background: theme === 'dark' ? 'rgb(32, 59, 41)' : 'rgb(224, 242, 231)' });
+        })).toEqual({ top: '6px', bottom: '6px', background: theme === 'dark' ? 'rgb(24, 51, 40)' : 'rgb(224, 242, 231)' });
         const rows = inbox.locator('.fg-notification-row');
         await expect(rows.first()).toHaveCSS('padding', '12px');
         await expect(rows.first()).toHaveCSS('border-radius', '12px');
         await expect(inbox.locator('.fg-notification-group')).toHaveCSS('gap', '8px');
         await expect(rows.nth(1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-        await expect(rows.first()).toHaveCSS('background-color', theme === 'dark' ? 'rgb(32, 41, 35)' : 'rgb(237, 246, 231)');
+        await expect(rows.first()).toHaveCSS('background-color', theme === 'dark' ? 'rgb(36, 36, 36)' : 'rgb(237, 246, 231)');
 
         const list = inbox.locator('.fg-notification-list');
         expect(await list.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
@@ -412,7 +412,7 @@ for (const role of ['DONOR', 'ORPHANAGE', 'VOLUNTEER', 'ADMIN']) {
         await page.screenshot({ path: test.info().outputPath('dashboard.png'), fullPage: true });
         await page.goto('/account/profile');
         await expect(page.locator('.fg-settings-page')).toBeVisible({ timeout: 25000 });
-        if (theme === 'dark' && width === 1440) await expect(page.locator('.fg-settings-menu')).toHaveCSS('border-right-color', 'rgb(48, 54, 48)');
+        if (theme === 'dark' && width === 1440) await expect(page.locator('.fg-settings-menu')).toHaveCSS('border-right-color', 'rgb(44, 44, 44)');
         await page.screenshot({ path: test.info().outputPath('settings.png'), fullPage: true });
       });
     }

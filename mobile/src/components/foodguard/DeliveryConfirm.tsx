@@ -1,0 +1,9 @@
+import { Modal } from 'react-native';
+import { Pressable, Text, View } from './ThemedNative';
+import { Feather } from './ThemedFeather';
+import { Action, s } from './DonorUI';
+import { useFoodguardAppearance } from '@/lib/appearance';
+import { darkTheme, lightTheme, fonts } from '@/constants/native-theme';
+export function DeliveryConfirm({ title, message, icon, onCancel, onConfirm }: { title:string; message:string; icon:'navigation'|'package'|'shield'; onCancel:()=>void; onConfirm:()=>void }) {
+ const {dark}=useFoodguardAppearance();return <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onCancel}><View style={{flex:1,backgroundColor:'rgba(0, 0, 0, 0.65)',justifyContent:'center',padding:24}}><View accessibilityViewIsModal style={{width:'100%',maxWidth:380,alignSelf:'center',backgroundColor:dark?'#1C1C1E':lightTheme.card,borderRadius:24,padding:20,gap:14}}><View style={{width:46,height:46,borderRadius:14,backgroundColor:dark?'#252527':lightTheme.iconBackground,justifyContent:'center',alignItems:'center'}}><Feather name={icon} size={24} color={dark?'#82B394':lightTheme.primary}/></View><Text accessibilityRole="header" style={{fontFamily:fonts.bold,fontSize:20,color:dark?darkTheme.text:lightTheme.text}}>{title}</Text><Text style={s.copy}>{message}</Text><View style={{flexDirection:'row',gap:12,alignItems:'center'}}><Pressable accessibilityRole="button" onPress={onCancel} style={{flex:1,minHeight:48,alignItems:'center',justifyContent:'center',borderRadius:10,borderWidth:1,borderColor:dark?'#363638':lightTheme.border,backgroundColor:dark?'#252527':'#F3F5F3'}}><Text style={{fontFamily:fonts.semibold,color:dark?'#FFFFFF':'#000000'}}>Cancel</Text></Pressable><View style={{flex:1}}><Action title="Confirm" onPress={onConfirm}/></View></View></View></View></Modal>;
+}

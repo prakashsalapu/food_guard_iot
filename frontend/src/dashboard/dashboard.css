@@ -1,28 +1,28 @@
 /* Centralized FoodGuard Authenticated Dashboard Tokens & Styles */
 .fg-shell {
   --fg-sidebar-width: 248px;
-  --fg-primary: #15803d;
+  --fg-primary: var(--theme-primary);
   --fg-primary-hover: #126c34;
   --fg-forest-top: #1c6535;
   --fg-forest-mid: #0c4d32;
   --fg-forest-deep: #093b29;
-  --fg-surface: #fffef9;
-  --fg-background: #fbf8ef;
+  --fg-surface: var(--theme-surface);
+  --fg-background: var(--theme-background);
   --fg-cream-warm: #f8f2df;
   --fg-saffron: #d97706;
   --fg-saffron-soft: #fff3da;
   --fg-lime-pill: #dcf5b4;
   --fg-lime-ink: #164827;
-  --fg-text: #18251b;
-  --fg-muted: #5f7066;
-  --fg-border: #e5e4d6;
+  --fg-text: var(--theme-text);
+  --fg-muted: var(--theme-muted);
+  --fg-border: var(--theme-border);
   --fg-radius: 16px;
   --fg-touch-target: 44px;
   --fg-space-compact: 12px;
   --fg-shadow: 0 5px 18px rgba(39, 69, 43, 0.06);
   background: var(--fg-background);
   color: var(--fg-text);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Plus Jakarta Sans', Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
 .fg-shell h1,
@@ -260,7 +260,7 @@
 /* Header / Topbar */
 .fg-topbar {
   height: 68px;
-  background: #fffef9;
+  background: var(--theme-surface);
   border-bottom: 1px solid #e9e6d9;
   position: sticky;
   top: 0;
@@ -378,7 +378,7 @@
   border-radius: 50%;
   overflow: hidden;
   background: linear-gradient(135deg, #dcf5b4, #bde588);
-  color: #14532d;
+  color: var(--theme-active-text);
   font-weight: 800;
   font-size: 12px;
   flex-shrink: 0;
@@ -539,7 +539,7 @@
 }
 
 .fg-welcome .fg-kicker {
-  color: #15803d;
+  color: var(--theme-active-text);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -550,7 +550,7 @@
   line-height: 1.18;
   letter-spacing: -0.03em;
   font-weight: 800;
-  color: #18251b;
+  color: var(--theme-text);
 }
 
 .fg-welcome-name {
@@ -681,7 +681,7 @@
   place-items: center;
   border-radius: 12px;
   background: #e3f3df;
-  color: #15803d;
+  color: var(--theme-active-text);
   flex-shrink: 0;
 }
 
@@ -763,7 +763,7 @@
   display: grid;
   place-items: center;
   background: #ecf6e4;
-  color: #15803d;
+  color: var(--theme-active-text);
   flex-shrink: 0;
 }
 
@@ -793,7 +793,7 @@
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  color: #15803d;
+  color: var(--theme-active-text);
   text-decoration: none;
 }
 
@@ -903,8 +903,8 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: #fffef9;
-  color: #15803d;
+  background: var(--theme-surface);
+  color: var(--theme-active-text);
   flex-shrink: 0;
 }
 
@@ -917,7 +917,7 @@
   font-size: 22px;
   font-weight: 800;
   line-height: 1.1;
-  color: #18251b;
+  color: var(--theme-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -958,7 +958,7 @@
 
 .fg-impact strong {
   font-size: 30px;
-  color: #14532d;
+  color: var(--theme-active-text);
 }
 
 .fg-impact span {
@@ -1117,11 +1117,11 @@
 
 .fg-status-pill.is-distributed {
   background: #dcfce7;
-  color: #14532d;
+  color: var(--theme-active-text);
 }
 
 .fg-status-pill.is-distributed i {
-  background: #15803d;
+  background: var(--theme-primary);
 }
 
 .fg-status-pill.is-closed {
@@ -1141,12 +1141,12 @@
   padding: 6px 14px;
   border-radius: 8px;
   border: 1.5px solid #2b7a45;
-  color: #15803d;
+  color: var(--theme-active-text);
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
-  background: #fffef9;
+  background: var(--theme-surface);
 }
 
 .fg-view-details-btn:hover {
@@ -1351,7 +1351,7 @@
 .fg-record-list b {
   font-size: 12px;
   white-space: nowrap;
-  color: #15803d;
+  color: var(--theme-active-text);
 }
 
 .fg-incoming-deliveries > li {
@@ -1407,7 +1407,7 @@
 }
 
 .fg-quick-actions a:first-child {
-  background: #15803d;
+  background: var(--theme-primary);
   color: #fff;
 }
 
@@ -1434,7 +1434,7 @@
 }
 
 .fg-dashboard-page > .fg-empty {
-  background: #fffef9;
+  background: var(--theme-surface);
   border: 1px solid #e9e6d9;
   border-radius: 16px;
 }
@@ -1492,7 +1492,7 @@
 }
 
 .fg-lifecycle li.is-done {
-  color: #14532d;
+  color: var(--theme-active-text);
   font-weight: 700;
 }
 
@@ -1504,7 +1504,7 @@
 .fg-device-summary {
   display: grid;
   gap: 8px;
-  color: #14532d;
+  color: var(--theme-active-text);
 }
 
 .fg-device-summary span,
@@ -1537,7 +1537,7 @@
 .fg-shell .fg-notification-menu { position: absolute; inset: calc(100% + 10px) 0 auto auto; max-width: calc(100vw - 24px); padding: 0; display: flex; flex-direction: column; overflow: hidden; isolation:isolate; color:var(--theme-text); border:1px solid var(--theme-border); box-shadow: 0 12px 36px #173d2726; z-index: 60; text-align: left; }
 .fg-shell .fg-notification-head { display: flex; justify-content: space-between; align-items: center; flex-shrink:0; min-height:56px; padding:12px; gap:12px; border-bottom:1px solid var(--theme-border); }
 .fg-notification-head h2 { line-height: 1.3; margin: 0; font-weight: 600; }
-.fg-notification-head small { font-size: 12px; color: #5f7066; }
+.fg-notification-head small { font-size: 12px; color: var(--theme-muted); }
 .fg-notification-close, .fg-notification-toast button { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 0; background: transparent; color: inherit; border-radius: 8px; cursor: pointer; }
 .fg-notification-close:hover { background: #edf3e7; }
 .fg-notification-toolbar { display:flex; align-items:center; justify-content:space-between; flex-shrink:0; padding:0 12px; gap:8px; font-size:12px; color:var(--theme-muted); }
@@ -1547,13 +1547,13 @@
 
 .fg-notification-empty { display: grid; justify-items: center; text-align: center; padding: 24px 20px 32px; gap: 9px; font-size: 14px; }
 .fg-notification-empty-icon { display: grid; place-items: center; width: 58px; height: 58px; background: #edf5e4; color: #367044; border-radius: 50%; margin-bottom: 5px; }
-.fg-notification-empty p { color: #5f7066; font-size: 13px; line-height: 1.55; margin: 0; max-width: 245px; }
+.fg-notification-empty p { color: var(--theme-muted); font-size: 13px; line-height: 1.55; margin: 0; max-width: 245px; }
 .fg-notification-row { box-sizing:border-box; width:100%; display:flex; align-items:flex-start; gap:12px; margin:0; padding:12px; border:0; border-radius:12px; background:transparent; text-align:left; color:var(--theme-text); cursor:pointer; animation:fg-notification-enter .18s ease-out both; }
 .fg-notification-row-icon { display: grid; place-items: center; flex-shrink: 0; }
 .fg-notification-row-copy { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
-.fg-notification-dot { background: #15803d; border-radius: 50%; flex-shrink: 0; }
+.fg-notification-dot { background: var(--theme-primary); border-radius: 50%; flex-shrink: 0; }
 .fg-shell .fg-notification-toast { display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 6px 8px 6px 16px; border-radius: 12px; }
-.fg-notifications button:focus-visible { outline: 2px solid #15803d; outline-offset: -2px; }
+.fg-notifications button:focus-visible { outline: 2px solid var(--theme-primary); outline-offset: -2px; }
 @media (max-width: 767px) {
  .fg-shell .fg-notification-menu { position: fixed; inset: 68px 12px auto; max-width: none; }
  .fg-shell .fg-notification-toast { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; }
@@ -1873,8 +1873,8 @@
     z-index: 30;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    background: #fffef9;
-    border-top: 1px solid #e4e0cf;
+    background: var(--theme-surface);
+    border-top: 1px solid var(--theme-border);
     box-shadow: 0 -4px 18px rgba(24, 37, 27, 0.08);
     padding: 6px 4px max(6px, env(safe-area-inset-bottom));
   }
@@ -1888,15 +1888,15 @@
     min-height: 48px;
     padding: 4px 2px;
     border-radius: 10px;
-    color: #55685c;
+    color: var(--theme-muted);
     font-size: 10.5px;
     font-weight: 600;
     text-decoration: none;
   }
 
   .fg-bottom-nav-item.is-active {
-    background: #eaf7d3;
-    color: #14532d;
+    background: var(--theme-active-bg);
+    color: var(--theme-active-text);
     font-weight: 700;
   }
 

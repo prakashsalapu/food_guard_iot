@@ -13,7 +13,7 @@
 .requirement-card-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .requirement-card-heading h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .requirement-card p { margin: 0; overflow-wrap: anywhere; }
-.requirement-quantity { align-self: flex-start; border-radius: 999px; background: #e3f3e9; color: #087043; padding: 3px 9px; font-size: 12px; }
+.requirement-quantity { align-self: flex-start; border-radius: 999px; background: #e3f3e9; color: var(--theme-active-text); padding: 3px 9px; font-size: 12px; }
 .requirement-description { color: #526452; line-height: 1.45; }
 .requirement-location { color: #526452; font-size: 12px; line-height: 1.4; }
 .requirement-date { border-top: 1px solid #edf0ee; padding-top: 10px; color: #526452; font-size: 13px; }

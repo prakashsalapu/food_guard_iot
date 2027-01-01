@@ -4,20 +4,20 @@
   --space-component: 12px;
   --padding-card: 16px;
   --padding-modal: 20px;
-  --theme-raised: #f2f6f3;
-  --theme-unread: #edf6e7;
+  --theme-raised: #F4F8F4;
+  --theme-unread: #F4F8F4;
   --theme-input: var(--theme-surface);
   --theme-input-border: var(--theme-border);
   --theme-placeholder: var(--theme-muted);
-  --theme-active-bg: #e0f2e7;
-  --theme-active-text: #087044;
-  --theme-background: #fbf8ef;
-  --theme-surface: #fffef9;
-  --theme-text: #18251b;
-  --theme-muted: #5f7066;
-  --theme-border: #e5e4d6;
-  --theme-primary: #15803d;
-  --theme-focus: #15803d;
+  --theme-active-bg: #E5F2E7;
+  --theme-active-text: #28683A;
+  --theme-background: #CEE4D2;
+  --theme-surface: #FFFFFF;
+  --theme-text: #152019;
+  --theme-muted: #606B63;
+  --theme-border: #DDE2DD;
+  --theme-primary: #28683A;
+  --theme-focus: #28683A;
 }
 :root[data-theme] .food-display.food-display--details .food-display-facts, .food-request-details .food-facts { background:transparent; border:0; padding:0; gap:0 12px; }
 .food-display.food-display--details .food-display-facts :is(dt,dd), .food-request-details .food-facts :is(dt,dd) { background:transparent; border-radius:0; padding:10px 0; margin:0; border-bottom:1px solid var(--theme-border); line-height:1.5; }
@@ -85,39 +85,39 @@
 @media(prefers-reduced-motion:reduce) { .fg-delivery-dialog-spinner { animation:none; } }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --theme-background: #20231f;
-  --theme-surface: #121412;
-  --theme-raised: #252a25;
-  --theme-input: #1e211e;
-  --theme-input-border: #78857b;
-  --theme-placeholder: #929e96;
-  --food-placeholder-icon-bg: #303b32;
-  --food-placeholder-icon-stroke: #a6b2aa;
-  --theme-active-bg: #203b29;
-  --theme-active-text: #8fd4a5;
-  --theme-unread: #202923;
-  --theme-header: #121412;
-  --theme-banner-overlay: rgba(16, 23, 19, .12);
-  --theme-sidebar-top: #101c16;
-  --theme-sidebar-bottom: #14271d;
-  --theme-sidebar-text: #c5d2c9;
-  --theme-sidebar-muted: #92a89a;
-  --theme-sidebar-hover: #1b3023;
-  --theme-sidebar-border: #293b30;
+  --theme-background: #101010;
+  --theme-surface: #1C1C1C;
+  --theme-raised: #242424;
+  --theme-input: #242424;
+  --theme-input-border: #2C2C2C;
+  --theme-placeholder: #A3A3A3;
+  --food-placeholder-icon-bg: #242424;
+  --food-placeholder-icon-stroke: #A3A3A3;
+  --theme-active-bg: #183328;
+  --theme-active-text: #46EAA0;
+  --theme-unread: #242424;
+  --theme-header: #161616;
+  --theme-banner-overlay: transparent;
+  --theme-sidebar-top: #161616;
+  --theme-sidebar-bottom: #161616;
+  --theme-sidebar-text: #F5F5F5;
+  --theme-sidebar-muted: #A3A3A3;
+  --theme-sidebar-hover: #242424;
+  --theme-sidebar-border: #2C2C2C;
   --theme-map-ground: #1d2720;
   --theme-map-water: #263a34;
   --theme-map-parks: #28372b;
   --theme-map-roads: #425047;
   --theme-map-road-detail: #2d3930;
-  --theme-accent: #55b879;
-  --theme-text: #f0f4f1;
-  --theme-muted: #a6b2aa;
-  --theme-border: #303630;
-  --theme-primary: #087044;
-  --theme-focus: #82dba9;
-  --theme-success: #a0e5b7;
-  --theme-warning: #e5a05b;
-  --theme-danger: #f28b82;
+  --theme-accent: #46EAA0;
+  --theme-text: #F5F5F5;
+  --theme-muted: #A3A3A3;
+  --theme-border: #2C2C2C;
+  --theme-primary: #16834F;
+  --theme-focus: #46EAA0;
+  --theme-success: #46EAA0;
+  --theme-warning: #F5B85C;
+  --theme-danger: #FF777E;
   --theme-info: #a9d2ff;
   --theme-skeleton: var(--theme-raised);
   --theme-chart-grid: var(--theme-border);
@@ -135,7 +135,7 @@
   --theme-admin-selected-border: var(--theme-primary);
   --theme-admin-selected-text: var(--theme-success);
   --theme-profile-muted: var(--theme-muted);
-  --badge-success-text: #a0e5b7; --badge-success-bg: #183d2a;
+  --badge-success-text: #46EAA0; --badge-success-bg: #183d2a;
   --badge-warning-text: #ffd18a; --badge-warning-bg: #49351d;
   --badge-info-text: #b8d7ff; --badge-info-bg: #203a50;
   --badge-danger-text: #ffb8b2; --badge-danger-bg: #4a2928;
@@ -159,17 +159,17 @@
 }
 :root[data-theme='dark'] :is(.fg-shell, .auth-background, .account-background, .session-screen) { background:var(--theme-background); color:var(--theme-text); }
 :root[data-theme='dark'] :is(.fg-shell .fg-notification-menu, .fg-page-search, .fg-settings-layout, .fg-content .fg-settings-content .account-card, .fg-content .fg-profile-page .account-card, .auth-panel, .account-card, .auth-split, .auth-form-panel, .fg-card, .fg-section-link) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
-:root[data-theme='dark'] .fg-shell :is(.fg-topbar, .fg-bottom-nav) { background:linear-gradient(172deg, var(--theme-sidebar-top), var(--theme-sidebar-bottom)); color:var(--theme-text); border-color:var(--theme-sidebar-border); }
+:root[data-theme='dark'] .fg-shell :is(.fg-topbar, .fg-bottom-nav) { background:var(--theme-header); color:var(--theme-text); border-color:var(--theme-sidebar-border); }
 :root[data-theme='dark'] .fg-shell .fg-topbar :is(.fg-icon-button, .fg-mobile-menu, .fg-user-chip) { color:var(--theme-text); }
 :root[data-theme='dark'] .fg-shell .fg-topbar .fg-icon-button:hover, :root[data-theme='dark'] .fg-shell .fg-notification-close:hover { background:var(--theme-raised); color:var(--theme-text); }
 :root[data-theme='dark'] .fg-shell .fg-notification-close { color:var(--theme-text); }
 :root[data-theme='dark'] .fg-shell .fg-notification-head { border-color:var(--theme-border); }
-:root[data-theme='dark'] .fg-shell dialog.fg-drawer { background:linear-gradient(172deg, var(--theme-sidebar-top), var(--theme-sidebar-bottom)); }
-:root[data-theme='dark'] .fg-shell .fg-sidebar { background:linear-gradient(172deg, var(--theme-sidebar-top), var(--theme-sidebar-bottom)); border-right:1px solid var(--theme-sidebar-border); box-shadow:none; }
+:root[data-theme='dark'] .fg-shell dialog.fg-drawer { background:var(--theme-header); }
+:root[data-theme='dark'] .fg-shell .fg-sidebar { background:var(--theme-header); border-right:1px solid var(--theme-sidebar-border); box-shadow:none; }
 :root[data-theme='dark'] .fg-shell :is(.fg-sidebar, dialog.fg-drawer) .fg-nav-item { color:var(--theme-sidebar-text); }
 :root[data-theme='dark'] .fg-shell :is(.fg-sidebar, dialog.fg-drawer) .fg-nav-item:hover { background:var(--theme-sidebar-hover); }
 :root[data-theme='dark'] .fg-shell :is(.fg-sidebar, dialog.fg-drawer) .fg-nav-label { color:var(--theme-sidebar-muted); }
-:root[data-theme='dark'] .fg-shell .fg-sidebar-art::after { content:''; position:absolute; inset:0; background:rgba(16,28,22,.32); pointer-events:none; }
+:root[data-theme='dark'] .fg-shell .fg-sidebar-art::after { content:''; position:absolute; inset:0; background:transparent; pointer-events:none; }
 :root[data-theme='dark'] .fg-content .fg-settings-content .fg-profile-hero { background:var(--theme-surface) !important; }
 :root[data-theme='dark'] :is(.fg-settings-row, .fg-settings-tabs button[aria-current], .fg-shell .fg-page-search, .fg-shell .fg-user-chip:hover) { background:var(--theme-raised); color:var(--theme-text); }
 :root[data-theme='dark'] :is(.fg-settings-tabs button, .fg-settings-card-heading p, .fg-profile-details dt, .fg-profile-identity p, .fg-profile-name span) { color:var(--theme-muted); }
@@ -289,7 +289,7 @@
 :root[data-theme='dark'] .fg-shell .fg-stat--orange .fg-stat-icon { background:var(--badge-warning-bg); color:var(--theme-warning); }
 :root[data-theme='dark'] .fg-shell .fg-stat--rose .fg-stat-icon { background:var(--badge-danger-bg); color:var(--theme-danger); }
 :root[data-theme='dark'] :is(.fg-shell .fg-content h1, .fg-shell .fg-content h2, .fg-shell .fg-content h3) { color:var(--theme-text); }
-:root[data-theme='dark'] .fg-shell .fg-content .fg-welcome { background:var(--theme-raised); border-color:var(--theme-border); }
+:root[data-theme='dark'] .fg-shell .fg-content .fg-welcome { background:var(--theme-surface); border-color:var(--theme-border); }
 :root[data-theme='dark'] .fg-shell .fg-welcome-food-gallery::after { content:''; position:absolute; inset:0; border-radius:16px; background:var(--theme-banner-overlay); pointer-events:none; }
 :root[data-theme='dark'] .fg-shell .fg-welcome :is(h1,h2,h3) { color:var(--theme-text); }
 :root[data-theme='dark'] .fg-shell .fg-welcome p { color:var(--theme-muted); }
@@ -306,7 +306,7 @@
 :root[data-theme='dark'] :is(.fg-phone-prefix, .form-field.fg-phone-field .fg-phone-control > input, .auth-policy-consent-label) { color:var(--theme-text); }
 :root[data-theme='dark'] :is(.foodguard-home) { --home-muted:var(--theme-muted); --home-border:var(--theme-border); --home-map-ground:var(--theme-map-ground); --home-map-water:var(--theme-map-water); --home-map-parks:var(--theme-map-parks); --home-map-roads:var(--theme-map-roads); --home-map-road-detail:var(--theme-map-road-detail); --home-map-route-edge:var(--theme-surface); --home-map-route:var(--theme-active-text); --home-map-marker-border:var(--theme-text); color:var(--theme-text); background:var(--theme-background); }
 :root[data-theme='dark'] :is(.home-mobile-menu, .home-hero-window, .home-floating-donation, .home-floating-device) { background:var(--theme-surface); color:var(--theme-text); border-color:var(--theme-border); }
-:root[data-theme='dark'] .foodguard-home :is(.home-header, .home-header.is-scrolled) { background:linear-gradient(172deg, var(--theme-sidebar-top), var(--theme-sidebar-bottom)); color:var(--theme-text); border-color:var(--theme-sidebar-border); }
+:root[data-theme='dark'] .foodguard-home :is(.home-header, .home-header.is-scrolled) { background:var(--theme-header); color:var(--theme-text); border-color:var(--theme-sidebar-border); }
 :root[data-theme='dark'] :is(.home-desktop-nav a, .home-brand, .home-sign-in, .home-hero-copy h1, .home-text-link, .home-mobile-menu nav a) { color:var(--theme-text); }
 :root[data-theme='dark'] :is(.home-hero-description, .home-section-heading > p, .home-impact-copy > p, .home-hero-micro) { color:var(--theme-muted); }
 :root[data-theme='dark'] :is(.home-hero, .home-workflow, .home-product, .home-tracking, .policy-page) { background:var(--theme-background); color:var(--theme-text); }
@@ -330,7 +330,7 @@
 :root[data-theme='dark'] .foodguard-home :is(.home-button:not(.home-button-outline), .home-dot) { background:var(--theme-primary); color:var(--theme-text); }
 :root[data-theme='dark'] .foodguard-home :is(.home-product-tabs, .home-product-tabs > button, .home-network-node > span, .home-footer-top > .home-footer-about > .home-footer-motto, .home-demo-real-layout .fg-stat-icon) { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
 :root[data-theme='dark'] .foodguard-home .home-product-tabs > button[aria-selected='true'] { background:var(--theme-active-bg); color:var(--theme-active-text); box-shadow:none; }
-:root[data-theme='dark'] .foodguard-home .home-demo-sidebar { background:linear-gradient(172deg, var(--theme-sidebar-top), var(--theme-sidebar-bottom)); border-color:var(--theme-sidebar-border); box-shadow:none; }
+:root[data-theme='dark'] .foodguard-home .home-demo-sidebar { background:var(--theme-header); border-color:var(--theme-sidebar-border); box-shadow:none; }
 :root[data-theme='dark'] .foodguard-home .home-demo-sidebar > .home-demo-active { background:var(--theme-active-bg); color:var(--theme-active-text) !important; }
 :root[data-theme='dark'] .foodguard-home :is(.home-visual-overline, .home-impact-principle p, .home-hardware-label, .home-hardware small) { color:#b3c8ba; }
 :root[data-theme='dark'] .foodguard-home .home-tech-cloud small { color:#b3c8ba; }
@@ -402,3 +402,11 @@ html:root[data-theme='dark'] select:focus { outline:none; box-shadow:none; borde
 :root[data-theme='dark'] .fg-shell .delivery-pickup-checklist .volunteer-check { background:var(--theme-raised); color:var(--theme-text); border-color:var(--theme-border); }
 :root[data-theme='dark'] .fg-shell .delivery-pickup-checklist .volunteer-check:has(input:checked) { background:var(--theme-active-bg); color:var(--theme-text); border-color:var(--theme-active-text); }
 :root[data-theme='dark'] .fg-shell .rider-food-card .food-display--details .food-display-safety { background:transparent; border-color:var(--theme-warning); }
+
+/* Typography sizes follow the native shared title, heading, and copy styles. */
+.fg-shell .fg-content h1 { font-size: 25px; font-weight: 700; }
+.fg-shell .fg-content h2 { font-size: 16px; font-weight: 600; }
+.auth-form-panel h1 { font-size: 22px; font-weight: 700; }
+
+:root[data-theme='dark'] :is(.auth-experience, .auth-experience--compact) { background:var(--theme-background); }
+:root[data-theme='dark'] .auth-experience .auth-story { background:var(--theme-surface); }

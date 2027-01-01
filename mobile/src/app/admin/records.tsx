@@ -1,0 +1,36 @@
+import { foodAmount, foodDate } from '@/lib/food-display';
+import { Text, TextInput, View } from '@/components/foodguard/ThemedNative';
+import { useCallback, useState } from 'react';
+
+import { router, useLocalSearchParams } from 'expo-router';
+import { useAuth } from '@/lib/auth';
+import { useWorkflowRefresh } from '@/lib/use-workflow-refresh';
+import { adminRequirementsPath } from '@/lib/admin-requirements';
+import { Action, PageBody, Panel, Pending, human, s, useResource } from '@/components/foodguard/DonorUI';
+import { AdminSearchButton, AdminSelect } from './users';
+import { FoodDisplayCard } from '@/components/foodguard/OrphanageFood';
+type Kind = 'donations' | 'requests' | 'deliveries';
+type Food = { id: string; description: string; category: string; quantity: string; unit: string; status: string; photoId?: string | null; useBy: string; preparedAt?: string; pickupAddress?: string; foodTags?: string[] };
+type Row = Food & { donation?: Food; orphanage?: { displayName: string | null; email: string }; volunteer?: { displayName: string | null; email: string } | null };
+type Page = { data: Row[]; total: number; page: number; pages: number };
+const states: Record<Kind, string[]> = { donations: ['AVAILABLE','RESERVED','IN_DELIVERY','DISTRIBUTED','REJECTED','CANCELLED','EXPIRED'], requests: ['ACCEPTED','CANCELLED'], deliveries: ['ACTIVE','CANCELLED_OR_REJECTED','AWAITING_CLAIM','ASSIGNED','PICKED_UP','IN_TRANSIT','HOLD','DELIVERED','REJECTED','CANCELLED'] };
+export default function Records() { const params = useLocalSearchParams<{ kind: Kind; status?: string }>(); const kind: Kind = ['donations','requests','deliveries'].includes(params.kind) ? params.kind : 'donations'; const [requirements, setRequirements] = useState(false); return kind === 'requests' && requirements && process.env.EXPO_PUBLIC_FOOD_REQUIREMENTS_ENABLED === 'true' ? <AdminRequirements onReservations={() => setRequirements(false)} /> : <RecordView key={kind + (params.status ?? "")} kind={kind} initialStatus={params.status} onRequirements={() => setRequirements(true)} />; }
+function RecordView({ kind, initialStatus, onRequirements }: { kind: Kind; initialStatus?: string; onRequirements: () => void }) {
+ const { request } = useAuth();
+ const [page,setPage]=useState(1); const [draft,setDraft]=useState(''); const [search,setSearch]=useState(''); const [status,setStatus]=useState(() => states[kind].includes(initialStatus ?? '') ? initialStatus! : '');
+ const query=new URLSearchParams({page:String(page),limit:'20'}); if(search)query.set('search',search); if(status)query.set('status',status);
+ const path='/v1/admin/'+kind+'?'+query.toString(); const rows=useResource(useCallback(()=>request<Page>(path),[request,path]));
+ useWorkflowRefresh(() => rows.retry());
+ return <PageBody><View style={{gap:8}}><Text style={[s.kicker,{fontSize:10,color:'#087142'}]}>ADMINISTRATOR WORKSPACE</Text><Text style={{fontFamily:'Inter-Regular',fontSize:14,lineHeight:21,color:'#5f7066'}}>Platform records and current lifecycle state.</Text></View>{kind === 'requests' && process.env.EXPO_PUBLIC_FOOD_REQUIREMENTS_ENABLED === 'true' && <View style={s.row}><Action title="Reservations ✓" onPress={() => {}} /><Action title="Food requirements" onPress={onRequirements} /></View>}<Panel compact><Text style={[s.copy,{fontFamily:'Inter-SemiBold',color:'#172b20'}]}>Search</Text><TextInput value={draft} onChangeText={setDraft} maxLength={160} placeholder="Description or account email" style={[s.input,{backgroundColor:'#f4f6f4'}]} /><AdminSelect label="Status" value={status} options={[[ '', 'All statuses' ], ...states[kind].map(value => [value, value === 'ACTIVE' ? 'Active deliveries' : human(value)] as [string,string])]} onChange={v=>{setStatus(v);setPage(1);}} /><AdminSearchButton onPress={()=>{setPage(1);setSearch(draft.trim());}} />{!rows.value ? <Pending {...rows} /> : <>{rows.value.data.length===0 ? <Text style={s.copy}>No records found</Text> : rows.value.data.map(row => { const food = row.donation ?? row; return <FoodDisplayCard key={row.id} admin lot={{ ...food, status: row.status }} onPress={() => router.push(kind === 'deliveries' ? { pathname: '/admin/delivery', params: { id: row.id } } : { pathname: '/admin/record', params: { id: kind === 'requests' ? food.id : row.id } })} />; })}<Text style={s.copy}>Page {rows.value.page} of {Math.max(1,rows.value.pages)} · {rows.value.total} records</Text><View style={s.row}><Action title="Previous" disabled={page===1} onPress={()=>setPage(p=>p-1)} /><Action title="Next" disabled={page>=rows.value!.pages} onPress={()=>setPage(p=>p+1)} /></View></>}</Panel></PageBody>;
+}
+
+type Requirement = { id: string; status: string; requiredBy: string; category: string; quantity: string; unit: string; urgent: boolean; orphanageName: string; donorName: string | null; deliveryId: string | null; deliveryStatus: string | null };
+type RequirementPage = { data: Requirement[]; total: number; page: number; pages: number };
+function AdminRequirements({ onReservations }: { onReservations: () => void }) {
+ const { request } = useAuth();
+ const [page, setPage] = useState(1), [draft, setDraft] = useState(''), [search, setSearch] = useState(''), [status, setStatus] = useState('');
+ const path = adminRequirementsPath(page, search, status);
+ const rows = useResource(useCallback(() => request<RequirementPage>(path), [request, path]));
+ useWorkflowRefresh(() => rows.retry());
+ return <PageBody><Text style={s.kicker}>ADMINISTRATOR WORKSPACE</Text><Text style={s.copy}>Platform records and current lifecycle state.</Text><View style={s.row}><Action title="Reservations" onPress={onReservations} /><Text accessibilityRole="tab" accessibilityState={{selected:true}} style={s.heading}>Food requirements</Text></View><Panel compact><Text style={s.copy}>Search</Text><TextInput accessibilityLabel="Search food requirements" style={s.input} value={draft} onChangeText={setDraft} maxLength={160} /><AdminSelect label="Status" value={status} options={[[ '', 'All statuses' ], ...['PENDING','ACCEPTED','IN_PROGRESS','FULFILLED','CANCELLED','EXPIRED'].map(value => [value, human(value)] as [string, string])]} onChange={value => { setStatus(value); setPage(1); }} /><Action title="Search" onPress={() => { setPage(1); setSearch(draft.trim()); }} /></Panel>{!rows.value ? <Pending {...rows} /> : <>{rows.value.data.length ? rows.value.data.map(row => <Panel key={row.id} title={row.orphanageName}><Text style={s.copy}>{human(row.category)} ? {foodAmount(row.quantity, row.unit)} ? {row.urgent ? 'Urgent' : 'Normal'}</Text><Text style={s.copy}>{human(row.status)} ? Needed by {foodDate(row.requiredBy)}</Text>{row.donorName && <Text style={s.copy}>Donor: {row.donorName}</Text>}{row.deliveryId && <Action title={'View delivery (' + human(row.deliveryStatus ?? '') + ')'} onPress={() => router.push({ pathname: '/admin/delivery', params: { id: row.deliveryId! } })} />}</Panel>) : <Panel compact title="No records found" />}<Panel compact><Text style={s.copy}>Page {rows.value.page} of {Math.max(1, rows.value.pages)} ? {rows.value.total} records</Text><View style={s.row}><Action title="Previous" disabled={page <= 1} onPress={() => setPage(value => value - 1)} /><Action title="Next" disabled={page >= rows.value!.pages} onPress={() => setPage(value => value + 1)} /></View></Panel></>}</PageBody>;
+}

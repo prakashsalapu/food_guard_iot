@@ -4,7 +4,7 @@
 .fg-status-badge--assigned { color: var(--badge-info-text, #3730a3); background: var(--badge-info-bg, #e0e7ff); }
 .fg-status-badge--picked-up { color: var(--badge-info-text, #155e75); background: var(--badge-info-bg, #cffafe); }
 .fg-status-badge--in-delivery { color: var(--badge-info-text, #1e40af); background: var(--badge-info-bg, #dbeafe); }
-.fg-status-badge--delivered { color: var(--badge-success-text, #ffffff); background: var(--badge-success-bg, #15803d); }
+.fg-status-badge--delivered { color: var(--badge-success-text, #ffffff); background: var(--badge-success-bg, var(--theme-primary)); }
 .fg-status-badge--hold { color: var(--badge-warning-text, #9a3412); background: var(--badge-warning-bg, #ffedd5); }
 .fg-status-badge--expired { color: var(--badge-danger-text, #991b1b); background: var(--badge-danger-bg, #fee2e2); }
 .fg-status-badge--cancelled, .fg-status-badge--neutral { color: var(--badge-neutral-text, #374151); background: var(--badge-neutral-bg, #f3f4f6); }
