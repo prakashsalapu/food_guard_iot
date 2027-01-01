@@ -1,6 +1,6 @@
 import { RecipientOTP } from '@/components/foodguard/RecipientOTP';
 import { useWorkflowRefresh } from '@/lib/use-workflow-refresh';
-import { ParticipantTracking } from '@/components/foodguard/ParticipantTracking';
+import { ParticipantTracking, TrackingLoading, TrackingSection } from '@/components/foodguard/ParticipantTracking';
 import { foodAmount, foodDate } from '@/lib/food-display';
 import { Text, TextInput } from '@/components/foodguard/ThemedNative';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -55,14 +55,14 @@ function RecipientDelivery({ id }: { id: string }) {
     catch (e) { setError(e instanceof Error ? e.message : 'Could not record rejection.'); detail.retry(); }
     finally { setBusy(false); }
   };
-  return !d ? <Pending {...detail} /> : <ParticipantTracking delivery={d} path={path}>
+  return !d ? <TrackingLoading {...detail} /> : <ParticipantTracking delivery={d} path={path}>
       {d.status === 'HOLD' && <Text style={s.error}>On hold{d.holdReason ? ': ' + d.holdReason : '.'} Safety review and an authorized resolution are required before transport can resume.</Text>}
       {d.status === 'AWAITING_CLAIM' && <Text style={s.copy}>Waiting for a volunteer to claim this delivery.</Text>}
 
       {d.status === 'IN_TRANSIT' && <RecipientOTP confirmed={confirmed} onConfirm={() => setConfirmed(!confirmed)} code={code} now={now} retryAt={retryAt} busy={busy} error={error} onGenerate={() => void generate()} />}
       {d.permittedActions?.includes('reject') && <Panel compact title="Reject food">{!rejectOpen ? <Action destructive title="Reject food" onPress={() => setRejectOpen(true)} /> : <><Text style={s.copy}>Record your food safety inspection</Text><TextInput accessibilityLabel="Inspection" style={s.input} placeholder="Inspection" value={inspection} onChangeText={setInspection} maxLength={1000} multiline /><TextInput accessibilityLabel="Reason" style={s.input} placeholder="Reason" value={reason} onChangeText={setReason} maxLength={1000} multiline /><TextInput accessibilityLabel="Disposal outcome" style={s.input} placeholder="Disposal outcome" value={disposal} onChangeText={setDisposal} maxLength={1000} multiline /><Action destructive title={busy ? 'Recording…' : 'Record rejection'} disabled={busy || !inspection.trim() || !reason.trim() || !disposal.trim()} onPress={() => void reject()} /><Action title="Cancel" disabled={busy} onPress={() => setRejectOpen(false)} /></>}{!!error && <Text style={s.error}>{error}</Text>}</Panel>}
-      <Panel compact title="Food details"><Text style={s.heading}>{d.description || 'Food donation'}</Text><Text style={s.copy}>{foodAmount(d.quantity, d.unit)}</Text></Panel>
-      <Panel compact title="Pickup and destination"><Text style={s.heading}>Pickup · {d.donorName || 'Donor'}</Text><Text style={s.copy}>{d.pickupAddress || 'Address unavailable'}</Text><ContactActions name={d.donorName || 'donor'} phone={d.donorContact} /><Text style={s.heading}>Destination · {d.recipientName || 'Recipient'}</Text><Text style={s.copy}>{d.dropoffAddress || 'Address unavailable'}</Text></Panel>
+      <TrackingSection title="Food details"><Text style={s.heading}>{d.description || 'Food donation'}</Text><Text style={s.copy}>{foodAmount(d.quantity, d.unit)}</Text></TrackingSection>
+      <TrackingSection title="Pickup and destination"><Text style={s.heading}>Pickup · {d.donorName || 'Donor'}</Text><Text style={s.copy}>{d.pickupAddress || 'Address unavailable'}</Text><ContactActions name={d.donorName || 'donor'} phone={d.donorContact} /><Text style={s.heading}>Destination · {d.recipientName || 'Recipient'}</Text><Text style={s.copy}>{d.dropoffAddress || 'Address unavailable'}</Text></TrackingSection>
       <Panel compact title="Delivery alerts">{!alerts.value ? <Pending {...alerts} /> : alerts.value.data.length ? alerts.value.data.map(a => <Text key={a.id} style={s.copy}>{human(a.severity)} · {human(a.status)} · {human(a.cause)} · {foodDate(a.createdAt)}</Text>) : <Text style={s.copy}>No active alerts.</Text>}</Panel>
       <Panel compact title="IoT monitoring"><Text style={s.copy}>{d.assignment ? `${d.assignment.code || 'Assigned device'} · ${d.assignment.enabled ? 'Enabled' : 'Disabled'}${d.assignment.endAt ? ' · Assignment ended' : ''}` : 'No device paired · Manual verification'}</Text>{d.monitoringAvailability && <Text style={s.copy}>{human(d.monitoringAvailability)}</Text>}{d.latestCaptureAt && <Text style={s.copy}>Last reading: {foodDate(d.latestCaptureAt)}</Text>}{d.quality && <Text style={s.copy}>Quality: {human(d.quality)}</Text>}{d.risk && <Text style={s.copy}>Risk: {human(d.risk)}</Text>}</Panel>
   </ParticipantTracking>;

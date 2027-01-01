@@ -4,13 +4,13 @@ import { Alert } from '@/components/foodguard/ThemedAlert';
 import * as Location from 'expo-location';
 import { NativeApiError, useAuth } from './auth';
 import { useRealtime } from './realtime';
-import { completedDeliveryEvent, gpsLiveStatusDuration, gpsTimestampRetryDelay, gpsUploadCooldown, navigationDeviceFix, shouldRetryGpsUpload, withLocationDeadline, type LocalNavigationLocation } from './live-location';
+import { completedDeliveryEvent, gpsLiveStatusDuration, gpsTimestampRetryDelay, gpsUploadCooldown, isActiveVolunteerDelivery, navigationDeviceFix, shouldRetryGpsUpload, stableDeliveryAssignment, withLocationDeadline, type LocalNavigationLocation } from './live-location';
 import { startBackgroundTracking, stopBackgroundTracking } from './background-location';
 
 const Context = createContext('GPS unavailable');
 const LocalNavigationContext = createContext<LocalNavigationLocation | null>(null);
 export const useVolunteerNavigationLocation = () => useContext(LocalNavigationContext);
-const CompletionContext = createContext<(id: string) => void>(() => {});
+const CompletionContext = createContext<(id: string, terminal?: boolean) => void>(() => {});
 export const useCompleteVolunteerDelivery = () => useContext(CompletionContext);
 export const useVolunteerGPS = () => useContext(Context);
 export function VolunteerGPSProvider({ children }: PropsWithChildren) {
@@ -25,9 +25,10 @@ export function VolunteerGPSProvider({ children }: PropsWithChildren) {
   const [localFix, setLocalFix] = useState<LocalNavigationLocation | null>(null);
   const userId = user?.role === 'VOLUNTEER' ? user.id : undefined;
   const id = assignment?.owner === userId ? assignment?.id : undefined;
-  const complete = useCallback((deliveryId: string) => {
+  const complete = useCallback((deliveryId: string, terminal = true) => {
     if (!userId) return;
-    completed.current.add(userId + ':' + deliveryId);
+    if (terminal) completed.current.add(userId + ':' + deliveryId);
+    setLocalFix(previous => previous?.owner === userId && previous.deliveryId === deliveryId ? null : previous);
     if (currentId.current === deliveryId) setMessage('GPS stopped');
     if (currentId.current === deliveryId) { stopForeground.current?.(); void stopBackgroundTracking().catch(() => {}); }
     setAssignment(previous => previous?.id === deliveryId ? undefined : previous);
@@ -35,14 +36,14 @@ export function VolunteerGPSProvider({ children }: PropsWithChildren) {
   useEffect(() => { currentId.current = id; }, [id]);
   useEffect(() => {
     if (!userId) return;
-    let active = true, pending = false;
+    let active = true, pending = false, queued = false, version = 0;
     const load = async () => {
-      if (pending) return; pending = true;
-      try { const result = await request<{ data: { id: string; status: string }[] }>('/v1/deliveries?view=active&limit=1'); const selected = result.data.find(row => ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(row.status) && !completed.current.has(userId + ':' + row.id)); if (active) setAssignment(selected ? { owner: userId, id: selected.id } : undefined); }
-      catch (e) { if (active && e instanceof NativeApiError && [401, 403, 404].includes(e.status)) setAssignment(undefined); }
-      finally { pending = false; }
+      if (pending) { queued = true; return; } pending = true; const started = version;
+      try { const result = await request<{ data: { id: string; status: string }[] }>('/v1/deliveries?view=active&limit=1'); const selected = result.data.find(row => isActiveVolunteerDelivery(row.status) && !completed.current.has(userId + ':' + row.id)); if (active && started === version) { setAssignment(previous => stableDeliveryAssignment(previous, userId, selected?.id)); if (!selected) setLocalFix(null); } }
+      catch (e) { if (active && started === version && e instanceof NativeApiError && [401, 403, 404].includes(e.status)) setAssignment(undefined); }
+      finally { pending = false; if (active && queued) { queued = false; void load(); } }
     };
-    const update = (event?: { ownerId?: string; deliveryId?: string; data?: { status?: string } }) => { const finished = completedDeliveryEvent(event, userId); if (finished) complete(finished); void load(); };
+    const update = (event?: { ownerId?: string; deliveryId?: string; data?: { status?: string } }) => { version++; const finished = completedDeliveryEvent(event, userId); if (finished) complete(finished, !['AWAITING_CLAIM', 'RELEASED'].includes(event?.data?.status ?? '')); void load(); };
     void load(); const timer = setInterval(() => { if (AppState.currentState === 'active' && !socket?.connected) update(); }, 15000);
     const resumed = AppState.addEventListener('change', state => { if (state === 'active') void load(); });
     socket?.on('delivery-updated', update); socket?.on('connect', update);

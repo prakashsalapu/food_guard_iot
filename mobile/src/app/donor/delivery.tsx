@@ -1,4 +1,4 @@
-import { ParticipantTracking } from '@/components/foodguard/ParticipantTracking';
+import { ParticipantTracking, TrackingLoading, TrackingSection } from '@/components/foodguard/ParticipantTracking';
 import { foodAmount, foodDate } from '@/lib/food-display';
 import { Text } from '@/components/foodguard/ThemedNative';
 import { useCallback } from 'react';
@@ -21,12 +21,12 @@ function DeliveryDetail({ id }: { id: string }) {
   const alerts = useResource(useCallback(() => request<Page<Incident>>(path + '/alerts'), [request, path]), true);
   useWorkflowRefresh(() => { detail.retry(); alerts.retry(); });
   const d = detail.value?.data.id === id ? detail.value.data : undefined;
-  return !d ? <Pending {...detail} /> : <ParticipantTracking delivery={d} path={path}>
+  return !d ? <TrackingLoading {...detail} /> : <ParticipantTracking delivery={d} path={path}>
       {d.status === 'HOLD' && <Text style={s.error}>On hold{d.holdReason ? ': ' + d.holdReason : '.'} Safety review and an authorized resolution are required before transport can resume.</Text>}
       {d.status === 'AWAITING_CLAIM' && <Text style={s.copy}>Waiting for a volunteer to claim this delivery.</Text>}
 
-      <Panel compact title="Food details"><Text style={s.heading}>{d.description || 'Food donation'}</Text><Text style={s.copy}>{foodAmount(d.quantity, d.unit)}{d.category ? ' · ' + human(d.category) : ''}</Text>{d.donationId && <Action title="View donation and audit history" onPress={() => router.push({ pathname: '/donor/detail', params: { id: d.donationId! } })} />}</Panel>
-      <Panel compact title="Pickup and destination"><Text style={s.heading}>Pickup · {d.donorName || 'Donor'}</Text><Text style={s.copy}>{d.pickupAddress || 'Address unavailable'}</Text><Text style={s.heading}>Destination · {d.recipientName || 'Recipient'}</Text><Text style={s.copy}>{d.dropoffAddress || 'Address unavailable'}</Text><ContactActions name={d.recipientName || 'recipient'} phone={d.recipientContact} /></Panel>
+      <TrackingSection title="Food details"><Text style={s.heading}>{d.description || 'Food donation'}</Text><Text style={s.copy}>{foodAmount(d.quantity, d.unit)}{d.category ? ' · ' + human(d.category) : ''}</Text>{d.donationId && <Action title="View donation and audit history" onPress={() => router.push({ pathname: '/donor/detail', params: { id: d.donationId! } })} />}</TrackingSection>
+      <TrackingSection title="Pickup and destination"><Text style={s.heading}>Pickup · {d.donorName || 'Donor'}</Text><Text style={s.copy}>{d.pickupAddress || 'Address unavailable'}</Text><Text style={s.heading}>Destination · {d.recipientName || 'Recipient'}</Text><Text style={s.copy}>{d.dropoffAddress || 'Address unavailable'}</Text><ContactActions name={d.recipientName || 'recipient'} phone={d.recipientContact} /></TrackingSection>
       <Panel compact title="Delivery alerts">{!alerts.value ? <Pending {...alerts} /> : alerts.value.data.length ? alerts.value.data.map(a => <Text key={a.id} style={s.copy}>{human(a.severity)} · {human(a.status)} · {human(a.cause)} · {foodDate(a.createdAt)}</Text>) : <Text style={s.copy}>No active alerts.</Text>}{!!alerts.error && <Pending {...alerts} />}</Panel>
   </ParticipantTracking>;
 }

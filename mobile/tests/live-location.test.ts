@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createLocationFollow, withLocationDeadline, completedDeliveryEvent, gpsLiveStatusDuration, gpsTimestampRetryDelay, gpsUploadCooldown, newerLocation, parseLiveLocation, shouldRetryGpsUpload, trackingSnapshot } from '../src/lib/live-location.ts';
+import { createLocationFollow, withLocationDeadline, completedDeliveryEvent, gpsLiveStatusDuration, gpsTimestampRetryDelay, gpsUploadCooldown, newerLocation, parseLiveLocation, shouldRetryGpsUpload, trackingSnapshot, isActiveVolunteerDelivery, claimLocation, stableDeliveryAssignment } from '../src/lib/live-location.ts';
 
 test('manual map exploration pauses following until recenter', () => {
   const follow = createLocationFollow();
@@ -91,4 +91,29 @@ test('local GPS advances navigation during upload failure without crossing autho
   assert.equal(navigationLocation(shared,local,'volunteer-a','delivery-a',false),null);
   assert.equal(navigationDeviceFix(position,now+15001),null);
   assert.equal(navigationDeviceFix({...position,coords:{...position.coords,accuracy:51}},now),null);
+});
+
+test('claim uses a recent accurate cached fix and falls back to a current fix', async () => {
+  const now = Date.now();
+  const recent = { timestamp: now, coords: { latitude: 12, longitude: 77, accuracy: 10 } };
+  let reads = 0;
+  const current = async () => { reads++; return recent; };
+  assert.equal(await claimLocation(async () => recent, current), recent);
+  assert.equal(reads, 0);
+  assert.equal(await claimLocation(async () => ({ ...recent, timestamp: now - 16000 }), current), recent);
+  assert.equal(await claimLocation(async () => ({ ...recent, coords: { ...recent.coords, accuracy: 51 } }), current), recent);
+  assert.equal(reads, 2);
+});
+
+test('unchanged volunteer assignments retain their identity', () => {
+  const assignment = { owner: 'volunteer', id: 'delivery' };
+  assert.equal(stableDeliveryAssignment(assignment, 'volunteer', 'delivery'), assignment);
+  assert.notEqual(stableDeliveryAssignment(assignment, 'volunteer', 'other'), assignment);
+  assert.equal(stableDeliveryAssignment(assignment, 'volunteer', undefined), undefined);
+});
+
+test('only authoritative active custody statuses permit tracking and block another claim', () => {
+  for (const status of ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD']) assert.equal(isActiveVolunteerDelivery(status), true);
+  for (const status of ['CANCELLED', 'DELIVERED', 'REJECTED', 'RELEASED', 'AWAITING_CLAIM', 'UNKNOWN']) assert.equal(isActiveVolunteerDelivery(status), false);
+  for (const status of ['RELEASED', 'AWAITING_CLAIM']) assert.equal(completedDeliveryEvent({ ownerId: 'volunteer', deliveryId: 'delivery', data: { status } }, 'volunteer'), 'delivery');
 });

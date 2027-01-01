@@ -1,6 +1,6 @@
 import { Pressable, SafeAreaView, ScrollView, Text, View, KeyboardAvoidingView } from '@/components/foodguard/ThemedNative';
 import { AccessibilityInfo, Animated, AppState, Image, Modal } from 'react-native';
-import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { router, useFocusEffect, useLocalSearchParams, usePathname, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Feather } from '@/components/foodguard/ThemedFeather';
@@ -14,6 +14,9 @@ import { unreadBadge, workspaceGreeting, workspaceHome, workspacePageTitle, work
 import { WorkspaceUpdatesContext } from '@/lib/workspace-updates';
 import { ProfileSheet } from './ProfileSheet';
 import { clearProfileReturn, rememberProfileOrigin, takeProfileReturn } from '@/lib/profile-return';
+
+const NavigationFullscreenContext = createContext<(value: boolean) => void>(() => {});
+export const useNavigationFullscreen = () => useContext(NavigationFullscreenContext);
 
 type Profile = { displayName: string; imageUrl?: string | null };
 const inboxRoutes: Record<WorkspaceRole, Href> = { DONOR: '/donor/notifications', ORPHANAGE: '/orphanage/notifications', VOLUNTEER: '/volunteer/notifications', ADMIN: '/admin/notifications' };
@@ -41,6 +44,7 @@ export function WorkspaceShell({ role, children }: PropsWithChildren<{ role: Wor
   const path = usePathname();
   const params = useLocalSearchParams<{ view?: string; kind?: string; taskId?: string; id?: string; volunteer?: string }>();
   const home = workspaceHome(role, path);
+  const [navigationFullscreen, setNavigationFullscreen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [greeting, setGreeting] = useState(() => {
     const hour = new Date().getHours();
@@ -86,16 +90,16 @@ export function WorkspaceShell({ role, children }: PropsWithChildren<{ role: Wor
   const image = hasImage && !blockedPhoto && !avatarHidden ? photo.value : undefined;
   const updates = useMemo(() => ({ refreshInbox, refreshProfile, sharedAvatar: true, avatar: image, avatarError: photo.error || profile.error, profileName: profile.value?.data.displayName }), [refreshInbox, refreshProfile, image, photo.error, profile.error, profile.value?.data.displayName]);
   const content = role === 'DONOR' ? <KeyboardAvoidingView behavior="height" style={{ flex: 1, backgroundColor: dark ? '#0C0D0E' : '#f7f9f5' }}>{children}</KeyboardAvoidingView> : <View style={{ flex: 1, backgroundColor: dark ? '#0C0D0E' : '#f7f9f5' }}>{children}</View>;
-  return <WorkspaceUpdatesContext.Provider value={updates}><SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: workspaceDark ? '#0C0D0E' : '#f7f9f5' }}><StatusBar style={dark ? 'light' : 'dark'} />
-    {['/volunteer/delivery','/donor/delivery','/orphanage/delivery','/admin/delivery'].includes(path) ? null : <WorkspaceHeader home={home} dark={dark} role={role} canGoBack={['/donor/detail','/orphanage/food','/admin/record'].includes(path) || (path === '/volunteer/tasks' && !!params.taskId)} onBack={() => router.canGoBack() ? router.back() : router.navigate(('/' + role.toLowerCase()) as Href)} title={workspacePageTitle(path, params)} greeting={greeting} name={name} image={image} unread={inbox.value?.data.unread} onMenu={() => setDrawer(true)} onNotifications={() => router.push(inboxRoutes[role])} onProfile={() => setProfileOpen(true)} />}
+  return <NavigationFullscreenContext.Provider value={setNavigationFullscreen}><WorkspaceUpdatesContext.Provider value={updates}><SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: workspaceDark ? '#0C0D0E' : '#f7f9f5' }}><StatusBar style={dark ? 'light' : 'dark'} />
+    {navigationFullscreen && path === '/volunteer/delivery' ? null : <WorkspaceHeader home={home} dark={dark} role={role} canGoBack={['/donor/detail','/orphanage/food','/admin/record'].includes(path) || (path === '/volunteer/tasks' && !!params.taskId)} onBack={() => router.canGoBack() ? router.back() : router.navigate(('/' + role.toLowerCase()) as Href)} title={workspacePageTitle(path, params)} greeting={greeting} name={name} image={image} unread={inbox.value?.data.unread} onMenu={() => setDrawer(true)} onNotifications={() => router.push(inboxRoutes[role])} onProfile={() => setProfileOpen(true)} />}
 
     {content}
-    {path !== '/volunteer/delivery' && <SafeAreaView edges={['bottom']} style={{ backgroundColor: workspaceDark ? '#0C0D0E' : '#fffef9' }}><View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: workspaceDark ? '#0C0D0E' : '#fffef9', borderTopWidth: 1, borderColor: dark ? '#26352F' : '#e4e0cf', paddingHorizontal: 4, paddingVertical: 6 }}>
+    {!(navigationFullscreen && path === '/volunteer/delivery') && <SafeAreaView edges={['bottom']} style={{ backgroundColor: workspaceDark ? '#0C0D0E' : '#fffef9' }}><View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: workspaceDark ? '#0C0D0E' : '#fffef9', borderTopWidth: 1, borderColor: dark ? '#26352F' : '#e4e0cf', paddingHorizontal: 4, paddingVertical: 6 }}>
       {workspaceTabs[role].map(tab => <NavigationTab key={tab.label} tab={tab} dark={dark} selected={workspaceTabActive(tab, role === 'DONOR' && path === '/account/security' ? '/donor/profile' : path, params)} onPress={() => tab.label === 'Profile' ? setProfileOpen(true) : router.navigate(tab.href as Href)} />)}
     </View></SafeAreaView>}
     <ProfileSheet visible={profileOpen} onClose={() => { clearProfileReturn(); setProfileOpen(false); }} onNavigate={() => { rememberProfileOrigin(path); setProfileOpen(false); }} role={role} name={name} image={image} />
     {role === 'ADMIN' && <Modal visible={drawer} transparent animationType="slide" onRequestClose={() => setDrawer(false)}><View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0, 0, 0, 0.65)' }}><View style={{ width: '82%', maxWidth: 320, backgroundColor: dark ? '#1C1C1E' : '#145b36', padding: 16 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 }}><WebIcon name="heart-handshake" color="#fff" size={26} /><Text style={{ flex: 1, color: '#fff', fontFamily: 'Jakarta-Bold', fontSize: 17 }}>FoodGuard</Text><Pressable accessibilityRole="button" accessibilityLabel="Close navigation" onPress={() => setDrawer(false)} style={{ padding: 10 }}><Feather name="x" size={20} color="#fff" /></Pressable></View><Text style={{ color: '#b9dfb7', fontFamily: 'Inter-SemiBold', fontSize: 10, letterSpacing: 1, paddingVertical: 12 }}>WORKSPACE</Text><ScrollView>{adminLinks.map(item => <Pressable key={item.label} accessibilityRole="button" onPress={() => { setDrawer(false); router.navigate(item.href as Href); }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10 }}><Feather name={item.icon} size={18} color="#fff" /><Text style={{ color: '#f2fff1', fontFamily: 'Inter-SemiBold', fontSize: 13 }}>{item.label}</Text></Pressable>)}</ScrollView></View><Pressable accessibilityRole="button" accessibilityLabel="Close navigation" onPress={() => setDrawer(false)} style={{ flex: 1 }} /></View></Modal>}
-  </SafeAreaView></WorkspaceUpdatesContext.Provider>;
+  </SafeAreaView></WorkspaceUpdatesContext.Provider></NavigationFullscreenContext.Provider>;
 }
 
 function NavigationTab({ tab, selected, dark, onPress }: { tab: WorkspaceTab; selected: boolean; dark: boolean; onPress: () => void }) {

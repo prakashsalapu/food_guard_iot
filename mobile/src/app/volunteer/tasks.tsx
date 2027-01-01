@@ -11,7 +11,7 @@ import { useFoodguardAppearance } from '@/lib/appearance';
 import { useAuth, NativeApiError } from '@/lib/auth';
 import { useWorkflowRefresh } from '@/lib/use-workflow-refresh';
 import { keepClaimKey } from '@/lib/claim-retry';
-import { withLocationDeadline } from '@/lib/live-location';
+import { claimLocation, isActiveVolunteerDelivery } from '@/lib/live-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import * as Crypto from 'expo-crypto';
@@ -42,12 +42,14 @@ export default function Tasks() {
   useWorkflowRefresh(() => { if (started) tasks.retry(); active.retry(); if (taskId) chosen.retry(); });
   const review = async (job: VolunteerJob) => {
     if (submitting.current.busy) return;
-    if (!active.value || active.error) { setError('Unable to confirm your current assignment. Try again.'); active.retry(); return; }
-    if (active.value.data.length) { setError('Complete or safely close your current assignment before accepting another task.'); return; }
     const owner = user?.id, generation = getSessionGeneration();
     if (!owner || !isCurrentSession(owner, generation)) return;
     if (!submitting.current.acquire()) return; setBusy(true); setError('');
     try {
+      const current = await request<Page<{ id: string; status: string }>>('/v1/deliveries?view=active&limit=1');
+      if (!isCurrentSession(owner, generation)) return;
+      active.replace(current);
+      if (current.data.some(row => isActiveVolunteerDelivery(row.status))) throw new Error('Complete or safely close your current assignment before accepting another task.');
       const detail = await request<{ data: TaskDetail }>('/v1/deliveries/' + encodeURIComponent(job.id));
       if (!isCurrentSession(owner, generation)) return;
       if (detail.data.status !== 'AWAITING_CLAIM' || !detail.data.permittedActions.includes('claim') || deadlinePassed(detail.data.useBy)) throw new Error('This task is no longer available.');
@@ -64,7 +66,7 @@ export default function Tasks() {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') throw new Error('Allow location access before accepting a delivery.');
-      await withLocationDeadline(() => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }));
+      await claimLocation(() => Location.getLastKnownPositionAsync({ maxAge: 15000, requiredAccuracy: 50 }), () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }));
       if (!isCurrentSession(owner, generation)) return;
       await request('/v1/deliveries/' + encodeURIComponent(focused.id) + '/claim', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current.value }, body: '{}' });
       if (isCurrentSession(owner, generation)) { key.current = undefined; router.push({ pathname: '/volunteer/delivery', params: { id: focused.id } }); }
@@ -76,7 +78,7 @@ export default function Tasks() {
           const current = await request<Page<{ id: string; status: string }>>('/v1/deliveries?view=active&limit=1');
           if (!isCurrentSession(owner, generation)) return;
           active.replace(current);
-          if (current.data.some(row => row.id === focused.id)) {
+          if (current.data.some(row => row.id === focused.id && isActiveVolunteerDelivery(row.status))) {
             key.current = undefined; setFocused(undefined);
             router.push({ pathname: '/volunteer/delivery', params: { id: focused.id } }); return;
           }
@@ -88,7 +90,7 @@ export default function Tasks() {
   };
   const chosenData = chosen.value?.data;
   const selected = chosenData?.id === taskId ? chosenData : undefined;
-  const current = active.value?.data[0];
+  const current = active.value?.data.find(row => isActiveVolunteerDelivery(row.status));
   const searching = started && !!profile.value?.data.available && !tasks.value && !tasks.error;
   return <View style={{ flex: 1 }}><ScrollView screenBackground keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>{!taskId && <><View style={{ gap: 8 }}><Text style={s.copy}>Choose a nearby food pickup and help deliver it safely.</Text></View><Availability compact onChanged={profile.retry} /></>}
     {current && current.id !== taskId && <Panel title={current.status === 'HOLD' ? 'Your current delivery needs safety review' : 'You have a current delivery'}><Text style={s.copy}>Complete or safely close your current assignment before accepting another task.</Text><Action title="View current delivery" onPress={() => router.push({ pathname: '/volunteer/delivery', params: { id: current.id } })} /></Panel>}

@@ -25,3 +25,8 @@ export function freshRouteLocation(point: { capturedAt: string; stale: boolean; 
   const age = now - Date.parse(point.capturedAt);
   return !point.stale && point.accuracyM <= 100 && Number.isFinite(age) && age >= -30000 && age < 55000;
 }
+
+/** A temporary tracking read failure does not invalidate an authorized, fresh fix. */
+export function trackingLocationLive(point: { capturedAt: string; stale: boolean; accuracyM: number } | null, denied: boolean, now: number): boolean {
+  return !!point && !denied && freshRouteLocation(point, now);
+}

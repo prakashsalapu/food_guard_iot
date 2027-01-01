@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDeliveryMutationGate, deliveryPrimaryAction, refreshCommittedDelivery } from '../src/lib/delivery-refresh.ts';
+import { canPreparePickup, createDeliveryMutationGate, deliveryPrimaryAction, refreshCommittedDelivery } from '../src/lib/delivery-refresh.ts';
 
 test('same-frame delivery submissions are excluded and failures release the action', async () => {
   const gate = createDeliveryMutationGate();
@@ -34,4 +34,13 @@ test('delivery actions follow confirmed arrival and backend permissions', () => 
   assert.equal(deliveryPrimaryAction(['volunteer-receipt', 'hold']), 'destination-arrival');
   assert.equal(deliveryPrimaryAction(['volunteer-receipt', 'hold'], 'dropoff'), 'receipt');
   assert.equal(deliveryPrimaryAction(['manual-resume']), undefined);
+});
+
+test('pickup checklist can be prepared before arrival without granting pickup', () => {
+  assert.equal(canPreparePickup(['heading']), true);
+  assert.equal(canPreparePickup(['pickup']), true);
+  assert.equal(canPreparePickup(['transit']), false);
+  assert.equal(deliveryPrimaryAction(['heading']), 'pickup-arrival');
+  assert.equal(deliveryPrimaryAction(['pickup']), 'pickup-arrival');
+  assert.equal(deliveryPrimaryAction(['pickup'], 'pickup'), 'pickup');
 });

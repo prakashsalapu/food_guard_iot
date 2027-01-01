@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { freshRouteLocation, parseRoadRoute, routeArrival } from '../src/lib/road-route.ts';
+import { freshRouteLocation, parseRoadRoute, routeArrival, trackingLocationLive } from '../src/lib/road-route.ts';
 import { contactLinks } from '../src/lib/contact-links.ts';
 const fix = '2026-01-01T12:00:00.000Z';
 const now = Date.parse(fix) + 1000;
@@ -39,4 +39,12 @@ test('fresh progress keeps a short-route ETA live after its original arrival est
   assert.equal(routeArrival(short, Date.parse(fix) + 60000, 5), null);
   assert.equal(routeArrival(short, later, -1), null);
   assert.equal(routeArrival(short, later, Number.NaN), null);
+});
+
+test('a fresh authorized cached GPS fix stays live during a temporary read failure', () => {
+  const point = { capturedAt: fix, stale: false, accuracyM: 10 };
+  assert.equal(trackingLocationLive(point, false, now), true);
+  assert.equal(trackingLocationLive(point, true, now), false);
+  assert.equal(trackingLocationLive(point, false, Date.parse(fix) + 55000), false);
+  assert.equal(trackingLocationLive(null, false, now), false);
 });

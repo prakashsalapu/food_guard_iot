@@ -19,3 +19,8 @@ export function deliveryPrimaryAction(actions: string[], arrivalPhase?: string):
   if (actions.includes('volunteer-receipt')) return arrivalPhase === 'dropoff' ? 'receipt' : 'destination-arrival';
   return undefined;
 }
+
+/** Let the volunteer complete the checklist before the short arrival window starts. */
+export function canPreparePickup(actions: string[]): boolean {
+  return actions.includes('heading') || actions.includes('pickup');
+}

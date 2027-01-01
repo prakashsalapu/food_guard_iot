@@ -32,12 +32,15 @@ export async function withLocationDeadline<T>(read: () => Promise<T>, millisecon
     })]);
   } finally { if (timer) clearTimeout(timer); }
 }
+export function isActiveVolunteerDelivery(status: string): boolean {
+  return ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(status);
+}
 export function trackingSnapshot<P, R>(status: string, denied: boolean, point: P | null, route: R | null) {
-  const enabled = ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'HOLD'].includes(status);
+  const enabled = isActiveVolunteerDelivery(status);
   return { enabled, point: enabled && !denied ? point : null, route: enabled && !denied ? route : null };
 }
 export function completedDeliveryEvent(event: { ownerId?: string; deliveryId?: string; data?: { status?: string } } | undefined, owner: string): string | null {
-  return event?.ownerId === owner && typeof event.deliveryId === 'string' && ['DELIVERED', 'REJECTED', 'CANCELLED'].includes(event.data?.status ?? '') ? event.deliveryId : null;
+  return event?.ownerId === owner && typeof event.deliveryId === 'string' && ['DELIVERED', 'REJECTED', 'CANCELLED', 'RELEASED', 'AWAITING_CLAIM'].includes(event.data?.status ?? '') ? event.deliveryId : null;
 }
 export function parseLiveLocation(value: unknown): LiveLocation | null {
   if (!value || typeof value !== 'object') return null;
@@ -72,4 +75,14 @@ export function gpsTimestampRetryDelay(capturedAt: number, serverDate: string | 
   const delay = capturedAt - server + 250;
   if (![capturedAt, server, now, age, delay].every(Number.isFinite) || age < -10000 || age > 15000 || delay <= 0 || delay > 10000 || age + delay > 14000) return null;
   return Math.ceil(delay);
+}
+
+/** Reuse a recent accurate fix before waiting for a new high-accuracy acquisition. */
+export async function claimLocation<T extends { timestamp: number; coords: { latitude: number; longitude: number; accuracy: number | null } }>(cached: () => Promise<T | null>, current: () => Promise<T>): Promise<T> {
+  const last = await withLocationDeadline(cached, 1500).catch(() => null);
+  return last && navigationDeviceFix(last) ? last : withLocationDeadline(current);
+}
+
+export function stableDeliveryAssignment(previous: { owner: string; id: string } | undefined, owner: string, id: string | undefined) {
+  return id ? previous?.owner === owner && previous.id === id ? previous : { owner, id } : undefined;
 }
